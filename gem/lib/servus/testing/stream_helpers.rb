@@ -14,12 +14,12 @@ module Servus
       # Reads a streaming service's response to its end.
       #
       # @param response [Servus::Response] a success whose data is a stream
-      # @return [Array<Object>] every chunk the stream wrote
+      # @return [Array<Object>] every value the stream wrote
       #
       # @example
       #   result = Reports::LedgerExport::Service.call(range: range)
-      #   expect(service_stream_chunks(result)).to all(include(:id, :amount))
-      def service_stream_chunks(response)
+      #   expect(streamed_values(result)).to all(include(:id, :amount))
+      def streamed_values(response)
         response.data.to_a
       end
 

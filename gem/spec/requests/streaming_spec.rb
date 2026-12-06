@@ -34,7 +34,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
     stub_const('StreamingSpecLedgerController', Class.new(ActionController::Base) do
       def body
         call_service Reports::LedgerExport do |on|
-          on.success { |stream| stream_body stream, as: params.fetch(:as, :ndjson).to_sym, filename: params[:filename] }
+          on.success { |stream| stream_body stream, filename: params[:filename] }
         end
       end
 
@@ -57,7 +57,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
   end
 
   describe 'stream_body' do
-    it 'sends each chunk as a line of JSON by default' do
+    it 'sends each value as a line of JSON by default' do
       get '/ledger/body'
 
       expect(response.media_type).to eq('application/x-ndjson')
@@ -66,17 +66,10 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
       )
     end
 
-    it 'sends CSV under a header row of the first chunk’s keys' do
-      get '/ledger/body', params: { as: :csv }
-
-      expect(response.media_type).to eq('text/csv')
-      expect(response.body).to eq(%(id,memo\n1,"Tax, harvest"\n2,Tolls\n))
-    end
-
     it 'has the browser download the body when given a filename' do
-      get '/ledger/body', params: { as: :csv, filename: 'ledger.csv' }
+      get '/ledger/body', params: { filename: 'ledger.ndjson' }
 
-      expect(response.headers['Content-Disposition']).to include('attachment', 'filename="ledger.csv"')
+      expect(response.headers['Content-Disposition']).to include('attachment', 'filename="ledger.ndjson"')
     end
 
     it 'serializes with the block it is given' do
@@ -88,7 +81,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
   end
 
   describe 'stream_sse' do
-    it 'sends each chunk as an event' do
+    it 'sends each value as an event' do
       get '/ledger/events'
 
       expect(response.media_type).to eq('text/event-stream')
@@ -114,9 +107,9 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
     end
   end
 
-  describe 'service_stream_chunks' do
+  describe 'streamed_values' do
     it 'reads a streaming response to its end' do
-      expect(service_stream_chunks(Reports::LedgerExport.call).map { |row| row[:id] }).to eq([1, 2])
+      expect(streamed_values(Reports::LedgerExport.call).map { |row| row[:id] }).to eq([1, 2])
     end
   end
 end

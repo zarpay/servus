@@ -1,10 +1,10 @@
 # Streaming
 
-A service that streams returns its data a chunk at a time: the rows of a large export, the tokens of a generated reply. The service writes chunks as domain values, and the controller decides how they reach the client.
+A service that streams returns its data a value at a time: the rows of a large export, the tokens of a generated reply. The service writes plain values, not serialized text, and the controller decides how they reach the client.
 
 ```ruby
 class Reports::LedgerExport::Service < Servus::Base
-  schema chunk: {
+  schema stream: {
     type: "object",
     required: %w[id amount],
     properties: { id: { type: "integer" }, amount: { type: "number" } }
@@ -48,7 +48,7 @@ def call
 end
 ```
 
-A failure **during** streaming happens after chunks have been read. `out.fail!` ends the stream there. It takes what [`failure`](/features/error-handling) takes:
+A failure **during** streaming happens after values have been read. `out.fail!` ends the stream there. It takes what [`failure`](/features/error-handling) takes:
 
 ```ruby
 stream do |out|
@@ -72,29 +72,29 @@ stream.error    # => #<Servus::Error treasury.ledger_locked (conflict) ...>
 
 An exception the service declares with [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) fails the stream the same way. Any other exception is raised to whoever is reading.
 
-## Chunk schema
+## Stream schema
 
-The `chunk` schema describes one chunk. Each chunk is checked as it is written, and one that breaks the schema raises `Servus::InvalidChunkError`.
+The `stream` schema describes one value of the stream. A value that breaks it raises `Servus::InvalidStreamError` as it is written.
 
-Checking every chunk of a very large export costs time. `chunk_validation` says how much to check:
+By default only the first value is checked. That catches a wrong shape without paying for a check on every row of a large export. `stream_validation` changes how much is checked:
 
 ```ruby
-class Reports::LedgerExport::Service < Servus::Base
-  schema chunk: { ... }
+class Assistant::Reply::Service < Servus::Base
+  schema stream: { type: "object", required: ["text"] }
 
-  chunk_validation :first
+  stream_validation :all
 end
 ```
 
 | Mode | What is checked |
 | --- | --- |
-| `:all` | Every chunk. The default. |
-| `:first` | The first chunk only: enough to catch a wrong shape. |
+| `:first` | The first value only. The default. |
+| `:all` | Every value. |
 | `:off` | Nothing. |
 
-Set the default for every service with [`config.chunk_validation`](/rails/configuration).
+Set the default for every service with [`config.stream_validation`](/rails/configuration).
 
-A stream has no `result` schema. The `chunk` schema takes its place.
+A stream has no `result` schema. The `stream` schema takes its place.
 
 ## In a controller
 
@@ -102,34 +102,33 @@ A stream arrives in `on.success` like any other data. `stream_body` and `stream_
 
 ### `stream_body`
 
-`stream_body` sends each chunk as part of the response body:
+`stream_body` sends each value as part of the response body. By default each value is one line of JSON:
 
 ```ruby
 def export
   call_service Reports::LedgerExport::Service, report_params do |on|
-    on.success { |stream| stream_body stream, as: :csv, filename: "ledger.csv" }
+    on.success { |stream| stream_body stream, filename: "ledger.ndjson" }
     on.failure(:report_too_large) { |error| redirect_to reports_path, alert: error.message }
   end
 end
 ```
 
-| Option | What it does |
-| --- | --- |
-| `as: :ndjson` | One JSON document per line. The default. |
-| `as: :csv` | One row per chunk, under a header row of the first chunk's keys. Needs the `csv` gem in your Gemfile. |
-| `filename:` | Has the browser download the body under that name. |
-
-Pass a block to serialize chunks yourself. `as:` is then the content type:
+Pass a block to write values your own way, with `as:` naming the content type:
 
 ```ruby
-stream_body(stream, as: :text) { |row| "#{row[:id]}\t#{row[:amount]}\n" }
+stream_body(stream, as: :csv, filename: "ledger.csv") { |row| CSV.generate_line(row.values) }
 ```
+
+| Option | What it does |
+| --- | --- |
+| `as:` | The body's content type, as a registered MIME type. Defaults to `:ndjson`. |
+| `filename:` | Has the browser download the body under that name. |
 
 A raw body cannot say that it failed. When a stream fails part-way, the body ends there and the failure is logged.
 
 ### `stream_sse`
 
-`stream_sse` sends each chunk as a [server-sent event](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events). The controller must include `ActionController::Live`:
+`stream_sse` sends each value as a [server-sent event](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events). The controller must include `ActionController::Live`:
 
 ```ruby
 class AssistantController < ApplicationController
@@ -143,7 +142,7 @@ class AssistantController < ApplicationController
 end
 ```
 
-Each chunk is one event, named by `event:` and carrying the chunk as JSON. When a stream fails part-way, the client gets one last event named `error`, carrying the error:
+Each value is one event, named by `event:` and carrying the value as JSON. When a stream fails part-way, the client gets one last event named `error`, carrying the error:
 
 ```
 event: token
@@ -155,10 +154,10 @@ data: {"code":"assistant.overloaded","kind":"unavailable","message":"Try again s
 
 ## What is reported
 
-The call's log lines, timing, events and `call.servus` notification all happen when `call` returns, before the first chunk is read. Reading the stream reports separately, when it ends:
+The call's log lines, timing, events and `call.servus` notification all happen when `call` returns, before the first value is read. Reading the stream reports separately, when it ends:
 
-- a log line: `Reports::LedgerExport::Service streamed 1024 chunks`, or `... stream failed after 12 chunks with error: ...`
-- a [`stream.servus`](/features/instrumentation#stream-servus) notification, with the chunk count and the error
+- a log line: `Reports::LedgerExport::Service streamed 1024 values`, or `... stream failed after 12 values with error: ...`
+- a [`stream.servus`](/features/instrumentation#stream-servus) notification, with the value count and the error
 
 ## Not in a job
 
@@ -171,5 +170,5 @@ The call's log lines, timing, events and `call.servus` notification all happen w
 ```ruby
 result = Reports::LedgerExport::Service.call(range: range)
 
-expect(service_stream_chunks(result)).to all(include(:id, :amount))
+expect(streamed_values(result)).to all(include(:id, :amount))
 ```

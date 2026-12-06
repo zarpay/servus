@@ -4,7 +4,7 @@ RSpec.describe Servus::Stream do
   # A service that streams the rows it is given, then ends as the example tells it to.
   before do
     stub_const('Reports::LedgerExport', Class.new(Servus::Base) do
-      schema chunk: { type: 'object', required: ['id'] }
+      schema stream: { type: 'object', required: ['id'] }
       rescue_from ZeroDivisionError, use: :unavailable
       class_attribute :ending, default: proc {}
 
@@ -21,9 +21,9 @@ RSpec.describe Servus::Stream do
     end)
   end
 
-  def service(chunk_validation: nil, &ending)
+  def service(stream_validation: nil, &ending)
     Reports::LedgerExport.tap do |exporter|
-      exporter.chunk_validation(chunk_validation) if chunk_validation
+      exporter.stream_validation(stream_validation) if stream_validation
       exporter.ending = ending if ending
     end
   end
@@ -62,7 +62,7 @@ RSpec.describe Servus::Stream do
   end
 
   describe '#each' do
-    it 'yields each chunk the service writes, in order' do
+    it 'yields each value the service writes, in order' do
       expect(stream_of(rows).to_a).to eq(rows)
     end
 
@@ -124,50 +124,50 @@ RSpec.describe Servus::Stream do
     end
   end
 
-  describe 'chunk validation' do
+  describe 'stream validation' do
     let(:rows) { [{ id: 1 }, { name: 'no id' }] }
 
-    it 'checks every chunk by default' do
-      expect { stream_of(rows).to_a }
-        .to raise_error(Servus::InvalidChunkError, /Invalid chunk from Reports::LedgerExport/)
+    it 'checks only the first value by default' do
+      expect(stream_of(rows).to_a).to eq(rows)
+      expect { stream_of(rows.reverse).to_a }
+        .to raise_error(Servus::InvalidStreamError, /Invalid stream value from Reports::LedgerExport/)
     end
 
-    it 'checks only the first chunk with :first' do
-      expect(stream_of(rows, chunk_validation: :first).to_a).to eq(rows)
-      expect { stream_of(rows.reverse, chunk_validation: :first).to_a }.to raise_error(Servus::InvalidChunkError)
+    it 'checks every value with :all' do
+      expect { stream_of(rows, stream_validation: :all).to_a }.to raise_error(Servus::InvalidStreamError)
     end
 
     it 'checks nothing with :off' do
-      expect(stream_of(rows.reverse, chunk_validation: :off).to_a).to eq(rows.reverse)
+      expect(stream_of(rows.reverse, stream_validation: :off).to_a).to eq(rows.reverse)
     end
 
-    it 'follows config.chunk_validation for a service that sets none' do
-      Servus.config.chunk_validation = :off
+    it 'follows config.stream_validation for a service that sets none' do
+      Servus.config.stream_validation = :off
 
-      expect(stream_of(rows).to_a).to eq(rows)
+      expect(stream_of(rows.reverse).to_a).to eq(rows.reverse)
     ensure
-      Servus.config.chunk_validation = :all
+      Servus.config.stream_validation = :first
     end
   end
 
   describe 'what is reported when a read ends' do
-    it 'logs how many chunks were written' do
+    it 'logs how many values were written' do
       logger = instance_spy(Logger)
       service.logger = logger
 
       service.call(rows: rows).data.to_a
 
-      expect(logger).to have_received(:info).with('Reports::LedgerExport streamed 2 chunks')
+      expect(logger).to have_received(:info).with('Reports::LedgerExport streamed 2 values')
     end
 
-    it 'sends a stream.servus notification with the chunk count and the error' do
+    it 'sends a stream.servus notification with the value count and the error' do
       payloads = []
       subscriber = ActiveSupport::Notifications.subscribe('stream.servus') { |event| payloads << event.payload }
 
       stream_of(rows) { |out| out.fail!(:conflict) }.to_a
 
       expect(payloads).to contain_exactly(
-        include(service: Reports::LedgerExport, chunks: 2, error: have_attributes(code: :conflict))
+        include(service: Reports::LedgerExport, written: 2, error: have_attributes(code: :conflict))
       )
     ensure
       ActiveSupport::Notifications.unsubscribe(subscriber)

@@ -28,19 +28,21 @@ Changed:
 
 Added:
 
-- `stream { |out| out << chunk }` in a service returns a success whose data
+- `stream { |out| out << value }` in a service returns a success whose data
   is a `Servus::Stream`. The block runs when the stream is read.
 - `out.fail!(:code)` ends a stream with a failure, found afterwards on
   `stream.error`. An exception the service declares with `rescue_from` does
   the same.
-- A `chunk` schema, checked for each chunk as it is written, raising
-  `Servus::InvalidChunkError`. `chunk_validation :all`, `:first` or `:off` on
-  a service, and `config.chunk_validation` for the default.
-- `stream_body` in controllers sends a stream as NDJSON, CSV or with a block.
+- A `stream` schema for the values of a stream, raising
+  `Servus::InvalidStreamError`. The first value is checked by default;
+  `stream_validation :all`, `:first` or `:off` on a service changes that, and
+  `config.stream_validation` sets the default.
+- `stream_body` in controllers sends a stream as lines of JSON, or as a
+  block writes each value.
   `stream_sse` sends it as server-sent events, ending a failed stream with an
   `error` event.
 - A log line and a `stream.servus` notification when a read ends.
-- `Servus::Testing::StreamHelpers`: `service_stream_chunks` and `sse_events`.
+- `Servus::Testing::StreamHelpers`: `streamed_values` and `sse_events`.
 - A service that returns a stream from a job raises `StreamNotReadError`.
 
 ### 2.0 controllers

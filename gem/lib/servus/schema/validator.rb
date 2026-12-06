@@ -30,7 +30,7 @@ module Servus
         end
 
         # Checks a success against the result schema, and a failure's error
-        # as {.validate_error!} does. A stream is not checked here: its chunks
+        # as {.validate_error!} does. A stream is not checked here: its values
         # are, as they are written.
         #
         # @param service_class [Class]
@@ -61,12 +61,12 @@ module Servus
         end
 
         # @param service_class [Class]
-        # @param chunk [Object] one chunk of a stream
+        # @param value [Object] one value of a stream
         # @return [true]
-        # @raise [Servus::InvalidChunkError]
-        def validate_chunk!(service_class, chunk)
-          check!(chunk, service_class.schema_for(:chunk), InvalidChunkError) do
-            "Invalid chunk from #{service_class.name}"
+        # @raise [Servus::InvalidStreamError]
+        def validate_stream!(service_class, value)
+          check!(value, service_class.schema_for(:stream), InvalidStreamError) do
+            "Invalid stream value from #{service_class.name}"
           end
           true
         end

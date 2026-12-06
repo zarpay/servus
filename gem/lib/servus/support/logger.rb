@@ -90,13 +90,13 @@ module Servus
       # Logs the end of a stream: how much it wrote, and what it failed with.
       #
       # @param service_class [Class] The service class
-      # @param chunks [Integer] How many chunks were written
+      # @param written [Integer] How many values were written
       # @param error [Servus::Error, nil] The error the stream failed with
-      def self.log_stream(service_class, chunks, error)
+      def self.log_stream(service_class, written, error)
         if error
-          service_class.logger.warn("#{service_class.name} stream failed after #{chunks} chunks with error: #{error}")
+          service_class.logger.warn("#{service_class.name} stream failed after #{written} values with error: #{error}")
         else
-          service_class.logger.info("#{service_class.name} streamed #{chunks} chunks")
+          service_class.logger.info("#{service_class.name} streamed #{written} values")
         end
       end
 

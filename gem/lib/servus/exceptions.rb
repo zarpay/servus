@@ -13,8 +13,8 @@ module Servus
   # schema, or the +data+ schema of its error's catalog entry.
   class InvalidResultError < ValidationError; end
 
-  # A stream wrote a chunk that breaks its service's +chunk+ schema.
-  class InvalidChunkError < ValidationError; end
+  # A stream wrote a value that breaks its service's +stream+ schema.
+  class InvalidStreamError < ValidationError; end
 
   # An event was emitted with a payload that breaks its +payload+ schema.
   class InvalidEventError < ValidationError; end

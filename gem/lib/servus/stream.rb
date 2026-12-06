@@ -3,7 +3,7 @@
 require_relative 'stream/writer'
 
 module Servus
-  # The data of a service that streams: chunks produced one at a time, when
+  # The data of a service that streams: values produced one at a time, when
   # they are read. {Servus::Base#stream} builds it.
   #
   # The service's block runs each time the stream is read, so a stream that is
@@ -11,7 +11,7 @@ module Servus
   #
   # @example
   #   result = Reports::LedgerExport::Service.call(range: range)
-  #   result.data.each { |row| csv << row.values }
+  #   result.data.each { |row| puts row[:amount] }
   #   result.data.error   # => nil, or the error the stream failed with
   class Stream
     include Enumerable
@@ -29,11 +29,11 @@ module Servus
       @producer = producer
     end
 
-    # Runs the service's block, yielding each chunk it writes.
+    # Runs the service's block, yielding each value it writes.
     #
-    # @yieldparam chunk [Object]
+    # @yieldparam value [Object]
     # @return [self]
-    # @raise [Servus::InvalidChunkError] for a chunk that breaks the +chunk+ schema
+    # @raise [Servus::InvalidStreamError] for a value that breaks the +stream+ schema
     def each(&consumer)
       return enum_for(:each) unless consumer
 
@@ -54,7 +54,7 @@ module Servus
       Support::Instrumentation.instrument_stream(@service_class) do |payload|
         @error = failure_while { produce(writer) }
 
-        payload.merge!(chunks: writer.written, error: error)
+        payload.merge!(written: writer.written, error: error)
       end
     end
 

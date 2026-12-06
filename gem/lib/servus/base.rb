@@ -86,11 +86,11 @@ module Servus
     #   @return [Hash, nil] the compiled result schema
     # @!method self.failure_schema
     #   @return [Hash, nil] the compiled failure schema
-    # @!method self.chunk_schema
-    #   @return [Hash, nil] the compiled schema for each chunk of a stream
-    declare_schemas :arguments, :result, :failure, :chunk
+    # @!method self.stream_schema
+    #   @return [Hash, nil] the compiled schema for each value of a stream
+    declare_schemas :arguments, :result, :failure, :stream
 
-    class_attribute :chunk_validation_mode, instance_accessor: false
+    class_attribute :stream_validation_mode, instance_accessor: false
 
     # Support class aliases
     Logger = Servus::Support::Logger
@@ -124,13 +124,13 @@ module Servus
         superclass <= Servus::Base ? superclass.logger : Servus.logger
       end
 
-      # Sets which chunks of this service's stream are checked against its
-      # +chunk+ schema, in place of +config.chunk_validation+.
+      # Sets which values of this service's stream are checked against its
+      # +stream+ schema, in place of +config.stream_validation+.
       #
       # @param mode [Symbol] +:all+, +:first+ or +:off+
       # @return [void]
-      def chunk_validation(mode)
-        self.chunk_validation_mode = mode
+      def stream_validation(mode)
+        self.stream_validation_mode = mode
       end
     end
 
@@ -148,7 +148,7 @@ module Servus
     # A successful response whose data is a {Servus::Stream}. The block runs
     # when the stream is read, after +call+ has returned.
     #
-    # @yieldparam out [Servus::Stream::Writer] write chunks with +out << chunk+
+    # @yieldparam out [Servus::Stream::Writer] write values with +out << value+
     # @return [Servus::Response]
     #
     # @example

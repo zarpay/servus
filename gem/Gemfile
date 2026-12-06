@@ -13,7 +13,6 @@ group :development, :test do
   gem 'activejob'
   gem 'activerecord'
   gem 'railties'
-  gem 'csv'
   gem 'sqlite3'
 
   gem 'rspec', '~> 3.0'

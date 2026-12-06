@@ -280,12 +280,12 @@ RSpec.configure do |config|
 end
 ```
 
-`service_stream_chunks` reads a streaming response to its end and returns the chunks:
+`streamed_values` reads a streaming response to its end and returns its values:
 
 ```ruby
 result = Reports::LedgerExport::Service.call(range: range)
 
-expect(service_stream_chunks(result)).to all(include(:id, :amount))
+expect(streamed_values(result)).to all(include(:id, :amount))
 expect(result.data).not_to be_failed
 ```
 

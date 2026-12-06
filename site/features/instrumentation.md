@@ -11,7 +11,7 @@ Servus sends an [ActiveSupport notification](https://guides.rubyonrails.org/acti
 | `call.servus` | `Service.call`, including `rescue_from` handling |
 | `enqueue.servus` | `Service.call_async` |
 | `emit.servus` | `Servus::Events::Bus.emit`, so every event emit |
-| `stream.servus` | Each read of a [stream](/features/streaming), from its first chunk to its end |
+| `stream.servus` | Each read of a [stream](/features/streaming), from its first value to its end |
 
 ## call.servus
 
@@ -49,7 +49,7 @@ Sent when a stream is read, which is after the `call.servus` of the call that re
 | Key | Value |
 | --- | --- |
 | `service` | The service class |
-| `chunks` | How many chunks were written |
+| `values` | How many values were written |
 | `error` | The `Servus::Error` the stream failed with, or `nil` |
 | `exception`, `exception_object` | Set by ActiveSupport when reading raises |
 
