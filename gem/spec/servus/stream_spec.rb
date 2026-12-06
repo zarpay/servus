@@ -120,6 +120,13 @@ RSpec.describe Servus::Stream do
     it 'raises an exception the service declares nothing for' do
       expect { stream_of(rows) { raise ArgumentError, 'boom' }.to_a }.to raise_error(ArgumentError, 'boom')
     end
+
+    it "raises the reader's own exception, even one rescue_from declares" do
+      stream = stream_of(rows)
+
+      expect { stream.each { 1 / 0 } }.to raise_error(ZeroDivisionError)
+      expect(stream.error).to be_nil
+    end
   end
 
   describe 'stream validation' do

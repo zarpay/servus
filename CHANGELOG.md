@@ -12,6 +12,9 @@ Fixed:
   `I18n::MissingInterpolationArgument` from the log line, where it now raises
   `Servus::InvalidResultError`. A response that breaks its schema is logged
   once, as a validation error.
+- An exception raised by the code reading a stream reaches the reader. It
+  was handled by the service's `rescue_from`, which ended the stream with a
+  failure the service never had.
 
 ### 2.0 groundwork
 

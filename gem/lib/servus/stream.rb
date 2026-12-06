@@ -38,7 +38,9 @@ module Servus
       return enum_for(:each) unless consumer
 
       writer = Writer.new(@service_class, &consumer)
-      read_into(writer)
+      raised = reader_exception_while { read_into(writer) }
+      raise raised if raised
+
       Support::Logger.log_stream(@service_class, writer.written, error)
       self
     end
@@ -54,6 +56,13 @@ module Servus
     end
 
     # @return [Servus::Error, nil] the error the block was failed with
+    def reader_exception_while
+      catch(Writer::READER_RAISED) do
+        yield
+        nil
+      end
+    end
+
     def failure_while
       catch(FAILURE) do
         yield
