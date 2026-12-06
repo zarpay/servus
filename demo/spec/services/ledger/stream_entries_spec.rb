@@ -167,4 +167,17 @@ RSpec.describe Ledger::StreamEntries::Service do
       expect(stream.error.cause).to be_a(ActiveRecord::RecordNotFound)
     end
   end
+
+  describe "an exception in the code reading the stream" do
+    # rescue_from covers what the service does, not what its reader does. The
+    # reader's block runs between two of the service's writes, but an
+    # exception it raises is the reader's own: it reaches the reader, even
+    # when it is one the service declares, and the stream records no failure.
+    it "reaches the reader, not the service's rescue_from" do
+      expect { stream.each { raise ActiveRecord::RecordNotFound, "the reader's own" } }
+        .to raise_error(ActiveRecord::RecordNotFound, "the reader's own")
+
+      expect(stream.error).to be_nil
+    end
+  end
 end

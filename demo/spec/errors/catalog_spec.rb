@@ -10,7 +10,9 @@ require "tmpdir"
 # Features exercised:
 #   - `config.errors_path` as a glob, `config.root`, Servus::Errors.files
 #   - Servus::Errors.catalog: codes, entries, kinds
-#   - Kinds: a custom one, a default with its status changed, the defaults
+#   - Kinds: a custom one, a default with its status changed, the defaults,
+#     listing them
+#   - The catalog files being watched by Rails in development
 #   - Short codes and relative dotted codes, looked up from a namespace
 #   - Servus::Errors::UnknownCodeError and its suggestion
 #   - A String where a code belongs
@@ -43,6 +45,13 @@ RSpec.describe Servus::Errors do
     it "remember which file each entry came from" do
       expect(catalog[:"ravens.unreachable"].source).to end_with("config/servus/errors/ravens.yml")
     end
+
+    # The railtie adds them to the files Rails watches, so in development an
+    # edit to the catalog is picked up by the next request, like an edit to a
+    # locale file.
+    it "are watched by Rails for changes" do
+      expect(Rails.application.config.watchable_files).to include(*described_class.files)
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -59,6 +68,17 @@ RSpec.describe Servus::Errors do
     it "include the one this app adds" do
       expect(catalog.kinds).to be_known(:attainted)
       expect(catalog.kinds.status(:attainted)).to eq(451)
+    end
+
+    # Every kind by name, and every kind with its status: what a docs page
+    # or an API reference would list.
+    it "can be listed" do
+      expect(catalog.kinds.names).to include(*Servus::Errors::Kinds::DEFAULTS.keys, :attainted)
+      expect(catalog.kinds.to_h).to include(not_found: 404, attainted: 451)
+    end
+
+    it "do not know a name nobody declared" do
+      expect(catalog.kinds).not_to be_known(:teapot)
     end
 
     # The default is 408. shared.yml says 504.

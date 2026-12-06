@@ -63,6 +63,13 @@ RSpec.describe Servus::Error do
     it "prints as its code and message" do
       expect(error.to_s).to eq("treasury.house_attainted: House Bolton is attainted and may not move gold")
     end
+
+    # What a console and a failed expectation show.
+    it "inspects as its class, code, kind and message" do
+      expect(error.inspect).to eq(
+        '#<Servus::Error treasury.house_attainted (attainted) "House Bolton is attainted and may not move gold">'
+      )
+    end
   end
 
   # ---------------------------------------------------------------------------

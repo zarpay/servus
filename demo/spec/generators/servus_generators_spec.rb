@@ -17,7 +17,8 @@ require "generators/servus/guard/guard_generator"
 #   - servus:event and servus:guard with a namespace, and with a name that
 #     already carries its suffix
 #   - --no-docs
-#   - Spec paths following config.services_dir and config.tests_dir
+#   - Paths following config.services_dir, events_dir, guards_dir and tests_dir
+#   - Destroying what a generator wrote
 #
 # -----------------------------------------------------------------------------
 # Why run them rather than read them
@@ -128,6 +129,39 @@ RSpec.describe "Servus generators" do
 
       expect(File).to exist(File.join(root, "app/operations/generated/settle_ledger/service.rb"))
       expect(File).to exist(File.join(root, "test/operations/generated/settle_ledger/service_spec.rb"))
+    end
+  end
+
+  describe "where an event's and a guard's files go" do
+    around do |example|
+      original = [Servus.config.events_dir, Servus.config.guards_dir]
+      example.run
+    ensure
+      Servus.config.events_dir, Servus.config.guards_dir = original
+    end
+
+    it "follows config.events_dir and config.guards_dir" do
+      Servus.config.events_dir = "app/happenings"
+      Servus.config.guards_dir = "app/policies"
+
+      generate(Servus::Generators::EventGenerator, "generated/ledger_settled")
+      generate(Servus::Generators::GuardGenerator, "generated/vault_unsealed")
+
+      expect(File).to exist(File.join(root, "app/happenings/generated/ledger_settled_event.rb"))
+      expect(File).to exist(File.join(root, "spec/happenings/generated/ledger_settled_event_spec.rb"))
+      expect(File).to exist(File.join(root, "app/policies/generated/vault_unsealed_guard.rb"))
+      expect(File).to exist(File.join(root, "spec/policies/generated/vault_unsealed_guard_spec.rb"))
+    end
+  end
+
+  describe "bin/rails destroy" do
+    # `destroy` runs the same generator backwards.
+    it "removes what the generator wrote" do
+      generate(Servus::Generators::ServiceGenerator, "generated/settle_ledger")
+      Servus::Generators::ServiceGenerator.start(%w[generated/settle_ledger --quiet],
+                                                 destination_root: root, behavior: :revoke)
+
+      expect(Dir[File.join(root, "**/*.rb")]).to be_empty
     end
   end
 

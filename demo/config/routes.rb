@@ -18,6 +18,7 @@ Rails.application.routes.draw do
   # A stream, sent as a response body and as server-sent events.
   get "ledger/vaults/:vault_id/entries", to: "ledger/entries#index"
   get "ledger/vaults/:vault_id/entries/live", to: "ledger/entries#live"
+  get "ledger/vaults/:vault_id/entries/feed", to: "ledger/entries#feed"
 
   # A handler's value, an optional step, and a handler that ends the action.
   post "ledger/vaults/:vault_id/postings", to: "ledger/postings#create"
@@ -31,6 +32,11 @@ Rails.application.routes.draw do
 
   # respond_to inside the handlers.
   post "treasury/payments", to: "treasury/payments#create"
+
+  # call_service with no params, with permitted params, and one handler for
+  # several failures.
+  get "iron_bank/terms", to: "iron_bank/loans#terms"
+  post "iron_bank/loans", to: "iron_bank/loans#create"
 
   get "up" => "rails/health#show", as: :rails_health_check
 end

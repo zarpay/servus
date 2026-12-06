@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - call.servus, with every outcome
+#   - call.servus, with every outcome, and with no subscriber
 #   - stream.servus
 #   - enqueue.servus
 #   - emit.servus
@@ -106,6 +106,16 @@ RSpec.describe "notifications" do
         expect(payloads.first[:outcome]).to eq(:exception)
         expect(payloads.first).not_to have_key(:response)
       end
+    end
+
+    # With nobody listening the call is not instrumented at all: no payload
+    # is built and no arguments are filtered for it.
+    it "is not sent when nothing subscribes" do
+      allow(ActiveSupport::Notifications).to receive(:instrument).and_call_original
+
+      transfer(10)
+
+      expect(ActiveSupport::Notifications).not_to have_received(:instrument).with("call.servus", anything)
     end
 
     # The arguments in a payload go through config.log_filter_parameters, as

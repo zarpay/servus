@@ -7,7 +7,8 @@ module Ledger
   #
   # Features exercised:
   #   - stream_body, with the content type and the serializer chosen here
-  #   - stream_sse, and the `error` event that ends a failed stream
+  #   - stream_sse, with named events and without
+  #   - The `error` event that ends a failed stream
   #   - A failure before the stream starts, answered like any other
   #
   # ---------------------------------------------------------------------------
@@ -44,6 +45,17 @@ module Ledger
       entries = call_service(Ledger::StreamEntries::Service, vault: params[:vault_id].to_i)
 
       stream_sse(entries, event: "entry")
+    end
+
+    # GET /ledger/vaults/:vault_id/entries/feed
+    #
+    # Without `event:` the values are sent as plain `data:` lines, which a
+    # browser's EventSource delivers to `onmessage`. A failed stream still
+    # ends with a named `error` event.
+    def feed
+      entries = call_service(Ledger::StreamEntries::Service, vault: params[:vault_id].to_i)
+
+      stream_sse(entries)
     end
   end
 end
