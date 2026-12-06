@@ -1,0 +1,12 @@
+# Two scopes Servus reads:
+#
+#   guards.<key>          a guard's `message :key`
+#   servus.errors.<code>  the message of a catalog code, ahead of the one in
+#                         config/servus/errors.yml
+en:
+  guards:
+    disloyal_house: "House %{name} is %{standing}; only loyal houses may move gold"
+
+  servus:
+    errors:
+      disloyal_house: "Only loyal houses may move gold"

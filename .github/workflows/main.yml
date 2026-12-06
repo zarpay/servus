@@ -50,3 +50,26 @@ jobs:
           working-directory: gem
           bundler-cache: true
       - run: bundle exec rspec --options spec/standalone/.rspec spec/standalone/core_without_rails.rb
+
+  demo:
+    name: Demo app
+    runs-on: ubuntu-latest
+    # An integration test of the gem in a real Rails application. demo/
+    # path-pins ../gem, so this runs against the working tree.
+    #
+    # No ruby-version is given: setup-ruby reads demo/.ruby-version. One Ruby
+    # on purpose, because the rspec job above covers the supported matrix.
+    defaults:
+      run:
+        working-directory: demo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          working-directory: demo
+          bundler-cache: true
+
+      # schema.rb is committed, so this loads it rather than replaying migrations.
+      - run: bin/rails db:test:prepare
+
+      - run: bundle exec rspec

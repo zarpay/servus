@@ -89,6 +89,16 @@ result.data.to_balance   # => 550
 - **Logging** — automatic call, outcome, and duration logging
 - **Rails integration** — controller helpers, generators, autoloading via Railtie
 
+## Repository layout
+
+| Directory | What it is | How to work on it |
+| --- | --- | --- |
+| [`gem/`](gem) | The library. Everything published to RubyGems. | `cd gem && bundle exec rake` |
+| [`site/`](site) | VitePress source for the documentation. | `cd site && npm run dev` |
+| [`demo/`](demo) | A Rails app that uses every feature, annotated to be read. | `cd demo && bundle exec rspec` |
+
+`demo/` path-pins the gem, so its suite runs against the working tree on every pull request. [`demo/README.md`](demo/README.md) has a reading order that maps each feature to the file that shows it.
+
 ## Requirements
 
 - Ruby >= 3.3
