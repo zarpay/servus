@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails/railtie'
+require_relative 'helpers/controller_helpers'
 
 module Servus
   # Railtie for Rails integration

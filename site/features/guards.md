@@ -186,7 +186,7 @@ Use bang methods for preconditions that must pass. Use predicate methods for con
 
 Guards use Ruby's `throw`/`catch` mechanism rather than `raise`/`rescue`. This is a deliberate choice — `throw`/`catch` is roughly 3-4x faster because `raise` has to generate a full stack trace on every exception. Ruby allocates the backtrace array, walks the call stack, and formats each frame into a string. For a precondition check that fires on every service call, that overhead adds up. `throw` skips all of it — it simply unwinds the stack to the nearest `catch` block with no backtrace generation.
 
-When a bang guard fails, it throws `:guard_failure` with a `GuardError`. The framework catches this in the [call chain](/core/call-chain#_4-run-your-call-method) and converts it to a failure `Response` automatically:
+When a bang guard fails, it throws a failure `Response` carrying a `GuardError`, the same way `failure!` does. The framework catches this in the [call chain](/core/call-chain#_4-run-your-call-method) and returns it:
 
 ```ruby
 result = Treasury::TransferGold::Service.call(

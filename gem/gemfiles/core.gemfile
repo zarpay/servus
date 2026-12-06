@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+# Servus with its runtime dependencies and nothing from Rails beyond
+# ActiveSupport. CI uses it to prove the core loads and works on its own.
+source 'https://rubygems.org'
+
+gemspec path: '..'
+
+gem 'rspec', '~> 3.0'

@@ -23,7 +23,7 @@ WARN  Treasury::TransferGold::Service failed in 0.008s with error: Cannot transf
 ### Validation error
 
 ```
-ERROR Treasury::TransferGold::Service validation error: "fifty" is not of type integer
+ERROR Treasury::TransferGold::Service validation error: value at `/gold_dragons` is not an integer
 ```
 
 ### Guard failure
@@ -51,7 +51,7 @@ ERROR Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNo
 | Call started | `info` | Every call, with arguments |
 | Success | `info` | Call completed successfully, with duration |
 | Business failure | `warn` | `failure(...)` returned, with error and duration |
-| Guard failure | `warn` | Guard threw `:guard_failure`, with error message |
+| Guard failure | `warn` | A guard failed, with its error message |
 | Event emission | `info` | Event emitted via `emits` DSL, with payload |
 | Validation error | `error` | Schema validation failed (arguments or result) |
 | Uncaught exception | `error` | Exception raised and not handled by `rescue_from` |

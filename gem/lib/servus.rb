@@ -10,9 +10,6 @@ require 'active_support/core_ext/string/inflections'
 # Servus namespace
 module Servus; end
 
-# Helpers
-require_relative 'servus/helpers/controller_helpers'
-
 # Railtie
 require_relative 'servus/railtie' if defined?(Rails::Railtie)
 

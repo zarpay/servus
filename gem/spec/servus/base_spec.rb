@@ -98,7 +98,7 @@ RSpec.describe Servus::Base do
         .with(TestServiceV2, an_instance_of(StandardError)).exactly(1).times
 
       # Raise an exception to test the error handling
-      allow(Time).to receive(:now).and_raise(StandardError)
+      allow(Servus::Schema::Validator).to receive(:validate_arguments!).and_raise(StandardError)
 
       # Call the service and expect it to raise an exception
       expect { TestServiceV2.call(should_succeed: true, data: custom_data) }.to raise_error(StandardError)
