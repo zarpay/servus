@@ -21,10 +21,6 @@ module Servus
       end
     end
 
-    initializer 'servus.ndjson' do
-      Mime::Type.register('application/x-ndjson', :ndjson) unless Mime[:ndjson]
-    end
-
     initializer 'servus.root' do
       Servus.config.root = Rails.root
     end

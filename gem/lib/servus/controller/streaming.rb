@@ -12,6 +12,9 @@ module Servus
       # Writes each value of a stream as one line of JSON.
       JSON_LINE = ->(value) { "#{value.to_json}\n" }
 
+      # The content type of a body of JSON lines.
+      NDJSON = 'application/x-ndjson'
+
       # Sends a stream as the response body, one value at a time. Each value
       # is a line of JSON, unless a block says how to write it.
       #
@@ -19,18 +22,18 @@ module Servus
       # way to say more. The failure is logged.
       #
       # @param stream [Servus::Stream]
-      # @param as [Symbol] the body's content type, as a registered MIME type
+      # @param content_type [String] the body's content type
       # @param filename [String, nil] has the browser download the body under this name
       # @yieldparam value [Object] one value of the stream
       # @yieldreturn [String] the text to send for it
       # @return [void]
       #
       # @example Tab-separated text
-      #   stream_body(stream, as: :text) { |row| "#{row[:id]}\t#{row[:amount]}\n" }
-      def stream_body(stream, as: :ndjson, filename: nil, &serializer)
+      #   stream_body(stream, content_type: 'text/plain') { |row| "#{row[:id]}\t#{row[:amount]}\n" }
+      def stream_body(stream, content_type: NDJSON, filename: nil, &serializer)
         serializer ||= JSON_LINE
 
-        set_stream_headers(content_type: Mime[as], filename: filename)
+        set_stream_headers(content_type: content_type, filename: filename)
         self.response_body = stream.lazy.map { |value| serializer.call(value) }
       end
 

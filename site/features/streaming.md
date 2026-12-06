@@ -113,15 +113,15 @@ def export
 end
 ```
 
-Pass a block to write values your own way, with `as:` naming the content type:
+Pass a block to write values your own way, and say what the body is with `content_type:`:
 
 ```ruby
-stream_body(stream, as: :csv, filename: "ledger.csv") { |row| CSV.generate_line(row.values) }
+stream_body(stream, content_type: "text/csv", filename: "ledger.csv") { |row| CSV.generate_line(row.values) }
 ```
 
 | Option | What it does |
 | --- | --- |
-| `as:` | The body's content type, as a registered MIME type. Defaults to `:ndjson`. |
+| `content_type:` | The body's content type. Defaults to `application/x-ndjson`. |
 | `filename:` | Has the browser download the body under that name. |
 
 A raw body cannot say that it failed. When a stream fails part-way, the body ends there and the failure is logged.

@@ -40,7 +40,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
 
       def custom
         call_service Reports::LedgerExport do |on|
-          on.success { |stream| stream_body(stream, as: :text) { |row| "#{row[:id]};" } }
+          on.success { |stream| stream_body(stream, content_type: 'text/plain') { |row| "#{row[:id]};" } }
         end
       end
     end)
