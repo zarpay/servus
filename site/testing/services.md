@@ -65,9 +65,9 @@ describe "when accounts are the same" do
       .to not_change { from_account.reload.balance }
   end
 
-  it "returns an unprocessable entity failure" do
+  it "fails with the same-account error" do
     expect(result).to be_failure
-    expect(result.error).to be_a(Servus::Support::Errors::UnprocessableEntityError)
+    expect(result.error.code).to eq(:"treasury.same_account")
     expect(result.error.message).to eq("Cannot transfer to the same account")
   end
 end
@@ -87,8 +87,8 @@ describe "when the sender account is frozen" do
 
   it "returns a guard failure" do
     expect(result).to be_failure
-    expect(result.error).to be_a(Servus::Support::Errors::GuardError)
-    expect(result.error.code).to eq("ineligible_transfer")
+    expect(result.error).to be_guard
+    expect(result.error.code).to eq(:"treasury.ineligible_transfer")
   end
 end
 ```
@@ -143,7 +143,7 @@ RSpec.describe Treasury::SettleLedger::Service do
   end
 
   describe "when a transfer fails" do
-    let(:transfer_failure) { servus_failure_response("Insufficient funds") }
+    let(:transfer_failure) { servus_failure_response(:"treasury.insufficient_funds", data: { available: 10 }) }
 
     before do
       allow(Treasury::TransferGold::Service)
@@ -153,7 +153,7 @@ RSpec.describe Treasury::SettleLedger::Service do
 
     it "propagates the downstream failure" do
       expect(result).to be_failure
-      expect(result.error.message).to eq("Insufficient funds")
+      expect(result.error.code).to eq(:"treasury.insufficient_funds")
     end
   end
 end
@@ -177,12 +177,17 @@ servus_success_response(transferred: 50, from_balance: 950, to_balance: 550)
 #### `servus_failure_response`
 
 ```ruby
-servus_failure_response("Insufficient funds")
-# => Response(success: false, error: ServiceError("Insufficient funds"))
+servus_failure_response(:"treasury.insufficient_funds", data: { available: 10 })
+# => a failed Response whose error has the catalog entry's kind and message
 
-servus_failure_response("Account not found", type: NotFoundError)
-# => Response(success: false, error: NotFoundError("Account not found"))
+servus_failure_response(kind: :not_found, message: "Account not found")
+# => a failed Response for a failure with no code
+
+servus_failure_response(:insufficient_funds, from: Treasury::TransferGold::Service)
+# => looks the short code up from the service's namespace, as the service would
 ```
+
+It takes the same arguments as [`failure`](/features/error-handling), and raises for a code that is not in the catalog, so a stub cannot drift from the errors a service can really produce.
 
 ### Schema example extractors
 
@@ -260,7 +265,7 @@ Returns a failure `Response` with failure schema examples:
 
 ```ruby
 expected = servus_failure_example(Treasury::TransferGold::Service)
-# => Response(success: false, data: { reason: "insufficient_funds" })
+# => a failed Response; expected.error.data is { reason: "insufficient_funds" }
 
 allow(Treasury::TransferGold::Service).to receive(:call).and_return(expected)
 ```
@@ -277,34 +282,31 @@ expect(result).to be_service_success
 
 ### `be_service_failure`
 
-Match any failure, or narrow by error class and message:
+Match any failure, or narrow it by code, group or kind, and by message, data and whether a guard produced it:
 
 ```ruby
 expect(result).to be_service_failure
-expect(result).to be_service_failure(Servus::Support::Errors::NotFoundError)
-expect(result).to be_service_failure(Servus::Support::Errors::NotFoundError).with_message("Account not found")
+expect(result).to be_service_failure(:"treasury.insufficient_funds")
+expect(result).to be_service_failure(:treasury)        # any code in the group
+expect(result).to be_service_failure(:unprocessable)   # any failure of the kind
+expect(result).to be_service_failure(:not_found).with_message("Account not found")
+expect(result).to be_service_failure(:"treasury.insufficient_funds").with_data(available: 10)
+expect(result).to be_service_failure.from_guard
+expect(result).to be_service_failure(:"treasury.ineligible_transfer").from_guard
 ```
 
-### `be_guard_failure`
-
-Match guard failures, optionally by error code and message:
-
-```ruby
-expect(result).to be_guard_failure
-expect(result).to be_guard_failure("insufficient_balance")
-expect(result).to be_guard_failure("insufficient_balance").with_message("Balance too low")
-```
+The name is matched with [`error.matches?`](/features/error-handling#the-error). `with_data` accepts RSpec matchers, such as `with_data(hash_including(available: 10))`.
 
 These replace verbose multi-line assertions:
 
 ```ruby
 # Before
 expect(result).to be_failure
-expect(result.error).to be_a(Servus::Support::Errors::GuardError)
-expect(result.error.code).to eq("insufficient_balance")
+expect(result.error).to be_guard
+expect(result.error.code).to eq(:"treasury.ineligible_transfer")
 
 # After
-expect(result).to be_guard_failure("insufficient_balance")
+expect(result).to be_service_failure(:"treasury.ineligible_transfer").from_guard
 ```
 
 ### `have_schema`

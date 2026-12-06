@@ -38,7 +38,7 @@ result.data.entries.first.amount  # => 50
 
 ## Failure
 
-When a service calls `failure(...)`, the caller receives a `Response` with an error and optionally structured data:
+When a service calls `failure(...)`, the caller receives a `Response` with an error:
 
 ```ruby
 result = Treasury::TransferGold::Service.call(
@@ -48,70 +48,63 @@ result = Treasury::TransferGold::Service.call(
 )
 
 result.success?        # => false
+result.failure?        # => true
+result.data            # => nil
+result.error.code      # => :"treasury.same_account"
+result.error.kind      # => :unprocessable
 result.error.message   # => "Cannot transfer to the same account"
-result.data            # => nil (unless data: was passed to failure)
 ```
+
+### The error
+
+`result.error` is a `Servus::Error`. It is a value, not an exception, and it knows nothing about HTTP.
+
+| Method | What it gives |
+| --- | --- |
+| `code` | The stable name of the failure, from the [error catalog](/features/error-catalog). For a failure that named only a kind, the kind. |
+| `kind` | The broad category: `:not_found`, `:conflict`, `:unprocessable` and so on. |
+| `message` | Text for a person, resolved in the current locale when read. |
+| `data` | Structured detail, wrapped in a `DataObject`. `nil` when the failure carried none. |
+| `matches?(name)` | Whether `name` is the code, a group the code sits under, or the kind. |
+| `guard?` | Whether a [guard](/features/guards) produced it. |
+| `cause` | The exception [`rescue_from`](/features/error-handling#rescue-from-declarative-exception-handling) converted, if any. |
+| `to_h` | `{ code:, kind:, message:, data: }`, ready to serialize. |
 
 ### Failure with structured data
 
-`failure` accepts an optional `data:` keyword for attaching structured information to the failure:
+`failure` accepts a `data:` keyword. The data travels on the error, not on the response:
 
 ```ruby
-failure("Card declined", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
+failure(:card_declined, data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
 
 # Caller can access:
-result.error.message       # => "Card declined"
-result.data.reason         # => "insufficient_funds"
-result.data.decline_code   # => "do_not_honor"
+result.error.message            # => "Card declined"
+result.error.data.reason        # => "insufficient_funds"
+result.error.data.decline_code  # => "do_not_honor"
+result.data                     # => nil
 ```
 
-### Error types
+### Codes and kinds
 
-All errors inherit from `ServiceError` and map to HTTP status codes:
-
-| Error class | HTTP status |
-| --- | --- |
-| `ServiceError` | 400 (base class) |
-| `BadRequestError` | 400 |
-| `UnauthorizedError` | 401 |
-| `ForbiddenError` | 403 |
-| `NotFoundError` | 404 |
-| `ConflictError` | 409 |
-| `ValidationError` | 422 |
-| `TooManyRequestsError` | 429 |
-| `InternalServerError` | 500 |
-| `ServiceUnavailableError` | 503 |
-| `GuardError` | 422 (with custom `code`) |
-
-Servus includes error classes for every standard HTTP status (400–511). See `Servus::Support::Errors` for the full list.
-
-Use the `type:` keyword to specify which error class a failure should use:
+A failure is named by a code your team declares in the [error catalog](/features/error-catalog), or by a kind when it has no code yet:
 
 ```ruby
-failure("Account not found", type: NotFoundError)
+failure(:account_not_found)                              # a catalog code
+failure(kind: :not_found, message: "Account not found")  # a kind
 ```
 
-::: info api_error
-Every error has an `api_error` method that returns a hash ready for JSON API responses:
-
-```ruby
-result.error.api_error
-# => { code: :not_found, message: "Account not found" }
-```
-
-This pairs well with Rails controller helpers — the error carries its own HTTP status and machine-readable code, so the controller doesn't have to interpret the failure.
-:::
+Kinds are the nine broad categories Servus ships, plus any you add. See [Error Handling](/features/error-handling#kinds) for the list.
 
 ## error!
 
-`error!` is for exceptional situations that should halt execution immediately. Unlike `failure`, it raises an exception:
+`error!` is for exceptional situations that should halt execution immediately. Unlike `failure`, it raises an exception, `Servus::Failure`, which carries the failed response:
 
 ```ruby
-# failure returns a Response — execution continues
-return failure("Insufficient funds")
+# failure returns a Response — the caller branches on it
+return failure(:insufficient_funds)
 
-# error! raises — execution stops
-error!("Database corrupted", type: InternalServerError)
+# error! raises Servus::Failure — execution stops
+error!(:ledger_unbalanced)
 ```
 
 Use `failure` for expected business conditions. Use `error!` when something is genuinely wrong and the service cannot continue.
@@ -129,4 +122,4 @@ def call
 end
 ```
 
-Responses travel through a workflow without re-wrapping. The original error type, message, and status code are preserved for the eventual caller.
+Responses travel through a workflow without re-wrapping. The original error — code, kind, message and data — is preserved for the eventual caller.

@@ -2,14 +2,16 @@
 
 Servus distinguishes between two kinds of problems: business failures that callers should handle, and system exceptions that indicate bugs or infrastructure issues.
 
+A business failure is a value, not an exception. It is named by a **code** your team declares in the [error catalog](/features/error-catalog), and it belongs to a **kind**: a broad category such as `:not_found` or `:unprocessable`.
+
 ## `failure()` — expected business conditions
 
 Use `failure` when the domain expects the condition — insufficient funds, invalid state, a rule that prevents the action. The caller receives a `Response` and can branch on `success?`.
 
 ```ruby
 def call
-  return failure("Cannot transfer to the same account") if from_account == to_account
-  return failure("Insufficient funds") if from_account.balance < @gold_dragons
+  return failure(:same_account) if from_account == to_account
+  return failure(:insufficient_funds, data: { available: from_account.balance }) if short?
 
   from_account.withdraw!(@gold_dragons)
   to_account.deposit!(@gold_dragons)
@@ -22,32 +24,104 @@ def call
 end
 ```
 
-### Failure with a specific error type
+The code is a Symbol. The catalog entry supplies the kind and the message:
 
-Use `type:` to attach an HTTP-aligned error class. This is especially useful when the response flows through to a controller:
-
-```ruby
-return failure("Account not found", type: NotFoundError)       # 404
-return failure("Not authorized", type: ForbiddenError)         # 403
-return failure("Rate limit exceeded", type: TooManyRequestsError)  # 429
+```yaml
+# config/servus/errors.yml
+errors:
+  treasury:
+    same_account:
+      kind: unprocessable
+      message: "Cannot transfer to the same account"
+    insufficient_funds:
+      kind: unprocessable
+      message: "Only %{available} gold dragons available"
 ```
 
-::: info Controller integration
-When using Servus's [controller helpers](/rails/controllers), the error type's `http_status` and `api_error` are used to render the response automatically. A `failure("Account not found", type: NotFoundError)` becomes a 404 JSON response without any branching in the controller.
-:::
+A short code such as `:insufficient_funds` is looked up from the service's namespace outwards, so `Treasury::TransferGold::Service` finds `treasury.insufficient_funds`. See [how codes are looked up](/features/error-catalog#short-codes).
+
+A code that is in no catalog file raises `Servus::Errors::UnknownCodeError`, with a suggestion when a similar code exists.
+
+### Failure without a code
+
+Not every failure needs a catalog entry on day one. Name a kind instead:
+
+```ruby
+return failure(kind: :not_found, message: "Account not found")
+return failure(kind: :forbidden)   # message defaults to "Forbidden"
+return failure(:not_found)         # a kind also works in the code's place
+```
+
+The error's `code` is then the kind itself. Teams that want every failure catalogued can turn this off with [`config.error_catalog = :strict`](/features/error-catalog#strict-mode).
+
+A failure takes a code or `kind:`, not both. A String in the code's place raises an `ArgumentError`: text goes in `message:`.
+
+### Kinds
+
+Servus ships nine kinds. The status is what the Rails layer answers with; the core uses the names only.
+
+| Kind | HTTP status |
+| --- | --- |
+| `:invalid` | 422 |
+| `:unauthorized` | 401 |
+| `:forbidden` | 403 |
+| `:not_found` | 404 |
+| `:conflict` | 409 |
+| `:unprocessable` | 422 |
+| `:rate_limited` | 429 |
+| `:unavailable` | 503 |
+| `:internal` | 500 |
+
+Add your own, or change a status, in the catalog's [`kinds:` section](/features/error-catalog#kinds).
+
+### Overriding the message
+
+`message:` replaces the catalog's message for one failure:
+
+```ruby
+failure(:insufficient_funds, message: "The Iron Bank will not cover this")
+```
 
 ### Failure with structured data
 
-Use `data:` to attach structured information to the failure. The data is wrapped in a `DataObject` just like success data:
+Use `data:` to attach structured information. A Hash is wrapped in a `DataObject`, and catalog messages are interpolated with it:
 
 ```ruby
-failure("Card declined", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
+failure(:insufficient_funds, data: { available: 10, required: 50 })
 
 # Caller can access:
-result.error.message     # => "Card declined"
-result.data.reason       # => "insufficient_funds"
-result.data.decline_code # => "do_not_honor"
+result.error.message         # => "Only 10 gold dragons available"
+result.error.data.available  # => 10
+result.error.data.required   # => 50
 ```
+
+Failure data lives on the error. `result.data` is `nil` for a failed response.
+
+## The error
+
+`result.error` is a `Servus::Error`:
+
+```ruby
+error = result.error
+
+error.code     # => :"treasury.insufficient_funds"
+error.kind     # => :unprocessable
+error.message  # => "Only 10 gold dragons available"
+error.data     # => #<DataObject available: 10, required: 50>
+error.guard?   # => false, true when a guard produced it
+error.cause    # => nil, or the exception rescue_from converted
+error.to_h     # => { code: ..., kind: ..., message: ..., data: { available: 10, required: 50 } }
+```
+
+`matches?` answers for the code, any group the code sits under, or the kind:
+
+```ruby
+error.matches?(:"treasury.insufficient_funds")  # => true
+error.matches?(:treasury)                       # => true
+error.matches?(:unprocessable)                  # => true
+```
+
+The message is resolved when it is read, so it follows the reader's locale.
 
 ## `failure!()` — ending the service from a check
 
@@ -69,13 +143,13 @@ private
 def distinct_accounts!
   return unless from_account == to_account
 
-  failure!("Cannot transfer to the same account")
+  failure!(:same_account)
 end
 
 def funds_available!
   return if from_account.balance >= @gold_dragons
 
-  failure!("Insufficient funds", type: InsufficientFundsError, data: { balance: from_account.balance })
+  failure!(:insufficient_funds, data: { available: from_account.balance })
 end
 ```
 
@@ -89,31 +163,44 @@ Leaving an ActiveRecord `transaction` or `with_lock` block with `failure!` **com
 
 ## `error!()` — exceptional halts
 
-Use `error!` when something is genuinely broken and the service cannot continue. Unlike `failure`, it raises an exception:
+Use `error!` when something is genuinely broken and the service cannot continue. It takes the same arguments as `failure`, emits any `on: :error!` events, and raises `Servus::Failure`:
 
 ```ruby
 def call
-  error!("Ledger integrity check failed", type: InternalServerError) unless ledger.balanced?
+  error!(:ledger_unbalanced) unless ledger.balanced?
 
   # This line never runs if the ledger is broken
   from_account.withdraw!(@gold_dragons)
 end
 ```
 
-`failure` returns a `Response` — execution continues. `error!` raises — execution stops. Use `failure` for business conditions the caller can handle. Use `error!` for invariants that should never be normalized away.
+The exception carries the response the service would have returned:
+
+```ruby
+begin
+  Treasury::TransferGold::Service.call(**params)
+rescue Servus::Failure => e
+  e.error.code   # => :"treasury.ledger_unbalanced"
+  e.error.kind   # => :internal
+  e.response     # => the failed Servus::Response
+  e.message      # => "treasury.ledger_unbalanced: Ledger integrity check failed"
+end
+```
+
+`failure` returns a `Response`. `error!` raises. Use `failure` for business conditions the caller can handle. Use `error!` for invariants that should never be normalized away.
 
 ## `rescue_from` — declarative exception handling
 
-`rescue_from` converts specific exceptions into failure responses instead of letting them propagate. This keeps your `call` method free of begin/rescue blocks.
+`rescue_from` converts specific exceptions into responses instead of letting them propagate. This keeps your `call` method free of begin/rescue blocks.
 
-### With an error type
+### With a code or kind
 
-Map one or more exception classes to an error type:
+Map one or more exception classes to a catalog code, or to a kind:
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
-  rescue_from ActiveRecord::RecordNotFound, use: NotFoundError
-  rescue_from Net::OpenTimeout, Timeout::Error, use: ServiceUnavailableError
+  rescue_from ActiveRecord::RecordNotFound, use: :account_not_found
+  rescue_from Net::OpenTimeout, Timeout::Error, use: :unavailable
 end
 ```
 
@@ -121,53 +208,39 @@ If `ActiveRecord::RecordNotFound` is raised anywhere in `call`, the caller recei
 
 ```ruby
 result.success?       # => false
-result.error.message  # => "[ActiveRecord::RecordNotFound]: Couldn't find Account with 'id'=999"
-result.error.http_status  # => :not_found
+result.error.code     # => :"treasury.account_not_found"
+result.error.kind     # => :not_found
+result.error.message  # => "Account not found"
+result.error.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
 ```
+
+The message comes from the catalog, not from the exception. The exception's text often holds details a client should not see, so it is kept on `error.cause` for logs and debugging and never rendered.
 
 ### With a block
 
-For more control, provide a block. The block receives the exception and has access to `success` and `failure`:
+For more control, provide a block. The block receives the exception and ends by calling `success` or `failure`:
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   rescue_from ActiveRecord::RecordInvalid do |exception|
-    failure(
-      "Transfer failed: #{exception.record.errors.full_messages.join(', ')}",
-      type: ValidationError
-    )
+    failure(:invalid, data: { errors: exception.record.errors.to_hash })
   end
-
 end
 ```
 
-Blocks can return `success` too — this allows recovering from certain exceptions:
+`failure` in a block takes the same arguments it does in `call`, and short codes are looked up the same way.
+
+Blocks can call `success` too — this allows recovering from certain exceptions:
 
 ```ruby
 rescue_from Cache::MissError do |_exception|
-  result = fetch_from_database
-  success(data: result)
+  success(rate: DEFAULT_RATE)
 end
 ```
 
-## Custom error classes
+A block that calls neither leaves the exception to propagate.
 
-Create domain-specific errors by inheriting from `ServiceError`:
-
-```ruby
-class InsufficientFundsError < Servus::Support::Errors::ServiceError
-  DEFAULT_MESSAGE = "Insufficient funds"
-
-  def http_status = :unprocessable_entity
-
-  def api_error
-    { code: http_status, message: message }
-  end
-end
-
-# Usage
-failure("Account balance too low", type: InsufficientFundsError)
-```
+`rescue_from` needs either `use:` or a block.
 
 ## When to use what
 

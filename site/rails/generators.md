@@ -64,7 +64,7 @@ rails g servus:guard eligible_transfer
 | --- | --- |
 | `--no-docs` | Skip YARD documentation comments in generated files |
 
-The generated guard includes `http_status`, `error_code`, `message`, and a placeholder `test` method. It automatically defines `enforce_eligible_transfer!` and `check_eligible_transfer?` on all services.
+The generated guard includes a commented-out `error` code to declare in your [error catalog](/features/error-catalog), a `message`, and a placeholder `test` method. Until it names a code, it fails with the kind `:unprocessable`. It automatically defines `enforce_eligible_transfer!` and `check_eligible_transfer?` on all services.
 
 ## Configuration
 
