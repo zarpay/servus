@@ -36,7 +36,7 @@ module Servus
   # @see Servus::Base
   class Guard
     class << self
-      # Executes a guard and throws :guard_failure with the guard's error if validation fails.
+      # Executes a guard and throws :service_failure with a failed response if validation fails.
       #
       # This is the bang (!) execution method that halts execution on failure.
       # The caller is responsible for catching the thrown error and handling it.
@@ -142,7 +142,7 @@ module Servus
       # Defines bang and predicate methods on Servus::Guards for the guard class.
       #
       # Creates two methods:
-      #   - enforce_<name>! (throws :guard_failure on validation failure)
+      #   - enforce_<name>! (throws :service_failure on validation failure)
       #   - check_<name>? (returns boolean)
       #
       # @param guard_class [Class] the guard class to register
@@ -236,12 +236,7 @@ module Servus
     #
     # @return [Servus::Error]
     def error
-      Servus::Errors.build(
-        self.class.error_code || :unprocessable,
-        message: self.class.message_template && message,
-        from: self.class,
-        guard: true
-      )
+      Servus::Errors.build(error_name, message: declared_message, from: self.class, guard: true)
     end
 
     # Provides convenience access to kwargs as methods.
@@ -267,6 +262,18 @@ module Servus
     # @api private
     def respond_to_missing?(method_name, include_private = false)
       kwargs.key?(method_name) || super
+    end
+
+    private
+
+    # The code the class declared. A guard that declared none fails as unprocessable.
+    def error_name
+      self.class.error_code || :unprocessable
+    end
+
+    # The guard's own message. A guard that declared none leaves it to the catalog.
+    def declared_message
+      message if self.class.message_template
     end
   end
 end

@@ -133,9 +133,10 @@ module Servus
       #
       # @note To override a field that is itself named +code+, pass the overrides as a hash:
       #   +servus_failure_example(Service, { code: 'x' })+
-      def servus_failure_example(service_class, overrides = {}, code: nil, **more)
-        example = extract_example_from(service_class, :failure, overrides.merge(more))
-        servus_failure_response(code || :unprocessable, data: example, from: service_class)
+      def servus_failure_example(service_class, overrides = {}, code: :unprocessable, **keyword_overrides)
+        example = extract_example_from(service_class, :failure, overrides.merge(keyword_overrides))
+
+        servus_failure_response(code, data: example, from: service_class)
       end
 
       # Builds a successful Response object with the given data.

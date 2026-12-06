@@ -71,11 +71,18 @@ module Servus
         private
 
         def validate_failure!(service_class, error)
+          validate_against_catalog!(service_class, error)
+          validate_against_failure_schema!(service_class, error) if error.data
+        end
+
+        # The catalog entry may require data, so a failure without any is checked too.
+        def validate_against_catalog!(service_class, error)
           check!(error.data, error.entry&.data_schema, InvalidResultError) do
             "Invalid data for error #{error.code} from #{service_class.name}"
           end
-          return if error.data.nil?
+        end
 
+        def validate_against_failure_schema!(service_class, error)
           check!(error.data, service_class.schema_for(:failure), InvalidResultError) do
             "Invalid failure structure from #{service_class.name}"
           end

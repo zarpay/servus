@@ -11,6 +11,16 @@ module Servus
         base.extend(ClassMethods)
       end
 
+      # One +rescue_from+ declaration: the exceptions it covers, and either
+      # the code or kind they fail with or the block that decides.
+      #
+      # @api private
+      Declaration = Struct.new(:exceptions, :use, :handler) do
+        def covers?(exception)
+          exceptions.any? { |exception_class| exception.is_a?(exception_class) }
+        end
+      end
+
       # The response +service_class+ declared for +exception+.
       #
       # @param service_class [Class]
@@ -19,19 +29,12 @@ module Servus
       #   or its block returned neither a success nor a failure
       # @api private
       def self.response_for(service_class, exception)
-        config = config_for(service_class, exception)
-        return unless config
+        declaration = service_class.rescuable_configs.find { |candidate| candidate.covers?(exception) }
+        return unless declaration
 
-        response = BlockContext.new(service_class, exception).respond(config)
+        response = BlockContext.new(service_class, exception).respond_to(declaration)
         response if response.is_a?(Response)
       end
-
-      def self.config_for(service_class, exception)
-        service_class.rescuable_configs.find do |config|
-          config[:errors].any? { |error_class| exception.is_a?(error_class) }
-        end
-      end
-      private_class_method :config_for
 
       # What a +rescue_from+ block runs in: +success+ and +failure+ work as
       # they do in the service, and a failure keeps the exception as its cause.
@@ -45,12 +48,12 @@ module Servus
           @exception = exception
         end
 
-        # @param config [Hash] one +rescue_from+ declaration
-        # @return [Object] what the block returned, or the failure +use:+ names
-        def respond(config)
-          return failure(config[:use]) unless config[:handler]
+        # @param declaration [Declaration]
+        # @return [Object] what its block returned, or the failure its +use:+ names
+        def respond_to(declaration)
+          return failure(declaration.use) unless declaration.handler
 
-          instance_exec(@exception, &config[:handler])
+          instance_exec(@exception, &declaration.handler)
         end
 
         private
@@ -84,7 +87,7 @@ module Servus
         def rescue_from(*errors, use: nil, &block)
           raise ArgumentError, 'rescue_from needs use: with a code or kind, or a block' unless use || block
 
-          self.rescuable_configs = rescuable_configs + [{ errors: errors, use: use, handler: block }]
+          self.rescuable_configs += [Declaration.new(errors, use, block)]
         end
       end
     end

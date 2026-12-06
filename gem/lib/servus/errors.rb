@@ -28,7 +28,7 @@ module Servus
       #
       # @return [Servus::Errors::Catalog]
       def catalog
-        @catalog ||= Catalog.load(files)
+        @catalog ||= reload!
       end
 
       # Reads the catalog from disk again.
@@ -46,7 +46,8 @@ module Servus
         Dir.glob(File.expand_path(Servus.config.errors_path, Servus.config.root))
       end
 
-      # Builds the error for a failure that names a catalog code, or only a kind.
+      # Builds the error for a failure. A failure names a catalog code, or
+      # only a kind when it has no entry in the catalog.
       #
       # @param name [Symbol, nil] a catalog code, or a kind
       # @param kind [Symbol, nil] the kind of a failure that names no code
@@ -57,9 +58,8 @@ module Servus
       # @raise [UncataloguedError] for a failure without a code when the catalog is strict
       def build(name = nil, kind: nil, from: nil, **attributes)
         entry = catalog.resolve(name, namespace: namespace_of(from)) if name
-        return Error.new(code: entry.code, kind: entry.kind, entry:, **attributes) if entry
 
-        uncatalogued(kind || name, **attributes)
+        entry ? catalogued(entry, **attributes) : uncatalogued(kind || name, **attributes)
       end
 
       # The dotted path short codes are looked up from, for a class: its
@@ -74,12 +74,20 @@ module Servus
 
       private
 
-      # An error that has no catalog entry: its kind stands in for the code.
+      def catalogued(entry, **attributes)
+        Error.new(code: entry.code, kind: entry.kind, entry: entry, **attributes)
+      end
+
+      # A failure with no catalog entry: its kind stands in for the code.
       def uncatalogued(kind, **attributes)
         raise UnknownCodeError.new(kind, catalog.suggestions(kind)) unless catalog.kinds.known?(kind)
-        raise UncataloguedError, kind if Servus.config.error_catalog == :strict
+        raise UncataloguedError, kind if strict?
 
-        Error.new(code: kind, kind:, **attributes)
+        Error.new(code: kind, kind: kind, **attributes)
+      end
+
+      def strict?
+        Servus.config.error_catalog == :strict
       end
     end
   end

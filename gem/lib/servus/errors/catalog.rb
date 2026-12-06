@@ -34,7 +34,6 @@ module Servus
       def initialize(entries: [], kinds: Kinds.new)
         @entries = entries.to_h { |entry| [entry.code, entry] }
         @kinds = kinds
-        @resolved = {}
       end
 
       # @return [Array<Symbol>] every code, sorted
@@ -54,30 +53,31 @@ module Servus
       # @param name [Symbol, String] a code, full or relative to the namespace
       # @param namespace [String, nil] a dotted path, such as +"treasury.transfers"+
       # @return [Entry, nil]
-      #
-      # @example
-      #   catalog.resolve(:insufficient_funds, namespace: 'treasury.transfers')
-      #   # tries treasury.transfers.insufficient_funds, treasury.insufficient_funds, insufficient_funds
       def resolve(name, namespace: nil)
-        @resolved[[namespace, name]] ||= lookup(name.to_s, namespace.to_s.split('.'))
+        code = candidates(name, namespace).find { |candidate| @entries.key?(candidate) }
+
+        @entries[code]
       end
 
       # @param name [Symbol, String] a code that did not resolve
       # @return [Array<Symbol>] codes whose last segment is, or is spelled like, +name+
       def suggestions(name)
-        short = codes.group_by { |code| code.to_s.split('.').last }
-        near = DidYouMean::SpellChecker.new(dictionary: short.keys).correct(name.to_s)
-        short.values_at(name.to_s, *near).compact.flatten
+        codes_by_short_name = codes.group_by { |code| code.to_s.split('.').last }
+        similar_names = DidYouMean::SpellChecker.new(dictionary: codes_by_short_name.keys).correct(name.to_s)
+
+        codes_by_short_name.values_at(name.to_s, *similar_names).compact.flatten
       end
 
       private
 
-      def lookup(name, segments)
-        segments.size.downto(0) do |length|
-          entry = self[[*segments.first(length), name].join('.')]
-          return entry if entry
-        end
-        nil
+      # The full codes +name+ could mean from +namespace+, nearest first.
+      #
+      #   candidates(:insufficient_funds, 'treasury.transfers')
+      #   # => [:"treasury.transfers.insufficient_funds", :"treasury.insufficient_funds", :insufficient_funds]
+      def candidates(name, namespace)
+        scopes = namespace.to_s.split('.')
+
+        scopes.size.downto(0).map { |depth| [*scopes.first(depth), name].join('.').to_sym }
       end
     end
   end

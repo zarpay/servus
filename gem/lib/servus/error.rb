@@ -74,14 +74,14 @@ module Servus
     #   error.matches?(:payment_required) # => true
     def matches?(name)
       name = name.to_s
-      code.to_s == name || code.to_s.start_with?("#{name}.") || kind.to_s == name
+      code?(name) || under_group?(name) || kind?(name)
     end
 
     # What a client is told. The catalog's description is never included.
     #
     # @return [Hash] with +:code+, +:kind+, +:message+ and +:data+
     def to_h
-      { code: code, kind: kind, message: message, data: data.is_a?(Support::DataObject) ? data.to_h : data }
+      { code: code, kind: kind, message: message, data: plain_data }
     end
 
     # @return [Hash]
@@ -97,6 +97,25 @@ module Servus
     # @return [String]
     def inspect
       "#<#{self.class} #{code} (#{kind}) #{message.inspect}>"
+    end
+
+    private
+
+    def code?(name)
+      code.to_s == name
+    end
+
+    def under_group?(name)
+      code.to_s.start_with?("#{name}.")
+    end
+
+    def kind?(name)
+      kind.to_s == name
+    end
+
+    # {#data} without its {Servus::Support::DataObject} wrapper.
+    def plain_data
+      data.is_a?(Support::DataObject) ? data.to_h : data
     end
   end
 end

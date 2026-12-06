@@ -23,12 +23,6 @@ module Servus
 
         @data_schema ||= Servus::Schema.compile(data, context: "error #{code} data schema")
       end
-
-      # @return [Array<String>] the groups the code sits under, outermost first
-      def groups
-        segments = code.to_s.split('.')
-        (1...segments.size).map { |length| segments.first(length).join('.') }
-      end
     end
   end
 end
