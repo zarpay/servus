@@ -23,16 +23,6 @@ module Servus
         #   # => Servus::Extensions::Async::Errors::JobEnqueueError: Failed to enqueue async job
         class JobEnqueueError < AsyncError; end
 
-        # A service that streams was run in a job, where nothing reads the stream.
-        class StreamNotReadError < AsyncError
-          MESSAGE = '%<service>s returned a stream, which a job cannot read. Call it where the stream is consumed.'
-
-          # @param service [Class]
-          def initialize(service)
-            super(format(MESSAGE, service: service.name))
-          end
-        end
-
         # Raised when +call_async+ is invoked on a service whose generated job was
         # never published because the application already owns the constant.
         #

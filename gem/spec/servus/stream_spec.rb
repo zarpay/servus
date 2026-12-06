@@ -73,7 +73,6 @@ RSpec.describe Servus::Stream do
     it 'leaves the stream without an error when it reaches the end' do
       stream = stream_of(rows).each { nil }
 
-      expect(stream).not_to be_failed
       expect(stream.error).to be_nil
     end
   end
@@ -86,7 +85,6 @@ RSpec.describe Servus::Stream do
       end
 
       expect(stream.to_a).to eq(rows)
-      expect(stream).to be_failed
       expect(stream.error.kind).to eq(:conflict)
     end
 

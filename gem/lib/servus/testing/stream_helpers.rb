@@ -2,26 +2,13 @@
 
 module Servus
   module Testing
-    # Helpers for specs of services that stream, and of the actions that send
-    # their streams.
+    # Helpers for specs of actions that send a stream.
     #
     # @example
     #   RSpec.configure { |config| config.include Servus::Testing::StreamHelpers }
     module StreamHelpers
       # One server-sent event read back from a response body.
       SseEvent = Struct.new(:event, :data, keyword_init: true)
-
-      # Reads a streaming service's response to its end.
-      #
-      # @param response [Servus::Response] a success whose data is a stream
-      # @return [Array<Object>] every value the stream wrote
-      #
-      # @example
-      #   result = Reports::LedgerExport::Service.call(range: range)
-      #   expect(streamed_values(result)).to all(include(:id, :amount))
-      def streamed_values(response)
-        response.data.to_a
-      end
 
       # Parses the server-sent events of a response body.
       #

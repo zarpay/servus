@@ -37,13 +37,12 @@ Added:
   `Servus::InvalidStreamError`. The first value is checked by default;
   `stream_validation :all`, `:first` or `:off` on a service changes that, and
   `config.stream_validation` sets the default.
-- `stream_body` in controllers sends a stream as lines of JSON, or as a
-  block writes each value.
+- `stream_body` in controllers sends a stream as the response body, written
+  by a block.
   `stream_sse` sends it as server-sent events, ending a failed stream with an
   `error` event.
 - A log line and a `stream.servus` notification when a read ends.
-- `Servus::Testing::StreamHelpers`: `streamed_values` and `sse_events`.
-- A service that returns a stream from a job raises `StreamNotReadError`.
+- `Servus::Testing::StreamHelpers`: `sse_events`.
 
 ### 2.0 controllers
 

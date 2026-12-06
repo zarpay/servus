@@ -66,8 +66,7 @@ The reader finds the error on the stream once reading stops:
 stream = result.data
 rows = stream.to_a
 
-stream.failed?  # => true
-stream.error    # => #<Servus::Error treasury.ledger_locked (conflict) ...>
+stream.error  # => #<Servus::Error treasury.ledger_locked (conflict) ...>
 ```
 
 An exception the service declares with [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) fails the stream the same way. Any other exception is raised to whoever is reading.
@@ -102,27 +101,27 @@ A stream arrives in `on.success` like any other data. `stream_body` and `stream_
 
 ### `stream_body`
 
-`stream_body` sends each value as part of the response body. By default each value is one line of JSON:
+`stream_body` sends each value as part of the response body. The block turns one value into the text sent for it, and `content_type:` says what the body is:
 
 ```ruby
 def export
   call_service Reports::LedgerExport::Service, report_params do |on|
-    on.success { |stream| stream_body stream, filename: "ledger.ndjson" }
+    on.success do |stream|
+      stream_body(stream, content_type: "text/csv") { |row| CSV.generate_line(row.values) }
+    end
+
     on.failure(:report_too_large) { |error| redirect_to reports_path, alert: error.message }
   end
 end
 ```
 
-Pass a block to write values your own way, and say what the body is with `content_type:`:
+Servus has no formats of its own. Lines of JSON are one more block:
 
 ```ruby
-stream_body(stream, content_type: "text/csv", filename: "ledger.csv") { |row| CSV.generate_line(row.values) }
+stream_body(stream, content_type: "application/x-ndjson") { |row| "#{row.to_json}\n" }
 ```
 
-| Option | What it does |
-| --- | --- |
-| `content_type:` | The body's content type. Defaults to `application/x-ndjson`. |
-| `filename:` | Has the browser download the body under that name. |
+Headers are yours to set as in any action, such as a `Content-Disposition` that has the browser download the body.
 
 A raw body cannot say that it failed. When a stream fails part-way, the body ends there and the failure is logged.
 
@@ -159,16 +158,15 @@ The call's log lines, timing, events and `call.servus` notification all happen w
 - a log line: `Reports::LedgerExport::Service streamed 1024 values`, or `... stream failed after 12 values with error: ...`
 - a [`stream.servus`](/features/instrumentation#stream-servus) notification, with the value count and the error
 
-## Not in a job
-
-`call_async` runs a service in a job, where nothing reads a stream. A service that returns one there raises `Servus::Extensions::Async::Errors::StreamNotReadError`.
-
 ## Testing
 
-`Servus::Testing::StreamHelpers` reads streams in specs. See [Testing Services](/testing/services#stream-helpers).
+A stream is `Enumerable`, so a service spec reads it directly:
 
 ```ruby
-result = Reports::LedgerExport::Service.call(range: range)
+stream = Reports::LedgerExport::Service.call(range: range).data
 
-expect(streamed_values(result)).to all(include(:id, :amount))
+expect(stream.to_a).to all(include(:id, :amount))
+expect(stream.error).to be_nil
 ```
+
+For actions that send server-sent events, see [`sse_events`](/testing/services#stream-helpers).

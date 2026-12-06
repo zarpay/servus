@@ -43,11 +43,6 @@ module Servus
       self
     end
 
-    # @return [Boolean] whether the last read ended in a failure
-    def failed?
-      !error.nil?
-    end
-
     private
 
     def read_into(writer)

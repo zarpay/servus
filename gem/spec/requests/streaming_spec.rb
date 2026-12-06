@@ -9,7 +9,6 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
   before(:all) do
     Rails.application.routes.draw do
       get 'ledger/body', to: 'streaming_spec_ledger#body'
-      get 'ledger/custom', to: 'streaming_spec_ledger#custom'
       get 'ledger/events', to: 'streaming_spec_events#events'
     end
   end
@@ -34,13 +33,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
     stub_const('StreamingSpecLedgerController', Class.new(ActionController::Base) do
       def body
         call_service Reports::LedgerExport do |on|
-          on.success { |stream| stream_body stream, filename: params[:filename] }
-        end
-      end
-
-      def custom
-        call_service Reports::LedgerExport do |on|
-          on.success { |stream| stream_body(stream, content_type: 'text/plain') { |row| "#{row[:id]};" } }
+          on.success { |stream| stream_body(stream, content_type: 'application/x-ndjson') { |row| "#{row.to_json}\n" } }
         end
       end
     end)
@@ -57,26 +50,16 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
   end
 
   describe 'stream_body' do
-    it 'sends each value as a line of JSON by default' do
-      get '/ledger/body'
+    before { get '/ledger/body' }
 
-      expect(response.media_type).to eq('application/x-ndjson')
+    it 'sends what the block writes for each value' do
       expect(response.body.lines.map { |line| JSON.parse(line) }).to eq(
         [{ 'id' => 1, 'memo' => 'Tax, harvest' }, { 'id' => 2, 'memo' => 'Tolls' }]
       )
     end
 
-    it 'has the browser download the body when given a filename' do
-      get '/ledger/body', params: { filename: 'ledger.ndjson' }
-
-      expect(response.headers['Content-Disposition']).to include('attachment', 'filename="ledger.ndjson"')
-    end
-
-    it 'serializes with the block it is given' do
-      get '/ledger/custom'
-
-      expect(response.media_type).to eq('text/plain')
-      expect(response.body).to eq('1;2;')
+    it 'sends the content type it is given' do
+      expect(response.media_type).to eq('application/x-ndjson')
     end
   end
 
@@ -104,12 +87,6 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
 
     def described_event(name, data)
       Servus::Testing::StreamHelpers::SseEvent.new(event: name, data: data)
-    end
-  end
-
-  describe 'streamed_values' do
-    it 'reads a streaming response to its end' do
-      expect(streamed_values(Reports::LedgerExport.call).map { |row| row[:id] }).to eq([1, 2])
     end
   end
 end

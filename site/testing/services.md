@@ -272,7 +272,16 @@ allow(Treasury::TransferGold::Service).to receive(:call).and_return(expected)
 
 ## Stream helpers
 
-Include `Servus::Testing::StreamHelpers` for services that [stream](/features/streaming):
+A service that [streams](/features/streaming) returns an `Enumerable`, so a spec reads it with `to_a`:
+
+```ruby
+stream = Reports::LedgerExport::Service.call(range: range).data
+
+expect(stream.to_a).to all(include(:id, :amount))
+expect(stream.error).to be_nil
+```
+
+For actions that send a stream with `stream_sse`, include `Servus::Testing::StreamHelpers`:
 
 ```ruby
 RSpec.configure do |config|
@@ -280,16 +289,7 @@ RSpec.configure do |config|
 end
 ```
 
-`streamed_values` reads a streaming response to its end and returns its values:
-
-```ruby
-result = Reports::LedgerExport::Service.call(range: range)
-
-expect(streamed_values(result)).to all(include(:id, :amount))
-expect(result.data).not_to be_failed
-```
-
-`sse_events` parses the events an action sent with `stream_sse`. Each has an `event` name and its `data`, parsed from JSON:
+`sse_events` parses the events of the response. Each has an `event` name and its `data`, parsed from JSON:
 
 ```ruby
 get reply_path, params: { prompt: "Winter is" }

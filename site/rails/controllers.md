@@ -177,7 +177,9 @@ A service that streams hands `on.success` a stream. `stream_body` sends it as th
 
 ```ruby
 call_service Reports::LedgerExport::Service, report_params do |on|
-  on.success { |stream| stream_body stream, filename: "ledger.ndjson" }
+  on.success do |stream|
+    stream_body(stream, content_type: "text/csv") { |row| CSV.generate_line(row.values) }
+  end
 end
 ```
 
