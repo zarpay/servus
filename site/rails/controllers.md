@@ -171,6 +171,20 @@ def create
 end
 ```
 
+## Streaming
+
+A service that streams hands `on.success` a stream. `stream_body` sends it as the response body and `stream_sse` as server-sent events:
+
+```ruby
+call_service Reports::LedgerExport::Service, report_params do |on|
+  on.success do |stream|
+    stream_body(stream, content_type: "text/csv") { |row| CSV.generate_line(row.values) }
+  end
+end
+```
+
+See [Streaming](/features/streaming#in-a-controller).
+
 ## Invalid arguments
 
 A service called with arguments that break its [arguments schema](/features/schema-validation) raises `Servus::InvalidArgumentsError`. Rails answers it with a 422, since the request carried the bad input.

@@ -29,9 +29,9 @@ module Servus
           true
         end
 
-        # Checks a success against the result schema. Checks a failure's data
-        # against the failure schema, and against the +data+ schema of its
-        # error's catalog entry.
+        # Checks a success against the result schema, and a failure's error
+        # as {.validate_error!} does. A stream is not checked here: its values
+        # are, as they are written.
         #
         # @param service_class [Class]
         # @param response [Servus::Response]
@@ -39,13 +39,36 @@ module Servus
         # @raise [Servus::InvalidResultError]
         # @raise [Servus::SchemaRequiredError] when a schema is required and missing
         def validate_result!(service_class, response)
-          if response.success?
-            schema = required_schema(service_class, :result, :require_service_result_schema)
-            check!(response.data, schema, InvalidResultError) { "Invalid result structure from #{service_class.name}" }
-          else
-            validate_failure!(service_class, response.error)
+          if response.failure?
+            validate_error!(service_class, response.error)
+          elsif !response.data.is_a?(Stream)
+            validate_data!(service_class, response.data)
           end
           response
+        end
+
+        # Checks an error's data against the +data+ schema of its catalog
+        # entry, and against the service's failure schema.
+        #
+        # @param service_class [Class]
+        # @param error [Servus::Error]
+        # @return [true]
+        # @raise [Servus::InvalidResultError]
+        def validate_error!(service_class, error)
+          validate_against_catalog!(service_class, error)
+          validate_against_failure_schema!(service_class, error) if error.data
+          true
+        end
+
+        # @param service_class [Class]
+        # @param value [Object] one value of a stream
+        # @return [true]
+        # @raise [Servus::InvalidStreamError]
+        def validate_stream!(service_class, value)
+          check!(value, service_class.schema_for(:stream), InvalidStreamError) do
+            "Invalid stream value from #{service_class.name}"
+          end
+          true
         end
 
         # @param event_class [Class]
@@ -70,9 +93,10 @@ module Servus
 
         private
 
-        def validate_failure!(service_class, error)
-          validate_against_catalog!(service_class, error)
-          validate_against_failure_schema!(service_class, error) if error.data
+        def validate_data!(service_class, data)
+          schema = required_schema(service_class, :result, :require_service_result_schema)
+
+          check!(data, schema, InvalidResultError) { "Invalid result structure from #{service_class.name}" }
         end
 
         # The catalog entry may require data, so a failure without any is checked too.

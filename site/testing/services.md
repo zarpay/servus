@@ -270,6 +270,36 @@ expected = servus_failure_example(Treasury::TransferGold::Service)
 allow(Treasury::TransferGold::Service).to receive(:call).and_return(expected)
 ```
 
+## Stream helpers
+
+A service that [streams](/features/streaming) returns an `Enumerable`, so a spec reads it with `to_a`:
+
+```ruby
+stream = Reports::LedgerExport::Service.call(range: range).data
+
+expect(stream.to_a).to all(include(:id, :amount))
+expect(stream.error).to be_nil
+```
+
+For actions that send a stream with `stream_sse`, include `Servus::Testing::StreamHelpers`:
+
+```ruby
+RSpec.configure do |config|
+  config.include Servus::Testing::StreamHelpers
+end
+```
+
+`sse_events` parses the events of the response. Each has an `event` name and its `data`, parsed from JSON:
+
+```ruby
+get reply_path, params: { prompt: "Winter is" }
+
+expect(sse_events(response).map(&:event)).to eq(%w[token token token])
+expect(sse_events(response).last.data).to eq("text" => "coming")
+```
+
+A body sent with `stream_body` is read whole in a request spec, so `response.body` holds it.
+
 ## Response matchers
 
 These matchers simplify assertions on service responses, replacing multi-line checks with single-line expectations.

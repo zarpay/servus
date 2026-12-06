@@ -23,6 +23,17 @@ module Servus
         end
       end
 
+      # Wraps the reading of a stream in a +stream.servus+ notification.
+      #
+      # @param service_class [Class]
+      # @yieldparam payload [Hash] the block adds +:written+ and +:error+
+      # @return [Object] the block's value
+      def self.instrument_stream(service_class, &)
+        payload = { service: service_class }
+
+        ActiveSupport::Notifications.instrument('stream.servus', payload, &)
+      end
+
       # @param response [Servus::Response]
       # @return [Symbol] :success, :failure or :guard
       def self.outcome_for(response)

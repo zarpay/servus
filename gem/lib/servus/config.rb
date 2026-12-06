@@ -152,6 +152,13 @@ module Servus
     # @return [Symbol] +:open+ or +:strict+
     attr_accessor :error_catalog
 
+    # Which values of a stream are checked against the service's +stream+
+    # schema: only the +:first+ (the default), +:all+ of them, or none (+:off+). A service
+    # can set its own with +stream_validation+.
+    #
+    # @return [Symbol]
+    attr_accessor :stream_validation
+
     # The ordered list of routers that resolve invocations for events.
     #
     # The Bus iterates routers in order, collects invocations, deduplicates
@@ -238,6 +245,7 @@ module Servus
       @log_filter_parameters            = [].freeze
       @errors_path                      = DEFAULT_ERRORS_PATH
       @error_catalog                    = :open
+      @stream_validation                = :first
     end
 
     def set_default_directories

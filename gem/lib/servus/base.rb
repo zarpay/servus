@@ -86,7 +86,11 @@ module Servus
     #   @return [Hash, nil] the compiled result schema
     # @!method self.failure_schema
     #   @return [Hash, nil] the compiled failure schema
-    declare_schemas :arguments, :result, :failure
+    # @!method self.stream_schema
+    #   @return [Hash, nil] the compiled schema for each value of a stream
+    declare_schemas :arguments, :result, :failure, :stream
+
+    class_attribute :stream_validation_mode, instance_accessor: false
 
     # Support class aliases
     Logger = Servus::Support::Logger
@@ -119,6 +123,15 @@ module Servus
 
         superclass <= Servus::Base ? superclass.logger : Servus.logger
       end
+
+      # Sets which values of this service's stream are checked against its
+      # +stream+ schema, in place of +config.stream_validation+.
+      #
+      # @param mode [Symbol] +:all+, +:first+ or +:off+
+      # @return [void]
+      def stream_validation(mode)
+        self.stream_validation_mode = mode
+      end
     end
 
     # @return [::Logger] the logger of this service's class
@@ -131,6 +144,22 @@ module Servus
     #   @see Servus::Support::Outcomes#success
     # @!method failure(code = nil, kind: nil, message: nil, data: nil)
     #   @see Servus::Support::Outcomes#failure
+
+    # A successful response whose data is a {Servus::Stream}. The block runs
+    # when the stream is read, after +call+ has returned.
+    #
+    # @yieldparam out [Servus::Stream::Writer] write values with +out << value+
+    # @return [Servus::Response]
+    #
+    # @example
+    #   def call
+    #     stream do |out|
+    #       Ledger.find_each { |row| out << row.slice(:id, :amount) }
+    #     end
+    #   end
+    def stream(&)
+      success(Stream.new(self.class, &))
+    end
 
     # Ends the service with a failure response, from anywhere +call+ reaches.
     #

@@ -24,6 +24,26 @@ Changed:
 - Service durations are measured on the monotonic clock.
 - `require 'servus'` no longer loads the controller helpers. The Railtie loads them.
 
+### 2.0 streaming
+
+Added:
+
+- `stream { |out| out << value }` in a service returns a success whose data
+  is a `Servus::Stream`. The block runs when the stream is read.
+- `out.fail!(:code)` ends a stream with a failure, found afterwards on
+  `stream.error`. An exception the service declares with `rescue_from` does
+  the same.
+- A `stream` schema for the values of a stream, raising
+  `Servus::InvalidStreamError`. The first value is checked by default;
+  `stream_validation :all`, `:first` or `:off` on a service changes that, and
+  `config.stream_validation` sets the default.
+- `stream_body` in controllers sends a stream as the response body, written
+  by a block.
+  `stream_sse` sends it as server-sent events, ending a failed stream with an
+  `error` event.
+- A log line and a `stream.servus` notification when a read ends.
+- `Servus::Testing::StreamHelpers`: `sse_events`.
+
 ### 2.0 controllers
 
 Controllers say what each outcome renders. Servus no longer renders anything.
