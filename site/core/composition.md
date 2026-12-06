@@ -76,28 +76,29 @@ writing any branching at all.
 ## Driving a service from outside
 
 Controllers, jobs, rake tasks, and consoles aren't services, so they have no
-`#call` to return from. `Servus::Helpers::ControllerHelpers` covers that
-boundary:
+`#call` to return from. In a controller, [`call_service`](/rails/controllers)
+covers that boundary:
 
 ```ruby
 class UsersController < ApplicationController
   def create
-    run_service Services::CreateUser::Service, user_params
+    call_service Services::CreateUser::Service, user_params do |on|
+      on.success { |data| redirect_to user_path(data.user_id) }
+      on.failure(:invalid) { |error| @error = error; render :new, status: :unprocessable_entity }
+    end
   end
 end
 ```
 
-`run_service` stores the full `Response` in `@result` so views and downstream
-helpers can read it, and renders a JSON error on failure: `error.to_h`, with the status of the
-error's kind. Override
-[`render_service_error`](/rails/controllers) to change that format.
+The action says what each outcome renders, and a failure it does not handle
+raises `Servus::Failure`.
 
-Anywhere raising suits better than rendering — a webhook handler, a rake task —
-call the service directly and raise:
+Anywhere else — a webhook handler, a rake task — call the service directly and
+raise the same way:
 
 ```ruby
 result = Payments::RecordWebhook::Service.call(event: event)
-raise Servus::Failure, result unless result.success?
+raise Servus::Failure.for(result) unless result.success?
 ```
 
 ## One way in

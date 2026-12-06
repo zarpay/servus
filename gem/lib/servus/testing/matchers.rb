@@ -171,4 +171,28 @@ RSpec::Matchers.define :be_service_failure do |expected_name|
     end
   end
 end
+
+# Passes when the block raises a Servus::Failure, as an action does for a
+# failure it has no handler for.
+#
+# @example
+#   expect { post transfers_path, params: }.to raise_service_failure(:insufficient_funds)
+RSpec::Matchers.define :raise_service_failure do |expected_name|
+  supports_block_expectations
+
+  match do |block|
+    block.call
+    false
+  rescue Servus::Failure => e
+    @error = e.error
+    expected_name.nil? || @error.matches?(expected_name)
+  end
+
+  failure_message do
+    expected = expected_name ? " matching #{expected_name.inspect}" : ''
+    actual = @error ? "#{@error.code.inspect} (kind #{@error.kind.inspect}) was raised" : 'nothing was raised'
+
+    "expected a Servus::Failure#{expected} to be raised, but #{actual}"
+  end
+end
 # rubocop:enable Metrics/BlockLength

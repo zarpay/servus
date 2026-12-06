@@ -47,6 +47,11 @@ module Servus
         @statuses.key?(kind.to_s.to_sym)
       end
 
+      # @return [Hash{Symbol => Integer}] every kind and its HTTP status
+      def to_h
+        @statuses.dup
+      end
+
       # @param kind [Symbol, String]
       # @return [Integer] the HTTP status for the kind
       def status(kind)

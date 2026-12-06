@@ -295,7 +295,7 @@ expect(result).to be_service_failure.from_guard
 expect(result).to be_service_failure(:"treasury.ineligible_transfer").from_guard
 ```
 
-The name is matched with [`error.matches?`](/features/error-handling#the-error). `with_data` accepts RSpec matchers, such as `with_data(hash_including(available: 10))`.
+The name is matched with [`error.matches?`](/features/error-handling#the-error), so a code can be written without its groups: `be_service_failure(:insufficient_funds)`. `with_data` accepts RSpec matchers, such as `with_data(hash_including(available: 10))`.
 
 These replace verbose multi-line assertions:
 
@@ -307,6 +307,16 @@ expect(result.error.code).to eq(:"treasury.ineligible_transfer")
 
 # After
 expect(result).to be_service_failure(:"treasury.ineligible_transfer").from_guard
+```
+
+### `raise_service_failure`
+
+In a request spec, a failure the action has no handler for is raised as `Servus::Failure`. Match any, or narrow it by code, group or kind:
+
+```ruby
+expect { post transfers_path, params: }.to raise_service_failure
+expect { post transfers_path, params: }.to raise_service_failure(:insufficient_funds)
+expect { post transfers_path, params: }.to raise_service_failure(:unprocessable)
 ```
 
 ### `have_schema`

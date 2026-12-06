@@ -244,4 +244,31 @@ RSpec.describe 'Servus Testing Matchers' do
       end
     end
   end
+
+  describe 'raise_service_failure matcher' do
+    def raise_failure(code)
+      raise Servus::Failure.for(Servus::Response.new(error: Servus::Errors.build(code)))
+    end
+
+    it 'passes when a failure is raised' do
+      expect { raise_failure(:account_frozen) }.to raise_service_failure
+    end
+
+    it 'passes when the failure matches the code, group or kind' do
+      expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:declined)
+      expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:payments)
+      expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:payment_required)
+    end
+
+    it 'fails when another failure is raised, and says which' do
+      expect { expect { raise_failure(:account_frozen) }.to raise_service_failure(:not_found) }
+        .to raise_error(RSpec::Expectations::ExpectationNotMetError,
+                        /matching :not_found.*:account_frozen \(kind :conflict\) was raised/)
+    end
+
+    it 'fails when nothing is raised' do
+      expect { expect { nil }.to raise_service_failure }
+        .to raise_error(RSpec::Expectations::ExpectationNotMetError, /nothing was raised/)
+    end
+  end
 end

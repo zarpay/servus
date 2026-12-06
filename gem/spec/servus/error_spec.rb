@@ -100,9 +100,15 @@ RSpec.describe Servus::Error do
       expect(error.matches?(:payment_required)).to be(true)
     end
 
+    it 'matches the last part of its code, without the groups' do
+      expect(error.matches?(:declined)).to be(true)
+      expect(error.matches?(:'card.declined')).to be(true)
+    end
+
     it 'does not match a sibling, a partial segment or another kind' do
       expect(error.matches?(:'payments.card.expired')).to be(false)
       expect(error.matches?(:'payments.car')).to be(false)
+      expect(error.matches?(:clined)).to be(false)
       expect(error.matches?(:conflict)).to be(false)
     end
   end

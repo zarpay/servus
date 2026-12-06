@@ -165,7 +165,7 @@ module Servus
       response = failure(...)
       emit_events_for(:error!, response)
 
-      raise Servus::Failure, response
+      raise Servus::Failure.for(response)
     end
 
     # Runs the service and returns its response.

@@ -93,11 +93,11 @@ failure(:account_not_found)                              # a catalog code
 failure(kind: :not_found, message: "Account not found")  # a kind
 ```
 
-Kinds are the nine broad categories Servus ships, plus any you add. See [Error Handling](/features/error-handling#kinds) for the list.
+Kinds are the broad categories Servus ships, plus any you add. See [Error Handling](/features/error-handling#kinds) for the list.
 
 ## error!
 
-`error!` is for exceptional situations that should halt execution immediately. Unlike `failure`, it raises an exception, `Servus::Failure`, which carries the failed response:
+`error!` is for exceptional situations that should halt execution immediately. Unlike `failure`, it raises an exception, `Servus::Failure`, which carries the failed response. The exception is the subclass for the error's kind, such as `Servus::Failure::Conflict`, so a caller can rescue by kind:
 
 ```ruby
 # failure returns a Response — the caller branches on it
@@ -123,3 +123,15 @@ end
 ```
 
 Responses travel through a workflow without re-wrapping. The original error — code, kind, message and data — is preserved for the eventual caller.
+
+### Chaining with `then`
+
+`then` runs the next step only when the step before it succeeded. The block gets the data and returns the next response; a failure skips every block after it and comes out of the chain unchanged:
+
+```ruby
+result = Treasury::ReserveFunds::Service.call(account: account, amount: amount)
+  .then { |reserve| Ravens::DispatchReceipt::Service.call(transfer_id: reserve.transfer_id) }
+  .then { |receipt| Ledger::Record::Service.call(raven_id: receipt.raven_id) }
+
+result.success?  # => true only if all three succeeded
+```

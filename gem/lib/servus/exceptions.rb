@@ -18,22 +18,4 @@ module Servus
 
   # A schema is required by configuration and the class declares none.
   class SchemaRequiredError < StandardError; end
-
-  # Raised by {Servus::Base#error!}: a failure the service will not return as
-  # a response.
-  class Failure < StandardError
-    # @return [Servus::Response] the failed response the service would have returned
-    attr_reader :response
-
-    # @param response [Servus::Response]
-    def initialize(response)
-      @response = response
-      super(response.error.to_s)
-    end
-
-    # @return [Servus::Error]
-    def error
-      response.error
-    end
-  end
 end
