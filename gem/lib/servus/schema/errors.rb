@@ -2,44 +2,26 @@
 
 module Servus
   module Schema
-    # Base class for every schema registry and compilation error.
-    #
-    # These are programming errors in a schema, not outcomes of a service: they
-    # are raised, never returned as a {Servus::Error}, and are not meant to be rescued.
-    #
-    # @see Servus::Schema
-    # @see Servus::Schema::Compiler
+    # Base class of every schema registry and compilation error. These are
+    # bugs in a schema: raised, never returned as a {Servus::Error}.
     class Error < StandardError; end
 
     # Raised when a +$ref+ names a fragment key that is not registered.
-    #
-    # This is the error the whole registry design exists to produce. A lookup
-    # that returned nil instead would let a service that appears to declare a
-    # contract run with no validation at all, indefinitely and silently.
     class UnknownKeyError < Error
-      # Builds the error for a missed lookup, suggesting the nearest key.
-      #
       # @param key [String] the key that was not found
-      # @param available [Array<String>] currently registered keys
-      # @return [UnknownKeyError]
+      # @param available [Array<String>] the registered keys
+      # @return [UnknownKeyError] with the nearest key suggested
       def self.for(key, available:)
         return new(nothing_registered(key)) if available.empty?
 
         new("unknown schema key #{key.inspect}.#{suggestion(key, available)}")
       end
 
-      # @param key [String]
-      # @return [String]
-      # @api private
       def self.nothing_registered(key)
         "unknown schema key #{key.inspect}: no schema fragments are registered. " \
           'Register one with Servus::Schema.register(key, fragment).'
       end
 
-      # @param key [String]
-      # @param available [Array<String>]
-      # @return [String] a " Did you mean: ..." clause, or an empty string
-      # @api private
       def self.suggestion(key, available)
         matches = DidYouMean::SpellChecker.new(dictionary: available).correct(key)
         return '' if matches.empty?
@@ -62,11 +44,8 @@ module Servus
     # Raised when refs form a cycle.
     class CircularReferenceError < Error; end
 
-    # Raised when a schema nests more deeply than {Servus::Schema::Compiler::MAX_DEPTH}.
-    #
-    # Distinct from {CircularReferenceError} on purpose: a deep but acyclic
-    # schema is a different problem from a cycle, and conflating them is what
-    # makes depth-counter-only implementations reject valid schemas.
+    # Raised when a schema nests more deeply than
+    # {Servus::Schema::Compiler::MAX_DEPTH}. A deep schema is not a cycle.
     class DepthExceededError < Error; end
   end
 end

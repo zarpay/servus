@@ -2,29 +2,16 @@
 
 module Servus
   module Schema
-    # A parsed +$ref+ pointing at a registered schema fragment.
-    #
-    # Servus supports exactly two ref forms:
+    # A parsed +$ref+ to a registered fragment. Two forms are supported:
     #
     #   #/core                  # the whole fragment registered as "core"
-    #   #/core/$defs/amount     # a path walked within it
+    #   #/core/$defs/amount     # a path within it
     #
-    # Segments are literal hash keys, not JSON Pointer tokens — there is no
-    # +~0+/+~1+ unescaping and no array indexing. +$defs+ carries no special
-    # meaning; it is a conventional place to put definitions, and any key works.
-    #
-    # Everything else is rejected by {parse} with a message that names what was
-    # wrong. That matters most for local refs: +#/$defs/amount+ would otherwise
-    # parse as a request for a fragment registered under the key +$defs+ and
-    # fail as a confusing lookup miss rather than as the unsupported form it is.
-    #
-    # @see Servus::Schema::Compiler
+    # Segments are literal hash keys, not JSON Pointer tokens, and +$defs+ has
+    # no special meaning.
     class Ref
-      # Ref forms Servus does not implement, paired with the reason.
-      #
-      # Checked in order; the first match raises {InvalidRefError}.
-      #
-      # @api private
+      # Ref forms Servus does not support, each with the reason. The first
+      # match raises {InvalidRefError}.
       REJECTIONS = [
         [
           ->(value) { !value.start_with?('#/') },
@@ -43,29 +30,21 @@ module Servus
         ]
       ].freeze
 
-      # The original ref string.
-      #
-      # @return [String]
+      # @return [String] the ref as written
       attr_reader :value
 
-      # The registry key the ref names.
-      #
-      # @return [String]
+      # @return [String] the registry key the ref names
       attr_reader :key
 
-      # Path segments to walk within the fragment. Empty for a whole-fragment ref.
-      #
-      # @return [Array<String>]
+      # @return [Array<String>] the path within the fragment, empty for a whole fragment
       attr_reader :segments
 
-      # Parses a +$ref+ value.
-      #
-      # @param value [Object] the raw +$ref+ value from a schema
+      # @param value [Object] the raw +$ref+ value
       # @return [Ref]
-      # @raise [InvalidRefError] if the value is not a supported ref form
+      # @raise [InvalidRefError] if the value is not a supported form
       #
       # @example
-      #   Servus::Schema::Ref.parse('#/core/$defs/amount').key  # => "core"
+      #   Servus::Schema::Ref.parse('#/core/$defs/amount').key # => "core"
       def self.parse(value)
         raise InvalidRefError, "$ref must be a String, got #{value.class}: #{value.inspect}" unless value.is_a?(String)
 
@@ -76,8 +55,7 @@ module Servus
         new(value)
       end
 
-      # @param value [String] a ref string already known to be well-formed
-      # @api private
+      # @param value [String] a ref already known to be well formed
       def initialize(value)
         @value = value
         @key, *@segments = value.delete_prefix('#/').split('/')

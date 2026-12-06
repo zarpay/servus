@@ -1,37 +1,18 @@
 # frozen_string_literal: true
 
 module Servus
-  # Module providing guard functionality to Servus services.
+  # The guard methods every service has. Each {Servus::Guard} subclass defines
+  # its +enforce_<name>!+ and +check_<name>?+ here when it is loaded.
   #
-  # Guard methods are defined directly on this module when guard classes
-  # inherit from Servus::Guard. The inherited hook triggers method definition,
-  # so no registry or method_missing is needed.
-  #
-  # @example Using guards in a service
-  #   class TransferService < Servus::Base
-  #     def call
-  #       enforce_presence!(user: user, account: account)
-  #       enforce_state!(on: account, check: :status, is: :active)
-  #       # ... perform transfer ...
-  #       success(result)
-  #     end
+  # @example
+  #   def call
+  #     enforce_presence!(user: user, account: account)
+  #     enforce_state!(on: account, check: :status, is: :active)
+  #     success(result)
   #   end
-  #
-  # @see Servus::Guard
   module Guards
-    # Guard methods are defined dynamically via Servus::Guard.inherited
-    # when guard classes are loaded. Each guard class defines:
-    #   - enforce_<name>!  (throws :service_failure on failure)
-    #   - check_<name>?  (returns boolean)
-
     class << self
-      # Loads default guards if configured.
-      #
-      # Called after Guards module is defined to load built-in guards
-      # when Servus.config.include_default_guards is true.
-      #
-      # @return [void]
-      # @api private
+      # Loads the built-in guards, unless +config.include_default_guards+ is off.
       def load_defaults
         return unless Servus.config.include_default_guards
 
@@ -44,5 +25,4 @@ module Servus
   end
 end
 
-# Load default guards based on configuration
 Servus::Guards.load_defaults

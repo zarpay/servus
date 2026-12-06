@@ -9,10 +9,7 @@ module Servus
     #
     # Schemas are read as JSON Schema Draft 6 and patterns as ECMAScript, so
     # +^...$+ covers the whole value. A failed check raises a subclass of
-    # {Servus::ValidationError}: it signals a bug, in the
-    # caller for arguments and in the service for results.
-    #
-    # @api private
+    # {Servus::ValidationError}.
     module Validator
       # Formats that are accepted without being checked.
       UNCHECKED_FORMATS = %w[email hostname uri-reference uri-template json-pointer].freeze
@@ -29,9 +26,8 @@ module Servus
           true
         end
 
-        # Checks a success against the result schema, and a failure's error
-        # as {.validate_error!} does. A stream is not checked here: its values
-        # are, as they are written.
+        # Checks a success against the result schema, and a failure as
+        # {.validate_error!} does. A stream's values are checked as they are written.
         #
         # @param service_class [Class]
         # @param response [Servus::Response]
@@ -47,8 +43,8 @@ module Servus
           response
         end
 
-        # Checks an error's data against the +data+ schema of its catalog
-        # entry, and against the service's failure schema.
+        # Checks an error's data against its catalog entry's +data+ schema and the
+        # service's failure schema.
         #
         # @param service_class [Class]
         # @param error [Servus::Error]

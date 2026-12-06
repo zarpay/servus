@@ -2,18 +2,10 @@
 
 module Servus
   module Guards
-    # Guard that ensures all specified attributes on an object are truthy.
+    # Passes when every named attribute of an object is truthy.
     #
-    # @example Single attribute
-    #   enforce_truthy!(on: user, check: :active)
-    #
-    # @example Multiple attributes (all must be truthy)
-    #   enforce_truthy!(on: user, check: [:active, :verified, :confirmed])
-    #
-    # @example Conditional check
-    #   if check_truthy?(on: subscription, check: :valid?)
-    #     # subscription is valid
-    #   end
+    # @example
+    #   enforce_truthy!(on: user, check: [:active, :verified])
     class TruthyGuard < Servus::Guard
       error :'servus.guards.truthy'
 
@@ -21,20 +13,13 @@ module Servus
         message_data
       end
 
-      # Tests whether all specified attributes are truthy.
-      #
-      # Reads `on` and `check` from the kwargs stored at initialization.
-      #
-      # @return [Boolean] true if all attributes are truthy
+      # @return [Boolean] true if every attribute is truthy
       def test?
         Array(check).all? { |attr| !!on.public_send(attr) }
       end
 
       private
 
-      # Builds the interpolation data for the error message.
-      #
-      # @return [Hash] message interpolation data
       def message_data
         object = kwargs[:on]
         check  = kwargs[:check]
@@ -47,11 +32,6 @@ module Servus
         }
       end
 
-      # Finds the first attribute that fails the truthy check.
-      #
-      # @param object [Object] the object to check
-      # @param checks [Array<Symbol>] attributes to check
-      # @return [Symbol] the first failing attribute
       def find_failing_attribute(object, checks)
         checks.find { |attr| !object.public_send(attr) }
       end

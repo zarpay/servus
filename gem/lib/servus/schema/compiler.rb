@@ -2,76 +2,38 @@
 
 module Servus
   module Schema
-    # Resolves +$ref+ pointers in a schema against the {Servus::Schema} registry,
-    # producing a self-contained schema with no refs left in it.
+    # Resolves the +$ref+s in a schema against the {Servus::Schema} registry,
+    # leaving a schema with no refs in it. One instance per compile.
     #
-    # One instance per compile. The instance carries the cycle-detection state
-    # and the context label used in error messages; the memo it consults is
-    # process-wide and lives on {Servus::Schema}.
+    # Keys beside a +$ref+ override the resolved target. This differs from JSON
+    # Schema 2019-09 and later, where they are a second subschema.
     #
-    # == Sibling properties
-    #
-    # Keys alongside a +$ref+ override the resolved target:
-    #
-    #   { '$ref' => '#/core/$defs/amount', 'description' => 'Fee charged' }
-    #
-    # This is a template-and-override reading, which is what makes shared
-    # fragments usable in practice — you take the shape and re-describe it for
-    # the site that uses it. Note that it *differs* from JSON Schema 2019-09 and
-    # later, where properties beside a +$ref+ are an additional subschema
-    # applied as an intersection rather than an override.
-    #
-    # Siblings are compiled independently and merged *onto* an already-resolved
-    # target, rather than merged first and resolved after. That ordering is what
-    # makes the target cacheable: the memo holds a value that does not depend on
-    # the call site.
-    #
-    # @see Servus::Schema
-    # @see Servus::Schema::Ref
+    # Siblings are merged onto an already-resolved target, which is what lets
+    # the target be cached whatever the call site.
     class Compiler
-      # Maximum structural nesting depth before {DepthExceededError} is raised.
-      #
-      # This is a runaway guard for pathological input, not a cycle check —
-      # cycles are caught exactly by {#resolve_ref}'s visited set, however deep
-      # or shallow they are. Keeping the two separate means a legitimately deep
-      # acyclic schema compiles instead of being misreported as circular.
+      # Nesting depth at which {DepthExceededError} is raised. A guard against
+      # runaway input, separate from the cycle check in {#resolve_ref}.
       MAX_DEPTH = 100
 
-      # Keys stripped from a fragment when it is spliced into another schema.
-      #
-      # +json-schema+ resolves a nested +$schema+ against its registered
-      # validators and raises +JSON::Schema::SchemaError+ when it does not
-      # recognize the URI — at any position in the document, not just the root.
-      # Fragments authored as standalone documents routinely carry these, so
-      # they are dropped on splice rather than left to blow up at validation time.
-      #
-      # @see https://github.com/voxpupuli/json-schema
+      # Document-level keys dropped from a fragment when it is spliced into
+      # another schema, where they would no longer describe the document.
       METADATA_KEYS = %w[$schema $id id].freeze
 
-      # @param context [String, nil] label for the schema being compiled, used
-      #   in error messages, e.g. "Treasury::TransferGold::Service arguments schema"
+      # @param context [String, nil] names the schema in error messages
       def initialize(context: nil)
         @context = context
         @path = []
       end
 
-      # Compiles a schema, replacing every +$ref+ with the fragment it names.
-      #
       # @param schema [Object] the authored schema
-      # @return [Object] the compiled schema
-      # @raise [Error] if any ref cannot be resolved
+      # @return [Object] the schema with every +$ref+ replaced
+      # @raise [Error] if a ref cannot be resolved
       def compile(schema)
         resolve(schema, 0)
       end
 
       private
 
-      # Recursively resolves a node.
-      #
-      # @param node [Object]
-      # @param depth [Integer] current structural nesting depth
-      # @return [Object]
-      # @api private
       def resolve(node, depth)
         raise DepthExceededError, contextualize(depth_message) if depth > MAX_DEPTH
 
@@ -82,22 +44,13 @@ module Servus
         end
       end
 
-      # @param node [Hash]
-      # @param depth [Integer]
-      # @return [Hash]
-      # @api private
       def resolve_hash(node, depth)
         return resolve_ref_node(node, depth) if node.key?('$ref') || node.key?(:$ref)
 
         node.transform_values { |value| resolve(value, depth + 1) }
       end
 
-      # Resolves a node carrying a +$ref+, merging sibling keys over the target.
-      #
-      # @param node [Hash]
-      # @param depth [Integer]
-      # @return [Hash]
-      # @api private
+      # Sibling keys are merged over the ref's target.
       def resolve_ref_node(node, depth)
         target = resolve_ref(node['$ref'] || node[:$ref])
         siblings = node.reject { |key, _| key.to_s == '$ref' }
@@ -105,12 +58,7 @@ module Servus
         siblings.empty? ? target : target.merge(resolve_hash(siblings, depth))
       end
 
-      # Resolves a single ref to its target, guarding against cycles.
-      #
-      # @param value [Object] the raw +$ref+ value
-      # @return [Object] the resolved target
-      # @raise [Error]
-      # @api private
+      # Resolves one ref to its target, refusing a cycle.
       def resolve_ref(value)
         ref = with_context { Ref.parse(value) }
 
@@ -124,22 +72,12 @@ module Servus
         end
       end
 
-      # Looks a ref's target up in the registry and resolves it in turn.
-      #
-      # @param ref [Ref]
-      # @return [Object]
-      # @api private
       def expand(ref)
         target = with_context { Schema.fetch(ref.key, *ref.segments) }
 
         strip_metadata(resolve(target, 0))
       end
 
-      # Removes document-level metadata from a spliced fragment.
-      #
-      # @param node [Object]
-      # @return [Object]
-      # @api private
       def strip_metadata(node)
         return node unless node.is_a?(Hash)
         return node unless node.keys.map(&:to_s).intersect?(METADATA_KEYS)
@@ -147,17 +85,8 @@ module Servus
         node.reject { |key, _| METADATA_KEYS.include?(key.to_s) }
       end
 
-      # Runs a block, re-raising any schema error with this compile's context.
-      #
-      # {Ref} and {Servus::Schema} raise where the problem is detected and know
-      # nothing about which schema or ref chain led there. This attaches that.
-      #
-      # Both call sites wrap a single foreign call rather than the recursion
-      # around it, so an error is decorated exactly once on its way out.
-      #
-      # @yield the work that might raise
-      # @return [Object] the block's value
-      # @api private
+      # Re-raises a schema error with this compile's context. It wraps a single
+      # foreign call, so an error is decorated once on its way out.
       def with_context
         yield
       rescue Error => e
@@ -165,10 +94,6 @@ module Servus
       end
 
       # Appends the schema being compiled and the ref chain that led here.
-      #
-      # @param message [String]
-      # @return [String]
-      # @api private
       def contextualize(message)
         parts = [message]
         parts << "while compiling #{@context}" if @context
@@ -178,15 +103,10 @@ module Servus
   ")
       end
 
-      # @param ref [Ref]
-      # @return [String]
-      # @api private
       def circular_message(ref)
         "circular $ref detected: #{(@path + [ref.value]).join(' -> ')}"
       end
 
-      # @return [String]
-      # @api private
       def depth_message
         "schema nests more than #{MAX_DEPTH} levels deep. This is a runaway guard — " \
           'if the schema is legitimately this deep, flatten it into registered fragments.'
