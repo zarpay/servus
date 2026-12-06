@@ -212,7 +212,7 @@ entirely, so there is no established behaviour being contradicted here.
 | --- | --- |
 | `#/$defs/thing` | Local refs resolve against the enclosing document. Servus resolves against registered fragments, so there is no document to resolve against. Register the definition as a fragment instead. |
 | `https://example.com/s.json` | Remote refs would mean network access during validation. |
-| `./other.json#/thing` | File refs were removed in 1.0 along with the file-based schema tier. |
+| `./other.json#/thing` | There are no file refs. |
 | `#/core/items/0` | Segments are literal hash keys, not JSON Pointer tokens — no array indexing. |
 
 Each raises `Servus::Schema::InvalidRefError` naming the specific form, rather
