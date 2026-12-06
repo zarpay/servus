@@ -120,4 +120,28 @@ RSpec.describe Servus::Generators::ServiceGenerator do
       expect(contents).to include('required: []')
     end
   end
+
+  it 'mirrors a custom services_dir in the spec path' do
+    Servus.config.services_dir = 'app/domain'
+
+    invoke('treasury/transfer_gold')
+
+    expect(File).to exist(File.join(tmp_root, 'spec/domain/treasury/transfer_gold/service_spec.rb'))
+  end
+
+  context 'with typed parameters' do
+    let(:contents) do
+      invoke('treasury/transfer_gold', 'from_account', 'gold_dragons:integer')
+      File.read(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
+    end
+
+    it 'uses the type in the arguments schema' do
+      expect(contents).to include("gold_dragons: { type: 'integer' }")
+      expect(contents).to include('from_account: {}')
+    end
+
+    it 'names the keyword argument without the type' do
+      expect(contents).to include('def initialize(from_account:, gold_dragons:)')
+    end
+  end
 end

@@ -24,12 +24,35 @@ Changed:
 - Service durations are measured on the monotonic clock.
 - `require 'servus'` no longer loads the controller helpers. The Railtie loads them.
 
-### 2.0 install generator
+### 2.0 generators
+
+Breaking:
+
+- `servus:event` and `servus:guard` write specs to `spec/events` and
+  `spec/guards`, in place of `spec/app/events` and `spec/app/guards`. Every
+  generator's spec path mirrors its source directory without the leading
+  `app/`, so `servus:service` now follows `config.services_dir` too.
+- `servus:event` and `servus:guard` keep a namespace in the file path:
+  `treasury/gold_transferred` generates
+  `app/events/treasury/gold_transferred_event.rb`.
 
 Added:
 
 - `rails g servus:install` writes a starter `config/servus/errors.yml` and
   `config/initializers/servus.rb`.
+- `servus:service` takes `name:type` parameters and writes the type into the
+  arguments schema.
+
+Fixed:
+
+- `servus:service` generated invalid Ruby for a `name:type` parameter.
+- `servus:event` and `servus:guard` repeated a suffix the name already had
+  (`GoldTransferredEvent` became `GoldTransferredEventEvent`).
+- Generated files end with a newline.
+- The generated service spec named helpers that do not exist
+  (`Servus::ServiceJob`, `servus_expect_event`), and the generated event spec
+  named the event without its `_event` suffix.
+- `--no-docs` leaves out the comments in a generated guard.
 
 ### 2.0 streaming
 
