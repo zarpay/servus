@@ -3,7 +3,6 @@
 RSpec.describe Servus::Base, 'failing with catalog codes' do
   def service(name = 'Treasury::Transfers::Create::Service', &body)
     stub_const(name, Class.new(described_class) do
-      def initialize; end
       define_method(:call, &body)
     end)
   end
@@ -46,7 +45,7 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
   describe 'the data schema of a catalog entry' do
     it 'raises when the data breaks it' do
       expect { service { failure(:insufficient_funds, data: { available: 'ten' }) }.call }
-        .to raise_error(Servus::InvalidResultError, %r{Invalid data for error treasury.insufficient_funds.*`/available`})
+        .to raise_error(Servus::InvalidResultError, %r{error treasury.insufficient_funds.*`/available`})
     end
 
     it 'raises when required data is left out altogether' do

@@ -9,18 +9,20 @@ Servus.config.errors_path = File.expand_path('../fixtures/errors.yml', __dir__)
 module ErrorCatalogHelpers
   # Runs the block with a catalog read from the given YAML documents.
   def with_error_catalog(*documents)
-    files = documents.map do |document|
-      Tempfile.new(['errors', '.yml']).tap do |file|
-        file.write(document)
-        file.close
-      end
-    end
+    paths = documents.map { |document| write_catalog(document) }
     previous = Servus::Errors.catalog
-    Servus::Errors.catalog = Servus::Errors::Catalog.load(files.map(&:path))
+    Servus::Errors.catalog = Servus::Errors::Catalog.load(paths)
     yield Servus::Errors.catalog
   ensure
     Servus::Errors.catalog = previous
-    files&.each(&:unlink)
+    paths&.each { |path| File.unlink(path) }
+  end
+
+  def write_catalog(document)
+    file = Tempfile.create(['errors', '.yml'])
+    file.write(document)
+    file.close
+    file.path
   end
 end
 

@@ -127,8 +127,14 @@ module Servus
       # @example
       #   servus_failure_example(ProcessPayment::Service).error.data
       #   # => { reason: 'card_declined', decline_code: 'insufficient_funds' }
-      def servus_failure_example(service_class, overrides = {}, code: nil)
-        example = extract_example_from(service_class, :failure, overrides)
+      #
+      # @example With overrides and a catalog code
+      #   servus_failure_example(ProcessPayment::Service, reason: 'expired_card', code: :'card.expired')
+      #
+      # @note To override a field that is itself named +code+, pass the overrides as a hash:
+      #   +servus_failure_example(Service, { code: 'x' })+
+      def servus_failure_example(service_class, overrides = {}, code: nil, **more)
+        example = extract_example_from(service_class, :failure, overrides.merge(more))
         servus_failure_response(code || :unprocessable, data: example, from: service_class)
       end
 

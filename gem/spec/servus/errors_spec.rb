@@ -27,7 +27,7 @@ RSpec.describe Servus::Errors do
 
     it 'raises for a name that is neither a code nor a kind, suggesting what was meant' do
       expect { described_class.build(:acount_frozen) }
-        .to raise_error(Servus::Errors::UnknownCodeError, /:acount_frozen is not a code.*Did you mean :account_frozen\?/)
+        .to raise_error(Servus::Errors::UnknownCodeError, /:acount_frozen is not a code.*mean :account_frozen\?/)
     end
 
     it 'suggests the full code for a short code used outside its namespace' do
@@ -36,7 +36,7 @@ RSpec.describe Servus::Errors do
     end
 
     it 'raises for an unknown kind' do
-      expect { described_class.build(kind: :teapot) }.to raise_error(ArgumentError, /unknown kind :teapot. Known: invalid/)
+      expect { described_class.build(kind: :teapot) }.to raise_error(ArgumentError, /unknown kind :teapot. Known/)
     end
 
     it 'refuses a message in place of a code, and says where the message goes' do

@@ -39,7 +39,8 @@ RSpec.describe Servus::Testing::ExampleExtractor do
   describe '.extract' do
     context 'with no schema defined' do
       it 'returns empty hash when no schema exists' do
-        result = described_class.extract(ExampleExtractionTest::SimpleService, :arguments)
+        # A fresh class: other examples declare schemas on SimpleService.
+        result = described_class.extract(Class.new(Servus::Base), :arguments)
         expect(result).to eq({})
       end
 
