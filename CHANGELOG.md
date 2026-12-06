@@ -24,6 +24,13 @@ Changed:
 - Service durations are measured on the monotonic clock.
 - `require 'servus'` no longer loads the controller helpers. The Railtie loads them.
 
+### 2.0 install generator
+
+Added:
+
+- `rails g servus:install` writes a starter `config/servus/errors.yml` and
+  `config/initializers/servus.rb`.
+
 ### 2.0 streaming
 
 Added:

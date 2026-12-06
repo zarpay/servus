@@ -12,7 +12,13 @@ gem 'servus'
 bundle install
 ```
 
-Requires Ruby 3.0+ and ActiveSupport 8.0+. Rails integration is automatic via Railtie; Servus core works in any Ruby application, though has more features enabled in Rails.
+In a Rails application, the install generator writes a starter [error catalog](/features/error-catalog) and an initializer:
+
+```bash
+rails g servus:install
+```
+
+Requires Ruby 3.3+ and ActiveSupport 8.0+. Rails integration is automatic via Railtie; Servus core works in any Ruby application, though has more features enabled in Rails.
 
 ## Generate a service
 

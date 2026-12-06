@@ -1,6 +1,21 @@
 # Generators
 
-Servus ships with three Rails generators for scaffolding services, events, and guards.
+Servus ships with Rails generators that set it up and scaffold services, events, and guards.
+
+## `servus:install`
+
+```bash
+rails g servus:install
+```
+
+Creates:
+
+```
+config/servus/errors.yml
+config/initializers/servus.rb
+```
+
+`errors.yml` is an empty [error catalog](/features/error-catalog) with a commented example. The initializer lists the settings most applications change, all commented out. Servus works without either file.
 
 ## `servus:service`
 
