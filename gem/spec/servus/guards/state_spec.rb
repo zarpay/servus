@@ -66,14 +66,15 @@ RSpec.describe Servus::Guards::StateGuard do
 
   describe '#error' do
     context 'with single expected value' do
-      it 'returns a GuardError with correct metadata' do
+      it 'returns a guard error with its code and kind' do
         object = test_class.new(status: :shipped)
         guard = described_class.new(on: object, check: :status, is: :pending)
         error = guard.error
 
-        expect(error).to be_a(Servus::Support::Errors::GuardError)
-        expect(error.code).to eq('invalid_state')
-        expect(error.http_status).to eq(422)
+        expect(error).to be_a(Servus::Error)
+        expect(error).to be_guard
+        expect(error.code).to eq(:'servus.guards.state')
+        expect(error.kind).to eq(:unprocessable)
       end
 
       it 'includes class name in error message' do

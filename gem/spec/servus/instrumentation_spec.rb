@@ -42,7 +42,7 @@ RSpec.describe 'Servus notifications' do
     end
 
     it 'reports a failure response as :failure' do
-      failing = service('Failing') { def call = failure('nope') }
+      failing = service('Failing') { def call = failure(kind: :unprocessable, message: 'nope') }
 
       event = notifications('call.servus') { failing.call }.sole
 
@@ -51,7 +51,7 @@ RSpec.describe 'Servus notifications' do
     end
 
     it 'reports failure! as :failure' do
-      failing = service('FailingBang') { def call = failure!('nope') }
+      failing = service('FailingBang') { def call = failure!(kind: :unprocessable, message: 'nope') }
 
       expect(notifications('call.servus') { failing.call }.sole.payload).to include(outcome: :failure)
     end
@@ -67,7 +67,7 @@ RSpec.describe 'Servus notifications' do
       event = notifications('call.servus') { guarded.call }.sole
 
       expect(event.payload).to include(outcome: :guard)
-      expect(event.payload[:response].error).to be_a(Servus::Support::Errors::GuardError)
+      expect(event.payload[:response].error).to be_guard
     end
 
     it 'reports arguments that fail their schema as an InvalidArgumentsError' do
@@ -81,7 +81,7 @@ RSpec.describe 'Servus notifications' do
       event = notifications('call.servus') { strict.call(id: 'x') }.sole
 
       expect(event.payload).to include(outcome: :exception)
-      expect(event.payload[:exception_object]).to be_a(Servus::Support::Errors::InvalidArgumentsError)
+      expect(event.payload[:exception_object]).to be_a(Servus::InvalidArgumentsError)
     end
 
     it 'reports a result that fails its schema as an InvalidResultError' do
@@ -94,7 +94,7 @@ RSpec.describe 'Servus notifications' do
       event = notifications('call.servus') { strict.call }.sole
 
       expect(event.payload).to include(outcome: :exception)
-      expect(event.payload[:exception_object]).to be_a(Servus::Support::Errors::InvalidResultError)
+      expect(event.payload[:exception_object]).to be_a(Servus::InvalidResultError)
     end
 
     it 'reports an emitted event payload that fails its schema as an InvalidEventError' do
@@ -108,7 +108,7 @@ RSpec.describe 'Servus notifications' do
       event = notifications('call.servus') { emitting.call }.sole
 
       expect(event.payload).to include(outcome: :exception)
-      expect(event.payload[:exception_object]).to be_a(Servus::Support::Errors::InvalidEventError)
+      expect(event.payload[:exception_object]).to be_a(Servus::InvalidEventError)
     end
 
     it 'reports an event emitted from the body with a payload that fails its schema as an InvalidEventError' do
@@ -123,7 +123,7 @@ RSpec.describe 'Servus notifications' do
       event = notifications('call.servus') { emitting.call }.sole
 
       expect(event.payload).to include(outcome: :exception)
-      expect(event.payload[:exception_object]).to be_a(Servus::Support::Errors::InvalidEventError)
+      expect(event.payload[:exception_object]).to be_a(Servus::InvalidEventError)
     end
 
     it 'reports any other raised error as :exception' do
@@ -145,7 +145,7 @@ RSpec.describe 'Servus notifications' do
 
     it 'reports a ValidationError raised from the body as :exception' do
       raising = service('RaisingValidation') do
-        def call = raise(Servus::Support::Errors::ValidationError, 'body')
+        def call = raise(Servus::ValidationError, 'body')
       end
 
       expect(notifications('call.servus') { raising.call }.sole.payload).to include(outcome: :exception)
@@ -153,7 +153,7 @@ RSpec.describe 'Servus notifications' do
 
     it 'reports an exception that rescue_from handles as the failure the caller gets' do
       rescued = service('Rescued') do
-        rescue_from ArgumentError
+        rescue_from ArgumentError, use: :internal
 
         def call = raise(ArgumentError, 'boom')
       end
@@ -162,13 +162,14 @@ RSpec.describe 'Servus notifications' do
 
       expect(event.payload).to include(outcome: :failure)
       expect(event.payload).not_to have_key(:exception_object)
-      expect(event.payload[:response].error.message).to eq('[ArgumentError]: boom')
+      expect(event.payload[:response].error.kind).to eq(:internal)
+      expect(event.payload[:response].error.cause.message).to eq('boom')
     end
 
     it 'reports invalid arguments that rescue_from handles as :failure' do
       rescued = service('RescuedValidation') do
         schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
-        rescue_from Servus::Support::Errors::ValidationError
+        rescue_from Servus::ValidationError, use: :invalid
 
         def initialize(id:) = @id = id
         def call = success({})

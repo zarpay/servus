@@ -1,0 +1,30 @@
+# The catalog the suite runs with. See spec/spec_support/error_catalog.rb.
+kinds:
+  payment_required: 402
+
+errors:
+  account_frozen:
+    kind: conflict
+    description: Account is under a royal decree freeze.
+    message: Account is frozen
+
+  treasury:
+    insufficient_funds:
+      kind: unprocessable
+      description: The source account cannot cover the transfer amount.
+      message:
+        en: "Only %{available} gold dragons available"
+        es: "Solo quedan %{available} dragones de oro"
+      data:
+        type: object
+        required: [available]
+        properties:
+          available: { type: integer }
+    account_not_found:
+      kind: not_found
+      message: Account not found
+
+  payments:
+    card:
+      declined: { kind: payment_required, description: Issuer declined the charge., message: Card declined }
+      expired: { kind: payment_required, description: Card past its expiry date., message: Card expired }

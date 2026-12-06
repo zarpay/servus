@@ -26,8 +26,8 @@ module Servus
       @args = args
     end
 
-    # @return [Servus::Support::Response]
-    # @raise [Servus::Support::Errors::ValidationError] when arguments or the response break their schema
+    # @return [Servus::Response]
+    # @raise [Servus::ValidationError] when arguments or the response break their schema
     # @raise [StandardError] whatever the service raises and does not rescue
     def run
       Support::Instrumentation.instrument_call(service_class, args) do
@@ -47,7 +47,7 @@ module Servus
 
     def logging_exceptions
       yield
-    rescue Support::Errors::ValidationError => e
+    rescue Servus::ValidationError => e
       Logger.log_validation_error(service_class, e)
       raise
     rescue StandardError => e
@@ -77,7 +77,7 @@ module Servus
     end
 
     def log_outcome(response, duration)
-      if response.failure? && response.error.is_a?(Support::Errors::GuardError)
+      if response.failure? && response.error.guard?
         Logger.log_guard_failure(service_class, response.error)
       else
         Logger.log_result(service_class, response, duration)

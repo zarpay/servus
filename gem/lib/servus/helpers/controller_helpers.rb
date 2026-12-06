@@ -23,7 +23,7 @@ module Servus
       #
       # @param klass [Class] service class to execute (must inherit from {Servus::Base})
       # @param params [Hash] keyword arguments to pass to the service
-      # @return [Servus::Support::Response, nil] the service result, or nil if error rendered
+      # @return [Servus::Response, nil] the service result, or nil if error rendered
       #
       # @example Basic usage
       #   class UsersController < ApplicationController
@@ -39,35 +39,13 @@ module Servus
         render_service_error(@result.error) unless @result.success?
       end
 
-      # Renders a service error as a JSON response.
+      # Renders a service error as JSON: the error's +to_h+ under +error+,
+      # with the HTTP status of its kind. Override it to change the format.
       #
-      # Uses error.http_status for the response status code and
-      # error.api_error for the response body.
-      #
-      # Override this method in your controller to customize error response format.
-      #
-      # @param error [Servus::Support::Errors::ServiceError] the error to render
+      # @param error [Servus::Error]
       # @return [void]
-      #
-      # @example Default behavior
-      #   # Renders: { error: { code: :not_found, message: "User not found" } }
-      #   # With status: 404
-      #
-      # @example Custom error rendering
-      #   def render_service_error(error)
-      #     render json: {
-      #       error: {
-      #         type: error.api_error[:code],
-      #         details: error.message,
-      #         timestamp: Time.current
-      #       }
-      #     }, status: error.http_status
-      #   end
-      #
-      # @see Servus::Support::Errors::ServiceError#api_error
-      # @see Servus::Support::Errors::ServiceError#http_status
       def render_service_error(error)
-        render json: { error: error.api_error }, status: error.http_status
+        render json: { error: error.to_h }, status: Servus::Errors.catalog.kinds.status(error.kind)
       end
     end
   end

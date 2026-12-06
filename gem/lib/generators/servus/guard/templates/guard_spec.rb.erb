@@ -43,13 +43,11 @@ RSpec.describe <%= guard_class_name %> do
   end
 
   describe '#error' do
-    it 'returns a GuardError with correct metadata' do
-      guard = described_class.new
-      error = guard.error
+    it 'fails as a guard, with the kind of its code' do
+      error = described_class.new.error
 
-      expect(error).to be_a(Servus::Support::Errors::GuardError)
-      expect(error.code).to eq('<%= file_name %>')
-      expect(error.http_status).to eq(422)
+      expect(error).to be_guard
+      expect(error.kind).to eq(:unprocessable)
     end
   end
 

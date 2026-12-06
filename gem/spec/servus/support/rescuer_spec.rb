@@ -33,182 +33,93 @@ RSpec.describe Servus::Support::Rescuer do
     end
   end
 
-  describe 'rescue_from' do
-    context 'when rescue_from is configured' do
-      class TestServiceV3 < MixinService
-        rescue_from CustomError1
-      end
-      it 'returns a failure response with custom error 1' do
-        result = TestServiceV3.call(error: 1)
+  def service(&)
+    Class.new(MixinService, &)
+  end
 
-        expect(result.success?).to be false
-        expect(result.error).to be_a(Servus::Support::Errors::ServiceError)
-        expect(result.error.message).to eq('[MixinService::CustomError1]: custom error 1')
-      end
+  describe 'rescue_from with use:' do
+    it 'fails with the catalog code it names, keeping the exception as the cause' do
+      result = service { rescue_from MixinService::CustomError1, use: :account_frozen }.call(error: 1)
+
+      expect(result).to be_service_failure(:account_frozen).with_message('Account is frozen')
+      expect(result.error.cause).to be_a(MixinService::CustomError1)
     end
 
-    context 'when rescue_from is configured with multiple errors' do
-      class TestServiceV4 < MixinService
-        rescue_from CustomError1, CustomError2
-      end
-      it 'returns a failure response with custom error 1' do
-        result = TestServiceV4.call(error: 1)
+    it 'fails with a kind where no code is named' do
+      result = service { rescue_from MixinService::CustomError1, use: :unavailable }.call(error: 1)
 
-        expect(result.success?).to be false
-        expect(result.error).to be_a(Servus::Support::Errors::ServiceError)
-        expect(result.error.message).to eq('[MixinService::CustomError1]: custom error 1')
-      end
-
-      it 'returns a failure response with custom error 2' do
-        result = TestServiceV4.call(error: 2)
-
-        expect(result.success?).to be false
-        expect(result.error).to be_a(Servus::Support::Errors::ServiceError)
-        expect(result.error.message).to eq('[MixinService::CustomError2]: custom error 2')
-      end
+      expect(result.error.kind).to eq(:unavailable)
+      expect(result.error.message).to eq('Unavailable')
     end
 
-    context 'when rescue_from is configured to use a custom error type' do
-      class TestServiceV5 < MixinService
-        rescue_from CustomError1, use: Servus::Support::Errors::ValidationError
-      end
-      it 'returns a failure response with custom error 1' do
-        result = TestServiceV5.call(error: 1)
+    it 'rescues each exception class it lists' do
+      klass = service { rescue_from MixinService::CustomError1, MixinService::CustomError2, use: :conflict }
 
-        expect(result.success?).to be false
-        expect(result.error).to be_a(Servus::Support::Errors::ValidationError)
-        expect(result.error.message).to eq('[MixinService::CustomError1]: custom error 1')
-      end
+      expect(klass.call(error: 1)).to be_service_failure(:conflict)
+      expect(klass.call(error: 2)).to be_service_failure(:conflict)
     end
 
-    context 'when rescue_from is configured with a block' do
-      describe 'returning failure with custom message' do
-        class TestServiceWithBlockFailure < MixinService
-          rescue_from CustomError1 do |e|
-            failure("Custom failure: #{e.message}")
-          end
-        end
+    it 'lets an exception it does not list propagate' do
+      klass = service { rescue_from MixinService::CustomError1, use: :conflict }
 
-        it 'returns a failure response with custom message' do
-          result = TestServiceWithBlockFailure.call(error: 1)
+      expect { klass.call(error: 2) }.to raise_error(MixinService::CustomError2)
+    end
 
-          expect(result.success?).to be false
-          expect(result.error).to be_a(Servus::Support::Errors::ServiceError)
-          expect(result.error.message).to eq('Custom failure: custom error 1')
-        end
+    it 'refuses a declaration with neither use: nor a block' do
+      expect { service { rescue_from MixinService::CustomError1 } }
+        .to raise_error(ArgumentError, /needs use: with a code or kind, or a block/)
+    end
+  end
+
+  describe 'rescue_from with a block' do
+    it 'returns the failure the block chooses' do
+      klass = service do
+        rescue_from(MixinService::CustomError1) { |e| failure(:invalid, message: "Custom failure: #{e.message}") }
       end
 
-      describe 'returning success despite exception' do
-        class TestServiceWithBlockSuccess < MixinService
-          rescue_from CustomError1 do |e|
-            # Log the error but continue successfully
-            success({ recovered: true, original_error: e.message })
-          end
-        end
+      expect(klass.call(error: 1)).to be_service_failure(:invalid).with_message('Custom failure: custom error 1')
+    end
 
-        it 'returns a success response despite the exception' do
-          result = TestServiceWithBlockSuccess.call(error: 1)
+    it 'can recover with a success' do
+      klass = service do
+        rescue_from(MixinService::CustomError1) { |e| success({ recovered: true, original_error: e.message }) }
+      end
+      result = klass.call(error: 1)
 
-          expect(result.success?).to be true
-          expect(result.data).to eq({ recovered: true, original_error: 'custom error 1' })
-        end
+      expect(result).to be_success
+      expect(result.data).to eq({ recovered: true, original_error: 'custom error 1' })
+    end
+
+    it 'uses the first declaration that matches' do
+      klass = service do
+        rescue_from(MixinService::CustomError1) { |e| failure(:invalid, message: "Error 1: #{e.message}") }
+        rescue_from(MixinService::CustomError2) { |e| failure(:invalid, message: "Error 2: #{e.message}") }
       end
 
-      describe 'with custom error type in block' do
-        class TestServiceWithBlockAndErrorType < MixinService
-          rescue_from CustomError1 do |e|
-            failure(
-              "Validation failed: #{e.message}",
-              type: Servus::Support::Errors::ValidationError
-            )
-          end
-        end
+      expect(klass.call(error: 1).error.message).to eq('Error 1: custom error 1')
+      expect(klass.call(error: 2).error.message).to eq('Error 2: custom error 2')
+    end
 
-        it 'returns failure with specified error type' do
-          result = TestServiceWithBlockAndErrorType.call(error: 1)
-
-          expect(result.success?).to be false
-          expect(result.error).to be_a(Servus::Support::Errors::ValidationError)
-          expect(result.error.message).to eq('Validation failed: custom error 1')
-        end
+    it 'carries data on the error, as failure does inside call' do
+      klass = service do
+        rescue_from(MixinService::CustomError1) { |e| failure(:conflict, data: { reason: e.message }) }
       end
 
-      describe 'with multiple rescue_from blocks' do
-        class TestServiceWithMultipleBlocks < MixinService
-          rescue_from CustomError1 do |e|
-            failure("Error 1: #{e.message}")
-          end
+      expect(klass.call(error: 1).error.data.reason).to eq('custom error 1')
+    end
 
-          rescue_from CustomError2 do |e|
-            failure("Error 2: #{e.message}")
-          end
-        end
+    it 'looks short codes up from the service, not from the block' do
+      klass = stub_const('Treasury::Refund::Service', service do
+        rescue_from(MixinService::CustomError1) { |_e| failure(:insufficient_funds, data: { available: 3 }) }
+      end)
 
-        it 'handles first error type correctly' do
-          result = TestServiceWithMultipleBlocks.call(error: 1)
+      expect(klass.call(error: 1)).to be_service_failure(:'treasury.insufficient_funds')
+    end
 
-          expect(result.success?).to be false
-          expect(result.error.message).to eq('Error 1: custom error 1')
-        end
+    it 'lets the exception propagate when the block chooses neither success nor failure' do
+      klass = service { rescue_from(MixinService::CustomError1) { |_exception| :ignored } }
 
-        it 'handles second error type correctly' do
-          result = TestServiceWithMultipleBlocks.call(error: 2)
-
-          expect(result.success?).to be false
-          expect(result.error.message).to eq('Error 2: custom error 2')
-        end
-      end
-
-      describe 'backwards compatibility' do
-        class TestServiceMixedStyle < MixinService
-          # Old style without block
-          rescue_from CustomError1, use: Servus::Support::Errors::ValidationError
-
-          # New style with block
-          rescue_from CustomError2 do |e|
-            failure("Block handled: #{e.message}")
-          end
-        end
-
-        it 'handles non-block rescue_from as before' do
-          result = TestServiceMixedStyle.call(error: 1)
-
-          expect(result.success?).to be false
-          expect(result.error).to be_a(Servus::Support::Errors::ValidationError)
-          expect(result.error.message).to eq('[MixinService::CustomError1]: custom error 1')
-        end
-
-        it 'handles block rescue_from with new behavior' do
-          result = TestServiceMixedStyle.call(error: 2)
-
-          expect(result.success?).to be false
-          expect(result.error.message).to eq('Block handled: custom error 2')
-        end
-      end
-
-      describe 'a block that fails with data' do
-        let(:service_class) do
-          Class.new(MixinService) do
-            rescue_from MixinService::CustomError1 do |exception|
-              failure('Declined', data: { reason: exception.message })
-            end
-          end
-        end
-
-        it 'carries the data on the response, as failure does inside call' do
-          expect(service_class.call(error: 1).data.reason).to eq('custom error 1')
-        end
-      end
-
-      describe 'a block that chooses neither success nor failure' do
-        let(:service_class) do
-          Class.new(MixinService) { rescue_from(MixinService::CustomError1) { |_exception| :ignored } }
-        end
-
-        it 'lets the exception propagate' do
-          expect { service_class.call(error: 1) }.to raise_error(MixinService::CustomError1)
-        end
-      end
+      expect { klass.call(error: 1) }.to raise_error(MixinService::CustomError1)
     end
   end
 end

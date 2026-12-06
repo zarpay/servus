@@ -36,7 +36,7 @@ module Servus
         # name — the job class itself encodes which service to run.
         #
         # @param args [Hash] keyword arguments to pass to the service
-        # @return [Servus::Support::Response] the service execution result
+        # @return [Servus::Response] the service execution result
         #
         # @api private
         def perform(**args)

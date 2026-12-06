@@ -77,7 +77,8 @@ module Servus
           # The named job class identifies the service — only args are serialized.
           job = job_options.any? ? servus_job_class.set(**job_options) : servus_job_class
           enqueue_servus_job(job, args)
-        rescue Servus::Support::Errors::ServiceError, Servus::Events::Errors::Error, Errors::AsyncError
+        rescue Servus::Failure, Servus::ValidationError, Servus::SchemaRequiredError, Servus::Events::Errors::Error,
+               Errors::AsyncError
           # With the :inline and :test adapters perform_later runs the service,
           # so Servus's own errors surface here — as do this extension's own,
           # like the name-conflict refusal above. Wrapping any of them as an

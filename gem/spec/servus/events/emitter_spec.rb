@@ -99,13 +99,13 @@ RSpec.describe Servus::Events::Emitter do
         Servus.config.require_event_payload_schema = true
 
         expect { call_service }
-          .to raise_error(Servus::Support::Errors::SchemaRequiredError, /require_event_payload_schema/)
+          .to raise_error(Servus::SchemaRequiredError, /require_event_payload_schema/)
       end
 
       it 'names the service and the event it could not validate' do
         Servus.config.require_event_payload_schema = true
 
-        expect { call_service }.to raise_error(Servus::Support::Errors::SchemaRequiredError) { |error|
+        expect { call_service }.to raise_error(Servus::SchemaRequiredError) { |error|
           expect(error.message).to include('UnregisteredEmitService')
           expect(error.message).to include('nothing_listens_to_this')
         }
@@ -143,7 +143,7 @@ RSpec.describe Servus::Events::Emitter do
         service_class.define_method(:call) { success({ user_id: 'seven' }) }
 
         expect { call_service }
-          .to raise_error(Servus::Support::Errors::ValidationError, /user_id/)
+          .to raise_error(Servus::ValidationError, /user_id/)
       end
     end
   end

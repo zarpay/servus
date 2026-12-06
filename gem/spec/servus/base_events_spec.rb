@@ -49,7 +49,7 @@ RSpec.describe Servus::Base, 'event emission' do
         emits :user_error, on: :error!
 
         def call
-          error!('Something really bad happened')
+          error!(kind: :internal, message: 'Something really bad happened')
         end
       end
 
@@ -138,7 +138,7 @@ RSpec.describe Servus::Base, 'event emission' do
 
       expect do
         service_class.call
-      end.to raise_error(Servus::Support::Errors::ValidationError, /user_id/)
+      end.to raise_error(Servus::ValidationError, /user_id/)
     end
 
     it 'does not raise when payload matches handler schema' do
@@ -473,7 +473,7 @@ RSpec.describe Servus::Base, 'event emission' do
         emits :failure_emission, on: :failure
 
         def call
-          failure('User not found')
+          failure(kind: :not_found, message: 'User not found')
         end
       end)
 
@@ -532,7 +532,7 @@ RSpec.describe Servus::Base, 'event emission' do
         emits :critical_error_emission, on: :error!
 
         def call
-          error!('System failure')
+          error!(kind: :internal, message: 'System failure')
         end
       end)
 

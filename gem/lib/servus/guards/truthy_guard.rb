@@ -15,8 +15,7 @@ module Servus
     #     # subscription is valid
     #   end
     class TruthyGuard < Servus::Guard
-      http_status 422
-      error_code 'must_be_truthy'
+      error :'servus.guards.truthy'
 
       message '%<class_name>s.%<failed_attr>s must be truthy (got %<value>s)' do
         message_data

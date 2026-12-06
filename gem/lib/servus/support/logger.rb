@@ -34,7 +34,7 @@ module Servus
       # Logs a result from a service
       #
       # @param service_class [Class] The service class
-      # @param result [Servus::Support::Response] The result from the service
+      # @param result [Servus::Response] The result from the service
       # @param duration [Float] The duration of the service call
       def self.log_result(service_class, result, duration)
         if result.success?
@@ -55,7 +55,7 @@ module Servus
       # Logs a failed result from a service
       #
       # @param service_class [Class] The service class
-      # @param error [Servus::Support::Errors::ServiceError] The error from the service
+      # @param error [Servus::Error] The error from the service
       # @param duration [Float] The duration of the service call
       def self.log_failure(service_class, error, duration)
         service_class.logger.warn("#{service_class.name} failed in #{duration.round(3)}s with error: #{error}")
@@ -64,7 +64,7 @@ module Servus
       # Logs a guard failure from a service
       #
       # @param service_class [Class] The service class
-      # @param error [Servus::Support::Errors::GuardError] The guard error
+      # @param error [Servus::Error] The guard error
       def self.log_guard_failure(service_class, error)
         service_class.logger.warn("#{service_class.name} guard failed: #{error.message}")
       end
@@ -82,7 +82,7 @@ module Servus
       # Logs a validation error from a service
       #
       # @param service_class [Class] The service class
-      # @param error [Servus::Support::Errors::ValidationError] The validation error
+      # @param error [Servus::ValidationError] The validation error
       def self.log_validation_error(service_class, error)
         service_class.logger.error("#{service_class.name} validation error: #{error.message}")
       end

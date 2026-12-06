@@ -25,7 +25,6 @@ module Servus
   #
   #   Treasury::TransferGold::Service.call(from: crown, to: watch, gold_dragons: 50)
   class Base
-    include Servus::Support::Errors
     include Servus::Support::Rescuer
     include Servus::Support::Outcomes
     include Servus::Support::Lockdown
@@ -92,7 +91,6 @@ module Servus
     # Support class aliases
     Logger = Servus::Support::Logger
     Emitter = Servus::Events::Emitter
-    Response = Servus::Support::Response
     Validator = Servus::Schema::Validator
 
     class << self
@@ -131,7 +129,7 @@ module Servus
 
     # @!method success(data = nil)
     #   @see Servus::Support::Outcomes#success
-    # @!method failure(message = nil, data: nil, type: ServiceError)
+    # @!method failure(code = nil, kind: nil, message: nil, data: nil)
     #   @see Servus::Support::Outcomes#failure
 
     # Ends the service with a failure response, from anywhere +call+ reaches.
@@ -140,47 +138,41 @@ module Servus
     # two apart. It is a +throw+, not an exception: +rescue+ does not see it
     # and +ensure+ still runs.
     #
-    # @param message [String, nil]
-    # @param data [Object, nil]
-    # @param type [Class] a {Servus::Support::Errors::ServiceError} subclass
     # @return [void] never returns
     #
     # @example
     #   def account_open!
-    #     failure!('Account is closed', type: UnprocessableEntityError) unless account.open?
+    #     failure!(:account_closed) unless account.open?
     #   end
     #
     # @note Leaving an ActiveRecord +transaction+ or +with_lock+ block this way
     #   commits it, as any non-exception exit does.
-    def failure!(message = nil, data: nil, type: Servus::Support::Errors::ServiceError)
-      throw :service_failure, failure(message, data:, type:)
+    def failure!(...)
+      throw :service_failure, failure(...)
     end
 
-    # Logs an error, emits +on: :error!+ events and raises.
+    # Emits +on: :error!+ events and raises {Servus::Failure}.
     #
-    # Use it for a broken invariant the caller cannot handle; use {#failure}
-    # for a condition the domain expects.
+    # Takes the same arguments as {#failure}. Use it for a broken invariant
+    # the caller cannot handle; use {#failure} for a condition the domain expects.
     #
-    # @param message [String, nil]
-    # @param type [Class] a {Servus::Support::Errors::ServiceError} subclass
     # @return [void] never returns
-    # @raise [Servus::Support::Errors::ServiceError] an instance of +type+
+    # @raise [Servus::Failure] carrying the failed response
     #
     # @example
-    #   error!('Ledger integrity check failed', type: InternalServerError) unless ledger.balanced?
-    def error!(message = nil, type: Servus::Support::Errors::ServiceError)
-      error = type.new(message)
-      Logger.log_exception(self.class, error)
-      emit_events_for(:error!, Response.failure(error))
+    #   error!(:ledger_unbalanced) unless ledger.balanced?
+    def error!(...)
+      response = failure(...)
+      emit_events_for(:error!, response)
 
-      raise type, message
+      raise Servus::Failure, response
     end
 
     # Runs the service and returns its response.
     #
     # @param args [Hash] the keyword arguments for the service's +initialize+
-    # @return [Servus::Support::Response]
-    # @raise [Servus::Support::Errors::ValidationError] when arguments or the response break their schema
+    # @return [Servus::Response]
+    # @raise [Servus::ValidationError] when arguments or the response break their schema
     # @raise [StandardError] whatever the service raises and does not rescue
     #
     # @example

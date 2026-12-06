@@ -351,7 +351,7 @@ RSpec.describe Servus::Support::DataObject do
         )
 
         def call
-          failure('Something failed', data: { reason: 'invalid_input' })
+          failure(kind: :unprocessable, message: 'Something failed', data: { reason: 'invalid_input' })
         end
       end
 
@@ -429,20 +429,21 @@ RSpec.describe Servus::Support::DataObject do
       result = DataObjectTest::ValidFailureService.call
 
       expect(result).to be_failure
-      expect(result.data).to be_a(described_class)
-      expect(result.data.reason).to eq('invalid_input')
+      expect(result.data).to be_nil
+      expect(result.error.data).to be_a(described_class)
+      expect(result.error.data.reason).to eq('invalid_input')
     end
 
     it 'raises ValidationError for invalid DataObject-wrapped data' do
       expect { DataObjectTest::InvalidResultService.call }.to raise_error(
-        Servus::Support::Errors::ValidationError,
+        Servus::ValidationError,
         /is not a string/
       )
     end
 
     it 'validates nested object schemas through DataObject' do
       expect { DataObjectTest::NestedSchemaService.call }.to raise_error(
-        Servus::Support::Errors::ValidationError,
+        Servus::ValidationError,
         /is not a string/
       )
     end

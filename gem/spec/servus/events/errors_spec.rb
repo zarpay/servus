@@ -20,8 +20,8 @@ RSpec.describe Servus::Events::Errors do
 
     # Rescuing these as service failures would render a job-backend problem to
     # an API caller as though it were a business outcome.
-    it 'is not a ServiceError' do
-      expect(error).not_to be_a(Servus::Support::Errors::ServiceError)
+    it 'is not a Servus::Failure' do
+      expect(error).not_to be_a(Servus::Failure)
     end
   end
 

@@ -19,31 +19,31 @@ RSpec.describe Servus::Helpers::ControllerHelpers do
     end
   end
 
-  error_class = Class.new(StandardError) do
-    def http_status
-      :bad_request
-    end
-
-    def api_error
-      { code: :bad_request, message: 'Bad Request' }
-    end
-  end
-
   let(:controller) { controller_class.new }
 
   let(:fake_service_success) do
     Class.new do
       def self.call(**)
-        Servus::Support::Response.new(true, { hello: 'world' }, nil)
+        Servus::Response.success({ hello: 'world' })
       end
     end
   end
 
+  let(:error) { Servus::Errors.build(:account_frozen, data: { account_id: 7 }) }
+
+  let(:rendered_error) do
+    {
+      json: {
+        error: { code: :account_frozen, kind: :conflict, message: 'Account is frozen', data: { account_id: 7 } }
+      },
+      status: 409
+    }
+  end
+
   let(:fake_service_failure) do
+    response = Servus::Response.failure(error)
     Class.new do
-      define_singleton_method(:call) do |**_args|
-        Servus::Support::Response.new(false, nil, error_class.new)
-      end
+      define_singleton_method(:call) { |**_args| response }
     end
   end
 
@@ -61,24 +61,27 @@ RSpec.describe Servus::Helpers::ControllerHelpers do
     it 'renders error if result is not successful' do
       controller.run_service(fake_service_failure, {})
 
-      expect(controller.instance_variable_get(:@result).error).to be_a(error_class)
+      expect(controller.instance_variable_get(:@result).error).to eq(error)
       expect(controller.instance_variable_get(:@result).success?).to be false
       expect(controller.instance_variable_get(:@result).data).to be_nil
 
-      expect(controller.instance_variable_get(:@rendered)).to eq(
-        json: { error: { code: :bad_request, message: 'Bad Request' } },
-        status: :bad_request
-      )
+      expect(controller.instance_variable_get(:@rendered)).to eq(rendered_error)
     end
   end
 
   describe '#render_service_error' do
-    it 'renders error with http_status and api_error body' do
-      controller.render_service_error(error_class.new)
+    it "renders the error's to_h with the status of its kind" do
+      controller.render_service_error(error)
+
+      expect(controller.instance_variable_get(:@rendered)).to eq(rendered_error)
+    end
+
+    it 'takes the status from the kind of an ad-hoc failure' do
+      controller.render_service_error(Servus::Errors.build(kind: :not_found, message: 'No such account'))
 
       expect(controller.instance_variable_get(:@rendered)).to eq(
-        json: { error: { code: :bad_request, message: 'Bad Request' } },
-        status: :bad_request
+        json: { error: { code: :not_found, kind: :not_found, message: 'No such account', data: nil } },
+        status: 404
       )
     end
   end

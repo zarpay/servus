@@ -18,7 +18,7 @@ RSpec.describe 'Controller helpers', type: :request do
       end
 
       def call
-        return failure('Account not found', type: Servus::Support::Errors::NotFoundError) if @amount.zero?
+        return failure(:'treasury.account_not_found', data: { account_id: 7 }) if @amount.zero?
 
         success(transferred: @amount)
       end
@@ -43,10 +43,17 @@ RSpec.describe 'Controller helpers', type: :request do
     expect(response.parsed_body).to eq('transferred' => 50)
   end
 
-  it 'renders a failure as JSON, with the status its error type carries' do
+  it 'renders a failure as JSON, with the status its error kind carries' do
     post '/transfers', params: { amount: 0 }
 
     expect(response).to have_http_status(:not_found)
-    expect(response.parsed_body).to eq('error' => { 'code' => 'not_found', 'message' => 'Account not found' })
+    expect(response.parsed_body).to eq(
+      'error' => {
+        'code' => 'treasury.account_not_found',
+        'kind' => 'not_found',
+        'message' => 'Account not found',
+        'data' => { 'account_id' => 7 }
+      }
+    )
   end
 end

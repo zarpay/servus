@@ -9,8 +9,7 @@ module Servus
   #
   # @example Basic guard
   #   class SufficientBalanceGuard < Servus::Guard
-  #     http_status 422
-  #     error_code 'insufficient_balance'
+  #     error :'treasury.insufficient_funds'
   #
   #     message "Insufficient balance: need %{required}, have %{available}" do
   #       {
@@ -45,7 +44,7 @@ module Servus
       # @param guard_class [Class] the guard class to execute
       # @param kwargs [Hash] keyword arguments for the guard
       # @return [void] returns nil if guard passes
-      # @throw [:service_failure, Servus::Support::Response] a failed response, if the guard fails
+      # @throw [:service_failure, Servus::Response] a failed response, if the guard fails
       #
       # @example
       #   Servus::Guard.execute!(EnsurePositive, amount: 100)  # passes, returns nil
@@ -54,7 +53,7 @@ module Servus
         guard = guard_class.new(**)
         return if guard.test
 
-        throw(:service_failure, Servus::Support::Response.failure(guard.error))
+        throw(:service_failure, Servus::Response.failure(guard.error))
       end
 
       # Executes a guard and returns boolean result without throwing.
@@ -72,41 +71,25 @@ module Servus
         guard_class.new(**).test
       end
 
-      # Declares the HTTP status code for API responses.
+      # Names the catalog code a failed guard fails with. A short code is
+      # looked up from the guard's namespace outwards.
       #
-      # @param status [Integer] the HTTP status code
+      # Without one, the guard fails with the kind +:unprocessable+, which a
+      # strict catalog refuses.
+      #
+      # @param code [Symbol]
       # @return [void]
       #
       # @example
-      #   class MyGuard < Servus::Guard
-      #     http_status 422
+      #   class SufficientBalanceGuard < Servus::Guard
+      #     error :"treasury.insufficient_funds"
       #   end
-      def http_status(status)
-        @http_status_code = status
+      def error(code)
+        @error_code = code
       end
 
-      # Returns the HTTP status code.
-      #
-      # @return [Integer, nil] the HTTP status code or nil if not set
-      attr_reader :http_status_code
-
-      # Declares the error code for API responses.
-      #
-      # @param code [String] the error code
-      # @return [void]
-      #
-      # @example
-      #   class MyGuard < Servus::Guard
-      #     error_code 'insufficient_balance'
-      #   end
-      def error_code(code)
-        @error_code_value = code
-      end
-
-      # Returns the error code.
-      #
-      # @return [String, nil] the error code or nil if not set
-      attr_reader :error_code_value
+      # @return [Symbol, nil] the code declared with {.error}
+      attr_reader :error_code
 
       # Declares the message template and data block.
       #
@@ -248,17 +231,16 @@ module Servus
       ).resolve(context: self)
     end
 
-    # Returns a GuardError instance configured with this guard's metadata.
+    # The error a failed guard fails with: the code the class declared, with
+    # the guard's own message when it has one.
     #
-    # Called when a guard fails to create the error that gets thrown.
-    # The caller decides how to handle the error (e.g., wrap in a failure response).
-    #
-    # @return [Servus::Support::Errors::GuardError] the error instance
+    # @return [Servus::Error]
     def error
-      Servus::Support::Errors::GuardError.new(
-        message,
-        code: self.class.error_code_value || 'validation_failed',
-        http_status: self.class.http_status_code || 422
+      Servus::Errors.build(
+        self.class.error_code || :unprocessable,
+        message: self.class.message_template && message,
+        from: self.class,
+        guard: true
       )
     end
 

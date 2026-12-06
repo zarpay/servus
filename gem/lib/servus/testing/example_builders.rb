@@ -84,11 +84,11 @@ module Servus
       #
       # @param service_class [Class] The service class to extract examples from
       # @param overrides [Hash] Optional values to override the schema examples
-      # @return [Servus::Support::Response] Response object with example result data
+      # @return [Servus::Response] Response object with example result data
       #
       # @example Basic usage
       #   expected = servus_result_example(ProcessPayment::Service)
-      #   # => Servus::Support::Response with data:
+      #   # => Servus::Response with data:
       #   #    { transaction_id: 'txn_abc123', status: 'approved', amount_charged: 100.0 }
       #
       # @example Validate result structure
@@ -113,38 +113,32 @@ module Servus
       def servus_result_example(service_class, overrides = {})
         example = extract_example_from(service_class, :result, overrides)
         # Wrap in a successful Response object
-        Servus::Support::Response.success(example)
+        Servus::Response.success(example)
       end
 
-      # Extracts example failure data values from a service's schema.
+      # A failure response whose error data is the example in the service's
+      # +failure+ schema.
       #
-      # Looks for `example` or `examples` keywords in the service's failure schema
-      # and returns them wrapped in a failure Response. Useful for validating failure
-      # response structure in tests.
+      # @param service_class [Class]
+      # @param overrides [Hash] values to merge over the schema's examples
+      # @param code [Symbol, nil] a catalog code; defaults to the kind +:unprocessable+
+      # @return [Servus::Response]
       #
-      # @param service_class [Class] The service class to extract examples from
-      # @param overrides [Hash] Optional values to override the schema examples
-      # @return [Servus::Support::Response] Failure response object with example data
-      #
-      # @example Basic usage
-      #   expected = servus_failure_example(ProcessPayment::Service)
-      #   # => Servus::Support::Response with failure? == true, data:
-      #   #    { reason: 'card_declined', decline_code: 'insufficient_funds' }
-      #
-      # @note Override keys can be strings or symbols; they'll be converted to symbols
-      # @note Returns empty hash if service has no failure schema defined
-      def servus_failure_example(service_class, overrides = {})
+      # @example
+      #   servus_failure_example(ProcessPayment::Service).error.data
+      #   # => { reason: 'card_declined', decline_code: 'insufficient_funds' }
+      def servus_failure_example(service_class, overrides = {}, code: nil)
         example = extract_example_from(service_class, :failure, overrides)
-        Servus::Support::Response.failure(Servus::Support::Errors::ServiceError.new, example)
+        servus_failure_response(code || :unprocessable, data: example, from: service_class)
       end
 
       # Builds a successful Response object with the given data.
       #
       # Convenience method for creating successful responses in tests
-      # without calling +Servus::Support::Response.new+ directly.
+      # without calling +Servus::Response.new+ directly.
       #
       # @param data [Hash] the success data to wrap in the response
-      # @return [Servus::Support::Response] a successful response wrapping the data
+      # @return [Servus::Response] a successful response wrapping the data
       #
       # @example Basic usage
       #   response = servus_success_response(transferred: 50)
@@ -158,36 +152,26 @@ module Servus
       #
       # @see #servus_failure_response
       def servus_success_response(data = {})
-        Servus::Support::Response.success(data)
+        Servus::Response.success(data)
       end
 
-      # Builds a failure Response object with the given message and error type.
+      # A failure response, built as {Servus::Base#failure} builds one.
       #
-      # Convenience method for creating failure responses in tests.
-      # Mirrors the signature of {Servus::Base#failure}.
+      # @param code [Symbol, nil] a catalog code, or a kind
+      # @param kind [Symbol, nil] the kind, for a failure with no code
+      # @param message [String, nil]
+      # @param data [Hash, nil]
+      # @param from [Class, nil] the class a short code is looked up from
+      # @return [Servus::Response]
       #
-      # @param message [String, nil] the error message (uses error type's default if nil)
-      # @param data [Hash, nil] optional structured data to include with the failure
-      # @param type [Class] the error class to use (default: ServiceError)
-      # @return [Servus::Support::Response] a failure response with the error
-      #
-      # @example Basic usage
-      #   response = servus_failure_response("Insufficient funds")
-      #   response.failure?      # => true
-      #   response.error.message # => "Insufficient funds"
-      #
-      # @example With custom error type
-      #   response = servus_failure_response("Not found", type: Servus::Support::Errors::NotFoundError)
-      #   response.error.http_status # => :not_found
-      #
-      # @example With structured failure data
-      #   response = servus_failure_response("Failed", data: { reason: "expired" })
-      #   response.data[:reason] # => "expired"
+      # @example
+      #   allow(TransferService).to receive(:call).and_return(
+      #     servus_failure_response(:'treasury.insufficient_funds', data: { available: 10 })
+      #   )
       #
       # @see #servus_success_response
-      def servus_failure_response(message = nil, data: nil, type: Servus::Support::Errors::ServiceError)
-        error = type.new(message)
-        Servus::Support::Response.failure(error, data)
+      def servus_failure_response(code = nil, kind: nil, message: nil, data: nil, from: nil)
+        Servus::Response.failure(Servus::Errors.build(code, kind:, message:, data:, from:))
       end
 
       private

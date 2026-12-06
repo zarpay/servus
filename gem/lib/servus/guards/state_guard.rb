@@ -15,8 +15,7 @@ module Servus
     #     # order is shipped
     #   end
     class StateGuard < Servus::Guard
-      http_status 422
-      error_code 'invalid_state'
+      error :'servus.guards.state'
 
       message '%<class_name>s.%<attr>s must be %<expected>s (got %<actual>s)' do
         message_data

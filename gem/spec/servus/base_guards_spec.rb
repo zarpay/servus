@@ -164,7 +164,7 @@ RSpec.describe Servus::Base, 'Guards Integration' do
         define_method(:initialize) { |user:| @user = user }
 
         def call
-          raise Servus::Support::Errors::ServiceError, 'User must be active' unless @user.active
+          raise ArgumentError, 'User must be active' unless @user.active
 
           success({ result: 'processed' })
         end
@@ -176,7 +176,7 @@ RSpec.describe Servus::Base, 'Guards Integration' do
 
       # Failure case - raise still works
       expect { service_class.call(user: test_class.new(active: false)) }
-        .to raise_error(Servus::Support::Errors::ServiceError, 'User must be active')
+        .to raise_error(ArgumentError, 'User must be active')
     end
 
     it 'can mix guards and raises' do
@@ -192,7 +192,7 @@ RSpec.describe Servus::Base, 'Guards Integration' do
           enforce_presence!(name: @name)
 
           # Use raise for exceptional error
-          raise Servus::Support::Errors::ServiceError, 'System unavailable' if system_down?
+          raise ArgumentError, 'System unavailable' if system_down?
 
           # Use guard for business rule
           enforce_truthy!(on: @user, check: :active)
@@ -259,7 +259,7 @@ RSpec.describe Servus::Base, 'Guards Integration' do
       result = service_class.call(user: test_class.new(active: false))
 
       expect(result.success?).to be false
-      expect(result.error).to be_a(Servus::Support::Errors::ServiceError)
+      expect(result).to be_service_failure(:'servus.guards.truthy').from_guard
       expect(result.error.message).to eq('User.active must be truthy (got false)')
     end
   end
@@ -321,7 +321,7 @@ RSpec.describe Servus::Base, 'Guards Integration' do
       service_class.call(user: test_class.new(active: false))
 
       expect(Servus::Support::Logger).to have_received(:log_guard_failure)
-        .with(GuardLogTestService, an_instance_of(Servus::Support::Errors::GuardError))
+        .with(GuardLogTestService, an_instance_of(Servus::Error))
     end
 
     it 'does not log when guard passes' do

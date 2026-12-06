@@ -86,7 +86,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**args)
           @called_with = args
-          Servus::Support::Response.new(true, args, nil)
+          Servus::Response.success(args)
         end
 
         class << self
@@ -153,7 +153,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**args)
           @called_with = args
-          Servus::Support::Response.new(true, { result: 'success' }, nil)
+          Servus::Response.success({ result: 'success' })
         end
 
         class << self
@@ -178,7 +178,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**_args)
           @call_count = 1
-          Servus::Support::Response.new(true, nil, nil)
+          Servus::Response.success(nil)
         end
 
         class << self
@@ -203,7 +203,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**_args)
           @call_count = 1
-          Servus::Support::Response.new(true, nil, nil)
+          Servus::Response.success(nil)
         end
 
         class << self
@@ -228,7 +228,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**_args)
           @call_count = 1
-          Servus::Support::Response.new(true, nil, nil)
+          Servus::Response.success(nil)
         end
 
         class << self
@@ -253,7 +253,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**_args)
           @call_count = 1
-          Servus::Support::Response.new(true, nil, nil)
+          Servus::Response.success(nil)
         end
 
         class << self
@@ -280,14 +280,14 @@ RSpec.describe Servus::Event, :inline_jobs do
       service1 = named_service('ServiceOne') do
         define_singleton_method(:call) do |**args|
           calls << [:service1, args]
-          Servus::Support::Response.new(true, nil, nil)
+          Servus::Response.success(nil)
         end
       end
 
       service2 = named_service('ServiceTwo') do
         define_singleton_method(:call) do |**args|
           calls << [:service2, args]
-          Servus::Support::Response.new(true, nil, nil)
+          Servus::Response.success(nil)
         end
       end
 
@@ -534,7 +534,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       end
 
       expect { event_class.emit({ user_id: 'not-an-integer' }) }
-        .to raise_error(Servus::Support::Errors::ValidationError, /user_id/)
+        .to raise_error(Servus::ValidationError, /user_id/)
     end
   end
 end
