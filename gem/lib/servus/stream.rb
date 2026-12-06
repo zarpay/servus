@@ -1,0 +1,80 @@
+# frozen_string_literal: true
+
+require_relative 'stream/writer'
+
+module Servus
+  # The data of a service that streams: chunks produced one at a time, when
+  # they are read. {Servus::Base#stream} builds it.
+  #
+  # The service's block runs each time the stream is read, so a stream that is
+  # never read does no work.
+  #
+  # @example
+  #   result = Reports::LedgerExport::Service.call(range: range)
+  #   result.data.each { |row| csv << row.values }
+  #   result.data.error   # => nil, or the error the stream failed with
+  class Stream
+    include Enumerable
+
+    # Thrown with an error to end a stream that fails.
+    FAILURE = :stream_failure
+
+    # @return [Servus::Error, nil] what the last read failed with, nil when it reached the end
+    attr_reader :error
+
+    # @param service_class [Class] the service that streams
+    # @yieldparam out [Servus::Stream::Writer]
+    def initialize(service_class, &producer)
+      @service_class = service_class
+      @producer = producer
+    end
+
+    # Runs the service's block, yielding each chunk it writes.
+    #
+    # @yieldparam chunk [Object]
+    # @return [self]
+    # @raise [Servus::InvalidChunkError] for a chunk that breaks the +chunk+ schema
+    def each(&consumer)
+      return enum_for(:each) unless consumer
+
+      writer = Writer.new(@service_class, &consumer)
+      read_into(writer)
+      Support::Logger.log_stream(@service_class, writer.written, error)
+      self
+    end
+
+    # @return [Boolean] whether the last read ended in a failure
+    def failed?
+      !error.nil?
+    end
+
+    private
+
+    def read_into(writer)
+      Support::Instrumentation.instrument_stream(@service_class) do |payload|
+        @error = failure_while { produce(writer) }
+
+        payload.merge!(chunks: writer.written, error: error)
+      end
+    end
+
+    # @return [Servus::Error, nil] the error the block was failed with
+    def failure_while
+      catch(FAILURE) do
+        yield
+        nil
+      end
+    end
+
+    # An exception the service declared with +rescue_from+ fails the stream,
+    # as it would fail the call. Any other exception is raised to the reader.
+    def produce(writer)
+      @producer.call(writer)
+    rescue StandardError => e
+      rescued = Support::Rescuer.response_for(@service_class, e)
+      raise unless rescued&.failure?
+
+      throw FAILURE, rescued.error
+    end
+  end
+end

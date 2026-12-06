@@ -46,6 +46,13 @@ Servus.configure do |config|
 
   config.error_catalog = :open  # default: :open
 
+  # ── Streaming ───────────────────────────────────────────────────────
+  # Which chunks of a stream are checked against the service's chunk
+  # schema: :all of them, only the :first, or none (:off). A service
+  # can set its own with chunk_validation.
+
+  config.chunk_validation = :all  # default: :all
+
   # ── Log Filtering ───────────────────────────────────────────────────
   # Filters sensitive argument values out of Servus's service-call log
   # lines (shown as [FILTERED]). Accepts the same notations as

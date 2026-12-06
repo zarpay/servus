@@ -2,6 +2,7 @@
 
 require_relative 'controller/handlers'
 require_relative 'controller/dispatch'
+require_relative 'controller/streaming'
 
 module Servus
   # Calls services from Rails controllers. The Railtie includes it in every
@@ -18,6 +19,8 @@ module Servus
   #     end
   #   end
   module Controller
+    include Streaming
+
     # Thrown by a handler that rendered, to end the action.
     HALT = :servus_halt
 

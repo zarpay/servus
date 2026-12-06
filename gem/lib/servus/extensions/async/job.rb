@@ -40,7 +40,10 @@ module Servus
         #
         # @api private
         def perform(**args)
-          self.class.servus_service.call(**args)
+          response = self.class.servus_service.call(**args)
+          raise Errors::StreamNotReadError, self.class.servus_service if response.data.is_a?(Servus::Stream)
+
+          response
         end
       end
     end

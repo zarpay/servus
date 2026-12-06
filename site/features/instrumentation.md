@@ -1,6 +1,6 @@
 # Instrumentation
 
-Servus sends an [ActiveSupport notification](https://guides.rubyonrails.org/active_support_instrumentation.html) around every service call, every `call_async` and every event emit. Subscribe to them to trace, log or measure services.
+Servus sends an [ActiveSupport notification](https://guides.rubyonrails.org/active_support_instrumentation.html) around every service call, every `call_async`, every event emit and every read of a stream. Subscribe to them to trace, log or measure services.
 
 `call.servus` and `enqueue.servus` do no work until something subscribes to them, so they cost nothing when unused.
 
@@ -11,6 +11,7 @@ Servus sends an [ActiveSupport notification](https://guides.rubyonrails.org/acti
 | `call.servus` | `Service.call`, including `rescue_from` handling |
 | `enqueue.servus` | `Service.call_async` |
 | `emit.servus` | `Servus::Events::Bus.emit`, so every event emit |
+| `stream.servus` | Each read of a [stream](/features/streaming), from its first chunk to its end |
 
 ## call.servus
 
@@ -18,7 +19,7 @@ Servus sends an [ActiveSupport notification](https://guides.rubyonrails.org/acti
 | --- | --- |
 | `service` | The service class |
 | `args` | The arguments, filtered with `log_filter_parameters` when it is set |
-| `response` | The `Servus::Support::Response`, when the call returns one |
+| `response` | The `Servus::Response`, when the call returns one |
 | `outcome` | One symbol for how the call ended (see below) |
 | `exception`, `exception_object` | Set by ActiveSupport when the call raises |
 
@@ -40,6 +41,17 @@ When a schema check fails, the outcome is `:exception` and `exception_object` te
 | `Servus::InvalidEventError` | An emitted event's payload failed its schema |
 
 All three are subclasses of `ValidationError`, so `rescue ValidationError` and `rescue_from ValidationError` still catch them.
+
+## stream.servus
+
+Sent when a stream is read, which is after the `call.servus` of the call that returned it.
+
+| Key | Value |
+| --- | --- |
+| `service` | The service class |
+| `chunks` | How many chunks were written |
+| `error` | The `Servus::Error` the stream failed with, or `nil` |
+| `exception`, `exception_object` | Set by ActiveSupport when reading raises |
 
 ## enqueue.servus
 

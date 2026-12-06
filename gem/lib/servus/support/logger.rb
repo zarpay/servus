@@ -87,6 +87,19 @@ module Servus
         service_class.logger.error("#{service_class.name} validation error: #{error.message}")
       end
 
+      # Logs the end of a stream: how much it wrote, and what it failed with.
+      #
+      # @param service_class [Class] The service class
+      # @param chunks [Integer] How many chunks were written
+      # @param error [Servus::Error, nil] The error the stream failed with
+      def self.log_stream(service_class, chunks, error)
+        if error
+          service_class.logger.warn("#{service_class.name} stream failed after #{chunks} chunks with error: #{error}")
+        else
+          service_class.logger.info("#{service_class.name} streamed #{chunks} chunks")
+        end
+      end
+
       # Logs an uncaught exception from a service
       #
       # @param service_class [Class] The service class

@@ -69,6 +69,7 @@ export default defineConfig({
           { text: 'Shared Schemas', link: '/features/shared-schemas' },
           { text: 'Error Handling', link: '/features/error-handling' },
           { text: 'Error Catalog', link: '/features/error-catalog' },
+          { text: 'Streaming', link: '/features/streaming' },
           { text: 'Async Execution', link: '/features/async-execution' },
           { text: 'Logging', link: '/features/logging' },
           { text: 'Instrumentation', link: '/features/instrumentation' },
