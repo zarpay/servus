@@ -230,7 +230,7 @@ module Servus
         raise 'No event configured. Call event_name :name first.' unless @event_name
 
         payload = Servus.config.enrich_event_payload(payload, event_name: @event_name)
-        Servus::Support::Validator.validate_event_payload!(self, payload)
+        Servus::Schema::Validator.validate_event_payload!(self, payload)
 
         Servus::Events::Bus.emit(@event_name, payload)
       end

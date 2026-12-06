@@ -238,11 +238,11 @@ RSpec.describe Servus::Schema, :schema_registry do
         .to raise_error(Servus::Schema::RefNotFoundError, %r{#/models::trade/\$defs/nope})
     end
 
-    it 'produces a schema json-schema can validate against' do
+    it 'produces a schema the validator can check data against' do
       schema = described_class.resolve('models::trade', '$defs', 'representation')
 
-      expect(JSON::Validator.fully_validate(schema, { 'price' => 5 })).to be_empty
-      expect(JSON::Validator.fully_validate(schema, { 'price' => 'no' })).not_to be_empty
+      expect(Servus::Schema::Validator.errors(schema, { 'price' => 5 })).to be_empty
+      expect(Servus::Schema::Validator.errors(schema, { 'price' => 'no' })).not_to be_empty
     end
   end
 

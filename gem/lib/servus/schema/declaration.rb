@@ -80,6 +80,18 @@ module Servus
         @compiled_schemas = nil
       end
 
+      # The compiled schema of one kind, with every +$ref+ resolved.
+      #
+      # @param type [Symbol, String] one of {#schema_types}
+      # @return [Hash, nil] nil when the class declares no schema of that kind
+      # @raise [ArgumentError] for a kind this class does not declare
+      def schema_for(type)
+        type = type.to_sym
+        return compiled_schema(type) if schema_types.include?(type)
+
+        raise ArgumentError, "unknown schema type #{type.to_s.inspect}. Valid: #{schema_types.join(', ')}."
+      end
+
       private
 
       # @param types [Array<Symbol>]

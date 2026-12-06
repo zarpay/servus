@@ -36,8 +36,6 @@ RSpec.describe Servus::Testing::ExampleExtractor do
     end
   end
 
-  before { Servus::Support::Validator.clear_cache! }
-
   describe '.extract' do
     context 'with no schema defined' do
       it 'returns empty hash when no schema exists' do

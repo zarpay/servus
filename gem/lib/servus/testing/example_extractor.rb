@@ -286,7 +286,7 @@ module Servus
         end
       end
 
-      # Loads a schema from a service class using the Validator.
+      # Loads a schema from a service class.
       #
       # The schema returned is compiled, so +example+ and +examples+ values
       # inside +$ref+'d fragments are visible to extraction — a shared fragment
@@ -298,7 +298,7 @@ module Servus
       #
       # @api private
       def self.load_schema(service_class, schema_type)
-        Servus::Support::Validator.load_schema(service_class, schema_type.to_s)
+        service_class.schema_for(schema_type)
       end
 
       private_class_method :load_schema

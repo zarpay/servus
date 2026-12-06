@@ -114,7 +114,7 @@ module Servus
     Logger = Servus::Support::Logger
     Emitter = Servus::Events::Emitter
     Response = Servus::Support::Response
-    Validator = Servus::Support::Validator
+    Validator = Servus::Schema::Validator
 
     class << self
       # Assigns the logger Servus writes this service's call, outcome, and

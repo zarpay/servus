@@ -57,8 +57,6 @@ RSpec.describe Servus::Testing::ExampleBuilders do
     end
   end
 
-  before { Servus::Support::Validator.clear_cache! }
-
   describe '#servus_arguments_example' do
     context 'with service that has argument schema with examples' do
       it 'returns hash of example argument values' do

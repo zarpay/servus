@@ -208,7 +208,7 @@ module Servus
         event_class = Servus::Events::Bus.event_for(event_name)
         return require_event_schema!(event_name) unless event_class
 
-        Servus::Support::Validator.validate_event_payload!(event_class, payload)
+        Servus::Schema::Validator.validate_event_payload!(event_class, payload)
       end
 
       # Enforces {Servus::Config#require_event_payload_schema} for an event that

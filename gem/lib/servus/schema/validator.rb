@@ -1,0 +1,130 @@
+# frozen_string_literal: true
+
+require 'json_schemer'
+require 'uri'
+
+module Servus
+  module Schema
+    # Checks data against the schemas a service or event declares.
+    #
+    # Schemas are read as JSON Schema Draft 6 and patterns as ECMAScript, so
+    # +^...$+ covers the whole value. A failed check raises a subclass of
+    # {Servus::Support::Errors::ValidationError}: it signals a bug, in the
+    # caller for arguments and in the service for results.
+    #
+    # @api private
+    module Validator
+      # Formats that are accepted without being checked.
+      UNCHECKED_FORMATS = %w[email hostname uri-reference uri-template json-pointer].freeze
+
+      class << self
+        # @param service_class [Class]
+        # @param args [Hash] the keyword arguments the service was called with
+        # @return [true]
+        # @raise [Servus::Support::Errors::InvalidArgumentsError]
+        # @raise [Servus::Support::Errors::SchemaRequiredError] when a schema is required and missing
+        def validate_arguments!(service_class, args)
+          schema = required_schema(service_class, :arguments, :require_service_arguments_schema)
+          check!(args, schema, Support::Errors::InvalidArgumentsError) { "Invalid arguments for #{service_class.name}" }
+          true
+        end
+
+        # Checks a success against the result schema, and a failure that
+        # carries data against the failure schema.
+        #
+        # @param service_class [Class]
+        # @param response [Servus::Support::Response]
+        # @return [Servus::Support::Response] the response, unchanged
+        # @raise [Servus::Support::Errors::InvalidResultError]
+        # @raise [Servus::Support::Errors::SchemaRequiredError] when a schema is required and missing
+        def validate_result!(service_class, response)
+          type, schema = response_schema(service_class, response)
+          check!(response.data, schema, Support::Errors::InvalidResultError) do
+            "Invalid #{type} structure from #{service_class.name}"
+          end
+          response
+        end
+
+        # @param event_class [Class]
+        # @param payload [Hash]
+        # @return [true]
+        # @raise [Servus::Support::Errors::InvalidEventError]
+        # @raise [Servus::Support::Errors::SchemaRequiredError] when a schema is required and missing
+        def validate_event_payload!(event_class, payload)
+          schema = required_schema(event_class, :payload, :require_event_payload_schema)
+          check!(payload, schema, Support::Errors::InvalidEventError) do
+            "Invalid payload for event :#{event_class.event_name}"
+          end
+          true
+        end
+
+        # @param schema [Hash] a compiled schema
+        # @param data [Object] JSON-compatible data
+        # @return [Array<String>] one message per violation, empty when the data is valid
+        def errors(schema, data)
+          schemer(schema).validate(data).map { |error| error['error'] }
+        end
+
+        private
+
+        def response_schema(service_class, response)
+          if response.success?
+            [:result, required_schema(service_class, :result, :require_service_result_schema)]
+          elsif response.data
+            [:failure, service_class.schema_for(:failure)]
+          end
+        end
+
+        def required_schema(klass, type, config_flag)
+          schema = klass.schema_for(type)
+          return schema if schema || !Servus.config.public_send(config_flag)
+
+          raise Support::Errors::SchemaRequiredError, "#{klass.name} schema missing! #{config_flag} is set to true."
+        end
+
+        def check!(data, schema, error_class)
+          return unless schema
+
+          violations = errors(schema, data.as_json)
+          raise error_class, "#{yield}: #{violations.join(', ')}" unless violations.empty?
+        end
+
+        # Compiled validators, kept for as long as their schema is alive.
+        def schemer(schema)
+          schemers[schema] ||= JSONSchemer.schema(
+            stringify(schema),
+            meta_schema: JSONSchemer.draft6,
+            regexp_resolver: 'ecma',
+            formats: formats
+          )
+        end
+
+        def schemers
+          @schemers ||= ObjectSpace::WeakMap.new
+        end
+
+        def formats
+          @formats ||= UNCHECKED_FORMATS.to_h { |format| [format, false] }.merge('uri' => method(:uri?))
+        end
+
+        # Relative references are accepted; only a value that does not parse is refused.
+        def uri?(value, _format)
+          URI.parse(value) if value.is_a?(String)
+          true
+        rescue URI::InvalidURIError
+          false
+        end
+
+        # Schemas may be written with symbol keys and symbol values.
+        def stringify(value)
+          case value
+          when Hash   then value.to_h { |key, item| [key.to_s, stringify(item)] }
+          when Array  then value.map { |item| stringify(item) }
+          when Symbol then value.to_s
+          else value
+          end
+        end
+      end
+    end
+  end
+end

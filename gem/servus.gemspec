@@ -13,14 +13,14 @@ Gem::Specification.new do |spec|
   spec.summary     = 'A gem for managing service objects.'
   spec.description = 'Servus is a Ruby gem that provides a structured way to create and manage service objects, promoting clean code architecture and separation of concerns in your applications.'
 
-  spec.required_ruby_version = '>= 3.2.0'
+  spec.required_ruby_version = '>= 3.3.0'
 
   spec.metadata['allowed_push_host'] = 'https://rubygems.org'
   spec.metadata['source_code_uri']   = 'https://github.com/zarpay/servus'
   spec.metadata['changelog_uri']     = 'https://github.com/zarpay/servus/blob/main/CHANGELOG.md'
   spec.metadata['rubygems_mfa_required'] = 'true'
 
-  spec.files = Dir.glob("{lib,sig}/**/*").reject { |path| File.directory?(path) }
+  spec.files = Dir.glob("lib/**/*").reject { |path| File.directory?(path) }
 
   spec.bindir = 'exe'
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
@@ -28,7 +28,7 @@ Gem::Specification.new do |spec|
 
   # Uncomment to register a new dependency of your gem
   spec.add_dependency 'activesupport', '>= 8.0'
-  spec.add_dependency 'json-schema', '>= 5', '< 7'
+  spec.add_dependency 'json_schemer', '>= 2.0'
 
   # For more information and examples about making a new gem, check out our
   # guide at: https://bundler.io/guides/creating_gem.html

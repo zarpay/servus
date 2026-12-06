@@ -119,6 +119,30 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
     end
   end
 
+  describe '.schema_for' do
+    it 'returns nil when no schema is declared' do
+      expect(service_class.schema_for(:arguments)).to be_nil
+    end
+
+    it 'returns the compiled schema, for a symbol or a string' do
+      service_class.schema arguments: { type: 'object', required: ['name'] }
+
+      expect(service_class.schema_for(:arguments)['required']).to eq(['name'])
+      expect(service_class.schema_for('arguments')).to equal(service_class.schema_for(:arguments))
+    end
+
+    it 'raises rather than returning nothing when a $ref cannot be resolved' do
+      service_class.schema arguments: { '$ref' => '#/nope/$defs/thing' }
+
+      expect { service_class.schema_for(:arguments) }.to raise_error(Servus::Schema::UnknownKeyError)
+    end
+
+    it 'raises for a kind the class does not declare' do
+      expect { service_class.schema_for(:payload) }
+        .to raise_error(ArgumentError, /unknown schema type "payload". Valid: arguments, result, failure/)
+    end
+  end
+
   describe 'events' do
     let(:event_class) { stub_const('DeclarationTest::Event', Class.new(Servus::Event)) }
 

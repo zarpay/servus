@@ -105,7 +105,6 @@ end
 
 RSpec.describe 'Feature integration' do
   before do
-    Servus::Support::Validator.clear_cache!
     User.delete_all
     Order.delete_all
   end

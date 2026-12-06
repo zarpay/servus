@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Servus::Support::Validator, :schema_registry do
+RSpec.describe Servus::Schema::Validator, :schema_registry do
   # A fresh class per example. Schemas live on the class, so sharing one across
   # examples lets a schema declared in one leak into the next.
   let(:service_class) do
@@ -19,83 +19,6 @@ RSpec.describe Servus::Support::Validator, :schema_registry do
         end
       end
     )
-  end
-
-  before { described_class.clear_cache! }
-
-  describe '.load_schema' do
-    it 'returns nil when no schema is declared' do
-      expect(described_class.load_schema(service_class, 'arguments')).to be_nil
-    end
-
-    it 'returns the declared schema' do
-      service_class.schema arguments: { type: 'object', required: ['name'] }
-
-      schema = described_class.load_schema(service_class, 'arguments')
-
-      expect(schema['type']).to eq('object')
-      expect(schema['required']).to include('name')
-    end
-
-    it 'resolves $refs against the registry' do
-      Servus::Schema.register('core', { '$defs' => { 'name' => { 'type' => 'string' } } })
-      service_class.schema arguments: {
-        type: 'object',
-        properties: { name: { '$ref' => '#/core/$defs/name' } }
-      }
-
-      schema = described_class.load_schema(service_class, 'arguments')
-
-      expect(schema.dig('properties', 'name')).to eq({ 'type' => 'string' })
-    end
-
-    it 'raises rather than skipping validation when a $ref cannot be resolved' do
-      service_class.schema arguments: { '$ref' => '#/nope/$defs/thing' }
-
-      expect { described_class.load_schema(service_class, 'arguments') }
-        .to raise_error(Servus::Schema::UnknownKeyError)
-    end
-
-    it 'raises for an unknown schema type' do
-      expect { described_class.load_schema(service_class, 'nonexistent') }
-        .to raise_error(ArgumentError, /unknown schema type/)
-    end
-
-    it 'accepts a symbol type' do
-      service_class.schema arguments: { type: 'object' }
-
-      expect(described_class.load_schema(service_class, :arguments)).to be_a(Hash)
-    end
-
-    describe 'caching' do
-      before { service_class.schema arguments: { type: 'object', required: ['name'] } }
-
-      it 'serves later reads from the cache' do
-        described_class.load_schema(service_class, 'arguments')
-        service_class.schema arguments: { type: 'object', required: ['changed'] }
-
-        expect(described_class.load_schema(service_class, 'arguments')['required']).to include('name')
-      end
-
-      it 'picks up changes after the cache is cleared' do
-        described_class.load_schema(service_class, 'arguments')
-        service_class.schema arguments: { type: 'object', required: ['changed'] }
-        described_class.clear_cache!
-
-        expect(described_class.load_schema(service_class, 'arguments')['required']).to include('changed')
-      end
-
-      # The cache used to be keyed by a file path derived from the class's
-      # namespace, which dropped the final segment — so two services in the
-      # same namespace silently shared a schema.
-      it 'does not confuse two classes in the same namespace' do
-        other = stub_const('SchemaValidationTest::Other', Class.new(Servus::Base))
-        other.schema arguments: { type: 'object', required: ['other_field'] }
-
-        expect(described_class.load_schema(service_class, 'arguments')['required']).to include('name')
-        expect(described_class.load_schema(other, 'arguments')['required']).to include('other_field')
-      end
-    end
   end
 
   describe '.validate_arguments!' do
@@ -121,17 +44,17 @@ RSpec.describe Servus::Support::Validator, :schema_registry do
 
     it 'raises for a missing required field' do
       expect { described_class.validate_arguments!(service_class, { age: 25 }) }
-        .to raise_error(Servus::Base::ValidationError, /required property of 'name'/)
+        .to raise_error(Servus::Base::ValidationError, /missing required properties: name/)
     end
 
     it 'raises for an invalid field type' do
       expect { described_class.validate_arguments!(service_class, { name: 'John', age: 'twenty' }) }
-        .to raise_error(Servus::Base::ValidationError, /did not match the following type: integer/)
+        .to raise_error(Servus::Base::ValidationError, /is not an integer/)
     end
 
     it 'raises for an out of range value' do
       expect { described_class.validate_arguments!(service_class, { name: 'John', age: 17 }) }
-        .to raise_error(Servus::Base::ValidationError, /did not have a minimum value of 18/)
+        .to raise_error(Servus::Base::ValidationError, /is less than: 18/)
     end
 
     it 'names the service in the error' do
@@ -164,14 +87,14 @@ RSpec.describe Servus::Support::Validator, :schema_registry do
 
     it 'raises when a success result is missing a required property' do
       expect { described_class.validate_result!(service_class, success_result) }
-        .to raise_error(Servus::Base::ValidationError, /did not contain a required property of 'status'/)
+        .to raise_error(Servus::Base::ValidationError, /missing required properties: status/)
     end
 
     it 'raises when a success result has the wrong type' do
       invalid = Servus::Support::Response.new(true, { id: '123', status: 'complete' }, nil)
 
       expect { described_class.validate_result!(service_class, invalid) }
-        .to raise_error(Servus::Base::ValidationError, /did not match the following type: integer/)
+        .to raise_error(Servus::Base::ValidationError, /is not an integer/)
     end
   end
 
@@ -231,16 +154,7 @@ RSpec.describe Servus::Support::Validator, :schema_registry do
 
     it 'raises before the call for invalid arguments' do
       expect { service_class.call(name: 'John', age: 17) }
-        .to raise_error(Servus::Base::ValidationError, /did not have a minimum value of 18/)
-    end
-  end
-
-  describe '.clear_cache!' do
-    it 'empties the cache' do
-      service_class.schema arguments: { type: 'object' }
-      described_class.load_schema(service_class, 'arguments')
-
-      expect { described_class.clear_cache! }.to change { described_class.cache.size }.to(0)
+        .to raise_error(Servus::Base::ValidationError, /is less than: 18/)
     end
   end
 
@@ -304,14 +218,7 @@ RSpec.describe Servus::Support::Validator, :schema_registry do
     end
   end
 
-  describe 'with schema_validator :json_schemer' do
-    around do |example|
-      Servus.config.schema_validator = :json_schemer
-      example.run
-    ensure
-      Servus.config.schema_validator = :json_schema
-    end
-
+  describe 'how schemas are read' do
     def validate(properties, args)
       service_class.schema arguments: { type: 'object', properties: properties }
       described_class.validate_arguments!(service_class, args)
@@ -333,26 +240,26 @@ RSpec.describe Servus::Support::Validator, :schema_registry do
         .to raise_error(Servus::Base::ValidationError, /integer/)
     end
 
-    it 'leaves the email format unchecked, as json-schema does' do
+    it 'leaves the email format unchecked' do
       expect(validate({ contact: { type: 'string', format: 'email' } }, { contact: 'not an address' })).to be(true)
     end
 
-    it 'reads symbols in the schema as strings, as json-schema does' do
+    it 'reads symbols in the schema as strings' do
       service_class.schema arguments: { type: 'object', required: %i[code], properties: { code: { enum: %i[gold] } } }
 
       expect(described_class.validate_arguments!(service_class, { code: 'gold' })).to be(true)
     end
 
-    it 'accepts a relative uri, as json-schema does' do
+    it 'accepts a relative uri' do
       expect(validate({ link: { type: 'string', format: 'uri' } }, { link: '/path' })).to be(true)
     end
 
-    it 'refuses a uri that does not parse, as json-schema does' do
+    it 'refuses a uri that does not parse' do
       expect { validate({ link: { type: 'string', format: 'uri' } }, { link: 'http://a b' }) }
         .to raise_error(Servus::Base::ValidationError, /format: uri/)
     end
 
-    it 'checks the date-time format, as json-schema does' do
+    it 'checks the date-time format' do
       expect { validate({ at: { type: 'string', format: 'date-time' } }, { at: 'yesterday' }) }
         .to raise_error(Servus::Base::ValidationError, /format: date-time/)
     end
