@@ -1,6 +1,6 @@
 # Schema Validation
 
-Servus can validate a service's arguments before execution and its result after execution using [JSON Schema](https://json-schema.org/understanding-json-schema). Validation is opt-in — services work without schemas. Servus validates with the [`json-schema`](https://github.com/voxpupuli/json-schema) gem as draft-06, or with [`json_schemer`](https://github.com/davishmcclurg/json_schemer) when you [choose it](#choosing-the-validator).
+Servus can validate a service's arguments before execution and its result after execution using [JSON Schema](https://json-schema.org/understanding-json-schema). Validation is opt-in — services work without schemas. Servus validates with the [`json_schemer`](https://github.com/davishmcclurg/json_schemer) gem, reading schemas as draft-06.
 
 ## Defining schemas
 

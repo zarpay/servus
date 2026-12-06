@@ -51,6 +51,7 @@ export default defineConfig({
           { text: 'Home', link: '/' },
           { text: 'Quick Start', link: '/getting-started/' },
           { text: 'The Servus Mental Model', link: '/getting-started/mental-model' },
+          { text: 'Upgrading to 2.0', link: '/getting-started/upgrading' },
         ],
       },
       {

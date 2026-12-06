@@ -2,11 +2,7 @@
 
 module Servus
   module Extensions
-    # Lazy record resolution extensions for Servus services.
-    #
-    # This module provides the infrastructure for lazily resolving record
-    # references (IDs or instances) in service inputs. When loaded, it extends
-    # {Servus::Base} with the {Call#lazily} class method.
+    # Resolves service inputs given as a record or as the value to find it by.
     #
     # @see Servus::Extensions::Lazily::Call
     module Lazily
@@ -14,9 +10,7 @@ module Servus
       require 'servus/extensions/lazily/resolver'
       require 'servus/extensions/lazily/call'
 
-      # Extension module for lazily functionality.
-      #
-      # @api private
+      # Namespace marker for the lazily extension.
       module Ext; end
     end
   end

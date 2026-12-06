@@ -103,7 +103,7 @@ The schema is the test. If you defined `gold_dragons: { type: "integer", minimum
 
 ### Don't test the framework lifecycle
 
-Don't assert that logging happened, that the benchmark timer ran, or that `before_call` was invoked. Those are Servus's responsibility. Test your business logic.
+Don't assert that logging happened, that the duration was measured, or that arguments were validated. Those are Servus's responsibility. Test your business logic.
 
 ## Testing composition
 

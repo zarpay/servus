@@ -15,6 +15,8 @@ Most mature Rails apps grow a `services/` directory. Servus gives each service t
 
 Full documentation at **[zarpay.github.io/servus](https://zarpay.github.io/servus)**
 
+Coming from 1.x? Read [Upgrading to 2.0](https://zarpay.github.io/servus/getting-started/upgrading).
+
 ## Quick Start
 
 Add to your Gemfile:
@@ -80,6 +82,7 @@ result.data.to_balance   # => 550
 - **Schema validation** — JSON Schema for arguments, results, and failure data
 - **Error handling** — error codes and kinds from a YAML catalog, with `rescue_from`
 - **Guards** — reusable precondition checks with structured errors
+- **Streaming** — return a stream of values, sent as a response body or server-sent events
 - **Events** — decouple follow-up work from the service that triggered it
 - **Async execution** — `.call_async` runs the same service through ActiveJob
 - **Lazy resolvers** — accept an instance or an ID, resolve on first access

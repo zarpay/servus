@@ -3,24 +3,15 @@
 module Servus
   module Extensions
     module Lazily
-      # Performs the actual record resolution for a lazily-declared input.
-      #
-      # Handles the decision logic: is the raw value already an instance,
-      # nil, an array, or a lookup value? Delegates to the appropriate
-      # finder method on the target class.
-      #
-      # @api private
+      # Resolves the raw value of a +lazily+ input to a record or a collection.
       class Resolver
-        # Resolves a raw value to a record (or collection of records).
-        #
-        # @param raw [Object] the raw input value (ID, instance, Array, or nil)
-        # @param klass [Class] the target model class
+        # @param raw [Object] an instance, a lookup value, an Array, or nil
+        # @param klass [Class] the model class
         # @param by [Symbol] the lookup column
-        # @param name [Symbol] the param name (for error messages)
-        # @param optional [Boolean] resolve to +nil+ instead of raising when the value
-        #   is nil or finds no record
-        # @return [Object, nil] the resolved record or collection, or +nil+ when optional
-        # @raise [Errors::NotFoundError] if raw is nil and +optional+ is false
+        # @param name [Symbol] the input name, for the error message
+        # @param optional [Boolean] resolve to +nil+ in place of raising
+        # @return [Object, nil] the record or collection
+        # @raise [Errors::NotFoundError] if +raw+ is nil and +optional+ is false
         def self.call(raw, klass:, by:, name:, optional: false)
           return raw if raw.is_a?(klass)
 
@@ -33,10 +24,8 @@ module Servus
           lookup(raw, klass: klass, by: by, optional: optional)
         end
 
-        # Looks up a present value. +.where+ already omits values that find no
-        # record, so arrays resolve the same way whether optional or not.
-        #
-        # @return [Object, nil]
+        # +.where+ already omits values that find no record, so arrays resolve the
+        # same way whether optional or not.
         def self.lookup(raw, klass:, by:, optional:)
           return klass.where(by => raw) if raw.is_a?(Array)
           return klass.find_by(by => raw) if optional

@@ -11,7 +11,10 @@ module Servus
   end
 end
 
-# Matcher for asserting event emission
+# Passes when the block emits the event, given as a symbol or an event class.
+#
+# @example
+#   expect { service.call }.to emit_event(:gold_transferred).with(hash_including(amount: 50))
 RSpec::Matchers.define :emit_event do |event_class_or_symbol|
   supports_block_expectations
 
@@ -29,7 +32,6 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
 
     block.call
 
-    # Determine event name
     @event_name = if event_class_or_symbol.is_a?(Symbol)
                     event_class_or_symbol
                   else
@@ -62,7 +64,10 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
   end
 end
 
-# Matcher for asserting service invocation
+# Passes when the block calls the service.
+#
+# @example
+#   expect { action }.to call_service(SendEmail::Service).with(user_id: 1).async
 RSpec::Matchers.define :call_service do |service_class|
   supports_block_expectations
 
@@ -91,7 +96,7 @@ RSpec::Matchers.define :call_service do |service_class|
   end
 end
 
-# Matcher for asserting schema presence on a service or Event class
+# Passes when a service or event class declares a schema of that kind.
 RSpec::Matchers.define :have_schema do |schema_type|
   match do |klass|
     !klass.schema_for(schema_type).nil?
@@ -106,7 +111,7 @@ RSpec::Matchers.define :have_schema do |schema_type|
   end
 end
 
-# Matcher for asserting a successful service response
+# Passes for a success response.
 RSpec::Matchers.define :be_service_success do
   match do |result|
     @result = result
@@ -126,11 +131,10 @@ RSpec::Matchers.define :be_service_success do
   end
 end
 
-# Matcher for asserting a failure response. The optional name is matched as
-# the error's code, a group its code sits under, or its kind.
+# Passes for a failure response. The optional name is matched as the error's
+# code, a group its code sits under, or its kind.
 #
-#   expect(result).to be_service_failure
-#   expect(result).to be_service_failure(:'treasury.insufficient_funds')
+# @example
 #   expect(result).to be_service_failure(:unprocessable).with_message('Too low').with_data(available: 10)
 #   expect(result).to be_service_failure.from_guard
 RSpec::Matchers.define :be_service_failure do |expected_name|

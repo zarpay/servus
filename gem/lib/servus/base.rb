@@ -15,7 +15,7 @@ module Servus
   #     end
   #
   #     def call
-  #       return failure('Insufficient funds') if @from.balance < @gold_dragons
+  #       return failure(:insufficient_funds) if @from.balance < @gold_dragons
   #
   #       @from.withdraw!(@gold_dragons)
   #       @to.deposit!(@gold_dragons)
@@ -33,52 +33,22 @@ module Servus
 
     extend Servus::Schema::Declaration
 
-    # @!method self.schema(arguments: nil, result: nil, failure: nil)
-    #   Declares the JSON schemas used to validate this service.
+    # @!method self.schema(arguments: nil, result: nil, failure: nil, stream: nil)
+    #   Declares the JSON Schemas this service is validated against. A keyword
+    #   left out keeps the schema declared earlier or by a superclass.
     #
-    #   Arguments are validated before +call+ runs, so the body can trust the
-    #   shape of its inputs. Result data is validated after it returns, so a
-    #   service that stops honouring its own contract fails loudly rather than
-    #   shipping the wrong shape to its callers.
-    #
-    #   Schemas may reference shared fragments registered with
-    #   {Servus::Schema.register}; refs are resolved on first read.
-    #
-    #   Omitting a keyword leaves any schema declared earlier — or by a
-    #   superclass — in place. Passing one explicitly as +nil+ raises.
-    #
-    #   @param arguments [Hash] JSON schema for the service's arguments
-    #   @param result [Hash] JSON schema for successful result data
-    #   @param failure [Hash] JSON schema for failure response data
+    #   @param arguments [Hash] schema for the service's arguments
+    #   @param result [Hash] schema for a success's data
+    #   @param failure [Hash] schema for a failure's data
+    #   @param stream [Hash] schema for each value of a stream
     #   @return [void]
     #   @raise [ArgumentError] on an unknown keyword or an explicit nil
     #
-    #   @example Declaring arguments and result schemas
-    #     class ProcessPayment::Service < Servus::Base
-    #       schema(
-    #         arguments: {
-    #           type: 'object',
-    #           required: ['user_id', 'amount'],
-    #           properties: {
-    #             user_id: { type: 'integer' },
-    #             amount: { type: 'number', minimum: 0.01 }
-    #           }
-    #         },
-    #         result: {
-    #           type: 'object',
-    #           required: ['transaction_id'],
-    #           properties: { transaction_id: { type: 'string' } }
-    #         }
-    #       )
-    #     end
-    #
-    #   @example Referencing a shared fragment
-    #     schema arguments: {
-    #       type: 'object',
-    #       properties: { amount: { '$ref' => '#/core/$defs/amount' } }
-    #     }
-    #
-    #   @see Servus::Schema
+    #   @example
+    #     schema(
+    #       arguments: { type: 'object', required: ['amount'], properties: { amount: { type: 'number' } } },
+    #       result: { type: 'object', required: ['transaction_id'] }
+    #     )
     #
     # @!method self.arguments_schema
     #   @return [Hash, nil] the compiled arguments schema
@@ -92,23 +62,17 @@ module Servus
 
     class_attribute :stream_validation_mode, instance_accessor: false
 
-    # Support class aliases
     Logger = Servus::Support::Logger
     Emitter = Servus::Events::Emitter
     Validator = Servus::Schema::Validator
 
     class << self
-      # Assigns the logger Servus writes this service's call, outcome, and
-      # error lines through. It covers this class and every service below it.
-      #
-      # Build the logger from {Servus.logger} so it keeps the appenders and
-      # formatting the app configured, rather than replacing them.
-      #
-      # Assigning +nil+ returns the class to the logger it inherits.
+      # Sets the logger for this class and every service below it. +nil+
+      # returns the class to the logger it inherits.
       #
       # @param logger [::Logger, nil]
       #
-      # @example Giving an engine's services their own logger
+      # @example
       #   class Treasury::ApplicationService < Servus::Base
       #     self.logger = SemanticLogger[Treasury]
       #   end

@@ -107,14 +107,6 @@ A service has a single public entry point: `.call(**args)`. A controller, a job,
 an event router, another service — all invoke it identically and all get back
 the same `Response`.
 
-Servus previously shipped two helpers that wrapped that call: `call!` for
-composing services and `run_service!` for driving one from a controller
-context. Both returned `data` on success and diverted on failure — `call!` by
-throwing to halt the outer service, `run_service!` by raising. Both are
-**removed in 1.0.0**.
-
-They read like ordinary method calls while hiding a non-local jump, and they
-meant the same operation had two calling conventions depending on where you
-stood. Writing `.call` and an explicit `return` or `raise` costs a line and
-makes the control flow something you can see rather than something you have to
-know.
+There is no second helper that returns `data` and jumps away on failure.
+Writing `.call` and an explicit `return` or `raise` costs a line and makes the
+control flow something you can see rather than something you have to know.

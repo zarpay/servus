@@ -4,38 +4,28 @@ require 'logger'
 
 module Servus
   module Support
-    # Logger class for logging service calls and results
+    # Writes Servus's log lines. Lines about a service go through that service's
+    # {Servus::Base.logger}; the rest go through {.logger}.
     class Logger
-      # The logger Servus writes through: the one set in {Servus::Config#logger},
-      # else `Rails.logger`, else a `$stdout` logger. Resolved on every read, so
+      # The logger Servus writes through: {Servus::Config#logger}, else
+      # +Rails.logger+, else a +$stdout+ logger. Resolved on every read, so
       # Servus follows Rails if the application swaps its logger after boot.
       #
-      # Lines about a service go to that service's {Servus::Base.logger} instead.
-      #
-      # @return [::Logger] The logger instance
-      # @see Servus.logger
+      # @return [::Logger]
       def self.logger
         Servus.config.logger || rails_logger || stdout_logger
       end
 
-      # Logs a call to a service.
-      #
-      # When {Servus::Config#log_filter_parameters} is configured, matching
-      # argument values are replaced with `[FILTERED]` before logging. With
-      # the default empty list, arguments are logged verbatim.
-      #
-      # @param service_class [Class] The service class
-      # @param args [Hash] The arguments passed to the service
+      # @param service_class [Class]
+      # @param args [Hash] the service's arguments, filtered by +config.log_filter_parameters+
       def self.log_call(service_class, args)
         rendered = log_parameters(args)
         service_class.logger.info("Calling #{service_class.name} with args: #{rendered.inspect}")
       end
 
-      # Logs a result from a service
-      #
-      # @param service_class [Class] The service class
-      # @param result [Servus::Response] The result from the service
-      # @param duration [Float] The duration of the service call
+      # @param service_class [Class]
+      # @param result [Servus::Response]
+      # @param duration [Float] seconds
       def self.log_result(service_class, result, duration)
         if result.success?
           log_success(service_class, duration)
@@ -44,54 +34,44 @@ module Servus
         end
       end
 
-      # Logs a successful result from a service
-      #
-      # @param service_class [Class] The service class
-      # @param duration [Float] The duration of the service call
+      # @param service_class [Class]
+      # @param duration [Float] seconds
       def self.log_success(service_class, duration)
         service_class.logger.info("#{service_class.name} succeeded in #{duration.round(3)}s")
       end
 
-      # Logs a failed result from a service
-      #
-      # @param service_class [Class] The service class
-      # @param error [Servus::Error] The error from the service
-      # @param duration [Float] The duration of the service call
+      # @param service_class [Class]
+      # @param error [Servus::Error]
+      # @param duration [Float] seconds
       def self.log_failure(service_class, error, duration)
         service_class.logger.warn("#{service_class.name} failed in #{duration.round(3)}s with error: #{error}")
       end
 
-      # Logs a guard failure from a service
-      #
-      # @param service_class [Class] The service class
-      # @param error [Servus::Error] The guard error
+      # @param service_class [Class]
+      # @param error [Servus::Error] the guard's error
       def self.log_guard_failure(service_class, error)
         service_class.logger.warn("#{service_class.name} guard failed: #{error.message}")
       end
 
-      # Logs an event emission with correlation ID and duration.
-      #
-      # @param event_name [Symbol] The event name
-      # @param payload [Hash] The event payload
-      # @param event_id [String] The unique event correlation ID
-      # @param duration_ms [Float] The dispatch duration in milliseconds
+      # @param event_name [Symbol]
+      # @param payload [Hash]
+      # @param event_id [String] the event's correlation ID
+      # @param duration_ms [Float] how long dispatch took
       def self.log_event(event_name, payload, event_id:, duration_ms:)
         logger.info("[#{event_id}] Event :#{event_name} (#{duration_ms.round(1)}ms) #{payload.inspect}")
       end
 
-      # Logs a validation error from a service
-      #
-      # @param service_class [Class] The service class
-      # @param error [Servus::ValidationError] The validation error
+      # @param service_class [Class]
+      # @param error [Servus::ValidationError]
       def self.log_validation_error(service_class, error)
         service_class.logger.error("#{service_class.name} validation error: #{error.message}")
       end
 
       # Logs the end of a stream: how much it wrote, and what it failed with.
       #
-      # @param service_class [Class] The service class
-      # @param written [Integer] How many values were written
-      # @param error [Servus::Error, nil] The error the stream failed with
+      # @param service_class [Class]
+      # @param written [Integer] how many values were written
+      # @param error [Servus::Error, nil] the error the stream failed with
       def self.log_stream(service_class, written, error)
         if error
           service_class.logger.warn("#{service_class.name} stream failed after #{written} values with error: #{error}")
@@ -100,34 +80,27 @@ module Servus
         end
       end
 
-      # Logs an uncaught exception from a service
-      #
-      # @param service_class [Class] The service class
-      # @param exception [Exception] The uncaught exception
+      # @param service_class [Class]
+      # @param exception [Exception] the exception the service did not rescue
       def self.log_exception(service_class, exception)
         service_class.logger.error(
           "#{service_class.name} uncaught exception: #{exception.class} - #{exception.message}"
         )
       end
 
-      # Logs that a registered schema fragment was replaced with a different value.
+      # Expected when code reloads in development. Otherwise it usually means
+      # two libraries claim the same fragment key.
       #
-      # Expected during development reloads. Outside of that it usually means
-      # two libraries are claiming the same fragment key.
-      #
-      # @param key [String] The schema fragment key being overridden
+      # @param key [String] the schema fragment key that was replaced
       def self.log_schema_override(key)
         logger.warn("Schema fragment #{key.inspect} was already registered with a different value; replacing it.")
       end
 
-      # Logs that a service could not publish its generated job class because the
-      # constant is already taken by the application.
+      # The application's class is left alone, so +call_async+ on the service
+      # cannot be enqueued until one of the two is renamed.
       #
-      # The application's class is left alone. The service still runs, but its
-      # generated job has no name, so +call_async+ on it cannot be serialized.
-      #
-      # @param service_class [Class<Servus::Base>] The service whose job was not published
-      # @param const_name [String] The constant the application already owns
+      # @param service_class [Class] the service whose job was not published
+      # @param const_name [String] the constant the application already owns
       def self.log_job_class_conflict(service_class, const_name)
         service_class.logger.warn(
           "#{service_class.name} did not publish its generated job as #{const_name} — that constant " \
@@ -136,10 +109,8 @@ module Servus
         )
       end
 
-      # Filters parameters for logging based on the configured filter list.
-      #
-      # @param params [Hash] The parameters to filter
-      # @return [Hash] The filtered parameters
+      # @param params [Hash]
+      # @return [Hash] the parameters, filtered by +config.log_filter_parameters+
       def self.log_parameters(params)
         if Servus.config.log_filter_parameters.empty?
           params
