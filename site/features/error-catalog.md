@@ -48,7 +48,7 @@ errors:
         kind: payment_required
 ```
 
-An entry is a leaf. It cannot hold other entries, and a group cannot be named `kind`, `description`, `message` or `data`.
+An entry is a leaf: it cannot hold other entries.
 
 ### Entry keys
 
@@ -61,39 +61,49 @@ An entry is a leaf. It cannot hold other entries, and a group cannot be named `k
 
 ## Kinds
 
-A kind is the broad category of a failure. Servus ships nine, each with the HTTP status the Rails layer answers with:
+A kind is the broad category of a failure. Servus ships these, each with the HTTP status the Rails layer answers with:
 
 | Kind | Status |
 | --- | --- |
-| `invalid` | 422 |
+| `bad_request` | 400 |
 | `unauthorized` | 401 |
+| `payment_required` | 402 |
 | `forbidden` | 403 |
 | `not_found` | 404 |
+| `not_acceptable` | 406 |
+| `timeout` | 408 |
 | `conflict` | 409 |
+| `gone` | 410 |
+| `precondition_failed` | 412 |
+| `too_large` | 413 |
+| `unsupported` | 415 |
+| `invalid` | 422 |
 | `unprocessable` | 422 |
+| `locked` | 423 |
 | `rate_limited` | 429 |
-| `unavailable` | 503 |
 | `internal` | 500 |
+| `not_implemented` | 501 |
+| `bad_gateway` | 502 |
+| `unavailable` | 503 |
+| `gateway_timeout` | 504 |
 
 The top-level `kinds:` section adds a kind or changes a default's status:
 
 ```yaml
 kinds:
-  payment_required: 402
+  legal_hold: 451
   rate_limited: 420
 
 errors:
-  payments:
-    card:
-      declined:
-        kind: payment_required
+  account_frozen:
+    kind: legal_hold
 ```
 
 An entry whose kind is not defined stops the catalog from loading.
 
 ## Short codes
 
-Inside a service, a code without a dot is looked up from the service's namespace outwards, the way Ruby looks up a constant. The namespace is the service's enclosing modules:
+Inside a service, a code is looked up from the service's namespace outwards, the way Ruby looks up a constant. The namespace is the service's enclosing modules:
 
 ```ruby
 module Treasury
@@ -113,10 +123,11 @@ module Treasury
 end
 ```
 
-The first match wins. A code with a dot is always a full code and is not looked up:
+The first match wins. A full code is found from anywhere, and a dotted code can be relative too:
 
 ```ruby
-failure(:"payments.card.declined")
+failure(:"payments.card.declined")  # from any service
+failure(:"card.declined")           # from a service under Payments
 ```
 
 Guards and `rescue_from` resolve short codes the same way, from the guard's or the service's namespace.
@@ -143,7 +154,7 @@ errors:
 
 A per-locale message uses the current `I18n.locale`, then the default locale, then the first one listed.
 
-`%{name}` is filled from the failure's `data:`. A template that names data the failure did not carry is returned as written.
+`%{name}` is filled from the failure's `data:`. Reading the message of a failure that did not carry the data its template names raises `I18n::MissingInterpolationArgument`, so declare that data as required in the entry's [data schema](#data-schema).
 
 ### I18n
 
@@ -167,7 +178,7 @@ The message is resolved when `error.message` is read. The first of these that ex
 3. The catalog entry's `message`
 4. The kind in words, such as `"Not found"`
 
-The `description` is never used as a message: it is written for your team, not your clients. Servus logs a warning at load for every entry that has no message in the default locale.
+The `description` is never used as a message: it is written for your team, not your clients.
 
 ## Data schema
 
@@ -193,9 +204,7 @@ Servus.configure do |config|
 end
 ```
 
-With a glob, every matching file is read into one catalog. Each file may hold `kinds:` and `errors:` and nothing else. Two files that declare the same code, or give one kind two statuses, stop the catalog from loading.
-
-A configured path that matches no file raises `Servus::Errors::InvalidCatalogError`. Only the default path may be missing.
+With a glob, every matching file is read into one catalog. Each file may hold `kinds:` and `errors:`. Two files that declare the same code stop the catalog from loading. When two files give one kind a status, the later file wins.
 
 Outside Rails, relative paths are taken from `config.root`, which defaults to the working directory.
 
@@ -233,25 +242,16 @@ Servus's own guards fail with codes under the `servus` group:
 | `servus.guards.falsey` | `unprocessable` |
 | `servus.guards.state` | `unprocessable` |
 
-The `servus` group is reserved. A catalog file that declares a code under it does not load.
+Leave the `servus` group to Servus.
 
 ## Validation
 
-A malformed catalog raises `Servus::Errors::InvalidCatalogError` naming the file and the problem. The catalog does not load when:
+The catalog does not load when:
 
-- the YAML does not parse
-- the top level holds anything but `kinds` and `errors`
-- an entry has a key other than `kind`, `description`, `message` or `data`
-- an entry's kind is not defined
-- a group is named after an entry key, or is not a hash
-- two files declare the same code
-- two files give one kind different statuses
-- a file declares a code under `servus`
+- two entries have the same code, which raises `Servus::Errors::DuplicateCodeError`
+- an entry's kind is not defined, which raises `Servus::Errors::UnknownKindError`
 
-Some problems are logged as warnings instead:
-
-- an entry has no message for the default locale
-- a group has the same name as a kind, which makes `error.matches?` ambiguous
+Both are `Servus::Errors::InvalidCatalogError`s and name the file and the entry. Beyond that the catalog is taken as written.
 
 ## Reloading
 

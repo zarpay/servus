@@ -8,20 +8,32 @@ module Servus
       # The kinds Servus ships. A catalog's +kinds:+ section adds to them or
       # changes a status.
       DEFAULTS = {
-        invalid: 422,
+        bad_request: 400,
         unauthorized: 401,
+        payment_required: 402,
         forbidden: 403,
         not_found: 404,
+        not_acceptable: 406,
+        timeout: 408,
         conflict: 409,
+        gone: 410,
+        precondition_failed: 412,
+        too_large: 413,
+        unsupported: 415,
+        invalid: 422,
         unprocessable: 422,
+        locked: 423,
         rate_limited: 429,
+        internal: 500,
+        not_implemented: 501,
+        bad_gateway: 502,
         unavailable: 503,
-        internal: 500
+        gateway_timeout: 504
       }.freeze
 
       # @param statuses [Hash{Symbol => Integer}] kinds to add, or defaults to change
       def initialize(statuses = {})
-        @statuses = DEFAULTS.merge(statuses.to_h { |kind, status| [kind.to_sym, Integer(status)] }).freeze
+        @statuses = DEFAULTS.merge(statuses.transform_keys(&:to_sym))
       end
 
       # @return [Array<Symbol>]
@@ -29,22 +41,16 @@ module Servus
         @statuses.keys
       end
 
-      # @param kind [Symbol, String]
+      # @param kind [Symbol, String, nil]
       # @return [Boolean]
       def known?(kind)
-        @statuses.key?(kind.to_sym)
+        @statuses.key?(kind.to_s.to_sym)
       end
 
       # @param kind [Symbol, String]
       # @return [Integer] the HTTP status for the kind
-      # @raise [KeyError] for a kind that is not defined
       def status(kind)
         @statuses.fetch(kind.to_sym)
-      end
-
-      # @return [Hash{Symbol => Integer}]
-      def to_h
-        @statuses
       end
     end
   end

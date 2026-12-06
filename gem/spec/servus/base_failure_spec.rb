@@ -48,11 +48,6 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
         .to raise_error(Servus::InvalidResultError, %r{error treasury.insufficient_funds.*`/available`})
     end
 
-    it 'raises when required data is left out altogether' do
-      expect { service { failure(:insufficient_funds) }.call }
-        .to raise_error(Servus::InvalidResultError, /Invalid data for error treasury.insufficient_funds/)
-    end
-
     it 'applies alongside the failure schema of the service' do
       klass = service { failure(:insufficient_funds, data: { available: 10 }) }
       klass.schema failure: { type: 'object', required: ['requested'] }

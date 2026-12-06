@@ -38,9 +38,9 @@ Breaking:
   the kind (`Servus::Errors.catalog.kinds.status(error.kind)`).
 - `failure`, `failure!` and `error!` take a code or a kind, not a message and
   a class: `failure(:insufficient_funds, data: { available: 10 })` or
-  `failure(kind: :not_found, message: "Account not found")`. A String as the
-  first argument raises `ArgumentError`, and a code that is in no catalog file
-  raises `Servus::Errors::UnknownCodeError`.
+  `failure(kind: :not_found, message: "Account not found")`. A name
+  that is neither a code nor a kind, a 1.x message String included, raises
+  `Servus::Errors::UnknownCodeError`.
 - Failure data lives on the error. `result.error.data` holds it and
   `result.data` is `nil` for a failed response.
 - `error!` raises `Servus::Failure`, which carries the failed `response` and
@@ -54,7 +54,9 @@ Breaking:
   `Servus::InvalidResultError`, `Servus::InvalidEventError` and
   `Servus::SchemaRequiredError`.
 - `Servus::Support::Response` is now `Servus::Response`, built with
-  `Response.success(data)` and `Response.failure(error)`.
+  `Response.new(data:)` or `Response.new(error:)`.
+- A `rescue_from` block returns its `success` or `failure`: the block's value
+  is the response, where 1.x took the last one called.
 - Guards declare `error :code` in place of `http_status` and `error_code`. A
   guard without one fails with the kind `:unprocessable`. The built-in guards
   fail with `servus.guards.presence`, `.truthy`, `.falsey` and `.state`.
@@ -79,8 +81,9 @@ Added:
 - Short codes: `failure(:insufficient_funds)` in
   `Treasury::TransferGold::Service` finds `treasury.insufficient_funds`,
   looking outwards from the service's namespace.
-- Nine default kinds: `invalid`, `unauthorized`, `forbidden`, `not_found`,
-  `conflict`, `unprocessable`, `rate_limited`, `unavailable` and `internal`.
+- Default kinds for the common HTTP statuses, from `bad_request` (400) to
+  `gateway_timeout` (504), including `not_found`, `conflict`, `invalid`,
+  `unprocessable`, `rate_limited`, `internal` and `unavailable`.
 - Messages from I18n under `servus.errors.<code>`, resolved in the reader's
   locale when the message is read.
 - `error.matches?(name)` for a code, a group or a kind, `error.guard?` and

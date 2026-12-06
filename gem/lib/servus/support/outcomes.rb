@@ -13,7 +13,7 @@ module Servus
       # @example
       #   success(transfer_id: transfer.id)
       def success(data = nil)
-        Response.success(data)
+        Response.new(data: data)
       end
 
       # A failed response. It ends the service only when +call+ returns it;
@@ -33,15 +33,15 @@ module Servus
       # @example
       #   return failure(:insufficient_funds, data: { available: balance })
       #   return failure(kind: :conflict, message: 'Account is closed')
-      def failure(code = nil, kind: nil, message: nil, data: nil)
-        Response.failure(Errors.build(code, kind:, message:, data:, from: failure_namespace))
+      def failure(code = nil, **)
+        Response.new(error: Errors.build(code, **failure_context, **))
       end
 
       private
 
-      # The class short codes are looked up from.
-      def failure_namespace
-        self.class
+      # Where the failure comes from: the class short codes are looked up from.
+      def failure_context
+        { from: self.class }
       end
     end
   end

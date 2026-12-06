@@ -1,5 +1,4 @@
-# The errors Servus itself can fail with. An application's catalog cannot
-# declare codes under `servus`.
+# The errors Servus itself can fail with. The `servus` group is for these.
 errors:
   servus:
     guards:

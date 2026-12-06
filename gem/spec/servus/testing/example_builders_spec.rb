@@ -411,8 +411,7 @@ RSpec.describe Servus::Testing::ExampleBuilders do
     end
 
     it 'needs a code or a kind' do
-      expect { servus_failure_response }.to raise_error(ArgumentError, /needs a code, or a kind/)
-      expect { servus_failure_response('Not found') }.to raise_error(ArgumentError, /Pass the text as message:/)
+      expect { servus_failure_response('Not found') }.to raise_error(Servus::Errors::UnknownCodeError)
     end
 
     it 'includes structured failure data when provided' do

@@ -113,7 +113,7 @@ module Servus
       def servus_result_example(service_class, overrides = {})
         example = extract_example_from(service_class, :result, overrides)
         # Wrap in a successful Response object
-        Servus::Response.success(example)
+        Servus::Response.new(data: example)
       end
 
       # A failure response whose error data is the example in the service's
@@ -158,7 +158,7 @@ module Servus
       #
       # @see #servus_failure_response
       def servus_success_response(data = {})
-        Servus::Response.success(data)
+        Servus::Response.new(data: data)
       end
 
       # A failure response, built as {Servus::Base#failure} builds one.
@@ -177,7 +177,7 @@ module Servus
       #
       # @see #servus_success_response
       def servus_failure_response(code = nil, kind: nil, message: nil, data: nil, from: nil)
-        Servus::Response.failure(Servus::Errors.build(code, kind:, message:, data:, from:))
+        Servus::Response.new(error: Servus::Errors.build(code, kind:, message:, data:, from:))
       end
 
       private

@@ -1,6 +1,6 @@
 # The catalog the suite runs with. See spec/spec_support/error_catalog.rb.
 kinds:
-  payment_required: 402
+  legal_hold: 451
 
 errors:
   account_frozen:

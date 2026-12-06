@@ -64,8 +64,8 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
   end
 
   describe '.validate_result!' do
-    let(:success_result) { Servus::Response.success({ id: 123 }) }
-    let(:error_result) { Servus::Response.failure(Servus::Errors.build(kind: :unprocessable)) }
+    let(:success_result) { Servus::Response.new(data: { id: 123 }) }
+    let(:error_result) { Servus::Response.new(error: Servus::Errors.build(kind: :unprocessable)) }
 
     before do
       service_class.schema result: {
@@ -76,7 +76,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     end
 
     it 'returns a valid success result unchanged' do
-      valid = Servus::Response.success({ id: 123, status: 'complete' })
+      valid = Servus::Response.new(data: { id: 123, status: 'complete' })
 
       expect(described_class.validate_result!(service_class, valid)).to eq(valid)
     end
@@ -91,7 +91,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     end
 
     it 'raises when a success result has the wrong type' do
-      invalid = Servus::Response.success({ id: '123', status: 'complete' })
+      invalid = Servus::Response.new(data: { id: '123', status: 'complete' })
 
       expect { described_class.validate_result!(service_class, invalid) }
         .to raise_error(Servus::ValidationError, /is not an integer/)
@@ -100,7 +100,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
 
   describe '.validate_result! with a failure schema' do
     def failed(data)
-      Servus::Response.failure(Servus::Errors.build(kind: :unprocessable, message: 'failed', data: data))
+      Servus::Response.new(error: Servus::Errors.build(kind: :unprocessable, message: 'failed', data: data))
     end
 
     before do
@@ -131,7 +131,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
 
   describe ".validate_result! with a catalog entry's data schema" do
     def failed(data)
-      Servus::Response.failure(Servus::Errors.build(:'treasury.insufficient_funds', data: data))
+      Servus::Response.new(error: Servus::Errors.build(:'treasury.insufficient_funds', data: data))
     end
 
     it 'accepts data the entry allows' do
@@ -210,8 +210,8 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     end
 
     describe 'require_service_result_schema' do
-      let(:success_result) { Servus::Response.success({ id: 123 }) }
-      let(:failure_result) { Servus::Response.failure(Servus::Errors.build(kind: :unprocessable)) }
+      let(:success_result) { Servus::Response.new(data: { id: 123 }) }
+      let(:failure_result) { Servus::Response.new(error: Servus::Errors.build(kind: :unprocessable)) }
 
       it 'raises when enabled and a success result has no schema' do
         Servus.config.require_service_result_schema = true

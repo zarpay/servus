@@ -24,17 +24,11 @@ RSpec.describe Servus::Errors::Catalog do
     it 'always includes the errors Servus ships' do
       expect(load("errors: {}\n").codes).to include(:'servus.guards.presence')
     end
-
-    it 'knows which names are groups' do
-      expect(catalog.group?(:'payments.card')).to be(true)
-      expect(catalog.group?(:payments)).to be(true)
-      expect(catalog.group?(:'payments.card.declined')).to be(false)
-    end
   end
 
   describe 'kinds' do
     it 'adds the kinds a file declares to the defaults' do
-      expect(catalog.kinds.status(:payment_required)).to eq(402)
+      expect(catalog.kinds.status(:legal_hold)).to eq(451)
       expect(catalog.kinds.status(:not_found)).to eq(404)
     end
 
@@ -66,8 +60,8 @@ RSpec.describe Servus::Errors::Catalog do
       expect(catalog.resolve(:account_frozen, namespace: 'treasury.transfers').code).to eq(:account_frozen)
     end
 
-    it 'takes a dotted name as a full code, whatever the namespace' do
-      expect(catalog.resolve(:'card.declined', namespace: 'payments')).to be_nil
+    it 'looks a dotted name up the same way' do
+      expect(catalog.resolve(:'card.declined', namespace: 'payments').code).to eq(:'payments.card.declined')
       expect(catalog.resolve(:'payments.card.declined', namespace: 'treasury').code).to eq(:'payments.card.declined')
     end
 
@@ -88,74 +82,11 @@ RSpec.describe Servus::Errors::Catalog do
     end
 
     it 'refuses an entry with an unknown kind' do
-      refuse("errors:\n  odd: { kind: teapot, message: Odd }\n", /odd has unknown kind teapot. Known: invalid/)
+      refuse("errors:\n  odd: { kind: teapot, message: Odd }\n", /odd has unknown kind teapot. Known: bad_request/)
     end
 
-    it 'refuses one kind given two statuses' do
-      refuse("kinds:\n  gone: 410\n", "kinds:\n  gone: 404\n", /kind gone is given status 410 in .+ and 404 in/)
-    end
-
-    it 'accepts one kind given the same status twice' do
-      expect(load("kinds:\n  gone: 410\n", "kinds:\n  gone: 410\n").kinds.status(:gone)).to eq(410)
-    end
-
-    it 'refuses an entry that holds another entry' do
-      refuse(<<~YAML, /parent has unknown keys child. An entry is a leaf/)
-        errors:
-          parent:
-            kind: conflict
-            child: { kind: conflict }
-      YAML
-    end
-
-    it 'refuses a group named after an entry key, which is usually an entry missing its kind' do
-      refuse("errors:\n  forgot:\n    message:\n      en: Hello\n", /forgot.message is not a valid group name/)
-    end
-
-    it 'refuses a value that is neither an entry nor a group' do
-      refuse("errors:\n  loose: just text\n", /loose must be an entry or a group/)
-    end
-
-    it 'refuses codes under the reserved servus group' do
-      refuse("errors:\n  servus:\n    mine: { kind: conflict }\n", /`servus` group is reserved/)
-    end
-
-    it 'refuses unknown top-level keys' do
-      refuse("codes: {}\n", /top level may hold only `kinds` and `errors`/)
-    end
-
-    it 'refuses YAML that does not parse' do
-      refuse("errors: [unclosed\n", /errors.*yml/)
-    end
-  end
-
-  describe 'what it warns about' do
-    it 'warns about an entry with no message for the default locale' do
-      warnings = load(<<~YAML).warnings
-        errors:
-          silent: { kind: conflict }
-          spanish_only: { kind: conflict, message: { es: Hola } }
-          fine: { kind: conflict, message: Fine }
-      YAML
-
-      expect(warnings).to contain_exactly(
-        'silent has no message for the default locale',
-        'spanish_only has no message for the default locale'
-      )
-    end
-
-    it 'does not warn when I18n holds the message' do
-      I18n.backend.store_translations(:en, servus: { errors: { silent: 'Shh' } })
-
-      expect(load("errors:\n  silent: { kind: conflict }\n").warnings).to be_empty
-    ensure
-      I18n.backend.reload!
-    end
-
-    it 'warns about a group named like a kind' do
-      warnings = load("errors:\n  conflict:\n    stale: { kind: conflict, message: Stale }\n").warnings
-
-      expect(warnings).to eq(['group conflict has the same name as a kind; handlers match the group first'])
+    it 'lets a later file change the status of a kind' do
+      expect(load("kinds:\n  gone: 410\n", "kinds:\n  gone: 404\n").kinds.status(:gone)).to eq(404)
     end
   end
 end

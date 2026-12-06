@@ -143,13 +143,9 @@ RSpec.describe Servus::Base do
         .to eq({ code: :unprocessable, kind: :unprocessable, message: 'error message', data: nil })
     end
 
-    it 'refuses a failure that names neither a code nor a kind' do
-      expect { TestServiceV2.new.failure }.to raise_error(ArgumentError, /needs a code, or a kind/)
-    end
-
     it 'refuses a message given in place of a code' do
       expect { TestServiceV2.new.failure('Custom message') }
-        .to raise_error(ArgumentError, /Pass the text as message:/)
+        .to raise_error(Servus::Errors::UnknownCodeError, /"Custom message" is not a code/)
     end
 
     it 'uses the kind in words when given no message' do

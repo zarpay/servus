@@ -54,23 +54,23 @@ return failure(:not_found)         # a kind also works in the code's place
 
 The error's `code` is then the kind itself. Teams that want every failure catalogued can turn this off with [`config.error_catalog = :strict`](/features/error-catalog#strict-mode).
 
-A failure takes a code or `kind:`, not both. A String in the code's place raises an `ArgumentError`: text goes in `message:`.
+A name that is neither a code nor a kind raises `Servus::Errors::UnknownCodeError`. That includes a String in the code's place: text goes in `message:`.
 
 ### Kinds
 
-Servus ships nine kinds. The status is what the Rails layer answers with; the core uses the names only.
+The most used kinds are below; the [catalog page](/features/error-catalog#kinds) lists them all. The status is what the Rails layer answers with; the core uses the names only.
 
 | Kind | HTTP status |
 | --- | --- |
-| `:invalid` | 422 |
 | `:unauthorized` | 401 |
 | `:forbidden` | 403 |
 | `:not_found` | 404 |
 | `:conflict` | 409 |
+| `:invalid` | 422 |
 | `:unprocessable` | 422 |
 | `:rate_limited` | 429 |
-| `:unavailable` | 503 |
 | `:internal` | 500 |
+| `:unavailable` | 503 |
 
 Add your own, or change a status, in the catalog's [`kinds:` section](/features/error-catalog#kinds).
 
@@ -218,7 +218,7 @@ The message comes from the catalog, not from the exception. The exception's text
 
 ### With a block
 
-For more control, provide a block. The block receives the exception and ends by calling `success` or `failure`:
+For more control, provide a block. The block receives the exception and returns a `success` or a `failure`:
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
@@ -230,7 +230,7 @@ end
 
 `failure` in a block takes the same arguments it does in `call`, and short codes are looked up the same way. The exception is kept on `error.cause` here too.
 
-Blocks can call `success` too — this allows recovering from certain exceptions:
+Blocks can return a `success` too — this allows recovering from certain exceptions:
 
 ```ruby
 rescue_from Cache::MissError do |_exception|
@@ -238,7 +238,7 @@ rescue_from Cache::MissError do |_exception|
 end
 ```
 
-A block that calls neither leaves the exception to propagate.
+A block that returns neither leaves the exception to propagate.
 
 `rescue_from` needs either `use:` or a block.
 

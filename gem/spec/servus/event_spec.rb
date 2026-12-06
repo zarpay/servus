@@ -86,7 +86,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**args)
           @called_with = args
-          Servus::Response.success(args)
+          Servus::Response.new(data: args)
         end
 
         class << self
@@ -153,7 +153,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**args)
           @called_with = args
-          Servus::Response.success({ result: 'success' })
+          Servus::Response.new(data: { result: 'success' })
         end
 
         class << self
@@ -178,7 +178,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**_args)
           @call_count = 1
-          Servus::Response.success(nil)
+          Servus::Response.new(data: nil)
         end
 
         class << self
@@ -203,7 +203,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**_args)
           @call_count = 1
-          Servus::Response.success(nil)
+          Servus::Response.new(data: nil)
         end
 
         class << self
@@ -228,7 +228,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**_args)
           @call_count = 1
-          Servus::Response.success(nil)
+          Servus::Response.new(data: nil)
         end
 
         class << self
@@ -253,7 +253,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       dummy_service = named_service do
         def self.call(**_args)
           @call_count = 1
-          Servus::Response.success(nil)
+          Servus::Response.new(data: nil)
         end
 
         class << self
@@ -280,14 +280,14 @@ RSpec.describe Servus::Event, :inline_jobs do
       service1 = named_service('ServiceOne') do
         define_singleton_method(:call) do |**args|
           calls << [:service1, args]
-          Servus::Response.success(nil)
+          Servus::Response.new(data: nil)
         end
       end
 
       service2 = named_service('ServiceTwo') do
         define_singleton_method(:call) do |**args|
           calls << [:service2, args]
-          Servus::Response.success(nil)
+          Servus::Response.new(data: nil)
         end
       end
 

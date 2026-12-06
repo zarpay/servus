@@ -51,7 +51,7 @@ RSpec.describe 'Servus Testing Matchers' do
     it 'passes when service is called with matching arguments' do
       service_class = Class.new(Servus::Base) do
         def self.call(**args)
-          Servus::Response.success(args)
+          Servus::Response.new(data: args)
         end
       end
 
@@ -135,13 +135,13 @@ RSpec.describe 'Servus Testing Matchers' do
 
   describe 'be_service_success matcher' do
     it 'passes for a successful response' do
-      result = Servus::Response.success({ id: 1 })
+      result = Servus::Response.new(data: { id: 1 })
 
       expect(result).to be_service_success
     end
 
     it 'fails for a failure response' do
-      result = Servus::Response.failure(Servus::Errors.build(kind: :unprocessable, message: 'fail'))
+      result = Servus::Response.new(error: Servus::Errors.build(kind: :unprocessable, message: 'fail'))
 
       expect do
         expect(result).to be_service_success
@@ -157,7 +157,7 @@ RSpec.describe 'Servus Testing Matchers' do
 
   describe 'be_service_failure matcher' do
     def failed(...)
-      Servus::Response.failure(Servus::Errors.build(...))
+      Servus::Response.new(error: Servus::Errors.build(...))
     end
 
     def unmet(pattern, &)
@@ -194,7 +194,7 @@ RSpec.describe 'Servus Testing Matchers' do
     end
 
     it 'fails for a success response' do
-      unmet(/expected a failure response/) { expect(Servus::Response.success({})).to be_service_failure }
+      unmet(/expected a failure response/) { expect(Servus::Response.new(data: {})).to be_service_failure }
     end
 
     it 'fails for non-Response objects' do

@@ -53,7 +53,7 @@ module Servus
         guard = guard_class.new(**)
         return if guard.test
 
-        throw(:service_failure, Servus::Response.failure(guard.error))
+        throw(:service_failure, Servus::Response.new(error: guard.error))
       end
 
       # Executes a guard and returns boolean result without throwing.

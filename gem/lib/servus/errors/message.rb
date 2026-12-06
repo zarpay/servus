@@ -35,14 +35,9 @@ module Servus
           messages[I18n.locale] || messages[I18n.default_locale] || messages.values.first
         end
 
-        # A template that names data the failure did not carry is returned as written.
         def interpolate(template, data)
           values = data.is_a?(Support::DataObject) ? data.to_h.transform_keys(&:to_sym) : {}
-          return template if values.empty?
-
-          format(template, values)
-        rescue KeyError, ArgumentError
-          template
+          I18n.interpolate(template, values)
         end
       end
     end

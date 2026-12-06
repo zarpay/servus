@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-require 'yaml'
-require 'did_you_mean'
-
 module Servus
   module Errors
     # The errors a team has catalogued, read from YAML.
@@ -20,32 +17,23 @@ module Servus
     # Under +errors+, a hash with a +kind+ key is an entry and any other hash
     # is a group. An entry's code is the dotted path to it.
     class Catalog
-      # The keys of an entry. A group cannot be named after one.
-      ENTRY_KEYS = %w[kind description message data].freeze
-
       # @return [Servus::Errors::Kinds]
       attr_reader :kinds
-
-      # @return [Array<String>] problems worth fixing that do not stop the catalog loading
-      attr_reader :warnings
 
       # Reads every file +paths+ names, on top of the errors Servus ships.
       #
       # @param paths [Array<String>] YAML files
       # @return [Catalog]
-      # @raise [InvalidCatalogError] when a file is malformed or two files disagree
+      # @raise [InvalidCatalogError] when two entries share a code or an entry's kind is unknown
       def self.load(paths)
         Loader.new([BUILT_IN, *paths]).catalog
       end
 
       # @param entries [Array<Entry>]
       # @param kinds [Kinds]
-      # @param warnings [Array<String>]
-      def initialize(entries: [], kinds: Kinds.new, warnings: [])
-        @entries = entries.to_h { |entry| [entry.code, entry] }.freeze
-        @groups = entries.flat_map(&:groups).uniq.freeze
+      def initialize(entries: [], kinds: Kinds.new)
+        @entries = entries.to_h { |entry| [entry.code, entry] }
         @kinds = kinds
-        @warnings = warnings.freeze
         @resolved = {}
       end
 
@@ -60,16 +48,10 @@ module Servus
         @entries[code.to_sym]
       end
 
-      # @param name [Symbol, String]
-      # @return [Boolean] whether any code sits under +name+
-      def group?(name)
-        @groups.include?(name.to_s)
-      end
-
-      # Finds an entry by full code, or by short code looked up from
-      # +namespace+ outwards, as Ruby looks up a constant.
+      # Finds an entry by looking +name+ up from +namespace+ outwards, as Ruby
+      # looks up a constant. A full code is found from anywhere.
       #
-      # @param name [Symbol, String] a code; one with a dot is always a full code
+      # @param name [Symbol, String] a code, full or relative to the namespace
       # @param namespace [String, nil] a dotted path, such as +"treasury.transfers"+
       # @return [Entry, nil]
       #
@@ -77,18 +59,15 @@ module Servus
       #   catalog.resolve(:insufficient_funds, namespace: 'treasury.transfers')
       #   # tries treasury.transfers.insufficient_funds, treasury.insufficient_funds, insufficient_funds
       def resolve(name, namespace: nil)
-        name = name.to_s
-        return self[name] if name.include?('.') || namespace.to_s.empty?
-
-        @resolved[[namespace, name]] ||= lookup(name, namespace.to_s.split('.'))
+        @resolved[[namespace, name]] ||= lookup(name.to_s, namespace.to_s.split('.'))
       end
 
       # @param name [Symbol, String] a code that did not resolve
-      # @return [Array<Symbol>] codes it may have been meant to be
+      # @return [Array<Symbol>] codes whose last segment is, or is spelled like, +name+
       def suggestions(name)
-        spellings = codes.to_h { |code| [code, [code.to_s, code.to_s.split('.').last]] }
-        near = [name.to_s, *DidYouMean::SpellChecker.new(dictionary: spellings.values.flatten).correct(name)]
-        codes.select { |code| spellings[code].intersect?(near) }
+        short = codes.group_by { |code| code.to_s.split('.').last }
+        near = DidYouMean::SpellChecker.new(dictionary: short.keys).correct(name.to_s)
+        short.values_at(name.to_s, *near).compact.flatten
       end
 
       private

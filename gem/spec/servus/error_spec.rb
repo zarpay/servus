@@ -61,12 +61,12 @@ RSpec.describe Servus::Error do
       I18n.backend.reload!
     end
 
-    it 'returns the template as written when the data it names is missing' do
+    it 'raises when the data its template names is missing' do
       with_error_catalog(<<~YAML) do
         errors:
           low_funds: { kind: conflict, message: "Only %{available} left" }
       YAML
-        expect(build(:low_funds).message).to eq('Only %{available} left')
+        expect { build(:low_funds).message }.to raise_error(I18n::MissingInterpolationArgument)
       end
     end
 

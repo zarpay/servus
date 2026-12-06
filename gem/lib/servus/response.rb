@@ -17,20 +17,6 @@ module Servus
     attr_reader :error
 
     # @param data [Object, nil]
-    # @return [Response]
-    def self.success(data = nil)
-      new(data: data)
-    end
-
-    # @param error [Servus::Error]
-    # @return [Response]
-    def self.failure(error)
-      new(error: error)
-    end
-
-    # Prefer {.success} and {.failure}.
-    #
-    # @param data [Object, nil]
     # @param error [Servus::Error, nil]
     def initialize(data: nil, error: nil)
       @data = Support::DataObject.wrap(data)

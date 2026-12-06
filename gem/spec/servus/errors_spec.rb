@@ -22,7 +22,7 @@ RSpec.describe Servus::Errors do
     end
 
     it 'knows the kinds the catalog adds' do
-      expect(described_class.build(kind: :payment_required).kind).to eq(:payment_required)
+      expect(described_class.build(kind: :legal_hold).kind).to eq(:legal_hold)
     end
 
     it 'raises for a name that is neither a code nor a kind, suggesting what was meant' do
@@ -36,20 +36,13 @@ RSpec.describe Servus::Errors do
     end
 
     it 'raises for an unknown kind' do
-      expect { described_class.build(kind: :teapot) }.to raise_error(ArgumentError, /unknown kind :teapot. Known/)
+      expect { described_class.build(kind: :teapot) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /:teapot is not a code in the error catalog, nor a kind/)
     end
 
-    it 'refuses a message in place of a code, and says where the message goes' do
+    it 'refuses a message in place of a code' do
       expect { described_class.build('Account not found') }
-        .to raise_error(ArgumentError, /named by a code, as a Symbol.*Pass the text as message:/)
-    end
-
-    it 'refuses a failure that names nothing' do
-      expect { described_class.build(message: 'Oops') }.to raise_error(ArgumentError, /needs a code, or a kind:/)
-    end
-
-    it 'refuses a code together with kind:' do
-      expect { described_class.build(:account_frozen, kind: :conflict) }.to raise_error(ArgumentError, /not both/)
+        .to raise_error(Servus::Errors::UnknownCodeError, /"Account not found" is not a code/)
     end
 
     context 'with a strict catalog', :strict_catalog do
@@ -72,9 +65,9 @@ RSpec.describe Servus::Errors do
       expect(described_class.namespace_of(service)).to eq('treasury.transfer_gold')
     end
 
-    it 'is empty for a top-level class and nil for an anonymous one' do
+    it 'is empty for a top-level class and for an anonymous one' do
       expect(described_class.namespace_of(stub_const('TopLevelThing', Class.new))).to eq('')
-      expect(described_class.namespace_of(Class.new)).to be_nil
+      expect(described_class.namespace_of(Class.new)).to eq('')
     end
   end
 
@@ -97,29 +90,10 @@ RSpec.describe Servus::Errors do
       end
     end
 
-    it 'raises when a configured path matches no file' do
-      Servus.config.errors_path = '/nonexistent/errors.yml'
-
-      expect { described_class.reload! }.to raise_error(Servus::Errors::InvalidCatalogError, /matches no file/)
-    end
-
     it 'runs with only the built-in errors when the default path has no file' do
       Servus.config.errors_path = Servus::Config::DEFAULT_ERRORS_PATH
 
       expect(described_class.reload!.codes).to all(satisfy { |code| code.to_s.start_with?('servus.') })
-    end
-
-    it 'logs the catalog warnings' do
-      Dir.mktmpdir do |dir|
-        File.write(File.join(dir, 'errors.yml'), "errors:\n  quiet: { kind: conflict }\n")
-        Servus.config.errors_path = File.join(dir, 'errors.yml')
-        logger = instance_spy(Logger)
-        allow(Servus).to receive(:logger).and_return(logger)
-
-        described_class.reload!
-
-        expect(logger).to have_received(:warn).with(/quiet has no message for the default locale/)
-      end
     end
   end
 end

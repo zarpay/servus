@@ -24,7 +24,7 @@ RSpec.describe Servus::Helpers::ControllerHelpers do
   let(:fake_service_success) do
     Class.new do
       def self.call(**)
-        Servus::Response.success({ hello: 'world' })
+        Servus::Response.new(data: { hello: 'world' })
       end
     end
   end
@@ -41,7 +41,7 @@ RSpec.describe Servus::Helpers::ControllerHelpers do
   end
 
   let(:fake_service_failure) do
-    response = Servus::Response.failure(error)
+    response = Servus::Response.new(error: error)
     Class.new do
       define_singleton_method(:call) { |**_args| response }
     end

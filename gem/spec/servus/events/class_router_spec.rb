@@ -10,7 +10,7 @@ RSpec.describe Servus::Events::ClassRouter do
   let(:service_a) do
     Class.new(Servus::Base) do
       def self.call(**args)
-        Servus::Response.success(args)
+        Servus::Response.new(data: args)
       end
     end
   end
@@ -18,7 +18,7 @@ RSpec.describe Servus::Events::ClassRouter do
   let(:service_b) do
     Class.new(Servus::Base) do
       def self.call(**args)
-        Servus::Response.success(args)
+        Servus::Response.new(data: args)
       end
     end
   end

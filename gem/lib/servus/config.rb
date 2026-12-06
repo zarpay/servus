@@ -150,17 +150,7 @@ module Servus
     # +:strict+ raises {Servus::Errors::UncataloguedError} for those.
     #
     # @return [Symbol] +:open+ or +:strict+
-    attr_reader :error_catalog
-
-    # @param value [Symbol] +:open+ or +:strict+
-    # @raise [ArgumentError] for any other value
-    def error_catalog=(value)
-      unless %i[open strict].include?(value)
-        raise ArgumentError, "error_catalog must be :open or :strict, got #{value.inspect}"
-      end
-
-      @error_catalog = value
-    end
+    attr_accessor :error_catalog
 
     # The ordered list of routers that resolve invocations for events.
     #
