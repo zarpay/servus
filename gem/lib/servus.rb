@@ -32,6 +32,7 @@ require_relative 'servus/schema'
 require_relative 'servus/support/logger'
 require_relative 'servus/support/data_object'
 require_relative 'servus/support/response'
+require_relative 'servus/support/outcomes'
 require_relative 'servus/support/errors'
 require_relative 'servus/schema/validator'
 require_relative 'servus/support/rescuer'
@@ -56,4 +57,5 @@ require_relative 'servus/guards'
 
 # Core
 require_relative 'servus/version'
+require_relative 'servus/call'
 require_relative 'servus/base'

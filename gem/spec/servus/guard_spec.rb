@@ -292,14 +292,14 @@ RSpec.describe Servus::Guard do
     end
 
     it 'invokes #test without re-passing kwargs through .execute!' do
-      catch(:guard_failure) do
+      catch(:service_failure) do
         expect(described_class.execute!(guard_class, amount: 100)).to be_nil
       end
     end
 
-    it 'throws :guard_failure when zero-arg #test returns false' do
-      thrown = catch(:guard_failure) { described_class.execute!(guard_class, amount: -1) }
-      expect(thrown).to be_a(Servus::Support::Errors::GuardError)
+    it 'throws a failed response when zero-arg #test returns false' do
+      thrown = catch(:service_failure) { described_class.execute!(guard_class, amount: -1) }
+      expect(thrown.error).to be_a(Servus::Support::Errors::GuardError)
     end
 
     it 'invokes #test without re-passing kwargs through .execute?' do
