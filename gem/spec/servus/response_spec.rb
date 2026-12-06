@@ -21,6 +21,20 @@ RSpec.describe Servus::Response do
     end
   end
 
+  describe '#then' do
+    it 'gives a success its data and returns the next response' do
+      following = described_class.new(data: { step: 2 })
+
+      expect(described_class.new(data: { step: 1 }).then { |data| data.step == 1 && following }).to be(following)
+    end
+
+    it 'returns a failure as it is, without running the block' do
+      failed = described_class.new(error: Servus::Errors.build(:not_found))
+
+      expect(failed.then { raise 'the next step ran' }).to be(failed)
+    end
+  end
+
   describe '#success?' do
     it 'returns true for a successful response' do
       response = described_class.new(data: { user: 'Alice' })

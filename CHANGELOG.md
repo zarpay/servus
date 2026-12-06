@@ -24,6 +24,42 @@ Changed:
 - Service durations are measured on the monotonic clock.
 - `require 'servus'` no longer loads the controller helpers. The Railtie loads them.
 
+### 2.0 controllers
+
+Controllers say what each outcome renders. Servus no longer renders anything.
+
+Breaking:
+
+- `run_service` and `render_service_error` are removed, with
+  `Servus::Helpers::ControllerHelpers`. Use `call_service` with a block:
+  `on.success { |data| ... }` and `on.failure(:code) { |error| ... }`.
+- A failure the action has no handler for raises `Servus::Failure` where 1.x
+  rendered JSON. To keep one JSON shape for every failure, declare
+  `rescue_from Servus::Failure` in a base controller and render
+  `failure.error.to_h` with `failure.status`.
+- A handler that renders or redirects ends the action: code after
+  `call_service` does not run. `after_action` callbacks still do.
+- `error!` raises the `Servus::Failure` subclass for the error's kind.
+
+Added:
+
+- `call_service` returns the data of a success, or the value of the handler
+  that ran, so one action can call several services in order.
+- `on.failure` matches a code, a group or a kind, in the order the handlers
+  are written. With no name it matches every failure. A handler that does not
+  render makes the step optional.
+- A failure handler whose `respond_to` has no branch for the request's format
+  raises the failure.
+- `handle_response` applies the same handlers to a response the action has.
+- `Response#then` chains calls, skipping the rest after a failure.
+- One `Servus::Failure` subclass per kind, such as
+  `Servus::Failure::NotFound`, with `failure.status`. Rails is told the status
+  of each, so an unhandled failure gets the right error page.
+- `Servus::InvalidArgumentsError` is answered with a 422.
+- `error.matches?` also matches a code written without its groups:
+  `:insufficient_funds` for `treasury.insufficient_funds`.
+- The `raise_service_failure` matcher, for request specs.
+
 ### 2.0 error model
 
 A failure is now a value with a code and a kind, declared in a YAML catalog,

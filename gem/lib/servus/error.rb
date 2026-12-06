@@ -63,18 +63,20 @@ module Servus
       @guard
     end
 
-    # Whether +name+ is this error's code, a group its code sits under, or its kind.
+    # Whether +name+ is this error's code, a group its code sits under, the
+    # last part of its code, or its kind.
     #
     # @param name [Symbol, String]
     # @return [Boolean]
     #
     # @example
     #   error.code                      # => :"payments.card.declined"
-    #   error.matches?(:"payments.card") # => true
-    #   error.matches?(:payment_required) # => true
+    #   error.matches?(:"payments.card")  # => true, a group
+    #   error.matches?(:declined)         # => true, the code without its groups
+    #   error.matches?(:payment_required) # => true, the kind
     def matches?(name)
       name = name.to_s
-      code?(name) || under_group?(name) || kind?(name)
+      code?(name) || under_group?(name) || short_for_code?(name) || kind?(name)
     end
 
     # What a client is told. The catalog's description is never included.
@@ -107,6 +109,10 @@ module Servus
 
     def under_group?(name)
       code.to_s.start_with?("#{name}.")
+    end
+
+    def short_for_code?(name)
+      code.to_s.end_with?(".#{name}")
     end
 
     def kind?(name)

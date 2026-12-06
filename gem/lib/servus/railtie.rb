@@ -1,14 +1,23 @@
 # frozen_string_literal: true
 
 require 'rails/railtie'
-require_relative 'helpers/controller_helpers'
+require_relative 'controller'
 
 module Servus
   # Railtie for Rails integration
   class Railtie < Rails::Railtie
-    initializer 'servus.controller_helpers' do
+    # A service called with arguments that break its schema is the client's mistake.
+    EXCEPTION_STATUSES = { 'Servus::InvalidArgumentsError' => 422 }.freeze
+
+    # Tells Rails the status of each exception Servus raises, so one that
+    # reaches Rails unhandled gets the right error page.
+    def self.register_statuses
+      ActionDispatch::ExceptionWrapper.rescue_responses.merge!(EXCEPTION_STATUSES, Servus::Failure.statuses)
+    end
+
+    initializer 'servus.controller' do
       ActiveSupport.on_load(:action_controller) do
-        include Servus::Helpers::ControllerHelpers
+        include Servus::Controller
       end
     end
 
@@ -43,6 +52,7 @@ module Servus
     config.to_prepare do
       # Read the error catalog at boot, and again whenever one of its files changes.
       Servus::Errors.reload!
+      Servus::Railtie.register_statuses
 
       # Load custom guards from guards_dir
       guards_path = Rails.root.join(Servus.config.guards_dir)

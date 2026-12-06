@@ -113,11 +113,12 @@ error.cause    # => nil, or the exception rescue_from converted
 error.to_h     # => { code: ..., kind: ..., message: ..., data: { available: 10, required: 50 } }
 ```
 
-`matches?` answers for the code, any group the code sits under, or the kind:
+`matches?` answers for the code, any group the code sits under, the code without its groups, or the kind:
 
 ```ruby
 error.matches?(:"treasury.insufficient_funds")  # => true
 error.matches?(:treasury)                       # => true
+error.matches?(:insufficient_funds)             # => true
 error.matches?(:unprocessable)                  # => true
 ```
 

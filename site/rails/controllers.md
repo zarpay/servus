@@ -1,22 +1,14 @@
 # Controllers
 
-Servus provides controller helpers that eliminate the success/failure branching boilerplate. The Railtie auto-includes `Servus::Helpers::ControllerHelpers` into all controllers — no setup needed.
-
-::: warning Changing in 2.0
-`run_service` and `render_service_error` are the 1.x controller API, kept working while 2.0 is built. A later 2.0 phase replaces them with `call_service`. This page describes how they behave today.
-:::
-
-## `run_service`
-
-`run_service` calls the service, stores the result in `@result`, and automatically renders a JSON error response on failure. Branch on `@result` afterwards:
+`call_service` calls a service from a controller action. The action says what each outcome renders; Servus never renders anything itself. The Railtie includes `Servus::Controller` in every controller, so there is nothing to set up.
 
 ```ruby
 class Api::V1::TreasuryTransfersController < ApiController
   def create
-    run_service(Treasury::TransferGold::Service, transfer_params)
-    return unless @result.success?
-
-    render json: @result.data, status: :created
+    call_service Treasury::TransferGold::Service, transfer_params do |on|
+      on.success { |data| render json: data, status: :created }
+      on.failure(:insufficient_funds) { |error| render json: { error: error.to_h }, status: :unprocessable_entity }
+    end
   end
 
   private
@@ -27,87 +19,168 @@ class Api::V1::TreasuryTransfersController < ApiController
 end
 ```
 
-On failure, the controller renders `error.to_h` with the HTTP status of the error's kind:
+## What `call_service` does
 
-```json
-// failure(:account_not_found), an entry of kind not_found
-// renders with status 404:
-{
-  "error": {
-    "code": "treasury.account_not_found",
-    "kind": "not_found",
-    "message": "Account not found",
-    "data": null
-  }
-}
-```
+| Outcome | What happens | `call_service` returns |
+| --- | --- | --- |
+| Success, no `on.success` | Nothing: the action carries on | the data |
+| Success, `on.success` | The handler runs with the data | the handler's value |
+| Failure, a handler matches | The handler runs with the error | the handler's value |
+| Failure, no handler matches | Raises `Servus::Failure` | — |
 
-The status comes from the [kind](/features/error-handling#kinds): `not_found` is a 404, `forbidden` a 403, and so on. The service names what went wrong; it never names a status.
+**A handler that renders ends the action.** Once a handler has rendered or redirected, the code after `call_service` does not run. `after_action` callbacks still do.
 
-`@result` is always set — on both success and failure. Use it in views, serializers, or anywhere in the request lifecycle after `run_service` is called.
+`@result` always holds the whole `Response`, for views and anything later in the request.
 
-::: tip Orchestrating multiple services
-When a controller action needs to call multiple services and coordinate their results, skip `run_service` and call the services directly:
+## Success
+
+With no `on.success`, a success leaves the action alone. Rails renders the action's template as usual, and the view reads `@result`:
 
 ```ruby
-def create
-  reserve = Treasury::ReserveFunds::Service.call(**reserve_params)
-  return render_service_error(reserve.error) unless reserve.success?
-
-  dispatch = Ravens::DispatchReceipt::Service.call(transfer: reserve.data.transfer_id)
-  return render_service_error(dispatch.error) unless dispatch.success?
-
-  render json: { reserve: reserve.data, dispatch: dispatch.data }, status: :created
+def show
+  call_service Accounts::Fetch::Service, id: params[:id]
 end
+
+# app/views/accounts/show.html.erb
+# <%= @result.data.account.name %>
 ```
-:::
 
-## Using `@result` in views
-
-On success, `@result` holds the response. Use it in your view or serializer:
+`call_service` returns the data, so an action can also use it directly:
 
 ```ruby
-class Api::V1::TreasuryTransfersController < ApiController
-  def create
-    run_service(Treasury::TransferGold::Service, transfer_params)
-  end
+def show
+  account = call_service Accounts::Fetch::Service, id: params[:id]
 
-  # app/views/api/v1/treasury_transfers/create.json.jbuilder
-  # json.transferred @result.data.transferred
-  # json.from_balance @result.data.from_balance
-  # json.to_balance @result.data.to_balance
+  render json: AccountSerializer.new(account)
 end
 ```
 
-Or render inline:
+## Failure
+
+`on.failure` names the failures a handler is for. Handlers are tried in the order they are written and the first match wins, like `rescue` clauses:
 
 ```ruby
-def create
-  run_service(Treasury::TransferGold::Service, transfer_params)
-  return unless @result.success?
+call_service Payments::Charge::Service, charge_params do |on|
+  on.success { |data| redirect_to receipt_path(data.receipt_id) }
 
-  render json: @result.data, status: :created
+  on.failure(:"payments.card.declined") { |error| ... }  # a code
+  on.failure(:"payments.card")          { |error| ... }  # a group: every code under it
+  on.failure(:payment_required)         { |error| ... }  # a kind
+  on.failure                            { |error| ... }  # any failure
 end
 ```
 
-## `render_service_error`
+A name is matched with [`error.matches?`](/features/error-handling#the-error). A code can be written without its groups: `on.failure(:declined)` matches `payments.card.declined`.
 
-`run_service` delegates failure rendering to `render_service_error`, which you can override to customize the error response format:
+### Failures the action does not handle
+
+A failure no handler matches raises `Servus::Failure`. So the handlers an action declares are the failures it has something to say about, and every other failure is handled in one place.
+
+Each [kind](/features/error-handling#kinds) has its own subclass, such as `Servus::Failure::NotFound`, and Rails knows its status. Left alone, an unhandled failure behaves like any Rails exception with a status: `ActiveRecord::RecordNotFound` gives a 404 page, and so does a `not_found` failure.
 
 ```ruby
-class ApplicationController < ActionController::Base
-  private
+def show
+  call_service Accounts::Fetch::Service, id: params[:id]
+  # a not_found failure raises, and the user sees the 404 page
+end
+```
 
-  def render_service_error(error)
-    render json: {
-      error: {
-        type: error.code,
-        message: error.message,
-        timestamp: Time.current
-      }
-    }, status: Servus::Errors.catalog.kinds.status(error.kind)
+An API that wants one JSON shape for every failure declares it once, with plain Rails:
+
+```ruby
+class ApiController < ActionController::API
+  rescue_from Servus::Failure do |failure|
+    render json: { error: failure.error.to_h }, status: failure.status
   end
 end
 ```
 
-The default implementation renders `{ error: error.to_h }` with the status of `error.kind`.
+`failure.error` is the [error](/features/error-handling#the-error), `failure.status` is the HTTP status of its kind and `failure.response` is the failed `Response`.
+
+### Optional steps
+
+A failure handler that does not render makes a step optional. `call_service` returns the handler's value and the action carries on:
+
+```ruby
+def show
+  @account  = call_service Accounts::Fetch::Service, id: params[:id]
+  @activity = call_service(Activity::Recent::Service, account_id: @account.id) { |on| on.failure { [] } }
+end
+```
+
+The failure is still logged.
+
+## Formats
+
+Handlers are ordinary controller code, so HTML, Turbo Streams and JSON all work the way they do in any action:
+
+```ruby
+def create
+  call_service Accounts::Open::Service, account_params do |on|
+    on.success do |data|
+      respond_to do |format|
+        format.html { redirect_to account_path(data.account_id), notice: "Account opened" }
+        format.json { render json: data, status: :created }
+      end
+    end
+
+    on.failure(:invalid) do |error|
+      @error = error
+
+      respond_to do |format|
+        format.html         { render :new, status: :unprocessable_entity }
+        format.turbo_stream { render :form_errors, status: :unprocessable_entity }
+      end
+    end
+  end
+end
+```
+
+When a failure handler's `respond_to` has no branch for the request's format, the failure raises as if it had no handler. Above, a JSON request that fails with `invalid` raises `Servus::Failure`.
+
+## Several services in one action
+
+Each `call_service` handles its own failures, and returns the data the next one needs:
+
+```ruby
+def create
+  reserve = call_service Treasury::ReserveFunds::Service, reserve_params do |on|
+    on.failure(:insufficient_funds) { |error| @error = error; render :new, status: :unprocessable_entity }
+  end
+
+  receipt = call_service Ravens::DispatchReceipt::Service, transfer_id: reserve.transfer_id
+
+  redirect_to transfer_path(reserve.transfer_id), notice: "Sent by raven #{receipt.raven_id}"
+end
+```
+
+A failure in the second step does not undo the first. When steps must succeed or fail together, [compose them in a service](/core/composition) and call that one service from the controller.
+
+## A response you already have
+
+`handle_response` applies the same handlers to a `Response` the action built itself. With [`Response#then`](/core/responses#chaining-with-then), a chain of calls is handled once:
+
+```ruby
+def create
+  result = Treasury::ReserveFunds::Service.call(**reserve_params)
+    .then { |reserve| Ravens::DispatchReceipt::Service.call(transfer_id: reserve.transfer_id) }
+
+  handle_response result do |on|
+    on.success { |data| render json: data, status: :created }
+  end
+end
+```
+
+## Invalid arguments
+
+A service called with arguments that break its [arguments schema](/features/schema-validation) raises `Servus::InvalidArgumentsError`. Rails answers it with a 422, since the request carried the bad input.
+
+## Testing
+
+In a request spec, a failure the action does not handle is an exception:
+
+```ruby
+expect { post transfers_path, params: }.to raise_service_failure(:insufficient_funds)
+```
+
+See [Testing Services](/testing/services#raise-service-failure).
