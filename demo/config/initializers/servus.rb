@@ -173,9 +173,11 @@ Servus.configure do |config|
   # identity. `ClassRouter` is the default and reads `enqueue` declarations off
   # Event classes. `RavenRosterRouter` is a custom router this app adds to show
   # that routing is an extension point — see app/routers/raven_roster_router.rb.
+  # `DecreeDigestRouter` schedules its reaction for a time worked out when the
+  # event is emitted — see app/routers/decree_digest_router.rb.
   #
-  # Assigned in `to_prepare` rather than here because the custom router is an
-  # autoloaded constant, and holding a reference to it across a reload would
+  # Assigned in `to_prepare` rather than here because the custom routers are
+  # autoloaded constants, and holding a reference to one across a reload would
   # keep a stale class alive.
 end
 

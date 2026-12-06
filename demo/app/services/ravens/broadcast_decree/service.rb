@@ -90,7 +90,7 @@ module Ravens
 
       def scheduling
         return { queue: :urgent_ravens, priority: 0 } if @urgent
-        return { wait_until: @deliver_at } if @deliver_at
+        return { wait_until: Time.iso8601(@deliver_at) } if @deliver_at
 
         { wait: 1.minute, job_options: { priority: 20 } }
       end

@@ -1,0 +1,651 @@
+# Feature coverage
+
+Every public feature of Servus, in every form it takes, with the file in this
+app that uses it and the spec example that proves it. The demo is complete
+when no row is missing either one.
+
+Paths are relative to `demo/`. "Proven by" names a spec file and the example
+in it. Where a form has no place in app code (a matcher, a declaration error,
+a setting the app keeps at one value), the cell says why.
+
+`spec/coverage_matrix_spec.rb` fails if a file named here does not exist.
+
+
+## Services, guards, resolvers, logging and config
+
+### Servus::Base — calling and outcomes
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `.call(**args)` | keyword arguments | every service, e.g. `app/services/treasury/transfer_gold/service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "returns a successful Response" |
+| `.call` | default keyword arguments on `initialize` | `app/services/ravens/dispatch_message/service.rb` | `spec/services/ravens/dispatch_message_spec.rb` › "sends a raven to the default destination" |
+| `success` | with a Hash | `app/services/treasury/transfer_gold/service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "exposes result data by method and by key" |
+| `success` | explicit `success(nil)` | `app/services/citadel/summon_maester/service.rb` | `spec/services/citadel/summon_maester_spec.rb` › "has nil data" |
+| `success` | no argument | `app/services/ledger/seal_vault/service.rb` | `spec/services/ledger/seal_vault_spec.rb` › "succeeds with no data" |
+| `failure` | short code, found in the service's namespace | `app/services/citadel/consult_records/service.rb` | `spec/services/citadel/consult_records_spec.rb` › "fails with citadel.vault_sealed for a sealed vault" |
+| `failure` | code + `data:` | `app/services/ledger/record_entry/service.rb` | `spec/services/ledger/record_entry_spec.rb` › "carries its data on the error" |
+| `failure` | `kind:` + `message:`, no code | `app/services/citadel/consult_records/service.rb` | `spec/services/citadel/consult_records_spec.rb` › "fails with a kind and its own message" |
+| `failure` | code + `message:` | `app/services/iron_bank/loans/request/service.rb` | `spec/services/iron_bank/loans/request_spec.rb` › "is the one given to failure, when there is one" |
+| `failure!` | halts from a private method | `app/services/treasury/transfer_gold/service.rb`, `app/services/ledger/stream_entries/service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "fails with the catalog code, and is not a guard failure" |
+| `error!` | raises `Servus::Failure` | `app/services/ravens/dispatch_message/service.rb` | `spec/services/ravens/dispatch_message_spec.rb` › "raises Servus::Failure", "carries the failed response and its error" |
+| `stream` | block writing values | `app/services/ledger/stream_entries/service.rb` | `spec/services/ledger/stream_entries_spec.rb` › "yields each value the service wrote" |
+| `stream_validation` | per-service mode (`:all`) | `app/services/ledger/stream_entries/service.rb` | `spec/config/servus_config_spec.rb` › "is overridden per service with stream_validation" |
+| `Response` | `success?` / `failure?` / `data` / `error` | every caller, e.g. `app/services/iron_bank/collect_debt/service.rb` | `spec/services/iron_bank/collect_debt_spec.rb` › "is a success when built with data", "is a failure when built with an error" |
+| `Response#data` | nil on a failure | `app/services/citadel/consult_records/service.rb` | `spec/services/citadel/consult_records_spec.rb` › "fails with citadel.vault_sealed for a sealed vault" |
+| `Response#then` | chains on success, passes a failure through | `app/services/iron_bank/collect_debt/service.rb` | `spec/services/iron_bank/collect_debt_spec.rb` › "passes each step's data to the next", "returns a failure untouched, without running the block" |
+
+### DataObject (`result.data`)
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| Method access | top-level key | `app/services/citadel/consult_records/service.rb` (builds the nested result) | `spec/services/citadel/consult_records_spec.rb` › "reads a key as a method" |
+| Method access | nested Hash | same | same › "reads nested hashes the same way" |
+| Method access | Hashes inside an Array | same | same › "wraps the hashes inside an array" |
+| Hash delegation | `[]`, `keys`, `to_h`, `dig` | same | same › "still answers as the Hash it wraps" |
+| `respond_to?` | present and absent key | same | same › "knows which keys it has" |
+| Missing key | `NoMethodError` | same | same › "raises NoMethodError for a key it does not have" |
+
+### The `schema` macro
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `schema` | `arguments:` only | `app/services/ledger/seal_vault/service.rb` | `spec/services/schema_declaration_spec.rb` › "is nil for a kind the service did not declare" |
+| `schema` | `arguments:` + `result:` in one call | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "declared both in one call to schema" |
+| `schema` | one kind per call, called twice | `app/services/citadel/archive_service.rb` | `spec/services/schema_declaration_spec.rb` › "keeps the kinds declared by earlier calls" |
+| `schema` | `failure:` | `app/services/iron_bank/loans/request/service.rb` | `spec/services/iron_bank/loans/request_spec.rb` › "is refused when it breaks the service's failure schema" |
+| `schema` | `stream:` | `app/services/ledger/stream_entries/service.rb` | `spec/services/schema_declaration_spec.rb` › "reads a stream schema" |
+| `schema` | Symbol keys and String keys mixed | every service schema (symbol outer keys, string inner keys) | `spec/services/schema_declaration_spec.rb` › "reads Symbol and String keys alike" |
+| `schema` | nil value refused | none: it is a declaration error, and a class that made it could not load | `spec/services/schema_declaration_spec.rb` › "raises for a nil schema" |
+| `schema` | unknown kind refused | none, for the same reason | same › "raises for a kind it does not know" |
+| Inheritance | subclass inherits every schema | `app/services/citadel/count_ravens/service.rb` | `spec/services/citadel/archive_services_spec.rb` › "inherits both schemas untouched", "validates against the inherited arguments schema" |
+| Override | subclass replaces one kind, keeps the other | `app/services/citadel/assess_standing/service.rb` | same › "replaces the result schema and keeps the arguments schema", "leaves the parent's schema as it was" |
+| `arguments_schema` | reader | `app/services/treasury/open_vault/service.rb` | `spec/services/schema_declaration_spec.rb` › "reads an arguments and a result schema" |
+| `result_schema` | reader; nil when undeclared | `app/services/citadel/consult_records/service.rb` | `spec/services/citadel/consult_records_spec.rb` › "has no result schema" |
+| `failure_schema` | reader | `app/services/iron_bank/loans/request/service.rb` | `spec/services/schema_declaration_spec.rb` › "reads a failure schema" |
+| `stream_schema` | reader | `app/services/ledger/stream_entries/service.rb` | same › "reads a stream schema" |
+| `schema_for` | Symbol | services above; the gem's validator calls it on every service | same › "reads the same schema by name" |
+| `schema_for` | String | same | same › "takes a String as well" |
+| `schema_for` | unknown type refused | none: a caller error | same › "raises for a kind that does not exist" |
+| Argument validation | invalid arguments raise | every service | `spec/services/treasury/transfer_gold_spec.rb` › "raises when an argument is the wrong type"; `spec/services/treasury/open_vault_spec.rb` › "refuses a sponsor that is not a name" |
+
+### rescue_from
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `rescue_from` | one class, `use:` a code | `app/services/application_service.rb` | `spec/errors/rescue_from_spec.rb` › "fails with the code, and the kind and message of its entry" |
+| `rescue_from` | `use:` a kind | `app/services/application_service.rb` | `spec/errors/rescue_from_spec.rb` › "fails with that kind and nothing more specific" |
+| `rescue_from` | several classes in one declaration | `app/services/application_service.rb` (`Timeout::Error, ActiveRecord::LockWaitTimeout`) | `spec/services/citadel/archive_services_spec.rb` › "inherits a declaration that covers several exceptions" |
+| `rescue_from` | block form | `app/services/application_service.rb` | `spec/errors/rescue_from_spec.rb` › "fails with what the block returned" |
+| `rescue_from` | added by a subclass to the inherited ones | `app/services/citadel/archive_service.rb` | `spec/services/citadel/archive_services_spec.rb` › "adds its own to those of ApplicationService" |
+| `rescuable_configs` | reader | `app/services/application_service.rb` | `spec/errors/rescue_from_spec.rb` › "lets a service add its own" |
+| `error.cause` | the rescued exception | `app/services/application_service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "keeps the exception as the error's cause" |
+
+### Built-in guards
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `enforce_presence!` | several values | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "halts for a house with no sigil" |
+| `enforce_presence!` | one value (a record or nil) | `app/services/treasury/open_vault/service.rb` | same › "halts an opening balance with no sponsor to vouch for it" |
+| PresenceGuard | nil, empty string, empty collection | `app/services/treasury/open_vault/service.rb` (nil); the others are value shapes | `spec/guards/builtin_guards_spec.rb` › "fails on nil", "fails on an empty string, not just nil", "fails on an empty collection" |
+| `check_presence?` | predicate | `app/services/citadel/assess_standing/service.rb` | `spec/services/citadel/archive_services_spec.rb` › "sees a missing sigil with check_presence?" |
+| `enforce_truthy!` | `check:` one attribute | `app/services/ledger/seal_vault/service.rb` | `spec/guards/builtin_guards_spec.rb` › "fails when it is not"; `spec/services/ledger/seal_vault_spec.rb` › "seals the vault" |
+| `enforce_truthy!` | `check:` an Array | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "halts for a sponsor with no vault of its own" |
+| `check_truthy?` | predicate | `app/services/citadel/assess_standing/service.rb` | `spec/services/citadel/archive_services_spec.rb` › "sees an attainted house with check_truthy?" |
+| `enforce_falsey!` | `check:` one attribute | `app/services/treasury/transfer_gold/service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "refuses to move gold out of a sealed vault" |
+| `enforce_falsey!` | `check:` an Array | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "halts for an attainted house", "halts for a house that already has a vault" |
+| `check_falsey?` | predicate | `app/services/citadel/assess_standing/service.rb` | `spec/services/citadel/archive_services_spec.rb` › "sees a sealed vault with check_falsey?" |
+| `enforce_state!` | `is:` one value | `app/services/ledger/seal_vault/service.rb` | `spec/services/ledger/seal_vault_spec.rb` › "halts for a house that is not loyal" |
+| `enforce_state!` | `is:` an Array | `app/services/treasury/transfer_gold/service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "refuses to move gold for a rebellious house" |
+| `check_state?` | predicate | `app/services/citadel/assess_standing/service.rb` | `spec/services/citadel/archive_services_spec.rb` › "sees a neutral house with check_state?" |
+| Built-in codes | `servus.guards.presence/truthy/falsey/state`, kind `:unprocessable` | services above | `spec/guards/builtin_guards_spec.rb` › "fails with the kind :unprocessable, which the catalog answers with a 422", "matches by its group as well as its full code" |
+
+### Custom guards
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `enforce_<name>!` | custom guard halting a service | `app/services/treasury/transfer_gold/service.rb` (`enforce_sufficient_gold!`) | `spec/guards/custom_guards_spec.rb` › "halts the service when it does not" |
+| `enforce_loyal_house!` | used in a service | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "halts for a rebellious house" |
+| `check_<name>?` | custom predicate in a service | `app/services/citadel/assess_standing/service.rb` (`check_loyal_house?`, `check_sufficient_gold?`) | `spec/services/citadel/archive_services_spec.rb` › "answers every question for a loyal house with gold", "sees an empty vault with check_sufficient_gold?" |
+| Method names | namespace dropped (`Ledger::UnsealedVaultGuard` → `enforce_unsealed_vault!`) | `app/guards/ledger/unsealed_vault_guard.rb`, `app/guards/citadel/recorded_sigil_guard.rb` | `spec/guards/guard_messages_spec.rb` › "drops the namespace" |
+| Method names | both forms defined for every guard | `app/guards/*.rb` | same › "gives every guard both forms" |
+| `error` | full dotted code | `app/guards/sufficient_gold_guard.rb`, `app/guards/sponsor_can_cover_guard.rb` | same › "is the full code the guard declared" |
+| `error` | short code, found in the guard's namespace | `app/guards/ledger/unsealed_vault_guard.rb` | same › "finds a short code in the guard's namespace"; `spec/services/ledger/seal_vault_spec.rb` › "fails with the code from its own namespace" |
+| `error` | top-level code with another kind (`:forbidden`) | `app/guards/loyal_house_guard.rb` | `spec/guards/custom_guards_spec.rb` › "is forbidden rather than the default unprocessable" |
+| `error` | not declared → `:unprocessable` | `app/guards/quorum_guard.rb`, `app/guards/citadel/recorded_sigil_guard.rb` | `spec/guards/guard_messages_spec.rb` › "is the kind :unprocessable when the guard declares none" |
+| `error.guard?` | always true for a guard | all guards | same › "is always marked as a guard's" |
+| `message` | String, no data block | `app/guards/citadel/recorded_sigil_guard.rb` | same › "is used as written when it is a plain String" |
+| `message` | String + data block | `app/guards/sufficient_gold_guard.rb` | `spec/guards/custom_guards_spec.rb` › "interpolates the message template from the data block" |
+| `message` | Symbol → `guards.<key>` in I18n, + data block | `app/guards/loyal_house_guard.rb` | `spec/guards/custom_guards_spec.rb` › "resolves its message through I18n with interpolation" |
+| `message` | dotted Symbol → full I18n key | none: the locale files are outside this area, and no guard here has a reason to borrow another scope's key | `spec/guards/guard_messages_spec.rb` › "reads a dotted Symbol as a full I18n key" |
+| `message` | Symbol with no translation → humanized | none: an app would add the translation | same › "humanizes a Symbol with no translation" |
+| `message` | Hash of locales + data block | `app/guards/sponsor_can_cover_guard.rb` | same › "uses the current locale", "uses another locale when that is current"; `spec/services/treasury/open_vault_spec.rb` › "speaks Spanish when asked" |
+| `message` | Hash: unlisted locale → `:en` | `app/guards/sponsor_can_cover_guard.rb` | `spec/guards/guard_messages_spec.rb` › "falls back to :en for a locale the Hash does not have" |
+| `message` | Hash without `:en` → first listed | none: every Hash message in the app lists `:en` | same › "falls back to the first locale when the Hash has no :en" |
+| `message` | Proc, evaluated in the guard | `app/guards/quorum_guard.rb` | same › "is evaluated inside the guard when it is a Proc"; `spec/services/ledger/seal_vault_spec.rb` › "builds its message from a Proc" |
+| `message` | not declared → the catalog's message | `app/guards/ledger/unsealed_vault_guard.rb` | `spec/guards/guard_messages_spec.rb` › "is the catalog's when the guard declares none" |
+| `message` | data that does not fill the template | none: it is a bug in a guard | same › "returns the template as written when the data does not fill it" |
+| `error_code` | class reader | `app/guards/*.rb` | same › "reads back the code" |
+| `message_template` / `message_block` | class readers | `app/guards/*.rb` | same › "reads back the message template in the form it was given", "reads back the data block, when there is one" |
+| `kwargs` | read in a data block | `app/guards/sponsor_can_cover_guard.rb` (`kwargs[:amount]`) | same › "holds what the guard was called with" |
+| kwarg as a method | `method_missing` / `respond_to?` | every guard's `test?` | same › "reads each as a method" |
+| kwarg as a method | nil or false raises `NameError` | none: passing nil is a caller bug | `spec/guards/custom_guards_spec.rb` › "raises rather than silently passing when a required kwarg is nil" |
+| `test?` | defined by the guard | every guard | `spec/guards/custom_guards_spec.rb` › "passes for a loyal house", "fails for a rebellious one" |
+| `test?` | not defined → `NotImplementedError` | none: every guard defines it | `spec/guards/guard_messages_spec.rb` › "raises NotImplementedError when it runs" |
+| `Guard.execute!` / `execute?` | run a guard directly | none in app code: services use the generated methods, which call these | `spec/guards/custom_guards_spec.rb` › "throws :service_failure with a failure Response from execute!", "answers with a boolean from execute?" |
+| `Guard#error` | build the error without running | same | `spec/guards/custom_guards_spec.rb` › "builds its error on request" |
+
+### Lazy resolvers (`lazily`)
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `finds:` | by id (the default `by:`) | `app/services/ledger/record_entry/service.rb`, `app/services/citadel/archive_service.rb` | `spec/services/ledger/record_entry_spec.rb` › "resolves an id into the record"; `spec/services/lazy_resolvers_spec.rb` › "looks the record up by id" |
+| Record passed in | returned without a query | same | `spec/services/ledger/record_entry_spec.rb` › "passes an already-loaded record through without querying"; `spec/services/lazy_resolvers_spec.rb` › "passes a record through" |
+| `by:` | another column | `app/services/citadel/summon_maester/service.rb` | `spec/services/citadel/summon_maester_spec.rb` › "finds the record by the named column" |
+| Array | ids → `where(id: [...])` | `app/services/citadel/summon_maester/service.rb` | `spec/services/citadel/summon_maester_spec.rb` › "resolves to a relation", "silently omits ids that do not exist, rather than raising" |
+| Array + `by:` | names → `where(name: [...])` | `app/services/ledger/seal_vault/service.rb` | `spec/services/lazy_resolvers_spec.rb` › "resolves to the records that match", "is empty when none match" |
+| `optional: true` | nil → nil | `app/services/treasury/open_vault/service.rb` | same › "resolves nil to nil" |
+| `optional: true` | no match → nil | same | same › "resolves a value that matches nothing to nil" |
+| `optional: true` + `by:` | found by name | same | same › "looks the record up by that column"; `spec/services/treasury/open_vault_spec.rb` › "is found by name" |
+| Missing record | id → `ActiveRecord::RecordNotFound` → `:record_not_found` | `app/services/application_service.rb` | `spec/services/lazy_resolvers_spec.rb` › "fails as :record_not_found for an id that does not exist" |
+| Missing record | `by:` value → `find_by!` raises | `app/services/citadel/summon_maester/service.rb` | `spec/services/citadel/summon_maester_spec.rb` › "reports an unknown key as a :record_not_found failure" |
+| Required nil | raises `Lazily::Errors::NotFoundError` | `app/services/ledger/seal_vault/service.rb` (no mapping) | `spec/services/lazy_resolvers_spec.rb` › "raises NotFoundError" |
+| Required nil | mapped with `rescue_from` | `app/services/citadel/archive_service.rb` | same › "fails as :record_not_found for nil" |
+| Memoization | resolved once per call | `app/services/citadel/assess_standing/service.rb` (reads `house` many times) | same › "queries for the record a single time per call" |
+| `lazy_resolvers` | class reader | services above | same › "lists what a service resolves and how", "is empty for a service that resolves nothing" |
+| Inheritance | resolver declared in a parent | `app/services/citadel/archive_service.rb` | `spec/services/citadel/archive_services_spec.rb` › "counts a house's ravens" |
+
+### Logging
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| Call line | "Calling X with args: …" | every service call | `spec/logging/service_logging_spec.rb` › "logs the call with its arguments" |
+| Success line | "X succeeded in Ns" | every service call | same › "logs the outcome with a duration" |
+| Failure line | "X failed in Ns with error: code: message" | `app/services/citadel/consult_records/service.rb` | same › "logs the failure with a duration, as a warning" |
+| Guard failure line | "X guard failed: message" | `app/services/treasury/transfer_gold/service.rb` | same › "logs the guard's message" |
+| Validation line | "X validation error: …" | `app/services/citadel/consult_records/service.rb` | same › "logs the validation error before raising it" |
+| Exception line | "X uncaught exception: Class - message" | `app/services/ledger/seal_vault/service.rb` | same › "logs its class and message before raising it" |
+| Stream lines | streamed N values / stream failed | `app/services/ledger/stream_entries/service.rb` | same › "logs how many values were streamed", "logs a stream that failed, and why", "logs nothing for a stream that is never read" |
+| Event line | via `Bus.enable_logging!` | `app/events/raven_requested_event.rb` | same › "logs each event with its timing" |
+| Filtering | arguments masked | `config/initializers/servus.rb` | same › "masks a sensitive argument rather than logging it", "does not mask event payloads" |
+| Instance `logger` | a service's own lines | `app/services/citadel/assess_standing/service.rb` | same › "go to the same place as the lines Servus writes" |
+| `Servus.logger` | defaults to `Rails.logger` | `config/initializers/servus.rb` (left unset, documented) | same › "is Rails.logger unless something else is configured" |
+| `config.logger` | replaces it for every service | `config/initializers/servus.rb` (commented example; setting it would move every line of the app out of the Rails log) | same › "replaces Rails.logger for every service", "receives the lines" |
+| `Service.logger=` | per class | none permanently: a logger is a deployment choice; the spec assigns one to `Citadel::ArchiveService` | same › "is used by that class and its subclasses", "receives the lines Servus writes and the service's own" |
+| `Service.logger` | inherited by subclasses; others unaffected | `app/services/citadel/archive_service.rb` and its subclasses | same › "is used by that class and its subclasses", "leaves every other service on the default" |
+
+### Config
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `Servus.configure` / `Servus.config` | block yields the config | `config/initializers/servus.rb` | `spec/config/servus_config_spec.rb` › "is what Servus.configure yields" |
+| `events_dir`, `guards_dir` | read by the railtie | `config/initializers/servus.rb` | same › "points the railtie at where events and guards live", "registered every Event class at boot", "defined every guard's methods at boot" |
+| `services_dir`, `tests_dir` | read by the generators | `config/initializers/servus.rb` | same › "points the generators at where services and specs go"; "can be pointed elsewhere" |
+| `root` | set by the railtie | none in app code: the railtie assigns `Rails.root` | same › "takes relative paths from the application root" |
+| `errors_path` | glob under root | `config/initializers/servus.rb` | same › "is read from every file under config/servus/errors" |
+| `error_catalog` | `:open` | `config/initializers/servus.rb` | same › "is open, so a failure may name a kind instead of a code" |
+| `error_catalog` | `:strict` | none: the app runs open so both forms can be shown | same › "refuses a failure with no code when strict" |
+| `require_service_arguments_schema` | true | `config/initializers/servus.rb` | same › "raises for a service with no arguments schema" |
+| `require_service_arguments_schema` | false | none: the app keeps it on | same › "lets a service with no arguments schema run when turned off" |
+| `require_service_result_schema` | false | `config/initializers/servus.rb`; `app/services/citadel/consult_records/service.rb` relies on it | same › "does not require a result schema" |
+| `require_service_result_schema` | true | none: the app keeps it off | same › "refuses a service with no result schema when turned on" |
+| `require_event_payload_schema` | true | `config/initializers/servus.rb` | same › "refuses an event with no Event class" |
+| `require_event_payload_schema` | false | none: the app keeps it on | same › "lets the same event through when turned off" |
+| `event_payload_enricher` | set; given payload, `event_name:`, `service:` | `config/initializers/servus.rb` | same › "adds to the payload of every event a service emits", "is told the name of the event" |
+| `event_payload_enricher` | `service:` nil from `Event.emit` | `config/initializers/servus.rb` | same › "is given a nil service by Event.emit" |
+| `event_payload_enricher` | unset | none: the app sets one | same › "leaves payloads as they were built when unset" |
+| `logger` | unset → `Rails.logger` | `config/initializers/servus.rb` (documented, unset) | same › "is unset, so Servus.logger is Rails.logger" |
+| `logger` | set | none: see Logging | same › "becomes Servus.logger when set" |
+| `lockdown_enabled` | true: `.new` private | `config/initializers/servus.rb` | same › "makes .new private on every service" |
+| `lockdown_enabled` | true: instance `call` private | every service | same › "makes the instance's call private" |
+| `lockdown_enabled` | false, applied at once | none: the app keeps it on | same › "opens .new again when turned off" |
+| `log_filter_parameters` | Rails' list | `config/initializers/servus.rb` | same › "captured the Rails filter list at boot", "builds a parameter filter that masks matching keys" |
+| `log_filter_parameters=` | rebuilds `parameter_filter` | none: the app assigns it once | same › "rebuilds the filter when the list changes" |
+| `log_filter_parameters` | empty: nothing filtered | none: the app has a list | same › "filters nothing when the list is empty" |
+| `stream_validation` | default `:first` | `config/initializers/servus.rb` | same › "checks the first value of a stream by default" |
+| `routers` | list, in order | `config/initializers/servus.rb` | same › "runs the class router before the custom one" |
+| `include_default_guards` | true | none in the initializer: it is read when the gem is required, before any initializer runs, so assigning it there does nothing. Turning it off needs `Servus.config.include_default_guards = false` before `require "servus"`, and cannot be toggled in a booted app | same › "is on, so the built-in guards are available" |
+
+
+## Events, async, shared schemas and testing helpers
+
+### `emits` (service side)
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `emits` | `on: :success`, default payload (`result.data`) | TG (`:gold_transferred_event`) | spec/events/emission_spec.rb — "emits the event whose payload defaults to result.data" |
+| `emits` | `on: :failure`, default payload (the error) | BD (`:decree_unheard_event`) | spec/services/ravens/broadcast_decree_spec.rb — "is the error's code, kind, message and data" |
+| `emits` | `on: :failure, with: :method` | TG (`:transfer_failed_event`) | spec/events/emission_spec.rb — "emits on a guard failure" |
+| `emits` | `on: :error!` | TG (`:transfer_error_event`) | spec/events/emission_spec.rb — "emits before raising" |
+| `emits` | several events on one trigger | TG (three on `:success`), BD (two on `:success`) | spec/events/emission_spec.rb — "emits every event declared on the trigger, not just the first" |
+| `emits` | payload from a block | TG (`:vault_audited_event`) | spec/events/emission_spec.rb — "builds the second event's payload with its block" |
+| `emits` | payload from `with: :method` | TG (`failure_payload`) | spec/events/emission_spec.rb — "carries the built payload rather than the raw error" |
+| `emits` | `if:` lambda | TG (`:large_transfer_event`) | spec/events/emission_spec.rb — "skips the event when the condition is not met", "emits it when the condition is met" |
+| `emits` | `if:` Symbol | BD (`if: :urgent?`) | spec/services/ravens/broadcast_decree_spec.rb — "emits ..., if: with a Symbol" (both ways) |
+| `emits` | `unless:` Symbol | BD (`unless: :scheduled?`) | spec/services/ravens/broadcast_decree_spec.rb — "emits ..., unless: with a Symbol" (both ways) |
+| `emits` | `unless:` lambda | BD (`:decree_unheard_event`) | spec/services/ravens/broadcast_decree_spec.rb — "emits ..., unless: with a lambda" (both ways) |
+| `emits` | unknown trigger → `ArgumentError` | error path; nothing to write in app code | spec/events/declarations_spec.rb — "rejects an emits trigger other than :success, :failure and :error!" |
+| `emits` | payload checked against the Event's schema | every Event class under app/events | spec/events/emission_spec.rb — "raises when a payload does not match the event's schema" |
+| `emits` | no Event class for the name, with `require_event_payload_schema` → `SchemaRequiredError` | init (`require_event_payload_schema = true`) | spec/events/emission_spec.rb — "raises when no Event class is registered for the name" |
+| `event_emissions` / `emissions_for` | introspection | introspection; no app-side use by nature | spec/events/emission_spec.rb — "lists what a service declares, grouped by trigger" |
+
+### `config.event_payload_enricher`
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| Enricher | adds a field before validation (`emits` path) | init (`emitted_by`), required by app/events/decree_broadcast_event.rb | spec/services/ravens/broadcast_decree_spec.rb — "adds a field to the payload before it is validated", "can be what makes a payload valid" |
+| Enricher | `event_name:` and `service:` arguments | init (reads `service`) | spec/services/ravens/broadcast_decree_spec.rb — "is given the event's name and the service instance" |
+| Enricher | `Event.emit` path, `service` is nil | init (payload left as built) | spec/services/ravens/broadcast_decree_spec.rb — "leaves an Event.emit payload as built, because no service emitted it" |
+| Enricher | a failure's default payload (an Error) | init (`payload.to_h`) | spec/services/ravens/broadcast_decree_spec.rb — "is the error's code, kind, message and data" |
+
+### `Servus::Event`
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `event_name` | declared | app/events/vault_audited_event.rb | spec/events/declarations_spec.rb — "uses the name given to event_name" |
+| `event_name` | inferred from the class name | every other Event class | spec/events/declarations_spec.rb — "infers a name from the class name, keeping the Event suffix" |
+| `event_name` | registers with the bus (`Bus.event_for`) | all Event classes | spec/events/declarations_spec.rb — "registers the class with the bus under that name" |
+| `event_name` | second name for one class raises | error path; nothing to write in app code | spec/events/declarations_spec.rb — "refuses a second name for one class" |
+| `event_name` | second class for one name raises | error path; nothing to write in app code | spec/events/declarations_spec.rb — "refuses a second class for one name" |
+| `schema payload:` | with `$ref` into fragments | app/events/gold_transferred_event.rb and others | spec/matchers/servus_matchers_spec.rb — "checks the payload kind on an event" |
+| `enqueue` | mapper block | app/events/gold_transferred_event.rb, large_transfer_event.rb, decree_broadcast_event.rb | spec/events/reactions_spec.rb — "validates the payload and enqueues the reaction" |
+| `enqueue` | no block (payload passed through) | app/events/raven_requested_event.rb | spec/events/reactions_spec.rb — "passes the whole payload through as the service's arguments" |
+| `enqueue` | several on one event | app/events/gold_transferred_event.rb | spec/events/declarations_spec.rb — "lists every declaration, with its options" |
+| `enqueue` | `queue:` | app/events/gold_transferred_event.rb | spec/events/reactions_spec.rb — "routes the reaction to its declared queue" |
+| `enqueue` | `wait:` | app/events/gold_transferred_event.rb | spec/events/reactions_spec.rb — "applies the declared delay" |
+| `enqueue` | `priority:` | app/events/gold_transferred_event.rb | spec/events/declarations_spec.rb — "passes priority: to the job" |
+| `enqueue` | `job_options:` | app/events/urgent_decree_event.rb | spec/events/declarations_spec.rb — "passes job_options: to the job" |
+| `enqueue` | `wait_until:` | not on an Event class: the value is read at class load, so the app schedules from app/routers/decree_digest_router.rb instead (see section 4) | spec/events/declarations_spec.rb — "passes wait_until: to the job" |
+| `enqueue` | `if:` | app/events/gold_transferred_event.rb | spec/events/declarations_spec.rb — "leaves out a reaction whose condition is not met" |
+| `enqueue` | `unless:` | app/events/decree_broadcast_event.rb | spec/events/declarations_spec.rb — "enqueue ..., unless:" (both ways) |
+| `enqueue` | `async:` → `ArgumentError` | error path; nothing to write in app code | spec/events/declarations_spec.rb — "rejects async:, because a reaction is always enqueued" |
+| `invoke` | removed → `NoMethodError` | error path; nothing to write in app code | spec/events/declarations_spec.rb — "rejects invoke, which enqueue replaced" |
+| `Event.emit` | from a job | app/jobs/audit_vaults_job.rb | spec/events/declarations_spec.rb — "emits one event per vault" |
+| `Event.emit` | from a rake task | lib/tasks/ravens.rake (`ravens:request`) | spec/events/declarations_spec.rb — "emits the event, which enqueues its reaction" |
+| `Event.emit` | validates the payload | app/jobs/audit_vaults_job.rb | spec/events/reactions_spec.rb — "rejects a payload that does not match the event's schema" |
+| `Event.emit` | no name configured raises | error path; nothing to write in app code | spec/events/declarations_spec.rb — "cannot emit before it has a name" |
+| `Event.handle` | enqueue without the bus | testing aid; no app-side use by nature | spec/events/reactions_spec.rb — "enqueues the reactions without going through the bus" |
+| `Event.invocations` | list of declarations | introspection; no app-side use by nature | spec/events/declarations_spec.rb — "lists every declaration, with its options", "is empty for an event that declares none" |
+| `Event.invocations_for` | invocations a payload would produce | used by the gem's ClassRouter (init, `routers`) | spec/events/declarations_spec.rb — "builds the invocations a payload would produce" |
+
+### Bus, routers, invocations
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `Bus.emit` | by event name | reached through `emits` and `Event.emit` | spec/events/reactions_spec.rb — "contributes a reaction the Event class does not declare" |
+| `Bus.subscribe_all` | block with name, payload, timing | gem's own event logging (`enable_logging!`); no further app use | spec/events/reactions_spec.rb — "observes every event that crosses the bus" |
+| `config.routers` | ClassRouter plus custom routers | init (`to_prepare`) | spec/events/declarations_spec.rb — "are the list the bus asks for invocations" |
+| `Servus::Events::Router` | custom subclass, `resolve` | app/routers/raven_roster_router.rb, app/routers/decree_digest_router.rb | spec/events/reactions_spec.rb — "contributes a reaction the Event class does not declare"; spec/events/declarations_spec.rb — "contribute nothing for an event they do not know" |
+| `Servus::Events::Router` | base `resolve` → `NotImplementedError` | error path; nothing to write in app code | spec/events/declarations_spec.rb — "must implement resolve" |
+| `Invocation` | `options: { queue: }` | app/routers/raven_roster_router.rb | spec/events/reactions_spec.rb — "contributes a reaction the Event class does not declare" |
+| `Invocation` | `options: { wait_until:, job_options: }` | app/routers/decree_digest_router.rb | spec/events/declarations_spec.rb — "can schedule a reaction with wait_until: and job_options:" |
+| `Invocation#key` | ignores options, differs by params | used by the bus | spec/events/reactions_spec.rb — "ignores scheduling options when comparing", "distinguishes different params" |
+| Bus de-duplication | two routers, same invocation → one job | init (`routers`) | spec/events/declarations_spec.rb — "are de-duplicated when two resolve the same invocation" |
+| `Invocation#enqueue` | service without `call_async` → `AsyncBackendMissingError` | error path; nothing to write in app code | spec/events/declarations_spec.rb — "cannot enqueue a service that has no call_async" |
+
+### Async
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `call_async` | no options | lib/tasks/ravens.rake (`ravens:decree`) | spec/async/scheduling_and_errors_spec.rb — "enqueues the service's job with the task's arguments" |
+| `call_async` | from inside a service | BD (`send_raven_to`) | spec/services/ravens/broadcast_decree_spec.rb — "passes the service's own arguments to each job", "sends a raven to each house when the jobs run" |
+| `call_async` | `queue:` | BD (urgent) | spec/services/ravens/broadcast_decree_spec.rb — "sends an urgent decree at once with queue: and priority:"; spec/async/call_async_spec.rb — "lets an inline queue override the declared one" |
+| `call_async` | `priority:` | BD (urgent) | spec/async/scheduling_and_errors_spec.rb — "sets a priority with priority:" |
+| `call_async` | `wait:` | BD (routine) | spec/async/call_async_spec.rb — "accepts a delay"; spec/services/ravens/broadcast_decree_spec.rb — "delays a routine decree with wait: ..." |
+| `call_async` | `wait_until:` | BD (`deliver_at`) | spec/services/ravens/broadcast_decree_spec.rb — "holds a decree for a given time with wait_until:"; spec/async/scheduling_and_errors_spec.rb — "schedules for a time with wait_until:" |
+| `call_async` | `job_options:` | BD (routine) | spec/async/scheduling_and_errors_spec.rb — "takes the same options nested under job_options:", "lets job_options: win over an option given beside it" |
+| `call_async` | scheduling keys removed from the arguments | BD | spec/async/scheduling_and_errors_spec.rb — "keeps every scheduling option out of the service's arguments"; spec/async/call_async_spec.rb — "swallows a service argument that collides with a scheduling option" |
+| `async` | `queue:`, `priority:` | TG, DM, app/services/ravens/courier_service.rb | spec/async/call_async_spec.rb — "applies the declared queue and priority" |
+| `async` | block (retry / discard) | TG | spec/async/call_async_spec.rb — "applies the block form's retry policy" |
+| Generated job | sibling constant, `servus_service` | every service | spec/async/call_async_spec.rb — "is a sibling constant named after the service", "knows which service it runs" |
+| Generated job | named after a class not called `Service` | app/services/ravens/courier_service.rb | spec/async/scheduling_and_errors_spec.rb — "is named after the base service" |
+| Generated job | inherits from the parent service's job | BD < Ravens::CourierService | spec/async/scheduling_and_errors_spec.rb — "is the superclass of each subclass's job", "is not an ancestor of a job outside its family" |
+| `async` | settings inherited by subclasses | app/services/ravens/courier_service.rb → BD | spec/async/scheduling_and_errors_spec.rb — "hands its queue and priority down"; spec/services/ravens/broadcast_decree_spec.rb — "inherits the queue and priority the base declares with `async`" |
+| Job run | full lifecycle, validation inside the job | DM and others via jobs | spec/async/call_async_spec.rb — "runs the full service lifecycle", "still validates arguments inside the job" |
+| Error | anonymous service → `AnonymousServiceError` | error path; nothing to write in app code | spec/async/call_async_spec.rb — "cannot be generated for an anonymous service" |
+| Error | `JobNameConflictError` (app already defines the job constant) | error path; nothing to write in app code | spec/async/scheduling_and_errors_spec.rb — "a job name the application already uses" (three examples) |
+| Error | `JobEnqueueError` wraps an enqueueing error | error path; nothing to write in app code | spec/async/scheduling_and_errors_spec.rb — "raises JobEnqueueError" |
+| Error | `AsyncError` parent class | error path; nothing to write in app code | spec/async/scheduling_and_errors_spec.rb — "shares a parent class with the other async errors" |
+| Error | `Servus::Failure` and validation errors pass through unwrapped | DM (`error!`) | spec/async/scheduling_and_errors_spec.rb — "re-raises a Servus::Failure from error!", "re-raises a validation error" |
+| `enqueue.servus` notification | payload with service, args, job | no app subscriber (other area) | spec/instrumentation/notifications_spec.rb — describe "enqueue.servus" |
+
+### Shared schemas
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `Schema.register` | fragment under a key | init (`core`, `houses` from config/schemas/westeros.rb) | spec/schemas/registry_spec.rb — "lists what the initializer registered", "accepts a fragment and makes it referenceable" |
+| `Schema.register` | stores a frozen copy | init | spec/schemas/registry_spec.rb — "deep-freezes what it stores ...", "copies the input ..." |
+| `Schema.register` | same value again is a no-op | init (`to_prepare` runs on each reload) | spec/schemas/registry_spec.rb — "treats an identical re-registration as a no-op"; spec/schemas/declaration_spec.rb — "does not, when the fragment is the same as before" |
+| `Schema.register` | different value replaces and invalidates | init (a reload after editing a fragment) | spec/schemas/registry_spec.rb — "replaces and invalidates when the value differs"; spec/schemas/declaration_spec.rb — "recompiles the schemas that refer to it", "validates against the new fragment from then on" |
+| `Schema.register` | key with `/` → `InvalidKeyError` | error path; nothing to write in app code | spec/schemas/registry_spec.rb — "rejects a key containing the ref path separator" |
+| `Schema.register` | blank key → `InvalidKeyError` | error path; nothing to write in app code | spec/schemas/declaration_spec.rb — "rejects a blank key" |
+| `Schema.register` | non-Hash → `ArgumentError` | error path; nothing to write in app code | spec/schemas/registry_spec.rb — "rejects a fragment that is not a Hash" |
+| `Schema.ref` | key and path | BD, DM, TG, app/events/*.rb, app/services/ravens/courier_service.rb | spec/schemas/registry_spec.rb — "builds a ref hash from a key and path" |
+| `$ref` literal | cross-fragment and within a fragment | config/schemas/westeros.rb (`houses.summary`), app/services/ledger/record_entry/service.rb | spec/schemas/registry_spec.rb — "follows refs across fragments and within them" |
+| `$ref` | sibling keys override the target | compile-time behaviour; no app-side use | spec/schemas/registry_spec.rb — "lets sibling keys override the fragment" |
+| `$ref` | target's `$schema` / `$id` dropped | compile-time behaviour; no app-side use | spec/schemas/declaration_spec.rb — "drops a fragment's document metadata where it is referenced" |
+| `Schema.keys` | list | lib/schema_catalog.rb (through `compile_all`) | spec/schemas/registry_spec.rb — "lists what the initializer registered" |
+| `Schema.fetch` | whole fragment, by path, refs intact | introspection; no app-side use by nature | spec/schemas/registry_spec.rb — "fetches a whole fragment", "fetches a definition by path", "returns fragments as authored, refs intact" |
+| `Schema.resolve` | refs resolved | introspection; no app-side use by nature | spec/schemas/registry_spec.rb — "resolves refs when asked to" |
+| `Schema.compile_all` | every fragment compiled | lib/schema_catalog.rb, lib/tasks/schemas.rake | spec/schemas/declaration_spec.rb — "holds every fragment, compiled", "is what `rake schemas:export` prints" |
+| `Schema.compile` | ad-hoc schema | used by the gem for every declared schema | spec/schemas/registry_spec.rb — "resolves refs in a schema that is not attached to any class" |
+| `Schema.compile` | `nil` → `nil` | compile-time behaviour; no app-side use | spec/schemas/declaration_spec.rb — "returns nil for no schema" |
+| `Schema.compile` | `context:` in the error message | used by the gem for declared schemas | spec/schemas/declaration_spec.rb — "says which schema it was compiling" |
+| `Schema.generation` | changes when the registry changes | used by the gem to recompile | spec/schemas/declaration_spec.rb — "moves the registry to a new generation" |
+| `Schema.cache` | `size`, `generation`, `invalidate!` | used by the gem | spec/schemas/declaration_spec.rb — "the resolution cache" (two examples) |
+| `Schema.snapshot` / `restore` | isolate a spec | spec/support/schema_registry.rb | spec/schemas/declaration_spec.rb — "puts the registry back as it was" |
+| `Schema.reset!` | empty the registry | testing aid; no app-side use by nature | spec/schemas/declaration_spec.rb — "empties the registry" |
+| Error | `UnknownKeyError` with a suggestion | error path; nothing to write in app code | spec/schemas/registry_spec.rb — "raises for an unregistered key and suggests the nearest one" |
+| Error | `UnknownKeyError`, nothing registered | error path; nothing to write in app code | spec/schemas/declaration_spec.rb — "names the cause when nothing is registered at all" |
+| Error | `RefNotFoundError`, missing path | error path; nothing to write in app code | spec/schemas/registry_spec.rb — "raises for a path that is not there, listing what is" |
+| Error | `RefNotFoundError`, path runs into a non-Hash | error path; nothing to write in app code | spec/schemas/declaration_spec.rb — "rejects a path that runs into a value which is not a Hash" |
+| Error | `InvalidRefError`: local, remote | error path; nothing to write in app code | spec/schemas/registry_spec.rb — "rejects a local ref by name ...", "rejects a remote ref" |
+| Error | `InvalidRefError`: not a String, `#/` | error path; nothing to write in app code | spec/schemas/declaration_spec.rb — "rejects a $ref that is not a String", "rejects a $ref that names no fragment" |
+| Error | `CircularReferenceError` | error path; nothing to write in app code | spec/schemas/registry_spec.rb — "detects a cycle and names every hop" |
+| Error | `DepthExceededError` | error path; nothing to write in app code | spec/schemas/declaration_spec.rb — "stops at a schema nested deeper than it will follow" |
+| Error | `Servus::Schema::Error` parent | error path; nothing to write in app code | spec/schemas/declaration_spec.rb — "has one parent class for all of them" |
+| Fragment | `core.$defs.gold_dragons`, `record_id` | TG, app/services/ledger/record_entry/service.rb, events | spec/schemas/registry_spec.rb — "fetches a definition by path" |
+| Fragment | `core.$defs.timestamp` | BD (`deliver_at`) | spec/matchers/servus_matchers_spec.rb — "reads an example from the fragment a $ref points to" |
+| Fragment | `houses.$defs.summary`, `standing` | app/services/ravens/courier_service.rb, app/services/ledger/record_entry/service.rb | spec/services/ravens/broadcast_decree_spec.rb — "validates its result against the inherited schema" |
+
+### Schema declaration on a class
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `Service.schema_for` | compiled schema by kind (Symbol or String) | lib/schema_catalog.rb | spec/schemas/declaration_spec.rb — "returns a compiled schema, refs resolved, for a kind", "accepts the kind as a String" |
+| `Service.schema_for` | undeclared kind → nil | lib/schema_catalog.rb (`compact`) | spec/schemas/declaration_spec.rb — "returns nil for a kind the service does not declare" |
+| `Service.schema_for` | unknown kind → `ArgumentError` | error path; nothing to write in app code | spec/schemas/declaration_spec.rb — "raises for a kind that does not exist" |
+| `<kind>_schema` readers | `arguments_schema` etc. | introspection; app reads through `schema_for` | spec/schemas/declaration_spec.rb — "has a reader per kind" |
+| `Service.schema_types` | service kinds, event kind | lib/schema_catalog.rb | spec/schemas/declaration_spec.rb — "lists the kinds a service can declare, and the one an event can" |
+| `schema` | nil value → `ArgumentError` | error path; nothing to write in app code | spec/schemas/declaration_spec.rb — "rejects a nil schema" |
+| `schema` | unknown kind → `ArgumentError` | error path; nothing to write in app code | spec/schemas/declaration_spec.rb — "rejects a kind the class does not have" |
+| Inheritance | base class's schema used by a subclass | app/services/ravens/courier_service.rb → BD | spec/schemas/declaration_spec.rb — "uses the base class's schema for a kind the subclass does not declare"; spec/services/ravens/broadcast_decree_spec.rb — "uses the base class's result schema beside its own arguments schema", "validates its result against the inherited schema" |
+| Inheritance | subclass adds its own kind | BD (`arguments`) | spec/schemas/declaration_spec.rb — "keeps its own schema for the kind it declares" |
+| Inheritance | subclass replaces a kind | not needed by the app; behaviour of the gem | spec/schemas/declaration_spec.rb — "replaces the base class's schema when it declares the same kind" |
+| Recompilation | after a fragment is registered again | init (`to_prepare`) | spec/schemas/declaration_spec.rb — "recompiles the schemas that refer to it" |
+
+### Testing helpers
+
+There is no app-side use of a test helper by nature; "Used in" names the spec support or the app code the helper is pointed at.
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `be_service_success` | success / failure | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "passes for a successful Response", "fails for a failure" |
+| `be_service_success` | not a Response | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "fails for anything that is not a Response" |
+| `be_service_failure` | any, code, short code, group, kind | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — the `be_service_failure` examples |
+| `be_service_failure` | `.with_message`, `.with_data` | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "chains an exact message", "chains the failure's data" |
+| `be_service_failure` | `.from_guard` | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — the `.from_guard` examples |
+| `be_service_failure` | not a Response | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "fails and says what it was given" |
+| `raise_service_failure` | any, code, group, kind, negated | none by nature (matcher) | spec/requests/citadel_houses_spec.rb — the `raise_service_failure` examples; spec/async/scheduling_and_errors_spec.rb — "re-raises a Servus::Failure from error!" |
+| `have_schema` | each kind, payload, undeclared | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — the `have_schema` examples |
+| `have_schema` | inherited schema | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "passes for an inherited schema" |
+| `have_schema` | negated message | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "says which class and kind, when negated and the schema is there" |
+| `have_schema` | broken ref raises | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "surfaces a broken ref rather than passing" |
+| `emit_event` | Symbol, Event class, `.with`, negated | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — the `emit_event` examples |
+| `call_service` | called, `.with`, `.async`, sync | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — the `call_service` examples; spec/events/reactions_spec.rb — "is visible to the call_service matcher with .async" |
+| `servus_arguments_example` | plain, with overrides | none by nature (builder) | spec/matchers/servus_matchers_spec.rb — "builds arguments from the schema's examples", "accepts overrides" |
+| `servus_result_example` | plain, nested overrides | none by nature (builder) | spec/matchers/servus_matchers_spec.rb — "builds a success Response from the result schema", "merges overrides into nested examples" |
+| `servus_failure_example` | default kind, `code:`, positional overrides | none by nature (builder) | spec/matchers/servus_matchers_spec.rb — "builds a failure Response from the failure schema", "names a catalog code and takes overrides" |
+| `servus_failure_example` | keyword overrides | none by nature (builder) | spec/matchers/servus_matchers_spec.rb — "takes overrides as keywords" |
+| `servus_success_response` / `servus_failure_response` | code, kind + message, String refused | none by nature (builder) | spec/matchers/servus_matchers_spec.rb — "builds bare responses without a schema" |
+| `servus_failure_response` | `from:` with a short code | none by nature (builder) | spec/matchers/servus_matchers_spec.rb — "resolves a short code from a service's namespace with from:" |
+| Example extraction | `example` | BD arguments (`urgent`) | spec/matchers/servus_matchers_spec.rb — "reads `example`" |
+| Example extraction | `examples` list | BD arguments (`message`) | spec/matchers/servus_matchers_spec.rb — "picks one of `examples`" |
+| Example extraction | example in a `$ref`'d fragment | BD arguments (`house_id`, `deliver_at`) | spec/matchers/servus_matchers_spec.rb — "reads an example from the fragment a $ref points to" |
+| Example extraction | explicit nil example | app/services/ravens/courier_service.rb (`deliver_at`) | spec/matchers/servus_matchers_spec.rb — "keeps an example that is explicitly nil" |
+| Example extraction | array of objects | app/services/ravens/courier_service.rb (`recipients`) | spec/matchers/servus_matchers_spec.rb — "builds one item for an array of objects, from the items' own examples" |
+| Example extraction | nested object | app/services/ledger/record_entry/service.rb (`entry`) | spec/matchers/servus_matchers_spec.rb — "builds a nested object from its properties' examples" |
+| Example extraction | property without an example left out | app/services/ledger/record_entry/service.rb (`vault`) | spec/matchers/servus_matchers_spec.rb — "leaves out a property that has no example" |
+| Example extraction | examples are valid arguments | BD | spec/matchers/servus_matchers_spec.rb — "produces arguments the service accepts" |
+| `sse_events` | parses an SSE body | none by nature (helper) | spec/requests/ledger_entries_spec.rb — "sends an event per value", "sends unnamed events" |
+| Support | `:inline_jobs` tag | spec/support/active_job.rb | spec/async/call_async_spec.rb — "running the job" |
+| Support | `:schema_registry` tag | spec/support/schema_registry.rb | spec/schemas/declaration_spec.rb — "registering a fragment again" |
+| Support | `run_task` | spec/support/rake_tasks.rb | spec/async/scheduling_and_errors_spec.rb — "enqueues the service's job with the task's arguments" |
+
+
+## Errors, controllers, streaming, notifications and generators
+
+### Servus::Error
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `Error#code` | full code from a short one | `app/services/treasury/transfer_gold/service.rb` (`failure!(:house_attainted)`) | `E/error_spec.rb` — "has the full code, whatever short form the service wrote" |
+| `Error#kind` | from the catalog entry | `app/controllers/citadel/records_controller.rb` (`status_of(error)`) | `E/error_spec.rb` — "has the kind of its catalog entry" |
+| `Error#message` | read from the error | `app/controllers/iron_bank/loans_controller.rb` (`error.message`) | `E/error_spec.rb` — "has a message, filled from its data" |
+| `Error#data` | method and key access | `app/services/treasury/transfer_gold/service.rb` (`data: { name: }`), rendered through `error.to_h` | `E/error_spec.rb` — "has its data" |
+| `Error#entry` | entry of a catalogued code (`code`, `kind`, `source`) | No app use by nature: introspection for tooling, the app renders `to_h` | `E/error_spec.rb` — "has the catalog entry it was made from" |
+| `Error#entry` | nil for a kind-only failure | `app/services/citadel/consult_records/service.rb` (kind-only failure) | `E/error_spec.rb` — "has its kind as its code, and no entry" |
+| `Error#cause` | nil without an exception | `app/services/application_service.rb` (header) | `E/error_spec.rb` — "is not a guard's failure, and has no cause" |
+| `Error#cause` | the rescued exception | `app/services/application_service.rb` (`rescue_from`) | `E/error_spec.rb` — "keeps the exception as its cause" |
+| `Error#guard?` | false / true | `app/services/treasury/transfer_gold/service.rb` (guards) | `E/error_spec.rb` — "is not a guard's failure, and has no cause"; "a guard's failure says so" |
+| `Error#matches?` | full code | `app/controllers/treasury/transfers_controller.rb` (`on.failure`) | `E/error_spec.rb` — "matches its full code" |
+| `Error#matches?` | short code | `app/controllers/treasury/transfers_controller.rb` (`on.failure(:insufficient_gold)`) | `E/error_spec.rb` — "matches its code without the groups" |
+| `Error#matches?` | group | `app/controllers/treasury/transfers_controller.rb` (`on.failure(:treasury)`) | `E/error_spec.rb` — "matches a group it is in"; "does not match part of a group's name" |
+| `Error#matches?` | kind | `app/controllers/citadel/records_controller.rb` (`on.failure(:not_found)`) | `E/error_spec.rb` — "matches its kind" |
+| `Error#matches?` | String name; no match | `app/controllers/**` (via `on.failure`) | `E/error_spec.rb` — "takes a String as readily as a Symbol"; "matches nothing else" |
+| `Error#to_h` | `{code:, kind:, message:, data:}` | `app/controllers/api_controller.rb` | `E/error_spec.rb` — "is its code, kind, message and data" |
+| `Error#as_json` | same shape through `render json:` | `app/controllers/api_controller.rb` | `E/error_spec.rb` — "serializes to JSON the same way" |
+| `Error#to_s` | `code: message` | Log line and `Servus::Failure#message` (no explicit app call by nature) | `E/error_spec.rb` — "prints as its code and message" |
+| `Error#inspect` | class, code, kind, message | No app use by nature: console and test output | `E/error_spec.rb` — "inspects as its class, code, kind and message" |
+| Kind-only failure | `failure(kind:)` with no message | `app/services/citadel/consult_records/service.rb` | `E/error_spec.rb` — "reads as the kind in words when it is given no message" |
+
+### The catalog files
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `config.errors_path` | a glob over several files | `config/initializers/servus.rb`, `config/servus/errors/*.yml` | `E/catalog_spec.rb` — "are every match of the glob in config.errors_path" |
+| `config.root` | set by the railtie | `config/initializers/servus.rb` (relative path) | `E/catalog_spec.rb` — "are found from config.root" |
+| `Servus::Errors.files` | list of files read | `config/initializers/servus.rb` (comment); no call by nature, it is introspection | `E/catalog_spec.rb` — "are every match of the glob in config.errors_path" |
+| `Servus::Errors.catalog` / `#codes` | one catalog, built-ins included | `app/controllers/citadel/records_controller.rb` (`Servus::Errors.catalog`) | `E/catalog_spec.rb` — "are read into one catalog, with the codes Servus's own guards use" |
+| `Catalog#[]`, `Entry#source` | entry by full code, its file | No app use by nature: introspection | `E/catalog_spec.rb` — "remember which file each entry came from" |
+| Railtie: watchable files | catalog reloaded in development | `config/servus/errors/*.yml` (the files watched) | `E/catalog_spec.rb` — "are watched by Rails for changes" |
+| `Servus::Errors.reload!` | reads the files as they are now | No app call by nature: the railtie calls it on reload | `E/catalog_spec.rb` — "picks up what the files say now" |
+| `Servus::Errors.reload!` | no file matches | No app use by nature (a misconfiguration) | `E/catalog_spec.rb` — "is only Servus's own codes when no file matches" |
+| `Servus::Errors.catalog=` | restore a catalog | No app use by nature: test seam | `E/catalog_spec.rb` — "keeps the last good catalog when a reload fails" (restored in `around`) |
+| Entry key `kind` | required | every entry in `config/servus/errors/*.yml` | `E/error_spec.rb` — "has the kind of its catalog entry" |
+| Entry key `message` | a String with `%{}` | `config/servus/errors/treasury.yml` | `R/treasury_transfers_spec.rb` — "interpolates the failure's data into the message" |
+| Entry key `message` | one per locale | `config/servus/errors/citadel.yml` | `R/citadel_records_spec.rb` — "speaks the reader's language" |
+| Entry key `message` | absent | `config/servus/errors/iron_bank.yml` (`declined`, `frozen`) | `S/iron_bank/loans/request_spec.rb` — "is the kind in words when there is no message at all" |
+| Entry key `description` | never shown | `config/servus/errors/iron_bank.yml` | `S/iron_bank/loans/request_spec.rb` — "is never the entry's description"; `E/message_spec.rb` — "is on the entry, and is not the message" |
+| Entry key `data` | schema checked at the failure | `config/servus/errors/treasury.yml`, `iron_bank.yml` | `S/iron_bank/loans/request_spec.rb` — "is refused when it breaks the catalog entry's data schema" |
+| Entry key `data` | absent: data unchecked | `config/servus/errors/shared.yml` (`record_not_found`) | `S/iron_bank/loans/request_spec.rb` — "leaves a failure that carries no data alone" |
+| Groups | one level | `config/servus/errors/treasury.yml` | `E/catalog_spec.rb` — "finds a short code from inside its group" |
+| Groups | nested | `config/servus/errors/iron_bank.yml` (`iron_bank.loans.*`) | `S/iron_bank/loans/request_spec.rb` — "resolves to the full code" |
+| Top-level codes | no group | `config/servus/errors/shared.yml` | `E/catalog_spec.rb` — "finds a top-level code from inside any namespace" |
+
+### Kinds
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| Default kinds | 21, each with a status | `config/servus/errors/*.yml` (`kind: conflict` …) | `E/catalog_spec.rb` — "include the defaults, each with an HTTP status" |
+| `kinds:` | a new kind | `config/servus/errors/shared.yml` (`attainted: 451`) | `E/catalog_spec.rb` — "include the one this app adds"; `R/treasury_transfers_spec.rb` — "responds with the status the catalog gives the kind" |
+| `kinds:` | a default's status changed | `config/servus/errors/shared.yml` (`timeout: 504`) | `E/catalog_spec.rb` — "take a new status for a default" |
+| `kinds:` | declared in several files | `config/servus/errors/shared.yml` (the app keeps them in one file) | `E/catalog_spec.rb` — "merges the kinds of every file" |
+| `Kinds#status` | status of a kind | `app/controllers/citadel/records_controller.rb`, `treasury/transfers_controller.rb` (`status_of`) | `R/citadel_records_spec.rb` — "responds 409" |
+| `Kinds#known?` | true / false | No app use by nature: the loader asks it | `E/catalog_spec.rb` — "include the one this app adds"; "do not know a name nobody declared" |
+| `Kinds#names`, `#to_h` | list every kind | No app use by nature: introspection for docs | `E/catalog_spec.rb` — "can be listed" |
+
+### Looking up a code
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `Servus::Errors.build` | full code | `app/services/iron_bank/collect_debt/service.rb` and any `failure(:code)` | `E/catalog_spec.rb` — "finds a full code from anywhere" |
+| Short code | from inside its group | `app/services/treasury/transfer_gold/service.rb` | `E/catalog_spec.rb` — "finds a short code from inside its group" |
+| Short code | nearest of two with the same name | `app/services/ledger/stream_entries/service.rb`, `app/services/citadel/consult_records/service.rb` (`:vault_sealed`) | `E/catalog_spec.rb` — "finds the nearest of two codes with the same short name" |
+| Short code | outer group from a nested namespace | `app/services/iron_bank/loans/request/service.rb` (`:frozen`) | `S/iron_bank/loans/request_spec.rb` — "reaches a code in the outer group too" |
+| Relative dotted code | `:"loans.defaulted"` | `app/services/iron_bank/collect_debt/service.rb` | `E/catalog_spec.rb` — "finds a dotted code relative to the namespace"; `S/iron_bank/collect_debt_spec.rb` — "a relative dotted code is found under the service's own group" |
+| Short code | not visible outside its group | No app use by nature (it is a mistake) | `E/catalog_spec.rb` — "does not find a short code from outside its group" |
+| `Errors.namespace_of` | namespace of a class | No app call by nature: `failure` uses it | `E/catalog_spec.rb` — "derives the namespace from the class" |
+| `UnknownCodeError` | misspelt code, "Did you mean" | No app use by nature (a mistake) | `E/catalog_spec.rb` — "raises, and suggests the code it was probably meant to be" |
+| `UnknownCodeError` | ambiguous short name, every suggestion | No app use by nature | `E/catalog_spec.rb` — "suggests every code with that short name" |
+| `UnknownCodeError` | a String as the code (1.x call shape) | No app use by nature | `E/catalog_spec.rb` — "raises for a String in the code's place" |
+| `UnknownCodeError` | raised from inside a service | No app use by nature | `E/catalog_spec.rb` — "raises from inside a service the same way" |
+| `UnknownCodeError` | unknown `kind:` | No app use by nature | `E/catalog_spec.rb` — "raises for an unknown kind too" |
+
+### Messages
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| Source 1 | `message:` at the failure | `app/services/iron_bank/loans/request/service.rb` (`plea`) | `S/iron_bank/loans/request_spec.rb` — "is the one given to failure, when there is one"; `E/message_spec.rb` — "is not read at all when the failure brings its own message" |
+| Source 2 | I18n `servus.errors.<code>`, interpolated | `config/locales/en.yml` | `S/iron_bank/loans/request_spec.rb` — "comes from I18n, interpolated with the failure's data" |
+| Source 2 over 3 | I18n ahead of the catalog message | `config/locales/en.yml` + `config/servus/errors/iron_bank.yml` (`defaulted`) | `S/iron_bank/loans/request_spec.rb` — "prefers I18n to the catalog entry's message" |
+| Source 3 | catalog String | `config/servus/errors/iron_bank.yml` | `S/iron_bank/loans/request_spec.rb` — "is the catalog entry's when I18n has none" |
+| Source 3 | catalog String with `%{}` | `config/servus/errors/treasury.yml` | `E/message_spec.rb` — "is filled from the failure's data" |
+| Source 3 | per locale, current locale | `config/servus/errors/citadel.yml` | `E/message_spec.rb` — "is read in the current locale" |
+| Source 3 | per locale, falls back to the default locale | `config/servus/errors/citadel.yml` (`en` and `es` only) | `E/message_spec.rb` — "falls back to the default locale" |
+| Source 3 | per locale, falls back to the first listed | No app use by nature: the app always lists its default locale | `E/message_spec.rb` — "falls back to the first one listed when the default is missing too" |
+| Source 4 | the kind in words | `config/servus/errors/iron_bank.yml` (`frozen`) | `S/iron_bank/loans/request_spec.rb` — "is the kind in words when there is no message at all" |
+| Lazy resolution | resolved when read, in the reader's locale | `config/locales/es.yml` | `S/iron_bank/loans/request_spec.rb` — "is resolved in the reader's locale, when it is read"; `E/message_spec.rb` — "is resolved each time it is read" |
+| Missing interpolation | template names data the failure lacks | No app use by nature: every interpolating entry requires its data | `E/message_spec.rb` — "raises when the failure did not carry it" |
+
+### Invalid catalogs and strict mode
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `DuplicateCodeError` | one code in two files | No app use by nature (a broken catalog) | `E/catalog_spec.rb` — "refuses a code declared twice, and names both files" |
+| `UnknownKindError` | entry with an undefined kind | No app use by nature | `E/catalog_spec.rb` — "refuses an entry whose kind is not defined, and lists the kinds that are" |
+| `InvalidCatalogError` | parent of both | No app use by nature | `E/catalog_spec.rb` — "raises both as InvalidCatalogError" |
+| Failed reload | last good catalog kept | No app use by nature | `E/catalog_spec.rb` — "keeps the last good catalog when a reload fails" |
+| `config.error_catalog = :strict` | guard with no code refused | `config/initializers/servus.rb` (`:open`: the app shows kind-only failures, which strict refuses) | `E/catalog_spec.rb` — "refuses a guard that declares no code" |
+| strict | guard with a code, and built-in guards, accepted | `app/guards/**` | `E/catalog_spec.rb` — "accepts a guard that declares one, and Servus's own" |
+| strict | `rescue_from use: <kind>` refused (`UncataloguedError`) | `app/services/application_service.rb` | `E/catalog_spec.rb` — "refuses a rescue_from that names a kind" |
+| strict | catalogued codes still accepted | `config/servus/errors/*.yml` | `E/catalog_spec.rb` — "still accepts any catalogued code" |
+
+### Exceptions and Servus::Failure
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `Servus::ValidationError` | parent of the schema exceptions | `app/controllers/api_controller.rb` (rescues `InvalidArgumentsError`) | `E/exceptions_spec.rb` — "is the parent of every schema exception" |
+| `InvalidArgumentsError` | arguments break the schema | `app/controllers/api_controller.rb` | `E/exceptions_spec.rb` — "is raised for arguments that break the arguments schema"; `R/treasury_transfers_spec.rb` — "arguments that fail the schema responds 422" |
+| `InvalidResultError` | result breaks the result schema | `app/services/iron_bank/terms/service.rb` (result schema) | `E/exceptions_spec.rb` — "is raised for a result that breaks the result schema" |
+| `InvalidResultError` | failure data breaks the catalog entry | `config/servus/errors/iron_bank.yml` | `E/exceptions_spec.rb` — "is raised for failure data that breaks the catalog entry" |
+| `InvalidStreamError` | stream value breaks the stream schema | `app/services/ledger/stream_entries/service.rb` | `E/exceptions_spec.rb` — "is raised for a stream value that breaks the stream schema" |
+| `InvalidEventError` | payload breaks the event schema | `app/events/gold_transferred_event.rb` | `E/exceptions_spec.rb` — "is raised for a payload that breaks the event's schema" |
+| `SchemaRequiredError` | no arguments schema where one is required | `config/initializers/servus.rb` (`require_service_arguments_schema`) | `E/exceptions_spec.rb` — "is raised for a service with no arguments schema, where one is required" |
+| `Servus::Failure.for` | subclass of the error's kind | `app/controllers/treasury/transfers_controller.rb` (`rescue_from Servus::Failure::Unavailable`) | `E/exceptions_spec.rb` — "is built from a failed response, as the subclass of its kind" |
+| `Failure.for` | subclass for a custom kind | `config/servus/errors/shared.yml` | `E/catalog_spec.rb` — "are what Servus::Failure answers with" |
+| `Failure#response`, `#error`, `#status` | readers | `app/controllers/api_controller.rb` | `E/exceptions_spec.rb` — "carries the response, its error and the status of the kind" |
+| `Failure#message` | the error's `to_s` | No app use by nature: what a backtrace shows | `E/exceptions_spec.rb` — "reads as the error does" |
+| `Failure.statuses` | class name → status, for Rails | No app call by nature: the railtie reads it | `E/exceptions_spec.rb` — "lists the status of every kind's subclass" |
+| `error!` | raises `Servus::Failure` | `app/services/ravens/dispatch_message/service.rb` | `E/exceptions_spec.rb` — "is what error! raises" |
+| `rescue_from` (service) | `use:` a code | `app/services/application_service.rb` | `E/rescue_from_spec.rb` — "fails with the code, and the kind and message of its entry" |
+| `rescue_from` (service) | `use:` a kind | `app/services/application_service.rb` | `E/rescue_from_spec.rb` — "fails with that kind and nothing more specific" |
+| `rescue_from` (service) | block form, with data | `app/services/application_service.rb` (`RecordInvalid`) | `E/rescue_from_spec.rb` — "fails with what the block returned"; "carries the data the block gave it" |
+| `rescue_from` (service) | exception kept on `cause` | `app/services/application_service.rb` | `E/rescue_from_spec.rb` — "keeps the exception on the error" |
+| `rescue_from` (service) | inherited, and added to | `app/services/application_service.rb` | `E/rescue_from_spec.rb` — "gives every service the declarations of ApplicationService"; "lets a service add its own" |
+| `rescue_from` (service) | undeclared exception | No app use by nature | `E/rescue_from_spec.rb` — "an exception nothing declares is raised" |
+
+### Controllers: call_service and handle_response
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `call_service` | no params | `app/controllers/iron_bank/loans_controller.rb#terms` | `R/iron_bank_loans_spec.rb` — "calls a service that takes no arguments" |
+| `call_service` | permitted `ActionController::Parameters`, String keys | `app/controllers/iron_bank/loans_controller.rb#create` | `R/iron_bank_loans_spec.rb` — "passes permitted params to the service as keywords"; "leaves out what was not permitted" |
+| `call_service` | a Hash | `app/controllers/treasury/transfers_controller.rb` | `R/treasury_transfers_spec.rb` — "a successful transfer responds 201" |
+| `call_service` | keywords | `app/controllers/ledger/entries_controller.rb` | `R/ledger_entries_spec.rb` — "sends each value through the action's block" |
+| `call_service` | no block: returns the data | `app/controllers/treasury/transfers_controller.rb#tribute` | `R/treasury_transfers_spec.rb` — "moves the gold, then sends the raven" |
+| `call_service` | no block, failure: raises, later calls skipped | `app/controllers/treasury/transfers_controller.rb#tribute` | `R/treasury_transfers_spec.rb` — "sends no raven when the transfer fails" |
+| `call_service` | no handlers, template render, `@result` | `app/controllers/citadel/houses_controller.rb` | `R/citadel_houses_spec.rb` — "renders the action's template"; "gives the view the response in @result" |
+| `on.success` | renders | `app/controllers/treasury/transfers_controller.rb` | `R/treasury_transfers_spec.rb` — "returns the service's result data" |
+| `on.success` | returns a value (`&:entry`) | `app/controllers/ledger/postings_controller.rb` | `R/ledger_postings_spec.rb` — "renders the value on.success returned" |
+| `on.failure` | a code | `app/controllers/treasury/transfers_controller.rb` | `R/treasury_transfers_spec.rb` — "responds with the status the handler chose" |
+| `on.failure` | a group | `app/controllers/treasury/transfers_controller.rb` | `R/treasury_transfers_spec.rb` — "is handled by the group's handler" |
+| `on.failure` | a kind | `app/controllers/citadel/records_controller.rb` | `R/citadel_records_spec.rb` — "is answered by the handler for its kind" |
+| `on.failure` | several names | `app/controllers/iron_bank/loans_controller.rb` | `R/iron_bank_loans_spec.rb` — "runs for the first name"; "runs for the second name" |
+| `on.failure` | no name: every failure | `app/controllers/citadel/records_controller.rb` | `R/citadel_records_spec.rb` — "renders this controller's envelope rather than ApiController's"; "a failure with no code is answered from its kind" |
+| `on.failure` | first match wins | `app/controllers/treasury/transfers_controller.rb` | `R/treasury_transfers_spec.rb` — "is not passed on to the group's handler" |
+| `on.failure` | returns a value, action carries on | `app/controllers/ledger/postings_controller.rb` | `R/ledger_postings_spec.rb` — "uses the handler's value in place of the data" |
+| Unhandled failure | raised to `rescue_from Servus::Failure` | `app/controllers/api_controller.rb` | `R/treasury_transfers_spec.rb` — "is answered by ApiController with the status of its kind"; `R/iron_bank_loans_spec.rb` — "does not run for a failure it does not name" |
+| Unhandled failure | `rescue_from` one kind's subclass | `app/controllers/treasury/transfers_controller.rb` | `R/treasury_transfers_spec.rb` — "is rescued by the handler for its kind's subclass"; "leaves other kinds to ApiController" |
+| Unhandled failure | no `rescue_from`: Rails answers with the kind's status | `app/controllers/citadel/houses_controller.rb` | `R/citadel_houses_spec.rb` — "answers a not_found failure with a 404"; "answers a conflict failure with a 409" |
+| Unhandled failure | custom kind's status registered with Rails | `app/controllers/treasury/payments_controller.rb` | `R/treasury_payments_spec.rb` — "is answered by Rails with the status of a custom kind" |
+| A handler that renders | ends the action, `after_action` still runs | `app/controllers/ledger/postings_controller.rb` | `R/ledger_postings_spec.rb` — "runs nothing after call_service"; "still runs after_action" |
+| `respond_to` in handlers | html and json in `on.success` | `app/controllers/treasury/payments_controller.rb` | `R/treasury_payments_spec.rb` — "renders a page for the form"; "renders JSON for the API client" |
+| `respond_to` in handlers | in `on.failure` | `app/controllers/treasury/payments_controller.rb` | `R/treasury_payments_spec.rb` — "a failure the handler has a branch for renders that branch" |
+| `respond_to` in handlers | no branch for the format | `app/controllers/treasury/payments_controller.rb` | `R/treasury_payments_spec.rb` — "is answered as the failure, not as an unknown format" |
+| `handle_response` | a response from a chain, success | `app/controllers/citadel/summons_controller.rb` | `R/citadel_summons_spec.rb` — "responds 202 with no body" |
+| `handle_response` | failure of the first link | `app/controllers/citadel/summons_controller.rb` | `R/citadel_summons_spec.rb` — "never runs the second"; "raises the first service's failure" |
+| `InvalidArgumentsError` in a request | rescued once, 422 | `app/controllers/api_controller.rb` | `R/iron_bank_loans_spec.rb` — "answers parameters the schema refuses with a 422" |
+| `raise_service_failure` matcher | code, group, kind, any, mismatch | No app use by nature: a spec matcher | `R/citadel_houses_spec.rb` — "raises a failure that matches its code" … "does not match a failure of another kind" |
+
+### Controllers: streaming
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `stream_body` | `content_type:` | `app/controllers/ledger/entries_controller.rb#index` | `R/ledger_entries_spec.rb` — "has the content type the action chose" |
+| `stream_body` | serializer block | `app/controllers/ledger/entries_controller.rb#index` | `R/ledger_entries_spec.rb` — "sends each value through the action's block" |
+| `stream_body` | `Last-Modified` set, no ETag buffering | `app/controllers/ledger/entries_controller.rb#index` | `R/ledger_entries_spec.rb` — "is not buffered to compute an ETag" |
+| `stream_body` | failure part-way through | `app/controllers/ledger/entries_controller.rb#index` | `R/ledger_entries_spec.rb` — "as a response body ends the body where the stream ended" |
+| `stream_sse` | `event:` named | `app/controllers/ledger/entries_controller.rb#events` | `R/ledger_entries_spec.rb` — "is an event stream"; "sends an event per value" |
+| `stream_sse` | no `event:` | `app/controllers/ledger/entries_controller.rb#feed` | `R/ledger_entries_spec.rb` — "with no event name sends unnamed events" |
+| `stream_sse` | failure part-way: `error` event with `error.to_h` | `app/controllers/ledger/entries_controller.rb#events`, `#feed` | `R/ledger_entries_spec.rb` — "ends with the error"; "as unnamed server-sent events ends with a named error event" |
+| Failure before the stream | ordinary failure response | `app/controllers/ledger/entries_controller.rb` | `R/ledger_entries_spec.rb` — "is answered like any other failure" |
+
+### Servus::Stream and its writer
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `stream { \|out\| }` | success whose data is a Stream | `app/services/ledger/stream_entries/service.rb` | `S/ledger/stream_entries_spec.rb` — "succeeds, with a stream as its data" |
+| Laziness | nothing runs until read | `app/services/ledger/stream_entries/service.rb` | `S/ledger/stream_entries_spec.rb` — "reads nothing until the stream is read"; "reads the ledger when the stream is read" |
+| `Stream#each` / Enumerable | `to_a`, `map`, `first`, `lazy` | `app/controllers/ledger/entries_controller.rb` (the helpers read it) | `S/ledger/stream_entries_spec.rb` — "is Enumerable"; "stops early when the reader has had enough"; "can be read lazily" |
+| `out <<` | write a value | `app/services/ledger/stream_entries/service.rb` | `S/ledger/stream_entries_spec.rb` — "yields each value the service wrote" |
+| `Stream#error` | nil on a clean end | `app/controllers/ledger/entries_controller.rb` (read by `stream_sse`) | `S/ledger/stream_entries_spec.rb` — "has no error when it ends cleanly" |
+| `out.fail!` | short code | `app/services/ledger/stream_entries/service.rb` | `S/ledger/stream_entries_spec.rb` — "leaves the failure on stream.error"; "keeps what was read before it" |
+| `out.fail!` | code with `data:` and catalog message | `app/services/ledger/stream_entries/service.rb` (`fail!`) | `spec/streaming/stream_validation_spec.rb` — "fails with a catalog code, its data and its message" |
+| `out.fail!` | `kind:` and `message:` | `app/services/ledger/stream_entries/service.rb` (`fail!`; app uses the code form) | `spec/streaming/stream_validation_spec.rb` — "fails with a kind and a message of its own" |
+| `out.fail!` | data checked against the entry | `config/servus/errors/ledger.yml` | `spec/streaming/stream_validation_spec.rb` — "checks the failure's data against the catalog entry" |
+| `out.fail!` | ends the stream | `app/services/ledger/stream_entries/service.rb` | `spec/streaming/stream_validation_spec.rb` — "ends the stream: nothing after it is written" |
+| `failure!` before `stream` | a failure, not a stream | `app/services/ledger/stream_entries/service.rb` | `S/ledger/stream_entries_spec.rb` — "is a failure, not a stream" |
+| Exception in the producer | mapped by `rescue_from` onto `stream.error` | `app/services/application_service.rb` | `S/ledger/stream_entries_spec.rb` — "ends the stream with the failure rescue_from declares" |
+| Exception in the producer | undeclared: propagates | No app use by nature | `spec/streaming/stream_validation_spec.rb` — "an exception nothing declares propagates to whoever is reading" |
+| Exception in the reader | reaches the reader, not `rescue_from` | `app/controllers/ledger/entries_controller.rb` (the reader) | `S/ledger/stream_entries_spec.rb` — "reaches the reader, not the service's rescue_from" |
+| `schema stream:` | value checked where written | `app/services/ledger/stream_entries/service.rb` | `spec/streaming/stream_validation_spec.rb` — "raises Servus::InvalidStreamError where it is written"; "is a Servus::ValidationError, like every other schema failure" |
+| `stream_validation` | `:all` | `app/services/ledger/stream_entries/service.rb` | `spec/streaming/stream_validation_spec.rb` — "checks every value" |
+| `stream_validation` | `:first` | `config/initializers/servus.rb` (the default) | `spec/streaming/stream_validation_spec.rb` — "checks only the first"; "still refuses a wrong first value" |
+| `stream_validation` | `:off` | No app use: the app's one stream checks everything | `spec/streaming/stream_validation_spec.rb` — "checks nothing" |
+| `config.stream_validation` | default, and overridden per service | `config/initializers/servus.rb` | `spec/streaming/stream_validation_spec.rb` — "is the default for a service that does not choose"; "is :first unless the app says otherwise"; "is overridden by a service's stream_validation" |
+| `Writer#written` | count of values | No app call by nature: reported in `stream.servus` | `spec/instrumentation/notifications_spec.rb` — "carries the service and how many values were written" |
+
+### Notifications
+
+The app subscribes to none of these by nature: they are for tracers and metrics. Each is sent by app code named in "Used in".
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `call.servus` | sent once per call | `app/services/treasury/transfer_gold/service.rb` (the call observed) | `spec/instrumentation/notifications_spec.rb` — "is sent once around every call" |
+| `call.servus` | payload `service`, `args`, `response` | same | `spec/instrumentation/notifications_spec.rb` — "carries the service, its arguments and the response" |
+| `call.servus` | `outcome: :success` | same | `spec/instrumentation/notifications_spec.rb` — "is :success for a success" |
+| `call.servus` | `outcome: :failure` | same (`failure!`) | `spec/instrumentation/notifications_spec.rb` — "is :failure for a failure" |
+| `call.servus` | `outcome: :guard` | same (guards) | `spec/instrumentation/notifications_spec.rb` — "is :guard when a guard refused" |
+| `call.servus` | `outcome: :failure` from `rescue_from` | `app/services/application_service.rb` | `spec/instrumentation/notifications_spec.rb` — "is :failure for an exception rescue_from turned into one" |
+| `call.servus` | `outcome: :exception`, no response | `app/services/treasury/transfer_gold/service.rb` (schema) | `spec/instrumentation/notifications_spec.rb` — "is :exception when the call raised" |
+| `call.servus` | arguments filtered | `config/initializers/servus.rb` (`log_filter_parameters`) | `spec/instrumentation/notifications_spec.rb` — "filters sensitive arguments" |
+| `call.servus` | no subscriber: not instrumented | every service call in the app | `spec/instrumentation/notifications_spec.rb` — "is not sent when nothing subscribes" |
+| `stream.servus` | sent on read, not on call | `app/services/ledger/stream_entries/service.rb` | `spec/instrumentation/notifications_spec.rb` — "is not sent by the call" |
+| `stream.servus` | payload `service`, `written`, `error: nil` | same | `spec/instrumentation/notifications_spec.rb` — "carries the service and how many values were written" |
+| `stream.servus` | `error` of a failed stream | same (`out.fail!`) | `spec/instrumentation/notifications_spec.rb` — "carries the error of a stream that failed" |
+| `enqueue.servus` | payload `service`, `args`, `job` | `app/services/ravens/dispatch_message/service.rb` (`call_async`) | `spec/instrumentation/notifications_spec.rb` — "carries the service, its arguments and the job" |
+| `emit.servus` | payload `event`, `payload` | `app/events/raven_requested_event.rb` | `spec/instrumentation/notifications_spec.rb` — "carries the event's name and payload" |
+| `emit.servus` | one per event a service emits | `app/services/treasury/transfer_gold/service.rb` (`emits`) | `spec/instrumentation/notifications_spec.rb` — "is sent for each event a service emits" |
+
+### Generators
+
+Generators write into a new app, so the demo has no app-side "use" by nature; the cell names what in the demo has the generated shape.
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `servus:install` | catalog at the default path | `config/servus/errors/` (the demo's split form of it) | `spec/generators/servus_generators_spec.rb` — "writes the error catalog where Servus reads it by default"; "writes a catalog that loads" |
+| `servus:install` | initializer, everything commented | `config/initializers/servus.rb` | `spec/generators/servus_generators_spec.rb` — "writes an initializer that parses and sets nothing" |
+| `servus:service` | namespaced name | `app/services/*/*/service.rb` | `spec/generators/servus_generators_spec.rb` — "nests the class in a module for each part of its name" |
+| `servus:service` | `name:type` and bare `name` parameters | `app/services/iron_bank/terms/service.rb` (same shape) | `spec/generators/servus_generators_spec.rb` — "writes a parameter's type into the arguments schema"; "generates a service that works" |
+| `servus:service` | spec file | `spec/services/**` | `spec/generators/servus_generators_spec.rb` — "writes the spec beside the other service specs" |
+| `servus:service` | `config.services_dir`, `config.tests_dir` | `config/initializers/servus.rb` | `spec/generators/servus_generators_spec.rb` — "follows config.services_dir and config.tests_dir" |
+| `servus:event` | namespaced | `app/events/**` | `spec/generators/servus_generators_spec.rb` — "servus:event keeps the namespace in the path and nests the class in it" |
+| `servus:event` | name already ending in `Event` | `app/events/**` | `spec/generators/servus_generators_spec.rb` — "servus:event does not repeat a suffix the name already has" |
+| `servus:guard` | namespaced | `app/guards/**` | `spec/generators/servus_generators_spec.rb` — "servus:guard keeps the namespace in the path and nests the class in it" |
+| `servus:guard` | name already ending in `Guard` | `app/guards/**` | `spec/generators/servus_generators_spec.rb` — "servus:guard does not repeat a suffix the name already has" |
+| `servus:guard` | the generated guard works | `app/guards/**` | `spec/generators/servus_generators_spec.rb` — "generates a guard that works" |
+| `servus:event`, `servus:guard` | `config.events_dir`, `config.guards_dir` | `config/initializers/servus.rb` | `spec/generators/servus_generators_spec.rb` — "follows config.events_dir and config.guards_dir" |
+| `--no-docs` | service | No app use by nature: the demo is the documented form | `spec/generators/servus_generators_spec.rb` — "leaves the comments out of a service, and keeps its schema" |
+| `--no-docs` | guard and event | No app use by nature | `spec/generators/servus_generators_spec.rb` — "leaves the comments out of a guard and an event" |
+| `rails destroy` | removes what was generated | No app use by nature | `spec/generators/servus_generators_spec.rb` — "bin/rails destroy removes what the generator wrote" |
+| All generators | output parses, deep namespaces | No app use by nature | `spec/generators/servus_generators_spec.rb` — "everything they write parses" |

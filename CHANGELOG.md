@@ -15,6 +15,9 @@ Fixed:
 - An exception raised by the code reading a stream reaches the reader. It
   was handled by the service's `rescue_from`, which ended the stream with a
   failure the service never had.
+- The error classes of the async and lazy-resolver extensions load with
+  `require 'servus'`. A `rescue_from` naming one in a base service raised
+  `NameError` when it was read before ActiveRecord or ActiveJob had loaded.
 
 ### 2.0 groundwork
 

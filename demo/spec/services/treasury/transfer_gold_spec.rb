@@ -130,7 +130,7 @@ RSpec.describe Treasury::TransferGold::Service do
       expect(result.error.message).to eq("House #{from_house.name} is attainted and may not move gold")
     end
 
-    # `attainted` is a kind this app adds in config/servus/errors.yml.
+    # `attainted` is a kind this app adds in config/servus/errors/shared.yml.
     it "has the custom kind, which the catalog answers with a 451" do
       expect(result.error.kind).to eq(:attainted)
       expect(Servus::Errors.catalog.kinds.status(:attainted)).to eq(451)

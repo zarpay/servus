@@ -60,6 +60,17 @@ RSpec.describe "Servus test helpers" do
     it "fails for a failure" do
       expect(transfer(99_999)).not_to be_service_success
     end
+
+    # A value that is not a Response is neither a success nor a failure, and
+    # the message says what it was given.
+    it "fails for anything that is not a Response" do
+      expect(transferred: 10).not_to be_service_success
+
+      matcher = be_service_success
+
+      expect(matcher.matches?("done")).to be(false)
+      expect(matcher.failure_message).to eq("expected a Servus::Response, got String")
+    end
   end
 
   describe "be_service_failure" do
@@ -134,6 +145,17 @@ RSpec.describe "Servus test helpers" do
   # There is no separate matcher for guards. A failed guard is an ordinary
   # failure whose error answers true to `guard?`, and `.from_guard` asserts
   # that.
+  describe "be_service_failure with something that is not a Response" do
+    it "fails and says what it was given" do
+      expect(nil).not_to be_service_failure
+
+      matcher = be_service_failure(:insufficient_gold)
+
+      expect(matcher.matches?(:insufficient_gold)).to be(false)
+      expect(matcher.failure_message).to eq("expected a Servus::Response, got Symbol")
+    end
+  end
+
   describe "be_service_failure.from_guard" do
     it "passes for any guard failure" do
       expect(transfer(99_999)).to be_service_failure.from_guard
@@ -187,6 +209,19 @@ RSpec.describe "Servus test helpers" do
 
     it "reports a kind that is not declared" do
       expect(Citadel::ConsultRecords::Service).not_to have_schema(:result)
+    end
+
+    it "says which class and kind, when negated and the schema is there" do
+      matcher = have_schema(:payload)
+
+      expect(matcher.matches?(DecreeUnheardEvent)).to be(true)
+      expect(matcher.failure_message_when_negated)
+        .to eq("expected DecreeUnheardEvent not to have a payload schema defined")
+    end
+
+    # A schema inherited from a base class counts.
+    it "passes for an inherited schema" do
+      expect(Ravens::BroadcastDecree::Service).to have_schema(:result)
     end
 
     # The matcher compiles the schema, so a broken $ref fails here rather than
@@ -306,6 +341,74 @@ RSpec.describe "Servus test helpers" do
       result = servus_failure_example(failing_service, { available: 3 }, code: :"treasury.insufficient_gold")
 
       expect(result).to be_service_failure(:insufficient_gold).with_data(available: 3)
+    end
+
+    # Overrides may be keywords too. They are merged over the positional Hash.
+    it "takes overrides as keywords" do
+      result = servus_failure_example(failing_service, { available: 3 }, code: :"treasury.insufficient_gold",
+                                                                         available: 4)
+
+      expect(result).to be_service_failure(:insufficient_gold).with_data(available: 4)
+    end
+
+    # ---------------------------------------------------------------------------
+    # Where an example can live in a schema
+    # ---------------------------------------------------------------------------
+    #
+    # Ravens::BroadcastDecree and its base class use each form.
+    describe "the forms of example they read" do
+      let(:arguments) { servus_arguments_example(Ravens::BroadcastDecree::Service) }
+      let(:result) { servus_result_example(Ravens::BroadcastDecree::Service).data }
+
+      it "reads `example`" do
+        expect(arguments[:urgent]).to be(false)
+      end
+
+      it "picks one of `examples`" do
+        expect(arguments[:message]).to eq("The king is dead").or eq("Long live the king")
+      end
+
+      it "reads an example from the fragment a $ref points to" do
+        expect(arguments).to include(house_id: 1, deliver_at: "2026-01-01T00:00:00Z")
+      end
+
+      it "keeps an example that is explicitly nil" do
+        expect(result.to_h).to include(deliver_at: nil)
+      end
+
+      it "builds one item for an array of objects, from the items' own examples" do
+        expect(result[:recipients]).to eq([{ id: 1, name: "Stark", standing: "loyal" }])
+      end
+
+      it "builds a nested object from its properties' examples" do
+        expect(servus_result_example(Ledger::RecordEntry::Service).data[:entry])
+          .to include(id: 1, direction: "debit", amount: 50)
+      end
+
+      it "leaves out a property that has no example" do
+        expect(servus_arguments_example(Ledger::RecordEntry::Service)).not_to have_key(:vault)
+      end
+
+      it "merges overrides into nested examples" do
+        args = servus_result_example(Ledger::RecordEntry::Service, entry: { amount: 75 }).data
+
+        expect(args[:entry]).to include(direction: "debit", amount: 75)
+      end
+
+      it "produces arguments the service accepts" do
+        issuer = create(:house)
+        create(:house)
+
+        expect(Ravens::BroadcastDecree::Service.call(**arguments, house_id: issuer.id)).to be_service_success
+      end
+    end
+
+    # `from:` is the class whose namespace a short code is looked up in, as a
+    # service's own `failure(:unreachable)` is.
+    it "resolves a short code from a service's namespace with from:" do
+      expect(servus_failure_response(:unreachable, data: { destination: "the Wall" },
+                                                   from: Ravens::DispatchMessage::Service))
+        .to be_service_failure(:"ravens.unreachable")
     end
 
     # `servus_failure_response` takes what `failure` takes: a code, or a kind

@@ -85,7 +85,7 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     it "holds a decree for a given time with wait_until:" do
       coronation = 3.days.from_now.change(usec: 0)
 
-      broadcast(deliver_at: coronation)
+      broadcast(deliver_at: coronation.iso8601)
 
       expect(Ravens::DispatchMessage::ServiceJob)
         .to have_been_enqueued.with(house_id: tully.id, message: "The king is dead").at(coronation)
@@ -117,7 +117,7 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     end
 
     it "does not emit when it returns true" do
-      expect { broadcast(deliver_at: 1.day.from_now) }.not_to emit_event(:decree_broadcast_event)
+      expect { broadcast(deliver_at: 1.day.from_now.iso8601) }.not_to emit_event(:decree_broadcast_event)
     end
   end
 
