@@ -70,7 +70,7 @@ stream.failed?  # => true
 stream.error    # => #<Servus::Error treasury.ledger_locked (conflict) ...>
 ```
 
-An exception the service declares with [`rescue_from`](/features/error-handling#rescue-from-declarative-exception-handling) fails the stream the same way. Any other exception is raised to whoever is reading.
+An exception the service declares with [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) fails the stream the same way. Any other exception is raised to whoever is reading.
 
 ## Chunk schema
 
