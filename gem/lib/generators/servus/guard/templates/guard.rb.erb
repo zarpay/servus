@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+<%- within(modules) do -%>
 <%- unless options[:no_docs] -%>
 # Guard that validates <%= file_name.humanize.downcase %> conditions.
 #
@@ -24,7 +25,7 @@
 # @see Servus::Guard
 # @see Servus::Guards
 <%- end -%>
-class <%= guard_class_name %> < Servus::Guard
+class <%= guard_class_name.demodulize %> < Servus::Guard
 <%- unless options[:no_docs] -%>
   # The catalog code this guard fails with. Declare it in your error catalog
   # (config/servus/errors.yml), then uncomment:
@@ -40,13 +41,13 @@ class <%= guard_class_name %> < Servus::Guard
   # readable by name here.
   #
   # @example
-  #   def test
+  #   def test?
   #     account.balance >= amount
   #   end
   #
   # @return [Boolean] true if the condition is met
 <%- end -%>
-  def test
+  def test?
     # TODO: Implement the condition
     true
   end
@@ -63,3 +64,4 @@ class <%= guard_class_name %> < Servus::Guard
     { class_name: 'Object' }
   end
 end
+<%- end -%>

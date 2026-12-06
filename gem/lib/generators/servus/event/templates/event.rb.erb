@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+<%- within(modules) do -%>
 <%- unless options[:no_docs] -%>
 # Defines the :<%= file_name %>_event event.
 #
@@ -35,7 +36,7 @@
 # @see Servus::Event
 # @see Servus::Events::Bus
 <%- end -%>
-class <%= event_class_name %> < Servus::Event
+class <%= event_class_name.demodulize %> < Servus::Event
   schema payload: {
     type: 'object',
     description: '<%= event_class_name %> event payload'
@@ -47,3 +48,4 @@ class <%= event_class_name %> < Servus::Event
   # end
 <%- end -%>
 end
+<%- end -%>

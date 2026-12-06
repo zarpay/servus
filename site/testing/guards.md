@@ -1,6 +1,6 @@
 # Testing Guards
 
-Guards are standalone classes with a single `test` method — they're straightforward to test in isolation. A guard spec should prove the validation logic and the error metadata.
+Guards are standalone classes with a single `test?` method — they're straightforward to test in isolation. A guard spec should prove the validation logic and the error metadata.
 
 ## Testing the validation logic
 
@@ -12,12 +12,12 @@ RSpec.describe EligibleTransferGuard do
 
   subject(:guard) { described_class.new(from: from_account, to: to_account, amount: amount) }
 
-  describe "#test" do
+  describe "#test?" do
     context "when both accounts are eligible" do
       let(:from_account) { open_account }
 
       it "passes" do
-        expect(guard.test).to be true
+        expect(guard.test?).to be true
       end
     end
 
@@ -25,7 +25,7 @@ RSpec.describe EligibleTransferGuard do
       let(:from_account) { build(:account, status: :closed, frozen: false, balance: 1000) }
 
       it "fails" do
-        expect(guard.test).to be false
+        expect(guard.test?).to be false
       end
     end
 
@@ -33,7 +33,7 @@ RSpec.describe EligibleTransferGuard do
       let(:from_account) { build(:account, status: :open, frozen: true, balance: 1000) }
 
       it "fails" do
-        expect(guard.test).to be false
+        expect(guard.test?).to be false
       end
     end
 
@@ -41,7 +41,7 @@ RSpec.describe EligibleTransferGuard do
       let(:from_account) { build(:account, status: :open, frozen: false, balance: 0) }
 
       it "fails" do
-        expect(guard.test).to be false
+        expect(guard.test?).to be false
       end
     end
   end

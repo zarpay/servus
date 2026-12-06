@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../namespacing'
+
 module Servus
   module Generators
     # Generates a service and its spec.
@@ -16,6 +18,8 @@ module Servus
           type ? "{ type: '#{type}' }" : '{}'
         end
       end
+
+      include Namespacing
 
       source_root File.expand_path('templates', __dir__)
 
@@ -46,6 +50,10 @@ module Servus
 
       def service_class_name
         "#{class_name}::Service"
+      end
+
+      def modules
+        class_name.split('::')
       end
 
       def service_parameters

@@ -10,7 +10,7 @@ Servus.config.logger = Logger.new(nil)
 class PositiveAmountGuard < Servus::Guard
   message 'Amount must be positive'
 
-  def test = amount.positive?
+  def test? = amount.positive?
 end
 
 class StandaloneTransfer < Servus::Base

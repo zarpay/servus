@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+<%- within(modules) do -%>
 <%- unless options[:no_docs] -%>
 # Performs <%= file_name.humanize.downcase %> operations.
 #
@@ -18,55 +19,54 @@
 # @see Servus::Base
 # @see Servus::Response
 <%- end -%>
-module <%= class_name %>
-  class Service < Servus::Base
-    schema(
-      arguments: {
-        type: 'object',
+class Service < Servus::Base
+  schema(
+    arguments: {
+      type: 'object',
 <%- if parameters.any? -%>
-        required: %w[<%= parameter_names.join(' ') %>],
-        properties: {
+      required: %w[<%= parameter_names.join(' ') %>],
+      properties: {
 <%- service_parameters.each do |parameter| -%>
-          <%= parameter.name %>: <%= parameter.schema %><%= ',' unless parameter == service_parameters.last %>
+        <%= parameter.name %>: <%= parameter.schema %><%= ',' unless parameter == service_parameters.last %>
 <%- end -%>
-        }
-<%- else -%>
-        required: [],
-        properties: {}
-<%- end -%>
-      },
-      result: {
-        type: 'object',
-        required: [],
-        properties: {}
       }
-    )
+<%- else -%>
+      required: [],
+      properties: {}
+<%- end -%>
+    },
+    result: {
+      type: 'object',
+      required: [],
+      properties: {}
+    }
+  )
 
 <%- if parameters.any? -%>
-    def initialize<%= keyword_parameters %>
+  def initialize<%= keyword_parameters %>
 <%- parameter_names.each do |name| -%>
-      @<%= name %> = <%= name %>
+    @<%= name %> = <%= name %>
 <%- end -%>
-    end
+  end
 
 <%- end -%>
 <%- unless options[:no_docs] -%>
-    # @example Returning success
-    #   success({ user_id: 123, status: 'active' })
-    #
-    # @example Returning failure
-    #   failure(:account_not_found)                        # a code from your error catalog
-    #   failure(kind: :not_found, message: 'No such user') # before it has a code
+  # @example Returning success
+  #   success({ user_id: 123, status: 'active' })
+  #
+  # @example Returning failure
+  #   failure(:account_not_found)                        # a code from your error catalog
+  #   failure(kind: :not_found, message: 'No such user') # before it has a code
 <%- end -%>
-    def call
-      # TODO: Implement service logic here
-      success({})
-    end
+  def call
+    # TODO: Implement service logic here
+    success({})
+  end
 <%- if parameters.any? -%>
 
-    private
+  private
 
-    attr_reader <%= parameter_names.map { |name| ":#{name}" }.join(', ') %>
+  attr_reader <%= parameter_names.map { |name| ":#{name}" }.join(', ') %>
 <%- end -%>
-  end
 end
+<%- end -%>

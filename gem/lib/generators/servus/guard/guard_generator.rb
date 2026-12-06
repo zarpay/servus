@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../namespacing'
+
 module Servus
   module Generators
     # Generates a guard and its spec.
@@ -10,6 +12,8 @@ module Servus
     #   app/guards/treasury/sufficient_balance_guard.rb
     #   spec/guards/treasury/sufficient_balance_guard_spec.rb
     class GuardGenerator < Rails::Generators::NamedBase
+      include Namespacing
+
       source_root File.expand_path('templates', __dir__)
 
       class_option :no_docs, type: :boolean,
@@ -43,6 +47,10 @@ module Servus
 
       def guard_class_name
         "#{class_name}Guard"
+      end
+
+      def modules
+        class_path.map(&:camelize)
       end
 
       def enforce_method_name

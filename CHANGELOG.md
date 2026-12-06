@@ -35,6 +35,10 @@ Breaking:
 - `servus:event` and `servus:guard` keep a namespace in the file path:
   `treasury/gold_transferred` generates
   `app/events/treasury/gold_transferred_event.rb`.
+- A guard defines `test?` in place of `test`.
+- Generated classes are nested in a module for each part of their namespace
+  (`module Treasury` / `module TransferGold`), in place of the compact
+  `module Treasury::TransferGold`.
 
 Added:
 

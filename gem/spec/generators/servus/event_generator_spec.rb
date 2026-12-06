@@ -49,11 +49,11 @@ RSpec.describe Servus::Generators::EventGenerator do
     expect(content).to include('class GoldTransferredEvent < Servus::Event')
   end
 
-  it 'keeps the namespace in the path and the class' do
+  it 'keeps the namespace in the path and nests the class in it' do
     invoke('treasury/gold_transferred')
 
     content = File.read(File.join(tmp_root, 'app/events/treasury/gold_transferred_event.rb'))
-    expect(content).to include('class Treasury::GoldTransferredEvent < Servus::Event')
+    expect(content).to include("module Treasury\n").and include('  class GoldTransferredEvent < Servus::Event')
     expect(File).to exist(File.join(tmp_root, 'spec/events/treasury/gold_transferred_event_spec.rb'))
   end
 

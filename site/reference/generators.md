@@ -28,39 +28,41 @@ With parameters:
 
 ```ruby
 # app/services/treasury/transfer_gold/service.rb
-module Treasury::TransferGold
-  class Service < Servus::Base
-    schema(
-      arguments: {
-        type: 'object',
-        required: %w[from_account to_account gold_dragons],
-        properties: {
-          from_account: {},
-          to_account: {},
-          gold_dragons: { type: 'integer' }
+module Treasury
+  module TransferGold
+    class Service < Servus::Base
+      schema(
+        arguments: {
+          type: 'object',
+          required: %w[from_account to_account gold_dragons],
+          properties: {
+            from_account: {},
+            to_account: {},
+            gold_dragons: { type: 'integer' }
+          }
+        },
+        result: {
+          type: 'object',
+          required: [],
+          properties: {}
         }
-      },
-      result: {
-        type: 'object',
-        required: [],
-        properties: {}
-      }
-    )
+      )
 
-    def initialize(from_account:, to_account:, gold_dragons:)
-      @from_account = from_account
-      @to_account = to_account
-      @gold_dragons = gold_dragons
+      def initialize(from_account:, to_account:, gold_dragons:)
+        @from_account = from_account
+        @to_account = to_account
+        @gold_dragons = gold_dragons
+      end
+
+      def call
+        # TODO: Implement service logic here
+        success({})
+      end
+
+      private
+
+      attr_reader :from_account, :to_account, :gold_dragons
     end
-
-    def call
-      # TODO: Implement service logic here
-      success({})
-    end
-
-    private
-
-    attr_reader :from_account, :to_account, :gold_dragons
   end
 end
 ```
@@ -69,24 +71,26 @@ Without parameters:
 
 ```ruby
 # app/services/treasury/transfer_gold/service.rb
-module Treasury::TransferGold
-  class Service < Servus::Base
-    schema(
-      arguments: {
-        type: 'object',
-        required: [],
-        properties: {}
-      },
-      result: {
-        type: 'object',
-        required: [],
-        properties: {}
-      }
-    )
+module Treasury
+  module TransferGold
+    class Service < Servus::Base
+      schema(
+        arguments: {
+          type: 'object',
+          required: [],
+          properties: {}
+        },
+        result: {
+          type: 'object',
+          required: [],
+          properties: {}
+        }
+      )
 
-    def call
-      # TODO: Implement service logic here
-      success({})
+      def call
+        # TODO: Implement service logic here
+        success({})
+      end
     end
   end
 end
@@ -205,7 +209,7 @@ class EligibleTransferGuard < Servus::Guard
     message_data
   end
 
-  def test
+  def test?
     # TODO: Implement the condition
     true
   end
@@ -223,10 +227,10 @@ end
 ```ruby
 # spec/guards/eligible_transfer_guard_spec.rb
 RSpec.describe EligibleTransferGuard do
-  describe '#test' do
+  describe '#test?' do
     it 'returns true when validation passes' do
       guard = described_class.new
-      expect(guard.test).to be true
+      expect(guard.test?).to be true
     end
   end
 

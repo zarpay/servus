@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../namespacing'
+
 module Servus
   module Generators
     # Generates an event and its spec.
@@ -10,6 +12,8 @@ module Servus
     #   app/events/treasury/gold_transferred_event.rb
     #   spec/events/treasury/gold_transferred_event_spec.rb
     class EventGenerator < Rails::Generators::NamedBase
+      include Namespacing
+
       source_root File.expand_path('templates', __dir__)
 
       class_option :no_docs, type: :boolean,
@@ -43,6 +47,10 @@ module Servus
 
       def event_class_name
         "#{class_name}Event"
+      end
+
+      def modules
+        class_path.map(&:camelize)
       end
     end
   end

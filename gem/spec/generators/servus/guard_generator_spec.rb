@@ -36,11 +36,11 @@ RSpec.describe Servus::Generators::GuardGenerator do
     expect(File).not_to exist(File.join(tmp_root, 'spec/guards/eligible_transfer_guard_spec.rb'))
   end
 
-  it 'keeps the namespace in the path and the class' do
+  it 'keeps the namespace in the path and nests the class in it' do
     invoke('treasury/eligible_transfer')
 
     content = File.read(File.join(tmp_root, 'app/guards/treasury/eligible_transfer_guard.rb'))
-    expect(content).to include('class Treasury::EligibleTransferGuard < Servus::Guard')
+    expect(content).to include("module Treasury\n").and include('  class EligibleTransferGuard < Servus::Guard')
     expect(File).to exist(File.join(tmp_root, 'spec/guards/treasury/eligible_transfer_guard_spec.rb'))
   end
 

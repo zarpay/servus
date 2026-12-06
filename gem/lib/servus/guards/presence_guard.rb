@@ -39,7 +39,7 @@ module Servus
       # kwargs stored at initialization.
       #
       # @return [Boolean] true if all values are present
-      def test
+      def test?
         kwargs.all? { |_, value| present?(value) }
       end
 

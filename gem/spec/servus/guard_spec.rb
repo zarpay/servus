@@ -66,7 +66,7 @@ RSpec.describe Servus::Guard do
   describe '.inherited' do
     it 'defines bang method on Servus::Guards when class has a name' do
       guard_class = Class.new(described_class) do
-        def test = true
+        def test? = true
       end
       stub_const('SufficientBalance', guard_class)
 
@@ -78,7 +78,7 @@ RSpec.describe Servus::Guard do
 
     it 'defines predicate method on Servus::Guards when class has a name' do
       guard_class = Class.new(described_class) do
-        def test = true
+        def test? = true
       end
       stub_const('ValidAmount', guard_class)
 
@@ -106,23 +106,23 @@ RSpec.describe Servus::Guard do
     end
   end
 
-  describe '#test' do
+  describe '#test?' do
     it 'raises NotImplementedError if not overridden' do
       guard_class = Class.new(described_class)
       guard = guard_class.new
 
-      expect { guard.test }.to raise_error(NotImplementedError, /must implement #test/)
+      expect { guard.test? }.to raise_error(NotImplementedError, /must implement #test?/)
     end
 
     it 'can be overridden to read from instance kwargs' do
       guard_class = Class.new(described_class) do
-        def test
+        def test?
           amount > 0
         end
       end
 
-      expect(guard_class.new(amount: 100).test).to be true
-      expect(guard_class.new(amount: -10).test).to be false
+      expect(guard_class.new(amount: 100).test?).to be true
+      expect(guard_class.new(amount: -10).test?).to be false
     end
   end
 
@@ -150,7 +150,7 @@ RSpec.describe Servus::Guard do
             }
           end
 
-          def test
+          def test?
             account.balance >= amount
           end
         end
@@ -227,11 +227,11 @@ RSpec.describe Servus::Guard do
         guard_class = Class.new(described_class) do
           message -> { "Dynamic: #{limit_type}" }
 
-          def test = true
+          def test? = true
         end
 
         guard = guard_class.new(limit_type: 'daily')
-        guard.test
+        guard.test?
         expect(guard.message).to eq('Dynamic: daily')
       end
     end
@@ -279,19 +279,19 @@ RSpec.describe Servus::Guard do
         error :account_frozen
         message 'Amount too small'
 
-        def test
+        def test?
           amount > 0
         end
       end
     end
 
-    it 'invokes #test without re-passing kwargs through .execute!' do
+    it 'invokes #test? without re-passing kwargs through .execute!' do
       catch(:service_failure) do
         expect(described_class.execute!(guard_class, amount: 100)).to be_nil
       end
     end
 
-    it 'throws a failed response when zero-arg #test returns false' do
+    it 'throws a failed response when zero-arg #test? returns false' do
       thrown = catch(:service_failure) { described_class.execute!(guard_class, amount: -1) }
       expect(thrown).to be_a(Servus::Response)
       expect(thrown.error).to be_guard
@@ -299,7 +299,7 @@ RSpec.describe Servus::Guard do
       expect(thrown.error.message).to eq('Amount too small')
     end
 
-    it 'invokes #test without re-passing kwargs through .execute?' do
+    it 'invokes #test? without re-passing kwargs through .execute?' do
       expect(described_class.execute?(guard_class, amount: 100)).to be true
       expect(described_class.execute?(guard_class, amount: -1)).to be false
     end
@@ -319,18 +319,18 @@ RSpec.describe Servus::Guard do
           }
         end
 
-        def test
+        def test?
           account.balance >= amount
         end
       end
 
       # Test passing case
       guard = guard_class.new(account: account_double, amount: 50)
-      expect(guard.test).to be true
+      expect(guard.test?).to be true
 
       # Test failing case
       guard = guard_class.new(account: account_double, amount: 150)
-      expect(guard.test).to be false
+      expect(guard.test?).to be false
       expect(guard.message).to eq('Insufficient balance: need 150, have 100')
 
       # Test error generation
