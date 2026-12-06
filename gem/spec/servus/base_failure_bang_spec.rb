@@ -98,6 +98,15 @@ RSpec.describe Servus::Base, '#failure!' do
       .to raise_error(Servus::InvalidResultError, /Invalid data for error treasury.insufficient_funds/)
   end
 
+  it 'reports missing data as invalid before the message that needs it is read' do
+    klass = Class.new(described_class) do
+      def call = failure!(:'treasury.insufficient_funds', data: {})
+    end
+
+    expect { klass.call }
+      .to raise_error(Servus::InvalidResultError, /Invalid data for error treasury.insufficient_funds/)
+  end
+
   it 'is not rescued as an exception, and runs ensure' do
     ran = []
     klass = Class.new(described_class) do

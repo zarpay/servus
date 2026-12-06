@@ -4,7 +4,7 @@ Services can emit events that trigger follow-up work without absorbing every dow
 
 ## Emitting events
 
-Declare events with the `emits` DSL. The framework fires them automatically after [result validation](/core/call-chain#_6-validate-the-result):
+Declare events with the `emits` DSL. The framework fires them automatically after [result validation](/core/call-chain#_5-validate-the-result):
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base

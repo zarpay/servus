@@ -45,7 +45,7 @@ RSpec.describe Servus::Call do
     response = service_class.call(amount: 5)
 
     expect(response).to be_success
-    expect(log).to eq(%i[log_call validate_arguments call log_result validate_result emit_events])
+    expect(log).to eq(%i[log_call validate_arguments call validate_result log_result emit_events])
   end
 
   it 'never reaches #call when the arguments are invalid' do
@@ -55,14 +55,14 @@ RSpec.describe Servus::Call do
 
   it 'emits no events for a response that breaks its schema' do
     expect { service_class.call(amount: 5, outcome: :bad_result) }.to raise_error(Servus::InvalidResultError)
-    expect(log).to eq(%i[log_call validate_arguments call log_result validate_result log_validation_error])
+    expect(log).to eq(%i[log_call validate_arguments call validate_result log_validation_error])
   end
 
   it 'treats a response thrown by failure! as it treats one that was returned' do
     response = service_class.call(amount: 5, outcome: :failure)
 
     expect(response).to be_failure
-    expect(log).to eq(%i[log_call validate_arguments call log_result validate_result emit_events])
+    expect(log).to eq(%i[log_call validate_arguments call validate_result log_result emit_events])
   end
 
   it 'logs an exception before rescue_from turns it into a response' do
