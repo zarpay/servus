@@ -1,6 +1,25 @@
 # frozen_string_literal: true
 
 RSpec.describe Servus::Support::Response do
+  describe '.success and .failure' do
+    it 'builds a success that carries data and no error' do
+      response = described_class.success({ id: 1 })
+
+      expect(response).to be_success
+      expect(response.data.id).to eq(1)
+      expect(response.error).to be_nil
+    end
+
+    it 'builds a failure that carries the error and optional data' do
+      error = Servus::Support::Errors::NotFoundError.new
+      response = described_class.failure(error, { id: 1 })
+
+      expect(response).to be_failure
+      expect(response.error).to equal(error)
+      expect(response.data.id).to eq(1)
+    end
+  end
+
   describe '#success?' do
     it 'returns true for a successful response' do
       response = described_class.new(true, { user: 'Alice' }, nil)

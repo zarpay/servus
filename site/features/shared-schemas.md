@@ -202,7 +202,7 @@ gold_dragons: {
 In JSON Schema 2019-09 and later, keys beside a `$ref` are an *additional*
 subschema applied as an intersection — both must hold. Servus treats them as an
 override, because that is what shared fragments are actually used for. Under
-draft-06, which `json-schema` implements, siblings to `$ref` are ignored
+draft-06, which Servus validates against, siblings to `$ref` are ignored
 entirely, so there is no established behaviour being contradicted here.
 :::
 
@@ -260,12 +260,11 @@ Resolved fragments are memoized globally, so a fragment referenced by two
 hundred services is expanded once, not two hundred times.
 
 Registering a changed fragment invalidates every compiled schema that depends
-on it, so you never have to track which services referenced what. In tests,
-`Servus::Support::Validator.clear_cache!` clears the per-class cache.
+on it, so you never have to track which services referenced what.
 
 Fragments may carry `$schema` and `$id` at their root — those are stripped when
-the fragment is spliced into another schema, since `json-schema` raises on a
-`$schema` URI it does not recognise.
+the fragment is spliced into another schema, where it is no longer a document
+of its own.
 
 ## Testing
 

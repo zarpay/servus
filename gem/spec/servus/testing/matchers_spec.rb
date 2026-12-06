@@ -70,8 +70,6 @@ RSpec.describe 'Servus Testing Matchers' do
   end
 
   describe 'have_schema matcher' do
-    before { Servus::Support::Validator.clear_cache! }
-
     it 'passes when arguments schema is defined' do
       service_class = stub_const('SchemaTestService', Class.new(Servus::Base) do
         schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
@@ -123,18 +121,6 @@ RSpec.describe 'Servus Testing Matchers' do
       end
 
       expect(handler_class).not_to have_schema(:payload)
-    end
-
-    # The matcher used to clear the global schema cache on every invocation,
-    # which discarded cache state belonging to every other example.
-    it 'leaves the schema cache alone' do
-      service_class = stub_const('CachePreservedService', Class.new(Servus::Base) do
-        schema arguments: { type: 'object' }
-      end)
-      Servus::Support::Validator.load_schema(service_class, 'arguments')
-
-      expect { expect(service_class).to have_schema(:arguments) }
-        .not_to(change { Servus::Support::Validator.cache.size })
     end
 
     it 'fails loudly when a schema references an unregistered fragment' do

@@ -23,6 +23,8 @@ RSpec.describe Servus::Support::Logger do
     end
 
     it 'falls back to a $stdout logger outside Rails' do
+      hide_const('Rails')
+
       expect(described_class.logger).to be_a(Logger)
     end
 

@@ -297,21 +297,21 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
                               })
     end
 
-    # json-schema raises SchemaError on a $schema URI it does not recognize,
-    # at any position in the document, so a spliced fragment must not carry one.
+    # A spliced fragment is no longer a document of its own, so it must not
+    # carry the keywords that identify one.
     it 'strips $schema and $id from a spliced fragment' do
       result = described_class.new.compile({ 'properties' => { 'x' => { '$ref' => '#/doc' } } })
 
       expect(result['properties']['x']).to eq({ 'type' => 'integer' })
     end
 
-    it 'produces a schema json-schema can validate against' do
+    it 'produces a schema the validator can check data against' do
       result = described_class.new.compile(
         { 'type' => 'object', 'properties' => { 'x' => { '$ref' => '#/doc' } } }
       )
 
-      expect(JSON::Validator.fully_validate(result, { 'x' => 'nope' })).not_to be_empty
-      expect(JSON::Validator.fully_validate(result, { 'x' => 5 })).to be_empty
+      expect(Servus::Schema::Validator.errors(result, { 'x' => 'nope' })).not_to be_empty
+      expect(Servus::Schema::Validator.errors(result, { 'x' => 5 })).to be_empty
     end
   end
 

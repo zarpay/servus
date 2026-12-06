@@ -6,14 +6,12 @@ source 'https://rubygems.org'
 gemspec
 
 gem 'activesupport'
-gem 'json-schema'
 gem 'rake', '~> 13.0'
 
 # Development and test dependencies
 group :development, :test do
   gem 'activejob'
   gem 'activerecord'
-  gem 'json_schemer' # Servus.config.schema_validator = :json_schemer
   gem 'railties'
   gem 'sqlite3'
 

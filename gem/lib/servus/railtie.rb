@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails/railtie'
+require_relative 'helpers/controller_helpers'
 
 module Servus
   # Railtie for Rails integration
@@ -40,9 +41,6 @@ module Servus
       end
 
       Servus::Events::Bus.clear if Rails.env.development?
-
-      # Schemas are cached per class, and reloading replaces those classes.
-      Servus::Support::Validator.clear_cache!
 
       # Eager load all event classes
       events_path = Rails.root.join(Servus.config.events_dir)

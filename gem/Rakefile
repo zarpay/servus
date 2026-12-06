@@ -10,6 +10,17 @@ BUILDS_DIR = 'builds'
 
 RSpec::Core::RakeTask.new(:spec)
 
+namespace :spec do
+  desc 'Run the core specs with no Rails gems installed, to prove the core stands alone'
+  task :standalone do
+    Bundler.with_unbundled_env do
+      env = { 'BUNDLE_GEMFILE' => File.expand_path('gemfiles/core.gemfile', __dir__) }
+      sh env, 'bundle check || bundle install'
+      sh env, 'bundle exec rspec --options spec/standalone/.rspec spec/standalone/core_without_rails.rb'
+    end
+  end
+end
+
 require 'rubocop/rake_task'
 
 RuboCop::RakeTask.new
@@ -42,4 +53,4 @@ task publish: :build do
   sh "gem push #{gem_file}"
 end
 
-task default: %i[spec rubocop]
+task default: %i[spec spec:standalone rubocop]

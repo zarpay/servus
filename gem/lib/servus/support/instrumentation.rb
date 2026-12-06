@@ -2,26 +2,24 @@
 
 module Servus
   module Support
-    # Sends the call.servus notification around every service call, outside rescue_from.
-    # Does no work unless something subscribes to call.servus.
+    # Sends the +call.servus+ notification around a service call. Does no work
+    # unless something subscribes to it.
+    #
+    # @api private
     module Instrumentation
-      def self.included(base)
-        base.singleton_class.prepend(CallOverride)
-      end
+      # @param service_class [Class]
+      # @param args [Hash] the call's arguments; they are filtered before being reported
+      # @yieldreturn [Servus::Support::Response]
+      # @return [Servus::Support::Response] what the block returned
+      def self.instrument_call(service_class, args)
+        return yield unless ActiveSupport::Notifications.notifier.listening?('call.servus')
 
-      # Prepended after Rescuer::CallOverride, so it wraps rescue_from.
-      module CallOverride
-        def call(**args)
-          return super unless ActiveSupport::Notifications.notifier.listening?('call.servus')
-
-          # The outcome stays :exception unless the call returns a response,
-          # so a raise or a throw out of the call reports :exception.
-          payload = { service: self, args: Logger.log_parameters(args), outcome: :exception }
-          ActiveSupport::Notifications.instrument('call.servus', payload) do
-            payload[:response] = super
-            payload[:outcome] = Instrumentation.outcome_for(payload[:response])
-            payload[:response]
-          end
+        # The outcome stays :exception unless the block returns a response.
+        payload = { service: service_class, args: Logger.log_parameters(args), outcome: :exception }
+        ActiveSupport::Notifications.instrument('call.servus', payload) do
+          payload[:response] = yield
+          payload[:outcome] = outcome_for(payload[:response])
+          payload[:response]
         end
       end
 

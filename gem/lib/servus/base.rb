@@ -1,54 +1,33 @@
 # frozen_string_literal: true
 
 module Servus
-  # Base class for all service objects in the Servus framework.
+  # The class every service inherits from.
   #
-  # This class provides the foundational functionality for implementing the Service Object pattern,
-  # including automatic validation, logging, benchmarking, and error handling.
+  # A service takes its inputs in +initialize+, does its work in +call+ and
+  # returns {#success} or {#failure}. Callers invoke it with {.call}.
   #
-  # @abstract Subclass and implement initialize and call methods to create a service
+  # @abstract Subclass and implement +initialize+ and +call+
   #
-  # @example Creating a basic service
-  #   class Services::ProcessPayment::Service < Servus::Base
-  #     def initialize(user:, amount:, payment_method:)
-  #       @user = user
-  #       @amount = amount
-  #       @payment_method = payment_method
+  # @example
+  #   class Treasury::TransferGold::Service < Servus::Base
+  #     def initialize(from:, to:, gold_dragons:)
+  #       @from, @to, @gold_dragons = from, to, gold_dragons
   #     end
   #
   #     def call
-  #       return failure("Invalid amount") if @amount <= 0
+  #       return failure('Insufficient funds') if @from.balance < @gold_dragons
   #
-  #       transaction = charge_payment
-  #       success({ transaction_id: transaction.id })
-  #     end
-  #
-  #     private
-  #
-  #     def charge_payment
-  #       # Payment processing logic
+  #       @from.withdraw!(@gold_dragons)
+  #       @to.deposit!(@gold_dragons)
+  #       success(transferred: @gold_dragons)
   #     end
   #   end
   #
-  # @example Using a service
-  #   result = Services::ProcessPayment::Service.call(
-  #     user: current_user,
-  #     amount: 100,
-  #     payment_method: "credit_card"
-  #   )
-  #
-  #   if result.success?
-  #     puts "Transaction ID: #{result.data[:transaction_id]}"
-  #   else
-  #     puts "Error: #{result.error.message}"
-  #   end
-  #
-  # @see Servus::Support::Response
-  # @see Servus::Support::Errors
+  #   Treasury::TransferGold::Service.call(from: crown, to: watch, gold_dragons: 50)
   class Base
     include Servus::Support::Errors
     include Servus::Support::Rescuer
-    include Servus::Support::Instrumentation
+    include Servus::Support::Outcomes
     include Servus::Support::Lockdown
     include Servus::Events::Emitter
     include Servus::Guards
@@ -114,7 +93,7 @@ module Servus
     Logger = Servus::Support::Logger
     Emitter = Servus::Events::Emitter
     Response = Servus::Support::Response
-    Validator = Servus::Support::Validator
+    Validator = Servus::Schema::Validator
 
     class << self
       # Assigns the logger Servus writes this service's call, outcome, and
@@ -150,256 +129,67 @@ module Servus
       self.class.logger
     end
 
-    # Creates a successful response with the provided data.
-    #
-    # Use this method to return successful results from your service's call method.
-    # The data will be validated against the RESULT_SCHEMA if one is defined.
-    #
-    # @param data [Object] the data to return in the response (typically a Hash)
-    # @return [Servus::Support::Response] response with success: true and the provided data
-    #
-    # @example Returning simple data
-    #   def call
-    #     success({ user_id: 123, status: "active" })
-    #   end
-    #
-    # @example Returning nil for operations without data
-    #   def call
-    #     perform_action
-    #     success(nil)
-    #   end
-    #
-    # @see #failure
-    # @see Servus::Support::Response
-    def success(data)
-      Response.new(true, data, nil)
-    end
+    # @!method success(data = nil)
+    #   @see Servus::Support::Outcomes#success
+    # @!method failure(message = nil, data: nil, type: ServiceError)
+    #   @see Servus::Support::Outcomes#failure
 
-    # Creates a failure response with an error.
+    # Ends the service with a failure response, from anywhere +call+ reaches.
     #
-    # Use this method to return failure results from your service's call method.
-    # The failure is logged automatically and returns a response containing the error.
+    # Takes the same arguments as {#failure} and the caller cannot tell the
+    # two apart. It is a +throw+, not an exception: +rescue+ does not see it
+    # and +ensure+ still runs.
     #
-    # @param message [String, nil] custom error message (uses error type's default if nil)
-    # @param data [Object, nil] optional structured data to attach to the failure response.
-    #   When a +failure+ schema is defined, this data will be validated against it.
-    # @param type [Class] error class to instantiate (must inherit from ServiceError)
-    # @return [Servus::Support::Response] response with success: false and the error
-    #
-    # @example Using default error type with custom message
-    #   def call
-    #     return failure("User not found") unless user_exists?
-    #     # ...
-    #   end
-    #
-    # @example Using custom error type
-    #   def call
-    #     return failure("Invalid payment", type: Servus::Support::Errors::BadRequestError)
-    #     # ...
-    #   end
-    #
-    # @example Using error type's default message
-    #   def call
-    #     return failure(type: Servus::Support::Errors::NotFoundError)
-    #     # Uses "Not found" as the message
-    #   end
-    #
-    # @example Attaching structured data to a failure
-    #   def call
-    #     return failure("Approval required", data: { requires_human_approval: true })
-    #   end
-    #
-    # @see #success
-    # @see #error!
-    # @see Servus::Support::Errors
-    def failure(message = nil, data: nil, type: Servus::Support::Errors::ServiceError)
-      error = type.new(message)
-      Response.new(false, data, error)
-    end
-
-    # Ends the service with a failure response, from anywhere inside +call+.
-    #
-    # Builds the same response as {#failure} and returns it from the service as
-    # if +call+ had returned it, so it is logged, validated against the failure
-    # schema, and emits events exactly as a returned failure does. Unlike
-    # {#failure}, it does not need to be the value of +call+: a private check
-    # method can end the service itself, which keeps +call+ a list of steps.
-    #
-    # It is not an exception: +rescue+ does not see it, and +ensure+ still runs.
-    # A failure ends only the service that raised it — a nested service called
-    # from +call+ hands its failure back as a response, as it always has.
-    #
-    # @param message [String, nil] custom error message (uses error type's default if nil)
-    # @param data [Object, nil] optional structured data to attach to the failure response
-    # @param type [Class] error class to instantiate (must inherit from ServiceError)
+    # @param message [String, nil]
+    # @param data [Object, nil]
+    # @param type [Class] a {Servus::Support::Errors::ServiceError} subclass
     # @return [void] never returns
     #
-    # @example Ending the service from a check
-    #   def call
-    #     account_open!
-    #     success(account.withdraw!(amount))
-    #   end
-    #
-    #   private
-    #
+    # @example
     #   def account_open!
-    #     return if account.open?
-    #
-    #     failure!("Account is closed", type: Servus::Support::Errors::UnprocessableEntityError)
+    #     failure!('Account is closed', type: UnprocessableEntityError) unless account.open?
     #   end
     #
-    # @note Leaving an ActiveRecord +transaction+ (or +with_lock+) block this way
-    #   commits it, as any non-exception exit does. Run checks before writing, or
-    #   raise to roll back.
-    # @see #failure
-    # @see #error!
+    # @note Leaving an ActiveRecord +transaction+ or +with_lock+ block this way
+    #   commits it, as any non-exception exit does.
     def failure!(message = nil, data: nil, type: Servus::Support::Errors::ServiceError)
       throw :service_failure, failure(message, data:, type:)
     end
 
-    # Logs an error and raises an exception, halting service execution.
+    # Logs an error, emits +on: :error!+ events and raises.
     #
-    # Use this method when you need to immediately halt execution with an exception
-    # rather than returning a failure response. The error is automatically logged before
-    # the exception is raised.
+    # Use it for a broken invariant the caller cannot handle; use {#failure}
+    # for a condition the domain expects.
     #
-    # @param message [String, nil] error message for the exception (uses default if nil)
-    # @param type [Class] error class to raise (must inherit from ServiceError)
-    # @return [void]
-    # @raise [Servus::Support::Errors::ServiceError] the specified error type
+    # @param message [String, nil]
+    # @param type [Class] a {Servus::Support::Errors::ServiceError} subclass
+    # @return [void] never returns
+    # @raise [Servus::Support::Errors::ServiceError] an instance of +type+
     #
-    # @example Raising an error with custom message
-    #   def call
-    #     error!("Critical system failure") if system_down?
-    #   end
-    #
-    # @example Raising with specific error type
-    #   def call
-    #     error!("Unauthorized access", type: Servus::Support::Errors::UnauthorizedError)
-    #   end
-    #
-    # @note Prefer {#failure} for expected error conditions. Use this for exceptional cases.
-    # @see #failure
+    # @example
+    #   error!('Ledger integrity check failed', type: InternalServerError) unless ledger.balanced?
     def error!(message = nil, type: Servus::Support::Errors::ServiceError)
       error = type.new(message)
       Logger.log_exception(self.class, error)
-
-      # Emit error! events before raising
-      emit_events_for(:error!, Response.new(false, nil, error))
+      emit_events_for(:error!, Response.failure(error))
 
       raise type, message
     end
 
-    class << self
-      # Executes the service with automatic validation, logging, and benchmarking.
-      #
-      # This is the primary entry point for executing services. It handles the complete
-      # service lifecycle including:
-      # - Input argument validation against schema
-      # - Service instantiation
-      # - Execution timing/benchmarking
-      # - Result validation against schema
-      # - Automatic logging of calls, results, and errors
-      #
-      # @param args [Hash] keyword arguments passed to the service's initialize method
-      # @return [Servus::Support::Response] response object with success status and data or error
-      #
-      # @raise [Servus::Support::Errors::ValidationError] if input arguments fail schema validation
-      # @raise [Servus::Support::Errors::ValidationError] if result data fails schema validation
-      # @raise [StandardError] if an uncaught exception occurs during execution
-      #
-      # @example Successful execution
-      #   result = MyService.call(user_id: 123, amount: 50)
-      #   result.success? # => true
-      #   result.data # => { transaction_id: "abc123" }
-      #
-      # @example Failed execution
-      #   result = MyService.call(user_id: 123, amount: -10)
-      #   result.success? # => false
-      #   result.error.message # => "Amount must be positive"
-      #
-      # @see #initialize
-      # @see #call
-      #
-      # rubocop:disable-next Metrics/MethodLength
-      def call(**args)
-        before_call(args)
-
-        instance = new(**args)
-
-        # Wrap execution in catch block to handle guard failures
-        result = catch(:guard_failure) do
-          benchmark(**args) { catch(:service_failure) { instance.send(:call) } }
-        end
-
-        if result.is_a?(Servus::Support::Errors::GuardError)
-          Logger.log_guard_failure(self, result)
-          result = Response.new(false, nil, result)
-        end
-
-        after_call(result, instance)
-
-        result
-      rescue Servus::Support::Errors::ValidationError => e
-        Logger.log_validation_error(self, e)
-        raise e
-      rescue StandardError => e
-        Logger.log_exception(self, e)
-        raise e
-      end
-
-      # Executes pre-call hooks including logging and argument validation.
-      #
-      # This method is automatically called before service execution and handles:
-      # - Logging the service call with arguments
-      # - Validating arguments against ARGUMENTS_SCHEMA (if defined)
-      #
-      # @param args [Hash] keyword arguments being passed to the service
-      # @return [void]
-      # @raise [Servus::Support::Errors::ValidationError] if arguments fail validation
-      #
-      # @api private
-      def before_call(args)
-        Logger.log_call(self, args)
-        Validator.validate_arguments!(self, args)
-      end
-
-      # Executes post-call hooks including result validation and event emission.
-      #
-      # This method is automatically called after service execution completes and handles:
-      # - Validating the result data against RESULT_SCHEMA (if defined)
-      # - Emitting events declared with the emits DSL
-      #
-      # @param result [Servus::Support::Response] the response returned from the service
-      # @param instance [Servus::Base] the service instance
-      # @return [void]
-      # @raise [Servus::Support::Errors::ValidationError] if result data fails validation
-      #
-      # @api private
-      def after_call(result, instance)
-        Validator.validate_result!(self, result)
-        Emitter.emit_result_events!(instance, result)
-      end
-
-      # Measures service execution time and logs the result.
-      #
-      # This method wraps the service execution to capture timing metrics.
-      # The duration is logged along with the success/failure status of the service.
-      #
-      # @param _args [Hash] keyword arguments (unused, kept for method signature compatibility)
-      # @yieldreturn [Servus::Support::Response] the result from executing the service
-      # @return [Servus::Support::Response] the service execution result
-      #
-      # @api private
-      def benchmark(**_args)
-        start_time = Time.now.utc
-        result = yield
-        duration = Time.now.utc - start_time
-
-        Logger.log_result(self, result, duration)
-
-        result
-      end
+    # Runs the service and returns its response.
+    #
+    # @param args [Hash] the keyword arguments for the service's +initialize+
+    # @return [Servus::Support::Response]
+    # @raise [Servus::Support::Errors::ValidationError] when arguments or the response break their schema
+    # @raise [StandardError] whatever the service raises and does not rescue
+    #
+    # @example
+    #   result = Treasury::TransferGold::Service.call(from: a, to: b, gold_dragons: 50)
+    #   result.success? # => true
+    #
+    # @see Servus::Call the steps a call goes through
+    def self.call(**args)
+      Servus::Call.new(self, args).run
     end
   end
 end

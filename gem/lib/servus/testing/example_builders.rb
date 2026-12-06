@@ -113,7 +113,7 @@ module Servus
       def servus_result_example(service_class, overrides = {})
         example = extract_example_from(service_class, :result, overrides)
         # Wrap in a successful Response object
-        Servus::Support::Response.new(true, example, nil)
+        Servus::Support::Response.success(example)
       end
 
       # Extracts example failure data values from a service's schema.
@@ -135,7 +135,7 @@ module Servus
       # @note Returns empty hash if service has no failure schema defined
       def servus_failure_example(service_class, overrides = {})
         example = extract_example_from(service_class, :failure, overrides)
-        Servus::Support::Response.new(false, example, Servus::Support::Errors::ServiceError.new)
+        Servus::Support::Response.failure(Servus::Support::Errors::ServiceError.new, example)
       end
 
       # Builds a successful Response object with the given data.
@@ -158,7 +158,7 @@ module Servus
       #
       # @see #servus_failure_response
       def servus_success_response(data = {})
-        Servus::Support::Response.new(true, data, nil)
+        Servus::Support::Response.success(data)
       end
 
       # Builds a failure Response object with the given message and error type.
@@ -187,7 +187,7 @@ module Servus
       # @see #servus_success_response
       def servus_failure_response(message = nil, data: nil, type: Servus::Support::Errors::ServiceError)
         error = type.new(message)
-        Servus::Support::Response.new(false, data, error)
+        Servus::Support::Response.failure(error, data)
       end
 
       private

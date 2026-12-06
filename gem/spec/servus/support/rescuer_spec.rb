@@ -185,6 +185,30 @@ RSpec.describe Servus::Support::Rescuer do
           expect(result.error.message).to eq('Block handled: custom error 2')
         end
       end
+
+      describe 'a block that fails with data' do
+        let(:service_class) do
+          Class.new(MixinService) do
+            rescue_from MixinService::CustomError1 do |exception|
+              failure('Declined', data: { reason: exception.message })
+            end
+          end
+        end
+
+        it 'carries the data on the response, as failure does inside call' do
+          expect(service_class.call(error: 1).data.reason).to eq('custom error 1')
+        end
+      end
+
+      describe 'a block that chooses neither success nor failure' do
+        let(:service_class) do
+          Class.new(MixinService) { rescue_from(MixinService::CustomError1) { |_exception| :ignored } }
+        end
+
+        it 'lets the exception propagate' do
+          expect { service_class.call(error: 1) }.to raise_error(MixinService::CustomError1)
+        end
+      end
     end
   end
 end

@@ -45,16 +45,16 @@ module Servus
       # @param guard_class [Class] the guard class to execute
       # @param kwargs [Hash] keyword arguments for the guard
       # @return [void] returns nil if guard passes
-      # @throw [:guard_failure, GuardError] if guard fails
+      # @throw [:service_failure, Servus::Support::Response] a failed response, if the guard fails
       #
       # @example
       #   Servus::Guard.execute!(EnsurePositive, amount: 100)  # passes, returns nil
-      #   Servus::Guard.execute!(EnsurePositive, amount: -10) # throws :guard_failure
+      #   Servus::Guard.execute!(EnsurePositive, amount: -10) # throws :service_failure
       def execute!(guard_class, **)
         guard = guard_class.new(**)
         return if guard.test
 
-        throw(:guard_failure, guard.error)
+        throw(:service_failure, Servus::Support::Response.failure(guard.error))
       end
 
       # Executes a guard and returns boolean result without throwing.

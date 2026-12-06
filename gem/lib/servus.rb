@@ -1,17 +1,14 @@
 # frozen_string_literal: true
 
 # Globals
-require 'json-schema'
 require 'active_support'
 require 'active_support/core_ext/class/attribute'
 require 'active_support/core_ext/hash/indifferent_access'
 require 'active_support/core_ext/object/deep_dup'
+require 'active_support/core_ext/object/json'
 require 'active_support/core_ext/string/inflections'
 # Servus namespace
 module Servus; end
-
-# Helpers
-require_relative 'servus/helpers/controller_helpers'
 
 # Railtie
 require_relative 'servus/railtie' if defined?(Rails::Railtie)
@@ -32,10 +29,9 @@ require_relative 'servus/schema'
 require_relative 'servus/support/logger'
 require_relative 'servus/support/data_object'
 require_relative 'servus/support/response'
-require_relative 'servus/support/schema_validators/json_schema'
-require_relative 'servus/support/schema_validators/json_schemer'
-require_relative 'servus/support/validator'
+require_relative 'servus/support/outcomes'
 require_relative 'servus/support/errors'
+require_relative 'servus/schema/validator'
 require_relative 'servus/support/rescuer'
 require_relative 'servus/support/instrumentation'
 require_relative 'servus/support/lockdown'
@@ -58,4 +54,5 @@ require_relative 'servus/guards'
 
 # Core
 require_relative 'servus/version'
+require_relative 'servus/call'
 require_relative 'servus/base'

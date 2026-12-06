@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Servus::Support::Validator, 'event payload validation' do
+RSpec.describe Servus::Schema::Validator, 'event payload validation' do
   after { Servus::Events::Bus.clear }
 
   describe '.validate_event_payload!' do

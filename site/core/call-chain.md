@@ -65,14 +65,14 @@ The framework calls `new(**args)`, which runs your `initialize`. Instance variab
 
 Your `call` method runs inside two wrappers:
 
-- **A benchmark timer** that records how long execution takes.
-- **A guard catch block** — if any `enforce_*!` guard fails, it throws `:guard_failure` with a `GuardError`. The framework catches it and converts it to a failure `Response` automatically.
+- **A timer** that records how long execution takes.
+- **A catch block** — a failed `enforce_*!` guard, or a `failure!`, throws a failure `Response` to it, which ends the service there.
 
 This is the only step you write. Everything else is handled by the framework.
 
 ### 5. Log the result
 
-The framework logs the outcome with the duration from the benchmark timer:
+The framework logs the outcome with the duration from the timer:
 
 ```
 Treasury::TransferGold::Service succeeded in 0.013s
@@ -155,10 +155,10 @@ Logged and re-raised. These are programming errors — bad arguments or a result
 ```ruby
 # Caller passes a string where the schema requires an integer
 Treasury::TransferGold::Service.call(from_account: 1, to_account: 2, gold_dragons: "fifty")
-# => raises ValidationError: "fifty" is not of type integer
+# => raises ValidationError: value at `/gold_dragons` is not an integer
 
 # Log output:
-# Treasury::TransferGold::Service validation error: "fifty" is not of type integer
+# Treasury::TransferGold::Service validation error: value at `/gold_dragons` is not an integer
 ```
 
 ### `StandardError`

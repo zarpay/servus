@@ -2,7 +2,7 @@
 [![Gem Version](https://badge.fury.io/rb/servus.svg)](https://badge.fury.io/rb/servus)
 [![CI](https://github.com/zarpay/servus/actions/workflows/main.yml/badge.svg)](https://github.com/zarpay/servus/actions/workflows/main.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Ruby](https://img.shields.io/badge/ruby-%3E%3D%203.0-red.svg)](https://www.ruby-lang.org)
+[![Ruby](https://img.shields.io/badge/ruby-%3E%3D%203.3-red.svg)](https://www.ruby-lang.org)
 [![Rails](https://img.shields.io/badge/activesupport-%3E%3D%208.0-red.svg)](https://rubyonrails.org)
 
 # Servus
@@ -88,7 +88,7 @@ result.data.to_balance   # => 550
 
 ## Requirements
 
-- Ruby >= 3.0
+- Ruby >= 3.3
 - ActiveSupport >= 8.0
 - Rails integration is automatic via Railtie; core works in any Ruby application
 

@@ -417,8 +417,6 @@ RSpec.describe Servus::Support::DataObject do
       end
     end
 
-    before { Servus::Support::Validator.clear_cache! }
-
     it 'validates DataObject-wrapped result data against schema' do
       result = DataObjectTest::ValidResultService.call(name: 'Alice', age: 30)
 
@@ -438,14 +436,14 @@ RSpec.describe Servus::Support::DataObject do
     it 'raises ValidationError for invalid DataObject-wrapped data' do
       expect { DataObjectTest::InvalidResultService.call }.to raise_error(
         Servus::Support::Errors::ValidationError,
-        /did not match the following type: string/
+        /is not a string/
       )
     end
 
     it 'validates nested object schemas through DataObject' do
       expect { DataObjectTest::NestedSchemaService.call }.to raise_error(
         Servus::Support::Errors::ValidationError,
-        /did not match the following type: string/
+        /is not a string/
       )
     end
 

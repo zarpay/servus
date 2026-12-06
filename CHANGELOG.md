@@ -1,5 +1,32 @@
 ## [Unreleased]
 
+### 2.0 groundwork
+
+Breaking:
+
+- Ruby 3.3 or later is required.
+- `json_schemer` is the only schema validator and is now a dependency.
+  `json-schema` and `config.schema_validator` are removed. A `pattern` is read
+  as ECMAScript, so `^...$` covers the whole value, and `ValidationError`
+  messages use `json_schemer`'s wording.
+- `Servus::Support::Validator` is now `Servus::Schema::Validator`, and its
+  `load_schema`, `cache` and `clear_cache!` are removed. Read a class's
+  compiled schema with `Service.schema_for(:arguments)`.
+- `Servus::Base.before_call`, `.after_call` and `.benchmark` are removed. The
+  steps of a call live in `Servus::Call`.
+- A failed guard throws `:service_failure` with a failure `Response`, as
+  `failure!` does, in place of `:guard_failure` with a `GuardError`.
+- The `sig/` RBS stub is removed.
+
+Changed:
+
+- `failure` inside a `rescue_from` block accepts `data:`.
+- Service durations are measured on the monotonic clock.
+- `require 'servus'` no longer loads the controller helpers. The Railtie loads them.
+
+---
+
+
 Servus sends ActiveSupport notifications, so a subscriber can trace,
 log or measure services. `call.servus` and `enqueue.servus` do no work until
 something subscribes to them.
