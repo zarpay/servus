@@ -65,14 +65,15 @@ RSpec.describe Servus::Guards::TruthyGuard do
   end
 
   describe '#error' do
-    it 'returns a GuardError with correct metadata' do
+    it 'returns a guard error with its code and kind' do
       object = test_class.new(active: false)
       guard = described_class.new(on: object, check: :active)
       error = guard.error
 
-      expect(error).to be_a(Servus::Support::Errors::GuardError)
-      expect(error.code).to eq('must_be_truthy')
-      expect(error.http_status).to eq(422)
+      expect(error).to be_a(Servus::Error)
+      expect(error).to be_guard
+      expect(error.code).to eq(:'servus.guards.truthy')
+      expect(error.kind).to eq(:unprocessable)
     end
 
     it 'includes class name in error message' do

@@ -9,7 +9,7 @@ module Servus
     #
     # Schemas are read as JSON Schema Draft 6 and patterns as ECMAScript, so
     # +^...$+ covers the whole value. A failed check raises a subclass of
-    # {Servus::Support::Errors::ValidationError}: it signals a bug, in the
+    # {Servus::ValidationError}: it signals a bug, in the
     # caller for arguments and in the service for results.
     #
     # @api private
@@ -21,26 +21,29 @@ module Servus
         # @param service_class [Class]
         # @param args [Hash] the keyword arguments the service was called with
         # @return [true]
-        # @raise [Servus::Support::Errors::InvalidArgumentsError]
-        # @raise [Servus::Support::Errors::SchemaRequiredError] when a schema is required and missing
+        # @raise [Servus::InvalidArgumentsError]
+        # @raise [Servus::SchemaRequiredError] when a schema is required and missing
         def validate_arguments!(service_class, args)
           schema = required_schema(service_class, :arguments, :require_service_arguments_schema)
-          check!(args, schema, Support::Errors::InvalidArgumentsError) { "Invalid arguments for #{service_class.name}" }
+          check!(args, schema, Servus::InvalidArgumentsError) { "Invalid arguments for #{service_class.name}" }
           true
         end
 
-        # Checks a success against the result schema, and a failure that
-        # carries data against the failure schema.
+        # Checks a success against the result schema. Checks a failure's data
+        # against the failure schema, and against the +data+ schema of its
+        # error's catalog entry.
         #
         # @param service_class [Class]
-        # @param response [Servus::Support::Response]
-        # @return [Servus::Support::Response] the response, unchanged
-        # @raise [Servus::Support::Errors::InvalidResultError]
-        # @raise [Servus::Support::Errors::SchemaRequiredError] when a schema is required and missing
+        # @param response [Servus::Response]
+        # @return [Servus::Response] the response, unchanged
+        # @raise [Servus::InvalidResultError]
+        # @raise [Servus::SchemaRequiredError] when a schema is required and missing
         def validate_result!(service_class, response)
-          type, schema = response_schema(service_class, response)
-          check!(response.data, schema, Support::Errors::InvalidResultError) do
-            "Invalid #{type} structure from #{service_class.name}"
+          if response.success?
+            schema = required_schema(service_class, :result, :require_service_result_schema)
+            check!(response.data, schema, InvalidResultError) { "Invalid result structure from #{service_class.name}" }
+          else
+            validate_failure!(service_class, response.error)
           end
           response
         end
@@ -48,11 +51,11 @@ module Servus
         # @param event_class [Class]
         # @param payload [Hash]
         # @return [true]
-        # @raise [Servus::Support::Errors::InvalidEventError]
-        # @raise [Servus::Support::Errors::SchemaRequiredError] when a schema is required and missing
+        # @raise [Servus::InvalidEventError]
+        # @raise [Servus::SchemaRequiredError] when a schema is required and missing
         def validate_event_payload!(event_class, payload)
           schema = required_schema(event_class, :payload, :require_event_payload_schema)
-          check!(payload, schema, Support::Errors::InvalidEventError) do
+          check!(payload, schema, Servus::InvalidEventError) do
             "Invalid payload for event :#{event_class.event_name}"
           end
           true
@@ -67,11 +70,21 @@ module Servus
 
         private
 
-        def response_schema(service_class, response)
-          if response.success?
-            [:result, required_schema(service_class, :result, :require_service_result_schema)]
-          elsif response.data
-            [:failure, service_class.schema_for(:failure)]
+        def validate_failure!(service_class, error)
+          validate_against_catalog!(service_class, error)
+          validate_against_failure_schema!(service_class, error) if error.data
+        end
+
+        # The catalog entry may require data, so a failure without any is checked too.
+        def validate_against_catalog!(service_class, error)
+          check!(error.data, error.entry&.data_schema, InvalidResultError) do
+            "Invalid data for error #{error.code} from #{service_class.name}"
+          end
+        end
+
+        def validate_against_failure_schema!(service_class, error)
+          check!(error.data, service_class.schema_for(:failure), InvalidResultError) do
+            "Invalid failure structure from #{service_class.name}"
           end
         end
 
@@ -79,7 +92,7 @@ module Servus
           schema = klass.schema_for(type)
           return schema if schema || !Servus.config.public_send(config_flag)
 
-          raise Support::Errors::SchemaRequiredError, "#{klass.name} schema missing! #{config_flag} is set to true."
+          raise Servus::SchemaRequiredError, "#{klass.name} schema missing! #{config_flag} is set to true."
         end
 
         def check!(data, schema, error_class)

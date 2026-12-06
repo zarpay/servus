@@ -12,6 +12,15 @@ module Servus
       end
     end
 
+    initializer 'servus.root' do
+      Servus.config.root = Rails.root
+    end
+
+    # Runs after the application's own initializers, so it sees the path they configure.
+    initializer 'servus.watch_error_catalog', after: :load_config_initializers do |app|
+      app.config.watchable_files.concat(Servus::Errors.files)
+    end
+
     initializer 'servus.job_async' do
       ActiveSupport.on_load(:active_job) do
         require 'servus/extensions/async/ext'
@@ -32,6 +41,9 @@ module Servus
 
     # Load guards and event classes, clear caches on reload
     config.to_prepare do
+      # Read the error catalog at boot, and again whenever one of its files changes.
+      Servus::Errors.reload!
+
       # Load custom guards from guards_dir
       guards_path = Rails.root.join(Servus.config.guards_dir)
       if Dir.exist?(guards_path)

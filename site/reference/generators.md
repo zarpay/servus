@@ -192,8 +192,9 @@ rails g servus:guard eligible_transfer
 ```ruby
 # app/guards/eligible_transfer_guard.rb
 class EligibleTransferGuard < Servus::Guard
-  http_status 422
-  error_code 'eligible_transfer'
+  # The catalog code this guard fails with. Declare it in your error catalog
+  # (config/servus/errors.yml), then uncomment:
+  # error :eligible_transfer
 
   message '%<class_name>s eligible transfer validation failed' do
     message_data
@@ -226,13 +227,11 @@ RSpec.describe EligibleTransferGuard do
   end
 
   describe '#error' do
-    it 'returns a GuardError with correct metadata' do
-      guard = described_class.new
-      error = guard.error
+    it 'fails as a guard, with the kind of its code' do
+      error = described_class.new.error
 
-      expect(error).to be_a(Servus::Support::Errors::GuardError)
-      expect(error.code).to eq('eligible_transfer')
-      expect(error.http_status).to eq(422)
+      expect(error).to be_guard
+      expect(error.kind).to eq(:unprocessable)
     end
   end
 

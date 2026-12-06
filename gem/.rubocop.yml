@@ -24,3 +24,7 @@ Metrics/BlockLength:
 
 Naming/PredicateMethod:
   Enabled: false
+
+# Catalog messages use I18n's %{name} interpolation, not format strings.
+Style/FormatStringToken:
+  Enabled: false

@@ -30,7 +30,7 @@ end
 | Trigger | Payload |
 | --- | --- |
 | `:success` | `result.data` — the hash you passed to `success(...)` |
-| `:failure` | `result.error` — the `ServiceError` instance |
+| `:failure` | `result.error` — the `Servus::Error` |
 | `:error!` | `result.error` — emitted synchronously before the exception is raised |
 
 ### Custom payloads

@@ -15,8 +15,7 @@ module Servus
     #     # user is not suspended
     #   end
     class FalseyGuard < Servus::Guard
-      http_status 422
-      error_code 'must_be_falsey'
+      error :'servus.guards.falsey'
 
       message '%<class_name>s.%<failed_attr>s must be falsey (got %<value>s)' do
         message_data

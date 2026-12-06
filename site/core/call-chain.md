@@ -120,7 +120,7 @@ schema(
 )
 
 # In your call method:
-failure("Card declined", data: { reason: "insufficient_funds" })
+failure(:card_declined, data: { reason: "insufficient_funds" })
 ```
 :::
 
@@ -139,7 +139,7 @@ end
 The payload depends on the trigger:
 
 - **On success** — the payload is `result.data` (the hash you passed to `success(...)`)
-- **On failure** — the payload is `result.error` (the `ServiceError` instance)
+- **On failure** — the payload is `result.error` (the `Servus::Error`)
 - **On error!** — the payload is `result.error`. The event is emitted synchronously *before* the exception is raised, so handlers can enqueue async work (like alerting) before the error propagates
 
 Events only fire after result validation, so handlers never receive invalid data. How handlers subscribe to these events is covered in [Event Bus](/features/event-bus).
@@ -169,8 +169,8 @@ If you want to convert specific exceptions into failure responses instead of let
 
 ```ruby
 class Service < Servus::Base
-  rescue_from ActiveRecord::RecordNotFound, use: NotFoundError
-  rescue_from Net::HTTPError, Timeout::Error, use: ServiceUnavailableError
+  rescue_from ActiveRecord::RecordNotFound, use: :not_found
+  rescue_from Net::HTTPError, Timeout::Error, use: :unavailable
 end
 
 # Without rescue_from:
@@ -178,7 +178,8 @@ end
 
 # With rescue_from:
 # result.success?       # => false
-# result.error.message  # => "[ActiveRecord::RecordNotFound]: Couldn't find Account with 'id'=999"
+# result.error.kind     # => :not_found
+# result.error.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
 ```
 
 With `rescue_from`, the exception becomes a failure `Response` — the caller gets `result.success? # => false` instead of an exception.

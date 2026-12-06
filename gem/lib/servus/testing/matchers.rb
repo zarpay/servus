@@ -110,14 +110,14 @@ end
 RSpec::Matchers.define :be_service_success do
   match do |result|
     @result = result
-    result.is_a?(Servus::Support::Response) && result.success?
+    result.is_a?(Servus::Response) && result.success?
   end
 
   failure_message do
-    if @result.is_a?(Servus::Support::Response)
+    if @result.is_a?(Servus::Response)
       "expected a successful response, but got failure with error: #{@result.error&.message}"
     else
-      "expected a Servus::Support::Response, got #{@result.class}"
+      "expected a Servus::Response, got #{@result.class}"
     end
   end
 
@@ -126,61 +126,48 @@ RSpec::Matchers.define :be_service_success do
   end
 end
 
-# Matcher for asserting a failed service response with optional error class and message
-RSpec::Matchers.define :be_service_failure do |expected_error_class|
-  chain :with_message do |message|
-    @expected_message = message
-  end
+# Matcher for asserting a failure response. The optional name is matched as
+# the error's code, a group its code sits under, or its kind.
+#
+#   expect(result).to be_service_failure
+#   expect(result).to be_service_failure(:'treasury.insufficient_funds')
+#   expect(result).to be_service_failure(:unprocessable).with_message('Too low').with_data(available: 10)
+#   expect(result).to be_service_failure.from_guard
+RSpec::Matchers.define :be_service_failure do |expected_name|
+  chain(:with_message) { |message| @expected_message = message }
+  chain(:with_data) { |data| @expected_data = data }
+  chain(:from_guard) { @from_guard = true }
 
   match do |result|
     @result = result
-    return false unless result.is_a?(Servus::Support::Response) && result.failure?
-    return false if expected_error_class && !result.error.is_a?(expected_error_class)
-    return false if @expected_message && result.error.message != @expected_message
-
-    true
+    @problem = problem_with(result, expected_name)
+    @problem.nil?
   end
 
-  failure_message do
-    if !@result.is_a?(Servus::Support::Response)
-      "expected a Servus::Support::Response, got #{@result.class}"
-    elsif @result.success?
-      'expected a failure response, but got success'
-    elsif expected_error_class && !@result.error.is_a?(expected_error_class)
-      "expected error to be a #{expected_error_class.name}, got #{@result.error.class.name}"
-    elsif @expected_message
-      "expected error message #{@expected_message.inspect}, got #{@result.error.message.inspect}"
+  failure_message { @problem }
+
+  def problem_with(result, expected_name)
+    return "expected a Servus::Response, got #{result.class}" unless result.is_a?(Servus::Response)
+    return 'expected a failure response, but got success' if result.success?
+
+    error = result.error
+    identity_problem(error, expected_name) || content_problem(error)
+  end
+
+  def identity_problem(error, expected_name)
+    if expected_name && !error.matches?(expected_name)
+      "expected a failure matching #{expected_name.inspect}, " \
+        "got code #{error.code.inspect} (kind #{error.kind.inspect})"
+    elsif @from_guard && !error.guard?
+      "expected the failure to come from a guard, but #{error.code.inspect} did not"
     end
   end
-end
 
-# Matcher for asserting a guard failure response with optional error code and message
-RSpec::Matchers.define :be_guard_failure do |expected_code|
-  chain :with_message do |message|
-    @expected_message = message
-  end
-
-  match do |result|
-    @result = result
-    return false unless result.is_a?(Servus::Support::Response) && result.failure?
-    return false unless result.error.is_a?(Servus::Support::Errors::GuardError)
-    return false if expected_code && result.error.code != expected_code
-    return false if @expected_message && result.error.message != @expected_message
-
-    true
-  end
-
-  failure_message do
-    if !@result.is_a?(Servus::Support::Response)
-      "expected a Servus::Support::Response, got #{@result.class}"
-    elsif @result.success?
-      'expected a guard failure response, but got success'
-    elsif !@result.error.is_a?(Servus::Support::Errors::GuardError)
-      "expected error to be a GuardError, got #{@result.error.class.name}"
-    elsif expected_code && @result.error.code != expected_code
-      "expected guard error code #{expected_code.inspect}, got #{@result.error.code.inspect}"
-    elsif @expected_message
-      "expected guard error message #{@expected_message.inspect}, got #{@result.error.message.inspect}"
+  def content_problem(error)
+    if @expected_message && error.message != @expected_message
+      "expected error message #{@expected_message.inspect}, got #{error.message.inspect}"
+    elsif @expected_data && !values_match?(@expected_data, error.to_h[:data])
+      "expected error data #{@expected_data.inspect}, got #{error.data.inspect}"
     end
   end
 end

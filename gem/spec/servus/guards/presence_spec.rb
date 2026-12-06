@@ -84,13 +84,14 @@ RSpec.describe Servus::Guards::PresenceGuard do
   end
 
   describe '#error' do
-    it 'returns GuardError with correct metadata' do
+    it 'returns a guard error with its code and kind' do
       guard = described_class.new(user: nil)
       error = guard.error
 
-      expect(error).to be_a(Servus::Support::Errors::GuardError)
-      expect(error.code).to eq('must_be_present')
-      expect(error.http_status).to eq(422)
+      expect(error).to be_a(Servus::Error)
+      expect(error).to be_guard
+      expect(error.code).to eq(:'servus.guards.presence')
+      expect(error.kind).to eq(:unprocessable)
     end
 
     it 'shows first failing key with nil value' do
@@ -115,12 +116,8 @@ RSpec.describe Servus::Guards::PresenceGuard do
   end
 
   describe 'metadata' do
-    it 'has correct HTTP status' do
-      expect(described_class.http_status_code).to eq(422)
-    end
-
-    it 'has correct error code' do
-      expect(described_class.error_code_value).to eq('must_be_present')
+    it 'declares its error code' do
+      expect(described_class.error_code).to eq(:'servus.guards.presence')
     end
   end
 

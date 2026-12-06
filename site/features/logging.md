@@ -17,7 +17,7 @@ INFO  Treasury::TransferGold::Service succeeded in 0.013s
 
 ```
 INFO  Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_account=>1, :gold_dragons=>50}
-WARN  Treasury::TransferGold::Service failed in 0.008s with error: Cannot transfer to the same account
+WARN  Treasury::TransferGold::Service failed in 0.008s with error: treasury.same_account: Cannot transfer to the same account
 ```
 
 ### Validation error
@@ -50,7 +50,7 @@ ERROR Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNo
 | --- | --- | --- |
 | Call started | `info` | Every call, with arguments |
 | Success | `info` | Call completed successfully, with duration |
-| Business failure | `warn` | `failure(...)` returned, with error and duration |
+| Business failure | `warn` | `failure(...)` returned, with the error's code, message and duration |
 | Guard failure | `warn` | A guard failed, with its error message |
 | Event emission | `info` | Event emitted via `emits` DSL, with payload |
 | Validation error | `error` | Schema validation failed (arguments or result) |

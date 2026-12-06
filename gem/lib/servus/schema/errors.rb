@@ -4,12 +4,8 @@ module Servus
   module Schema
     # Base class for every schema registry and compilation error.
     #
-    # These deliberately do *not* inherit from {Servus::Support::Errors::ServiceError}.
-    # Everything in that hierarchy carries an +#http_status+ and an +#api_error+
-    # because it describes a business outcome a caller might render. A malformed
-    # +$ref+ or an unregistered fragment key is a programming error in the schema
-    # itself — there is no sensible HTTP status for it, and rescuing it would
-    # reintroduce exactly the silent non-validation this design exists to prevent.
+    # These are programming errors in a schema, not outcomes of a service: they
+    # are raised, never returned as a {Servus::Error}, and are not meant to be rescued.
     #
     # @see Servus::Schema
     # @see Servus::Schema::Compiler

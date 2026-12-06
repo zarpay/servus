@@ -14,12 +14,12 @@ RSpec.describe Servus::Base do
       if @should_succeed
         success(@data)
       else
-        failure('error message')
+        failure(kind: :unprocessable, message: 'error message')
       end
     end
 
     def call_error
-      error!('error message')
+      error!(kind: :internal, message: 'error message')
     end
   end
 
@@ -44,14 +44,14 @@ RSpec.describe Servus::Base do
       TestServiceV2.call(should_succeed: true, data: custom_data)
     end
 
-    it 'returns an Servus::Support::Response object' do
+    it 'returns an Servus::Response object' do
       result = TestServiceV2.call(should_succeed: true, data: custom_data)
-      expect(result).to be_a(Servus::Support::Response)
+      expect(result).to be_a(Servus::Response)
     end
 
     it 'validates result using Validator' do
       expect(Servus::Schema::Validator).to receive(:validate_result!)
-        .with(TestServiceV2, an_instance_of(Servus::Support::Response))
+        .with(TestServiceV2, an_instance_of(Servus::Response))
         .exactly(1).times
 
       TestServiceV2.call(should_succeed: true, data: custom_data)
@@ -71,18 +71,18 @@ RSpec.describe Servus::Base do
 
     it 'calls log_result on Logger with correct arguments' do
       allow(Servus::Support::Logger).to receive(:log_result)
-        .with(TestServiceV2, an_instance_of(Servus::Support::Response), an_instance_of(Float))
+        .with(TestServiceV2, an_instance_of(Servus::Response), an_instance_of(Float))
         .exactly(1).times
 
       TestServiceV2.call(should_succeed: true, data: custom_data)
 
       expect(Servus::Support::Logger).to have_received(:log_result)
-        .with(TestServiceV2, an_instance_of(Servus::Support::Response), an_instance_of(Float))
+        .with(TestServiceV2, an_instance_of(Servus::Response), an_instance_of(Float))
         .exactly(1).times
     end
 
     it 'calls log_failure on Logger with correct arguments' do
-      allowed_instance = an_instance_of(Servus::Support::Errors::ServiceError)
+      allowed_instance = an_instance_of(Servus::Error)
 
       allow(Servus::Support::Logger).to receive(:log_failure)
         .with(TestServiceV2, allowed_instance, an_instance_of(Float)).exactly(1).times
@@ -111,10 +111,10 @@ RSpec.describe Servus::Base do
   describe '#success' do
     let(:test_cases) { [nil, 'success data', { key: 'value' }, %w[array data], 123, true] }
 
-    it 'returns an Servus::Support::Response with success status' do
+    it 'returns an Servus::Response with success status' do
       result = TestServiceV2.call(should_succeed: true, data: 'success data')
 
-      expect(result).to be_a(Servus::Support::Response)
+      expect(result).to be_a(Servus::Response)
       expect(result.error).to be_nil
       expect(result.success?).to be true
       expect(result.data).to eq('success data')
@@ -131,73 +131,64 @@ RSpec.describe Servus::Base do
   describe '#failure' do
     let(:result) { TestServiceV2.call(should_succeed: false) }
 
-    it 'is a Servus::Support::Response with failure status' do
-      expect(result).to be_a(Servus::Support::Response)
+    it 'is a Servus::Response with failure status' do
+      expect(result).to be_a(Servus::Response)
       expect(result.data).to be_nil
       expect(result.success?).to be false
-      expect(result.error).to be_a(Servus::Support::Errors::ServiceError)
+      expect(result.error).to be_a(Servus::Error)
     end
 
-    it 'has a service error and message' do
-      expect(result.error.message).to eq('error message')
+    it 'has an error with a kind, a code and a message' do
+      expect(result.error.to_h)
+        .to eq({ code: :unprocessable, kind: :unprocessable, message: 'error message', data: nil })
     end
 
-    it 'has an api error and message' do
-      expect(result.error.api_error).to eq({ code: :bad_request, message: 'error message' })
+    it 'refuses a message given in place of a code' do
+      expect { TestServiceV2.new.failure('Custom message') }
+        .to raise_error(Servus::Errors::UnknownCodeError, /"Custom message" is not a code/)
     end
 
-    it 'uses the default error type and default message' do
-      result = TestServiceV2.new.failure
+    it 'uses the kind in words when given no message' do
+      result = TestServiceV2.new.failure(kind: :not_found)
 
-      expect(result.error).to be_a(Servus::Support::Errors::ServiceError)
-      expect(result.error.message).to eq('An error occurred')
+      expect(result.error.kind).to eq(:not_found)
+      expect(result.error.message).to eq('Not found')
     end
 
-    it 'uses the specified error type and default message' do
-      result = TestServiceV2.new.failure(type: Servus::Support::Errors::ValidationError)
+    it 'uses the catalog message of the code it names' do
+      result = TestServiceV2.new.failure(:account_frozen)
 
-      expect(result.error).to be_a(Servus::Support::Errors::ValidationError)
-      expect(result.error.message).to eq('Validation failed')
+      expect(result).to be_service_failure(:account_frozen).with_message('Account is frozen')
+      expect(result.error.kind).to eq(:conflict)
     end
 
-    it 'uses the specified error type and specified message' do
-      result = TestServiceV2.new.failure('Custom message', type: Servus::Support::Errors::NotFoundError)
+    it 'prefers a message given at the call site' do
+      result = TestServiceV2.new.failure(:account_frozen, message: 'Custom message')
 
-      expect(result.error).to be_a(Servus::Support::Errors::NotFoundError)
+      expect(result.error.code).to eq(:account_frozen)
       expect(result.error.message).to eq('Custom message')
     end
 
-    it 'uses the default error type and specified message' do
-      result = TestServiceV2.new.failure('Custom message')
-
-      expect(result.error).to be_a(Servus::Support::Errors::ServiceError)
-      expect(result.error.message).to eq('Custom message')
-    end
-
-    it 'accepts a data keyword argument' do
-      result = TestServiceV2.new.failure('Something failed', data: { reason: 'invalid', code: 42 })
+    it 'carries data on the error, not on the response' do
+      data = { reason: 'invalid', code: 42 }
+      result = TestServiceV2.new.failure(kind: :invalid, message: 'Something failed', data: data)
 
       expect(result.success?).to be false
       expect(result.error.message).to eq('Something failed')
-      expect(result.data).to eq({ reason: 'invalid', code: 42 })
-    end
-
-    it 'defaults data to nil for backwards compatibility' do
-      result = TestServiceV2.new.failure('Something failed')
-
+      expect(result.error.data).to eq({ reason: 'invalid', code: 42 })
       expect(result.data).to be_nil
     end
 
-    it 'works with data and a custom error type' do
-      result = TestServiceV2.new.failure(
-        'Not found',
-        data: { searched_id: 99 },
-        type: Servus::Support::Errors::NotFoundError
-      )
+    it 'defaults the error data to nil' do
+      expect(TestServiceV2.new.failure(kind: :invalid).error.data).to be_nil
+    end
 
-      expect(result.error).to be_a(Servus::Support::Errors::NotFoundError)
-      expect(result.error.message).to eq('Not found')
-      expect(result.data).to eq({ searched_id: 99 })
+    it 'works with data and a catalog code' do
+      result = TestServiceV2.new.failure(:'treasury.account_not_found', data: { searched_id: 99 })
+
+      expect(result.error.kind).to eq(:not_found)
+      expect(result.error.message).to eq('Account not found')
+      expect(result.error.data).to eq({ searched_id: 99 })
     end
   end
 
@@ -213,7 +204,10 @@ RSpec.describe Servus::Base do
     end
 
     it 'allows child classes to access error method' do
-      expect { TestServiceV2.new.call_error }.to raise_error(Servus::Support::Errors::ServiceError, 'error message')
+      expect { TestServiceV2.new.call_error }.to raise_error(Servus::Failure, 'internal: error message') do |failure|
+        expect(failure.error.kind).to eq(:internal)
+        expect(failure.response).to be_failure
+      end
     end
   end
 end

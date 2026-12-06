@@ -7,6 +7,7 @@ require 'active_support/core_ext/hash/indifferent_access'
 require 'active_support/core_ext/object/deep_dup'
 require 'active_support/core_ext/object/json'
 require 'active_support/core_ext/string/inflections'
+require 'active_support/i18n'
 # Servus namespace
 module Servus; end
 
@@ -28,9 +29,10 @@ require_relative 'servus/schema'
 # Support
 require_relative 'servus/support/logger'
 require_relative 'servus/support/data_object'
-require_relative 'servus/support/response'
+require_relative 'servus/exceptions'
+require_relative 'servus/errors'
+require_relative 'servus/response'
 require_relative 'servus/support/outcomes'
-require_relative 'servus/support/errors'
 require_relative 'servus/schema/validator'
 require_relative 'servus/support/rescuer'
 require_relative 'servus/support/instrumentation'

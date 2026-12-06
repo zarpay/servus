@@ -11,42 +11,55 @@ module Servus
         base.extend(ClassMethods)
       end
 
+      # One +rescue_from+ declaration: the exceptions it covers, and either
+      # the code or kind they fail with or the block that decides.
+      #
+      # @api private
+      Declaration = Struct.new(:exceptions, :use, :handler) do
+        def covers?(exception)
+          exceptions.any? { |exception_class| exception.is_a?(exception_class) }
+        end
+      end
+
       # The response +service_class+ declared for +exception+.
       #
       # @param service_class [Class]
       # @param exception [StandardError]
-      # @return [Servus::Support::Response, nil] nil when nothing was declared
-      #   for it, or its block chose neither +success+ nor +failure+
+      # @return [Servus::Response, nil] nil when nothing was declared for it,
+      #   or its block returned neither a success nor a failure
       # @api private
       def self.response_for(service_class, exception)
-        config = service_class.rescuable_configs.find do |candidate|
-          candidate[:errors].any? { |error_class| exception.is_a?(error_class) }
-        end
-        return unless config
-        return BlockContext.new.evaluate(exception, &config[:handler]) if config[:handler]
+        declaration = service_class.rescuable_configs.find { |candidate| candidate.covers?(exception) }
+        return unless declaration
 
-        Response.failure(config[:error_type].new("[#{exception.class}]: #{exception.message}"))
+        response = BlockContext.new(service_class, exception).respond_to(declaration)
+        response if response.is_a?(Response)
       end
 
-      # What a +rescue_from+ block runs in. The block ends by calling
-      # +success+ or +failure+, and the last one called is the response.
+      # What a +rescue_from+ block runs in: +success+ and +failure+ work as
+      # they do in the service, and a failure keeps the exception as its cause.
       #
       # @api private
       class BlockContext
         include Outcomes
 
-        # @return [Servus::Support::Response, nil]
-        def evaluate(exception, &)
-          instance_exec(exception, &)
-          @response
+        def initialize(service_class, exception)
+          @service_class = service_class
+          @exception = exception
         end
 
-        def success(...)
-          @response = super
+        # @param declaration [Declaration]
+        # @return [Object] what its block returned, or the failure its +use:+ names
+        def respond_to(declaration)
+          return failure(declaration.use) unless declaration.handler
+
+          instance_exec(@exception, &declaration.handler)
         end
 
-        def failure(...)
-          @response = super
+        private
+
+        def failure_context
+          { from: @service_class, cause: @exception }
         end
       end
 
@@ -54,23 +67,27 @@ module Servus
       module ClassMethods
         # Declares exceptions that become a response instead of propagating.
         #
-        # Without a block, the exception becomes a failure of type +use+ whose
-        # message names the original exception. With a block, the block
-        # receives the exception and decides, by calling +success+ or +failure+.
+        # Without a block, the exception becomes a failure with the code or
+        # kind +use+ names, and is kept as the error's +cause+. With a block,
+        # the block receives the exception and returns a +success+ or a
+        # +failure+.
         #
         # @param errors [Array<Class>] the exception classes to rescue
-        # @param use [Class] the {Servus::Support::Errors::ServiceError} subclass to fail with
+        # @param use [Symbol, nil] a catalog code, or a kind; required without a block
         # @yieldparam exception [StandardError]
         # @return [void]
+        # @raise [ArgumentError] when given neither +use:+ nor a block
         #
         # @example
-        #   rescue_from Net::OpenTimeout, Timeout::Error, use: ServiceUnavailableError
+        #   rescue_from Net::OpenTimeout, Timeout::Error, use: :unavailable
         #
         #   rescue_from ActiveRecord::RecordInvalid do |exception|
-        #     failure("Invalid: #{exception.message}", type: ValidationError)
+        #     failure(:invalid, data: { errors: exception.record.errors.to_hash })
         #   end
-        def rescue_from(*errors, use: Servus::Support::Errors::ServiceError, &block)
-          self.rescuable_configs = rescuable_configs + [{ errors: errors, error_type: use, handler: block }]
+        def rescue_from(*errors, use: nil, &block)
+          raise ArgumentError, 'rescue_from needs use: with a code or kind, or a block' unless use || block
+
+          self.rescuable_configs += [Declaration.new(errors, use, block)]
         end
       end
     end

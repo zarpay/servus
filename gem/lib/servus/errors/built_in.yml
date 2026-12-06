@@ -1,0 +1,20 @@
+# The errors Servus itself can fail with. The `servus` group is for these.
+errors:
+  servus:
+    guards:
+      presence:
+        kind: unprocessable
+        description: A value a service requires was nil or empty.
+        message: A required value is missing
+      truthy:
+        kind: unprocessable
+        description: An attribute a service requires to be truthy was not.
+        message: A required condition was not met
+      falsey:
+        kind: unprocessable
+        description: An attribute a service requires to be falsey was not.
+        message: A forbidden condition was met
+      state:
+        kind: unprocessable
+        description: A record was not in a state the service accepts.
+        message: The record is not in a valid state

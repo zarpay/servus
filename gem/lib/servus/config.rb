@@ -53,7 +53,7 @@ module Servus
 
     # Whether to require all services to define an arguments schema.
     #
-    # When enabled, raises {Servus::Support::Errors::SchemaRequiredError} when
+    # When enabled, raises {Servus::SchemaRequiredError} when
     # a service is called without an arguments schema defined.
     #
     # @return [Boolean] true to require arguments schemas, false to allow schema-less services
@@ -61,7 +61,7 @@ module Servus
 
     # Whether to require all services to define a result schema.
     #
-    # When enabled, raises {Servus::Support::Errors::SchemaRequiredError} when
+    # When enabled, raises {Servus::SchemaRequiredError} when
     # a service returns a successful response without a result schema defined.
     # Failure schemas remain optional regardless of this setting.
     #
@@ -70,7 +70,7 @@ module Servus
 
     # Whether to require all event classes to define a payload schema.
     #
-    # When enabled, raises {Servus::Support::Errors::SchemaRequiredError} when
+    # When enabled, raises {Servus::SchemaRequiredError} when
     # an event validates a payload without a payload schema defined.
     #
     # @return [Boolean] true to require payload schemas, false to allow schema-less events
@@ -119,6 +119,38 @@ module Servus
 
       event_payload_enricher.call(payload, event_name:, service:)
     end
+
+    # Where the error catalog is read from, when no path is configured.
+    DEFAULT_ERRORS_PATH = 'config/servus/errors.yml'
+
+    # The directory relative paths are taken from: the application root in
+    # Rails, and otherwise the working directory unless one is set.
+    #
+    # @return [String]
+    def root
+      (@root || Dir.pwd).to_s
+    end
+
+    # @param value [String, Pathname]
+    attr_writer :root
+
+    # The YAML file, or glob of files, the error catalog is read from. A
+    # relative path is taken from {#root}.
+    #
+    # @return [String]
+    #
+    # @example One file per domain
+    #   config.errors_path = 'config/servus/errors/**/*.yml'
+    attr_accessor :errors_path
+
+    # Whether every failure must name a catalogued code.
+    #
+    # +:open+ (the default) also accepts a failure that names only a kind,
+    # such as +failure(kind: :conflict, message: "Account is closed")+.
+    # +:strict+ raises {Servus::Errors::UncataloguedError} for those.
+    #
+    # @return [Symbol] +:open+ or +:strict+
+    attr_accessor :error_catalog
 
     # The ordered list of routers that resolve invocations for events.
     #
@@ -204,6 +236,8 @@ module Servus
       @require_service_result_schema    = false
       @require_event_payload_schema     = false
       @log_filter_parameters            = [].freeze
+      @errors_path                      = DEFAULT_ERRORS_PATH
+      @error_catalog                    = :open
     end
 
     def set_default_directories

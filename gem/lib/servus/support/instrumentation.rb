@@ -9,8 +9,8 @@ module Servus
     module Instrumentation
       # @param service_class [Class]
       # @param args [Hash] the call's arguments; they are filtered before being reported
-      # @yieldreturn [Servus::Support::Response]
-      # @return [Servus::Support::Response] what the block returned
+      # @yieldreturn [Servus::Response]
+      # @return [Servus::Response] what the block returned
       def self.instrument_call(service_class, args)
         return yield unless ActiveSupport::Notifications.notifier.listening?('call.servus')
 
@@ -23,12 +23,12 @@ module Servus
         end
       end
 
-      # @param response [Servus::Support::Response]
+      # @param response [Servus::Response]
       # @return [Symbol] :success, :failure or :guard
       def self.outcome_for(response)
         return :success if response.success?
 
-        response.error.is_a?(Errors::GuardError) ? :guard : :failure
+        response.error.guard? ? :guard : :failure
       end
     end
   end

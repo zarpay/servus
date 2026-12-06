@@ -1,0 +1,121 @@
+# frozen_string_literal: true
+
+module Servus
+  # What went wrong when a service fails: a stable +code+, the +kind+ of
+  # failure it is, a message for people and optional structured +data+.
+  #
+  # It is a value, not an exception, and it knows nothing about HTTP.
+  #
+  # @example
+  #   result = Treasury::TransferGold::Service.call(**params)
+  #   result.error.code    # => :"treasury.insufficient_funds"
+  #   result.error.kind    # => :unprocessable
+  #   result.error.message # => "Only 10 gold dragons available"
+  #   result.error.data    # => #<DataObject available: 10>
+  class Error
+    # @return [Symbol] the catalog code, or the kind for a failure that named none
+    attr_reader :code
+
+    # @return [Symbol] the broad category, such as +:not_found+ or +:unprocessable+
+    attr_reader :kind
+
+    # @return [Servus::Support::DataObject, Object, nil] structured detail
+    attr_reader :data
+
+    # @return [Servus::Errors::Entry, nil] the catalog entry, nil for a failure that named only a kind
+    attr_reader :entry
+
+    # @return [Exception, nil] the exception +rescue_from+ turned into this error
+    attr_reader :cause
+
+    # @param code [Symbol]
+    # @param kind [Symbol]
+    # @param message [String, nil] overrides the catalog's message
+    # @param data [Object, nil]
+    # @param entry [Servus::Errors::Entry, nil]
+    # @param cause [Exception, nil]
+    # @param guard [Boolean] whether a guard produced it
+    # rubocop:disable-next Metrics/ParameterLists
+    def initialize(code:, kind:, message: nil, data: nil, entry: nil, cause: nil, guard: false)
+      @code = code.to_sym
+      @kind = kind.to_sym
+      @message = message
+      @data = Support::DataObject.wrap(data)
+      @entry = entry
+      @cause = cause
+      @guard = guard
+    end
+
+    # The message, resolved when read so it follows the reader's locale.
+    #
+    # In order: the message given where the failure was made, the I18n key
+    # +servus.errors.<code>+, the catalog entry's message, and last the
+    # kind in words. The entry's description is for the team and is never used.
+    # Catalog and I18n messages are interpolated with the error's data.
+    #
+    # @return [String]
+    def message
+      @message || Errors::Message.for(self)
+    end
+
+    # @return [Boolean] whether a guard produced this error
+    def guard?
+      @guard
+    end
+
+    # Whether +name+ is this error's code, a group its code sits under, or its kind.
+    #
+    # @param name [Symbol, String]
+    # @return [Boolean]
+    #
+    # @example
+    #   error.code                      # => :"payments.card.declined"
+    #   error.matches?(:"payments.card") # => true
+    #   error.matches?(:payment_required) # => true
+    def matches?(name)
+      name = name.to_s
+      code?(name) || under_group?(name) || kind?(name)
+    end
+
+    # What a client is told. The catalog's description is never included.
+    #
+    # @return [Hash] with +:code+, +:kind+, +:message+ and +:data+
+    def to_h
+      { code: code, kind: kind, message: message, data: plain_data }
+    end
+
+    # @return [Hash]
+    def as_json(*)
+      to_h.as_json
+    end
+
+    # @return [String]
+    def to_s
+      "#{code}: #{message}"
+    end
+
+    # @return [String]
+    def inspect
+      "#<#{self.class} #{code} (#{kind}) #{message.inspect}>"
+    end
+
+    private
+
+    def code?(name)
+      code.to_s == name
+    end
+
+    def under_group?(name)
+      code.to_s.start_with?("#{name}.")
+    end
+
+    def kind?(name)
+      kind.to_s == name
+    end
+
+    # {#data} without its {Servus::Support::DataObject} wrapper.
+    def plain_data
+      data.is_a?(Support::DataObject) ? data.to_h : data
+    end
+  end
+end

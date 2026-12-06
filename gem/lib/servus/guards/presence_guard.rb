@@ -26,8 +26,7 @@ module Servus
     #     # user is present
     #   end
     class PresenceGuard < Servus::Guard
-      http_status 422
-      error_code 'must_be_present'
+      error :'servus.guards.presence'
 
       message '%<key>s must be present (got %<value>s)' do
         message_data

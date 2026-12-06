@@ -171,6 +171,6 @@ class Service < Servus::Base
   # rescue_from is NOT defined for Net::HTTPError
 
   # This will NOT retry — converted to a failure Response
-  rescue_from Timeout::Error, use: ServiceUnavailableError
+  rescue_from Timeout::Error, use: :unavailable
 end
 ```

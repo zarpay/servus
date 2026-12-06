@@ -27,7 +27,7 @@ module Servus
     #   data.user.email       # => delegates to model's #email method
     #   data.metadata.source  # => "api" (wrapped Hash accessor)
     #
-    # @see Servus::Support::Response
+    # @see Servus::Response
     class DataObject < SimpleDelegator
       # Wraps a value in a DataObject if it is a Hash.
       #

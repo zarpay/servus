@@ -98,6 +98,6 @@ puts result.error             # => nil
 | --- | --- |
 | `result.success?` | `true` or `false` |
 | `result.data` | A `DataObject` wrapping the success payload — supports bracket and accessor syntax |
-| `result.error` | `nil` on success, a `ServiceError` on failure |
+| `result.error` | `nil` on success, a `Servus::Error` on failure |
 
 This is Servus at its simplest — but there's much more. Schema validation, guards, events, async execution, lazy resolvers, and declarative error handling all layer onto the same interface. The core stays the same: one class, one `.call`, one response.

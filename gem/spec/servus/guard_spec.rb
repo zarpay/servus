@@ -3,23 +3,17 @@
 require 'spec_helper'
 
 RSpec.describe Servus::Guard do
-  describe '.http_status' do
-    it 'declares the HTTP status code' do
+  describe '.error' do
+    it 'declares the error code the guard fails with' do
       guard_class = Class.new(described_class) do
-        http_status 422
+        error :account_frozen
       end
 
-      expect(guard_class.http_status_code).to eq(422)
+      expect(guard_class.error_code).to eq(:account_frozen)
     end
-  end
 
-  describe '.error_code' do
-    it 'declares the error code' do
-      guard_class = Class.new(described_class) do
-        error_code 'insufficient_balance'
-      end
-
-      expect(guard_class.error_code_value).to eq('insufficient_balance')
+    it 'leaves the code nil when none is declared' do
+      expect(Class.new(described_class).error_code).to be_nil
     end
   end
 
@@ -282,7 +276,7 @@ RSpec.describe Servus::Guard do
   describe '.execute! and .execute? with zero-arg test (issue #23)' do
     let(:guard_class) do
       Class.new(described_class) do
-        error_code 'too_small'
+        error :account_frozen
         message 'Amount too small'
 
         def test
@@ -299,7 +293,10 @@ RSpec.describe Servus::Guard do
 
     it 'throws a failed response when zero-arg #test returns false' do
       thrown = catch(:service_failure) { described_class.execute!(guard_class, amount: -1) }
-      expect(thrown.error).to be_a(Servus::Support::Errors::GuardError)
+      expect(thrown).to be_a(Servus::Response)
+      expect(thrown.error).to be_guard
+      expect(thrown.error.code).to eq(:account_frozen)
+      expect(thrown.error.message).to eq('Amount too small')
     end
 
     it 'invokes #test without re-passing kwargs through .execute?' do
@@ -313,8 +310,7 @@ RSpec.describe Servus::Guard do
       account_double = double(balance: 100)
 
       guard_class = Class.new(described_class) do
-        http_status 422
-        error_code 'insufficient_balance'
+        error :'treasury.account_not_found'
 
         message 'Insufficient balance: need %<required>s, have %<available>s' do
           {
@@ -339,10 +335,11 @@ RSpec.describe Servus::Guard do
 
       # Test error generation
       error = guard.error
-      expect(error).to be_a(Servus::Support::Errors::GuardError)
-      expect(error.code).to eq('insufficient_balance')
+      expect(error).to be_a(Servus::Error)
+      expect(error).to be_guard
+      expect(error.code).to eq(:'treasury.account_not_found')
+      expect(error.kind).to eq(:not_found)
       expect(error.message).to eq('Insufficient balance: need 150, have 100')
-      expect(error.http_status).to eq(422)
     end
   end
 end

@@ -30,7 +30,7 @@ module Servus
       # trigger type based on the result and emits all configured events.
       #
       # @param instance [Servus::Base] the service instance
-      # @param result [Servus::Support::Response] the service result
+      # @param result [Servus::Response] the service result
       # @return [void]
       # @api private
       def self.emit_result_events!(instance, result)
@@ -52,7 +52,7 @@ module Servus
         # @option options [Proc, Symbol, nil] :if condition proc or method name; event only emits when truthy
         # @option options [Proc, Symbol, nil] :unless condition proc or method name; event only emits when falsy
         # @yield [result] optional block for building the payload
-        # @yieldparam result [Servus::Support::Response] the service result
+        # @yieldparam result [Servus::Response] the service result
         # @yieldreturn [Hash] the event payload
         # @return [void]
         #
@@ -151,7 +151,7 @@ module Servus
       # {Servus::Config#event_payload_enricher}, then validated and dispatched.
       #
       # @param trigger [Symbol] the trigger type (:success, :failure, :error!)
-      # @param result [Servus::Support::Response] the service result
+      # @param result [Servus::Response] the service result
       # @return [void]
       # @api private
       def emit_events_for(trigger, result)
@@ -171,7 +171,7 @@ module Servus
       # Returns true when all declared conditions on the emission pass.
       #
       # @param emission [Hash] the emission configuration
-      # @param result [Servus::Support::Response] the service result
+      # @param result [Servus::Response] the service result
       # @return [Boolean]
       # @api private
       def emission_condition_met?(emission, result)
@@ -190,7 +190,7 @@ module Servus
       # result.error, result.success?, etc.
       #
       # @param condition [Proc, Symbol] the condition to evaluate
-      # @param result [Servus::Support::Response] the service result
+      # @param result [Servus::Response] the service result
       # @return [Object] truthy or falsy value
       # @api private
       def evaluate_emission_condition(condition, result)
@@ -202,7 +202,7 @@ module Servus
       # @param event_name [Symbol] the event name
       # @param payload [Hash] the event payload
       # @return [void]
-      # @raise [Servus::Support::Errors::ValidationError] if payload fails validation
+      # @raise [Servus::ValidationError] if payload fails validation
       # @api private
       def validate_event_payload!(event_name, payload)
         event_class = Servus::Events::Bus.event_for(event_name)
@@ -221,12 +221,12 @@ module Servus
       #
       # @param event_name [Symbol] the event being emitted
       # @return [void]
-      # @raise [Servus::Support::Errors::SchemaRequiredError] if enforcement is enabled
+      # @raise [Servus::SchemaRequiredError] if enforcement is enabled
       # @api private
       def require_event_schema!(event_name)
         return unless Servus.config.require_event_payload_schema
 
-        raise Servus::Support::Errors::SchemaRequiredError,
+        raise Servus::SchemaRequiredError,
               "#{self.class} emits :#{event_name} but no Event class is registered for it — " \
               'schema missing! require_event_payload_schema is set to true.'
       end
@@ -234,7 +234,7 @@ module Servus
       # Builds the event payload using the configured payload builder or defaults.
       #
       # @param emission [Hash] the emission configuration
-      # @param result [Servus::Support::Response] the service result
+      # @param result [Servus::Response] the service result
       # @return [Hash] the event payload
       # @api private
       def build_event_payload(emission, result)

@@ -2,17 +2,21 @@
 
 Servus provides controller helpers that eliminate the success/failure branching boilerplate. The Railtie auto-includes `Servus::Helpers::ControllerHelpers` into all controllers — no setup needed.
 
+::: warning Changing in 2.0
+`run_service` and `render_service_error` are the 1.x controller API, kept working while 2.0 is built. A later 2.0 phase replaces them with `call_service`. This page describes how they behave today.
+:::
+
 ## `run_service`
 
-`run_service` calls the service, stores the result in `@result`, and automatically renders a JSON error response on failure. It also returns the result, so you can branch on it:
+`run_service` calls the service, stores the result in `@result`, and automatically renders a JSON error response on failure. Branch on `@result` afterwards:
 
 ```ruby
 class Api::V1::TreasuryTransfersController < ApiController
   def create
-    result = run_service(Treasury::TransferGold::Service, transfer_params)
-    return unless result.success?
+    run_service(Treasury::TransferGold::Service, transfer_params)
+    return unless @result.success?
 
-    render json: result.data, status: :created
+    render json: @result.data, status: :created
   end
 
   private
@@ -23,20 +27,22 @@ class Api::V1::TreasuryTransfersController < ApiController
 end
 ```
 
-On failure, the controller renders the error automatically using the error's `http_status` and `api_error`:
+On failure, the controller renders `error.to_h` with the HTTP status of the error's kind:
 
 ```json
-// failure("Account not found", type: NotFoundError)
+// failure(:account_not_found), an entry of kind not_found
 // renders with status 404:
 {
   "error": {
-    "code": "not_found",
-    "message": "Account not found"
+    "code": "treasury.account_not_found",
+    "kind": "not_found",
+    "message": "Account not found",
+    "data": null
   }
 }
 ```
 
-This is where typed errors pay off — a `failure` with `type: NotFoundError` becomes a 404, `type: ForbiddenError` becomes a 403, and so on. The controller doesn't interpret the failure; the error type carries its own HTTP semantics.
+The status comes from the [kind](/features/error-handling#kinds): `not_found` is a 404, `forbidden` a 403, and so on. The service names what went wrong; it never names a status.
 
 `@result` is always set — on both success and failure. Use it in views, serializers, or anywhere in the request lifecycle after `run_service` is called.
 
@@ -77,8 +83,8 @@ Or render inline:
 
 ```ruby
 def create
-  result = run_service(Treasury::TransferGold::Service, transfer_params)
-  return unless result.success?
+  run_service(Treasury::TransferGold::Service, transfer_params)
+  return unless @result.success?
 
   render json: @result.data, status: :created
 end
@@ -95,13 +101,13 @@ class ApplicationController < ActionController::Base
   def render_service_error(error)
     render json: {
       error: {
-        type: error.api_error[:code],
+        type: error.code,
         message: error.message,
         timestamp: Time.current
       }
-    }, status: error.http_status
+    }, status: Servus::Errors.catalog.kinds.status(error.kind)
   end
 end
 ```
 
-The default implementation renders `{ error: error.api_error }` with `error.http_status`.
+The default implementation renders `{ error: error.to_h }` with the status of `error.kind`.

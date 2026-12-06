@@ -34,6 +34,18 @@ Servus.configure do |config|
 
   config.include_default_guards = true  # default: true
 
+  # ── Error Catalog ───────────────────────────────────────────────────
+  # Where the error catalog is read from: a YAML file, or a glob of
+  # files. Relative paths are taken from Rails.root.
+
+  config.errors_path = "config/servus/errors.yml"  # default
+
+  # :open accepts a failure that names only a kind, such as
+  # failure(kind: :conflict). :strict raises UncataloguedError for
+  # those, so every failure names a catalogued code.
+
+  config.error_catalog = :open  # default: :open
+
   # ── Log Filtering ───────────────────────────────────────────────────
   # Filters sensitive argument values out of Servus's service-call log
   # lines (shown as [FILTERED]). Accepts the same notations as

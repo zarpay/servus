@@ -36,7 +36,7 @@
 #   end
 #
 # @see Servus::Base
-# @see Servus::Support::Response
+# @see Servus::Response
 <%- end -%>
 module <%= class_name %>
   class Service < Servus::Base
@@ -79,16 +79,14 @@ module <%= class_name %>
 <%- unless options[:no_docs] -%>
     # Executes the service logic.
     #
-    # @return [Servus::Support::Response] success or failure response
+    # @return [Servus::Response] success or failure response
     #
     # @example Returning success
     #   success({ user_id: 123, status: 'active' })
     #
     # @example Returning failure
-    #   failure('Something went wrong')
-    #
-    # @example Returning typed failure
-    #   failure('Not found', type: Servus::Support::Errors::NotFoundError)
+    #   failure(:account_not_found)                        # a code from your error catalog
+    #   failure(kind: :not_found, message: 'No such user') # before it has a code
 <%- end -%>
     def call
       # TODO: Implement service logic here

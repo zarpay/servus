@@ -36,7 +36,7 @@ RSpec.describe Servus::Schema::Validator, 'event payload validation' do
       end
 
       expect { described_class.validate_event_payload!(event_class, { user_id: 'invalid' }) }
-        .to raise_error(Servus::Support::Errors::ValidationError, /user_id/)
+        .to raise_error(Servus::ValidationError, /user_id/)
     end
 
     it 'returns true when no schema is defined' do
@@ -59,7 +59,7 @@ RSpec.describe Servus::Schema::Validator, 'event payload validation' do
 
         expect do
           described_class.validate_event_payload!(event_class, { any: 'data' })
-        end.to raise_error(Servus::Support::Errors::SchemaRequiredError, /require_event_payload_schema/)
+        end.to raise_error(Servus::SchemaRequiredError, /require_event_payload_schema/)
       end
 
       it 'does not raise when payload schema is defined' do

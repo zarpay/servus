@@ -21,7 +21,7 @@ module Servus
   module Guards
     # Guard methods are defined dynamically via Servus::Guard.inherited
     # when guard classes are loaded. Each guard class defines:
-    #   - enforce_<name>!  (throws :guard_failure on failure)
+    #   - enforce_<name>!  (throws :service_failure on failure)
     #   - check_<name>?  (returns boolean)
 
     class << self

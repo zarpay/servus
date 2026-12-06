@@ -51,7 +51,7 @@ RSpec.describe 'Servus Testing Matchers' do
     it 'passes when service is called with matching arguments' do
       service_class = Class.new(Servus::Base) do
         def self.call(**args)
-          Servus::Support::Response.new(true, args, nil)
+          Servus::Response.new(data: args)
         end
       end
 
@@ -135,14 +135,13 @@ RSpec.describe 'Servus Testing Matchers' do
 
   describe 'be_service_success matcher' do
     it 'passes for a successful response' do
-      result = Servus::Support::Response.new(true, { id: 1 }, nil)
+      result = Servus::Response.new(data: { id: 1 })
 
       expect(result).to be_service_success
     end
 
     it 'fails for a failure response' do
-      error = Servus::Support::Errors::ServiceError.new('fail')
-      result = Servus::Support::Response.new(false, nil, error)
+      result = Servus::Response.new(error: Servus::Errors.build(kind: :unprocessable, message: 'fail'))
 
       expect do
         expect(result).to be_service_success
@@ -152,97 +151,97 @@ RSpec.describe 'Servus Testing Matchers' do
     it 'fails for non-Response objects' do
       expect do
         expect('not a response').to be_service_success
-      end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected a Servus::Support::Response/)
+      end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected a Servus::Response/)
     end
   end
 
   describe 'be_service_failure matcher' do
+    def failed(...)
+      Servus::Response.new(error: Servus::Errors.build(...))
+    end
+
+    def unmet(pattern, &)
+      expect(&).to raise_error(RSpec::Expectations::ExpectationNotMetError, pattern)
+    end
+
+    let(:declined) { failed(:'payments.card.declined', data: { attempts: 2, issuer: 'Iron Bank' }) }
+
     it 'passes for any failure response without arguments' do
-      error = Servus::Support::Errors::ServiceError.new('fail')
-      result = Servus::Support::Response.new(false, nil, error)
-
-      expect(result).to be_service_failure
+      expect(failed(kind: :unprocessable)).to be_service_failure
     end
 
-    it 'passes when error class matches' do
-      error = Servus::Support::Errors::NotFoundError.new('missing')
-      result = Servus::Support::Response.new(false, nil, error)
-
-      expect(result).to be_service_failure(Servus::Support::Errors::NotFoundError)
+    it 'passes when the name is the error code' do
+      expect(declined).to be_service_failure(:'payments.card.declined')
     end
 
-    it 'fails when error class does not match' do
-      error = Servus::Support::Errors::ServiceError.new('fail')
-      result = Servus::Support::Response.new(false, nil, error)
+    it 'passes when the name is a group the code sits under' do
+      expect(declined).to be_service_failure(:'payments.card')
+      expect(declined).to be_service_failure(:payments)
+    end
 
-      expect do
-        expect(result).to be_service_failure(Servus::Support::Errors::NotFoundError)
-      end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected error to be a/)
+    it 'passes when the name is the error kind' do
+      expect(declined).to be_service_failure(:payment_required)
+    end
+
+    it 'fails when the name matches neither code, group nor kind' do
+      unmet(/expected a failure matching :not_found, got code :"payments.card.declined" \(kind :payment_required\)/) do
+        expect(declined).to be_service_failure(:not_found)
+      end
+    end
+
+    it 'does not take part of a segment for a group' do
+      unmet(/expected a failure matching/) { expect(declined).to be_service_failure(:'payments.car') }
     end
 
     it 'fails for a success response' do
-      result = Servus::Support::Response.new(true, {}, nil)
+      unmet(/expected a failure response/) { expect(Servus::Response.new(data: {})).to be_service_failure }
+    end
 
-      expect do
-        expect(result).to be_service_failure
-      end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected a failure response/)
+    it 'fails for non-Response objects' do
+      unmet(/expected a Servus::Response, got String/) { expect('not a response').to be_service_failure }
     end
 
     it 'supports with_message chain' do
-      error = Servus::Support::Errors::NotFoundError.new('User not found')
-      result = Servus::Support::Response.new(false, nil, error)
-
-      expect(result).to be_service_failure(Servus::Support::Errors::NotFoundError).with_message('User not found')
+      expect(declined).to be_service_failure(:'payments.card.declined').with_message('Card declined')
     end
 
     it 'fails when message does not match' do
-      error = Servus::Support::Errors::NotFoundError.new('User not found')
-      result = Servus::Support::Response.new(false, nil, error)
-
-      expect do
-        expect(result).to be_service_failure.with_message('Wrong message')
-      end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected error message/)
-    end
-  end
-
-  describe 'be_guard_failure matcher' do
-    it 'passes for guard failure without code' do
-      error = Servus::Support::Errors::GuardError.new('fail', code: 'test_code')
-      result = Servus::Support::Response.new(false, nil, error)
-
-      expect(result).to be_guard_failure
+      unmet(/expected error message "Wrong message", got "Card declined"/) do
+        expect(declined).to be_service_failure.with_message('Wrong message')
+      end
     end
 
-    it 'passes when guard error code matches' do
-      error = Servus::Support::Errors::GuardError.new('fail', code: 'insufficient_balance')
-      result = Servus::Support::Response.new(false, nil, error)
-
-      expect(result).to be_guard_failure('insufficient_balance')
+    it 'supports with_data chain, including matchers' do
+      expect(declined).to be_service_failure.with_data(attempts: 2, issuer: 'Iron Bank')
+      expect(declined).to be_service_failure.with_data(a_hash_including(attempts: 2))
     end
 
-    it 'fails when code does not match' do
-      error = Servus::Support::Errors::GuardError.new('fail', code: 'wrong_code')
-      result = Servus::Support::Response.new(false, nil, error)
-
-      expect do
-        expect(result).to be_guard_failure('insufficient_balance')
-      end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected guard error code/)
+    it 'fails when data does not match' do
+      unmet(/expected error data/) { expect(declined).to be_service_failure.with_data(attempts: 3) }
     end
 
-    it 'fails when error is not a GuardError' do
-      error = Servus::Support::Errors::ServiceError.new('fail')
-      result = Servus::Support::Response.new(false, nil, error)
+    describe 'from_guard chain' do
+      let(:guard_failure) { failed(:account_frozen, message: 'Balance too low', guard: true) }
 
-      expect do
-        expect(result).to be_guard_failure
-      end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected error to be a GuardError/)
-    end
+      it 'passes for a failure a guard produced' do
+        expect(guard_failure).to be_service_failure.from_guard
+      end
 
-    it 'supports with_message chain' do
-      error = Servus::Support::Errors::GuardError.new('Balance too low', code: 'insufficient_balance')
-      result = Servus::Support::Response.new(false, nil, error)
+      it 'combines with a name and a message' do
+        expect(guard_failure).to be_service_failure(:account_frozen).from_guard.with_message('Balance too low')
+      end
 
-      expect(result).to be_guard_failure('insufficient_balance').with_message('Balance too low')
+      it 'fails when the code does not match' do
+        unmet(/expected a failure matching :insufficient_balance/) do
+          expect(guard_failure).to be_service_failure(:insufficient_balance).from_guard
+        end
+      end
+
+      it 'fails for a failure that did not come from a guard' do
+        unmet(/expected the failure to come from a guard, but :"payments.card.declined" did not/) do
+          expect(declined).to be_service_failure.from_guard
+        end
+      end
     end
   end
 end

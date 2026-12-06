@@ -17,7 +17,7 @@ class StandaloneTransfer < Servus::Base
   schema arguments: { type: 'object', required: ['amount'], properties: { amount: { type: 'integer' } } },
          result: { type: 'object', required: ['transferred'] }
 
-  rescue_from ZeroDivisionError, use: Servus::Support::Errors::ServiceUnavailableError
+  rescue_from ZeroDivisionError, use: :unavailable
 
   def initialize(amount:, mode: :transfer)
     @amount = amount
@@ -26,7 +26,7 @@ class StandaloneTransfer < Servus::Base
 
   def call
     enforce_positive_amount!(amount: @amount)
-    return failure('Refused', data: { reason: 'closed' }) if @mode == :refuse
+    return failure(kind: :conflict, message: 'Refused', data: { reason: 'closed' }) if @mode == :refuse
 
     1 / 0 if @mode == :crash
     success(transferred: @amount)
@@ -46,23 +46,27 @@ RSpec.describe 'Servus without Rails' do
     response = StandaloneTransfer.call(amount: 5, mode: :refuse)
 
     expect(response).to be_failure
-    expect(response.data.reason).to eq('closed')
+    expect(response.data).to be_nil
+    expect(response.error.to_h).to eq(code: :conflict, kind: :conflict, message: 'Refused', data: { reason: 'closed' })
   end
 
   it 'validates arguments against the schema' do
     expect { StandaloneTransfer.call(amount: 'five') }
-      .to raise_error(Servus::Support::Errors::InvalidArgumentsError, /is not an integer/)
+      .to raise_error(Servus::InvalidArgumentsError, /is not an integer/)
   end
 
   it 'fails through a guard' do
     response = StandaloneTransfer.call(amount: -1)
 
-    expect(response.error).to be_a(Servus::Support::Errors::GuardError)
+    expect(response.error).to be_guard
+    expect(response.error.kind).to eq(:unprocessable)
     expect(response.error.message).to eq('Amount must be positive')
   end
 
   it 'turns a declared exception into a failure' do
-    expect(StandaloneTransfer.call(amount: 5, mode: :crash).error)
-      .to be_a(Servus::Support::Errors::ServiceUnavailableError)
+    error = StandaloneTransfer.call(amount: 5, mode: :crash).error
+
+    expect(error.kind).to eq(:unavailable)
+    expect(error.cause).to be_a(ZeroDivisionError)
   end
 end

@@ -23,7 +23,7 @@ RSpec.describe <%= guard_class_name %> do
     #     it 'returns true' do
     #       object = test_class.new(attribute: valid_value)
     #       guard = described_class.new(object: object)
-    #       expect(guard.test(object: object)).to be true
+    #       expect(guard.test).to be true
     #     end
     #   end
     #
@@ -31,7 +31,7 @@ RSpec.describe <%= guard_class_name %> do
     #     it 'returns false' do
     #       object = test_class.new(attribute: invalid_value)
     #       guard = described_class.new(object: object)
-    #       expect(guard.test(object: object)).to be false
+    #       expect(guard.test).to be false
     #     end
     #   end
 
@@ -43,13 +43,11 @@ RSpec.describe <%= guard_class_name %> do
   end
 
   describe '#error' do
-    it 'returns a GuardError with correct metadata' do
-      guard = described_class.new
-      error = guard.error
+    it 'fails as a guard, with the kind of its code' do
+      error = described_class.new.error
 
-      expect(error).to be_a(Servus::Support::Errors::GuardError)
-      expect(error.code).to eq('<%= file_name %>')
-      expect(error.http_status).to eq(422)
+      expect(error).to be_guard
+      expect(error.kind).to eq(:unprocessable)
     end
   end
 

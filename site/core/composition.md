@@ -39,9 +39,9 @@ failure does to the rest of the method.
 ## Passing a failure through
 
 `return result unless result.success?` returns the sub-service's failure
-`Response` unchanged — same error object, message, `code`, and `http_status`.
-The outer service's caller receives it as though they had invoked the
-sub-service directly, so a `NotFoundError` raised three services deep still
+`Response` unchanged — same error object, with its `code`, `kind`, message and
+data. The outer service's caller receives it as though they had invoked the
+sub-service directly, so a `:not_found` failure three services deep still
 reaches the controller as a 404.
 
 That's usually what you want. It's worth writing out, because the alternative is
@@ -56,7 +56,7 @@ specific to its own domain — branch on the result:
 def call
   result = Payments::ChargeCard::Service.call(**params)
   return success(charge_id: result.data.id) if result.success?
-  return failure('Card declined', type: PaymentDeclinedError) if card_declined?(result.error)
+  return failure(:card_declined) if result.error.matches?(:'payments.card')
 
   # Let other failures pass through untouched
   result
@@ -88,8 +88,8 @@ end
 ```
 
 `run_service` stores the full `Response` in `@result` so views and downstream
-helpers can read it, and renders a JSON error on failure using the error's
-`http_status` and `api_error`. Override
+helpers can read it, and renders a JSON error on failure: `error.to_h`, with the status of the
+error's kind. Override
 [`render_service_error`](/rails/controllers) to change that format.
 
 Anywhere raising suits better than rendering — a webhook handler, a rake task —
@@ -97,7 +97,7 @@ call the service directly and raise:
 
 ```ruby
 result = Payments::RecordWebhook::Service.call(event: event)
-raise result.error unless result.success?
+raise Servus::Failure, result unless result.success?
 ```
 
 ## One way in

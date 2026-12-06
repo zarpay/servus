@@ -58,7 +58,7 @@ module Treasury
 
       def call
         # Business failure — returns a Response the caller can handle
-        return failure("Cannot transfer to the same account") if transferring_to_self?
+        return failure(kind: :unprocessable, message: "Cannot transfer to the same account") if transferring_to_self?
 
         # Guard — halts with a structured error if the precondition fails
         enforce_eligible_transfer!(

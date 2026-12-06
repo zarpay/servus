@@ -215,7 +215,7 @@ RSpec.describe Servus::Testing::ExampleBuilders do
       it 'returns hash of example result values' do
         result = servus_result_example(ExampleBuildersTest::PaymentService)
 
-        expect(result).to be_a(Servus::Support::Response)
+        expect(result).to be_a(Servus::Response)
         expect(result.success?).to be(true)
         expect(result.data).to eq({
                                     transaction_id: 'txn_abc123',
@@ -318,12 +318,21 @@ RSpec.describe Servus::Testing::ExampleBuilders do
       it 'returns a failure Response with example data' do
         result = servus_failure_example(ExampleBuildersTest::PaymentService)
 
-        expect(result).to be_a(Servus::Support::Response)
+        expect(result).to be_a(Servus::Response)
         expect(result.failure?).to be(true)
-        expect(result.data).to eq({
-                                    reason: 'card_declined',
-                                    decline_code: 'insufficient_funds'
-                                  })
+        expect(result.data).to be_nil
+        expect(result.error.kind).to eq(:unprocessable)
+        expect(result.error.data.to_h).to eq({
+                                               reason: 'card_declined',
+                                               decline_code: 'insufficient_funds'
+                                             })
+      end
+
+      it 'takes a catalog code for the failure' do
+        result = servus_failure_example(ExampleBuildersTest::PaymentService, code: :account_frozen)
+
+        expect(result.error.code).to eq(:account_frozen)
+        expect(result.error.data.reason).to eq('card_declined')
       end
 
       it 'merges overrides with example values' do
@@ -332,10 +341,10 @@ RSpec.describe Servus::Testing::ExampleBuilders do
           reason: 'expired_card'
         )
 
-        expect(result.data).to eq({
-                                    reason: 'expired_card',
-                                    decline_code: 'insufficient_funds'
-                                  })
+        expect(result.error.data.to_h).to eq({
+                                               reason: 'expired_card',
+                                               decline_code: 'insufficient_funds'
+                                             })
       end
     end
 
@@ -343,7 +352,7 @@ RSpec.describe Servus::Testing::ExampleBuilders do
       it 'returns a failure Response with empty data' do
         result = servus_failure_example(ExampleBuildersTest::NoSchemaService)
         expect(result.failure?).to be(true)
-        expect(result.data).to eq({})
+        expect(result.error.data.to_h).to eq({})
       end
     end
   end
@@ -352,7 +361,7 @@ RSpec.describe Servus::Testing::ExampleBuilders do
     it 'returns a successful Response' do
       response = servus_success_response(transferred: 50)
 
-      expect(response).to be_a(Servus::Support::Response)
+      expect(response).to be_a(Servus::Response)
       expect(response.success?).to be true
       expect(response.data[:transferred]).to eq(50)
     end
@@ -372,37 +381,51 @@ RSpec.describe Servus::Testing::ExampleBuilders do
   end
 
   describe '#servus_failure_response' do
-    it 'returns a failure Response with default error type' do
-      response = servus_failure_response('Something went wrong')
+    it 'returns a failure Response for a kind, with the given message' do
+      response = servus_failure_response(kind: :unprocessable, message: 'Something went wrong')
 
       expect(response.failure?).to be true
-      expect(response.error).to be_a(Servus::Support::Errors::ServiceError)
+      expect(response.error).to be_a(Servus::Error)
+      expect(response.error.kind).to eq(:unprocessable)
       expect(response.error.message).to eq('Something went wrong')
     end
 
-    it 'uses specified error type' do
-      response = servus_failure_response('Not found', type: Servus::Support::Errors::NotFoundError)
+    it 'takes a catalog code' do
+      response = servus_failure_response(:'treasury.account_not_found')
 
-      expect(response.error).to be_a(Servus::Support::Errors::NotFoundError)
-      expect(response.error.http_status).to eq(:not_found)
+      expect(response.error.code).to eq(:'treasury.account_not_found')
+      expect(response.error.kind).to eq(:not_found)
+      expect(response.error.message).to eq('Account not found')
     end
 
-    it 'uses default message when nil' do
-      response = servus_failure_response
+    it 'looks a short code up from the given class' do
+      stub_const('Treasury::Refund::Service', Class.new(Servus::Base))
 
-      expect(response.error.message).to eq('An error occurred')
+      response = servus_failure_response(:insufficient_funds, data: { available: 3 }, from: Treasury::Refund::Service)
+
+      expect(response.error.code).to eq(:'treasury.insufficient_funds')
+    end
+
+    it "uses the kind's default message when none is given" do
+      expect(servus_failure_response(:not_found).error.message).to eq('Not found')
+    end
+
+    it 'needs a code or a kind' do
+      expect { servus_failure_response('Not found') }.to raise_error(Servus::Errors::UnknownCodeError)
     end
 
     it 'includes structured failure data when provided' do
-      response = servus_failure_response('Failed', data: { reason: 'expired' })
+      response = servus_failure_response(kind: :unprocessable, message: 'Failed', data: { reason: 'expired' })
 
-      expect(response.data[:reason]).to eq('expired')
+      expect(response.data).to be_nil
+      expect(response.error.data.reason).to eq('expired')
     end
 
     it 'defaults data to nil' do
-      response = servus_failure_response('Error')
+      response = servus_failure_response(kind: :unprocessable)
 
       expect(response.data).to be_nil
+      expect(response.error.data).to be_nil
     end
   end
 

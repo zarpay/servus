@@ -7,7 +7,7 @@ RSpec.describe Servus::Events::Invocation do
     Class.new(Servus::Base) do
       def self.call(**args)
         @called_with = args
-        Servus::Support::Response.new(true, args, nil)
+        Servus::Response.new(data: args)
       end
 
       def self.call_async(**args)

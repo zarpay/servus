@@ -4,11 +4,8 @@ module Servus
   module Events
     # Errors raised while resolving or enqueueing event invocations.
     #
-    # These deliberately do *not* inherit from {Servus::Support::Errors::ServiceError}.
-    # Everything in that hierarchy carries an +#http_status+ and an +#api_error+
-    # because it describes a business outcome a caller might render. A missing job
-    # backend, or a service that cannot be enqueued, is a configuration problem —
-    # there is no sensible HTTP status for it.
+    # These are configuration problems, not outcomes of a service: they are
+    # raised, never returned as a {Servus::Error}.
     #
     # @see Servus::Events::Invocation
     module Errors

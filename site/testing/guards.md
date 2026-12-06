@@ -50,15 +50,16 @@ end
 
 ## Testing the error metadata
 
-When a guard fails, the error carries a code and message. Test these to ensure callers and controllers receive the right response:
+When a guard fails, the error carries a code, a kind and a message. Test these to ensure callers and controllers receive the right response:
 
 ```ruby
 describe "#error" do
   let(:from_account) { build(:account, status: :open, frozen: true, balance: 1000) }
 
-  it "returns a GuardError with the correct code" do
-    expect(guard.error).to be_a(Servus::Support::Errors::GuardError)
-    expect(guard.error.code).to eq("ineligible_transfer")
+  it "fails with the catalogued code" do
+    expect(guard.error.code).to eq(:"treasury.ineligible_transfer")
+    expect(guard.error.kind).to eq(:unprocessable)
+    expect(guard.error).to be_guard
   end
 
   it "includes a descriptive message" do

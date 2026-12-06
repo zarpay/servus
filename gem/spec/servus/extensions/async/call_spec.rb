@@ -98,11 +98,11 @@ RSpec.describe '.call_async extension', type: :job do
   # blame the wrong layer and hide the real cause.
   it 'lets a service error through rather than reporting an enqueue failure' do
     allow(job_class).to receive(:perform_later)
-      .and_raise(Servus::Support::Errors::ValidationError, 'Invalid arguments')
+      .and_raise(Servus::ValidationError, 'Invalid arguments')
 
     expect do
       AsyncEmailService.call_async(test: 'data')
-    end.to raise_error(Servus::Support::Errors::ValidationError, /Invalid arguments/)
+    end.to raise_error(Servus::ValidationError, /Invalid arguments/)
   end
 
   it 'lets an event error through as well' do

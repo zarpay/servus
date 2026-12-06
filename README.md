@@ -78,7 +78,7 @@ result.data.to_balance   # => 550
 ## Features
 
 - **Schema validation** — JSON Schema for arguments, results, and failure data
-- **Error handling** — HTTP-aligned error hierarchy with `rescue_from`
+- **Error handling** — error codes and kinds from a YAML catalog, with `rescue_from`
 - **Guards** — reusable precondition checks with structured errors
 - **Events** — decouple follow-up work from the service that triggered it
 - **Async execution** — `.call_async` runs the same service through ActiveJob
