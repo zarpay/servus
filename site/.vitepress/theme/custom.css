@@ -35,3 +35,30 @@
 .custom-block div[class*='language-'] {
   background-color: rgba(255, 255, 255, 0.45);
 }
+
+/* Banner for docs that are not the latest release. Its height matches
+   --vp-layout-top-height, set in config.ts. */
+.version-notice {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0 1rem;
+  background: var(--vp-c-text-1);
+  color: var(--vp-c-bg);
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.version-notice a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: nowrap;
+}
