@@ -23,6 +23,16 @@ FactoryBot.define do
       standing { "rebellious" }
     end
 
+    # Neither loyal nor rebellious: `check_state?(is: "neutral")` is true.
+    trait :neutral do
+      standing { "neutral" }
+    end
+
+    # PresenceGuard rejects a house with no sigil.
+    trait :unmarked do
+      sigil { nil }
+    end
+
     # TruthyGuard rejects a house in this state.
     trait :attainted do
       attainted { true }

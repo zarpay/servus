@@ -138,6 +138,34 @@ Servus.configure do |config|
   config.log_filter_parameters = Rails.application.config.filter_parameters
 
   # ---------------------------------------------------------------------------
+  # Event payload enricher
+  # ---------------------------------------------------------------------------
+  #
+  # A callable that every event payload passes through before it is validated,
+  # for the fields every event should carry. It is given the payload as built,
+  # the event's name and the service instance emitting it.
+  #
+  # `service` is nil when the event comes from `Event.emit` rather than an
+  # `emits` declaration; those payloads go out as built. A failure's default
+  # payload is the error, hence `to_h`.
+  #
+  # DecreeBroadcastEvent requires `emitted_by` in its schema.
+  config.event_payload_enricher = lambda do |payload, event_name:, service:|
+    service ? payload.to_h.merge(emitted_by: service.class.name) : payload
+  end
+
+  # ---------------------------------------------------------------------------
+  # Logger
+  # ---------------------------------------------------------------------------
+  #
+  # Left unset, so Servus writes through `Rails.logger`. Assign a logger here
+  # to send every service's lines somewhere else, or assign one to a single
+  # service class with `self.logger = ...` and its subclasses follow.
+  # `Servus.logger` is whichever of those is in effect.
+  #
+  # config.logger = ActiveSupport::Logger.new(Rails.root.join("log/servus.log"))
+
+  # ---------------------------------------------------------------------------
   # Routers
   # ---------------------------------------------------------------------------
   #
@@ -154,7 +182,8 @@ end
 Rails.application.config.to_prepare do
   Servus.config.routers = [
     Servus::Events::ClassRouter.new,
-    RavenRosterRouter.new
+    RavenRosterRouter.new,
+    DecreeDigestRouter.new
   ]
 
   # ---------------------------------------------------------------------------

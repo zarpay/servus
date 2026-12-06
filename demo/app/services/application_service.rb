@@ -42,7 +42,10 @@ class ApplicationService < Servus::Base
   #
   # Under `config.error_catalog = :strict` this would raise, because strict
   # mode wants a catalogued code for every failure.
-  rescue_from Timeout::Error, use: :timeout
+  #
+  # One declaration takes any number of exception classes. A row lock that
+  # never came is a timeout as much as a slow call is.
+  rescue_from Timeout::Error, ActiveRecord::LockWaitTimeout, use: :timeout
 
   # ---------------------------------------------------------------------------
   # Form two: a block, when the failure needs more than a code

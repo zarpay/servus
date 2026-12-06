@@ -8,6 +8,9 @@ require "rails_helper"
 #
 # Features exercised:
 #   - The call / success / failure / guard-failure log lines
+#   - The lines for invalid arguments and for an uncaught exception
+#   - A service writing through its own `logger`
+#   - Servus.logger, config.logger, and a logger assigned to one class
 #   - log_filter_parameters masking sensitive arguments
 #   - The log line for a stream, written when a read ends
 #   - Event emission logging via Bus.enable_logging!
@@ -137,6 +140,102 @@ RSpec.describe "logging" do
       log = captured_log { RavenRequestedEvent.emit(house_id: house.id, message: "Observed") }
 
       expect(log).to match(/Event :raven_requested_event \([\d.]+ms\)/)
+    end
+  end
+
+  describe "a failure" do
+    # The line reads `<code>: <message>`. This failure names only a kind, so
+    # its code is the kind.
+    it "logs the failure with a duration, as a warning" do
+      log = captured_log { Citadel::ConsultRecords::Service.call(house_id: house.id, depth: "forbidden") }
+
+      expect(log).to match(
+        /Citadel::ConsultRecords::Service failed in [\d.]+s with error: forbidden: The forbidden stacks are closed/
+      )
+    end
+  end
+
+  describe "invalid arguments" do
+    it "logs the validation error before raising it" do
+      log = captured_log do
+        Citadel::ConsultRecords::Service.call(house_id: "one")
+      rescue Servus::InvalidArgumentsError
+        nil
+      end
+
+      expect(log).to include("Citadel::ConsultRecords::Service validation error: Invalid arguments")
+    end
+  end
+
+  describe "an exception nothing rescues" do
+    it "logs its class and message before raising it" do
+      log = captured_log do
+        Ledger::SealVault::Service.call(vault: nil, witnesses: [])
+      rescue Servus::Extensions::Lazily::Errors::NotFoundError
+        nil
+      end
+
+      expect(log).to include(
+        "Ledger::SealVault::Service uncaught exception: " \
+        "Servus::Extensions::Lazily::Errors::NotFoundError - Couldn't find Vault (vault was nil)"
+      )
+    end
+  end
+
+  describe "a service's own lines" do
+    # `logger` inside a service is the logger Servus writes its lines through.
+    it "go to the same place as the lines Servus writes" do
+      log = captured_log { Citadel::AssessStanding::Service.call(house: house) }
+
+      expect(log).to include("Assessing House #{house.name}")
+      expect(log).to include("Citadel::AssessStanding::Service succeeded")
+    end
+  end
+
+  describe "where the lines go" do
+    let(:io) { StringIO.new }
+    let(:other_logger) { ActiveSupport::Logger.new(io) }
+
+    it "is Rails.logger unless something else is configured" do
+      expect(Servus.logger).to be(Rails.logger)
+      expect(Treasury::TransferGold::Service.logger).to be(Rails.logger)
+    end
+
+    describe "config.logger" do
+      before { Servus.config.logger = other_logger }
+      after { Servus.config.logger = nil }
+
+      it "replaces Rails.logger for every service" do
+        expect(Servus.logger).to be(other_logger)
+        expect(Treasury::TransferGold::Service.logger).to be(other_logger)
+      end
+
+      it "receives the lines" do
+        rails_log = captured_log { Citadel::CountRavens::Service.call(house: house) }
+
+        expect(io.string).to include("Citadel::CountRavens::Service succeeded")
+        expect(rails_log).not_to include("Citadel::CountRavens::Service")
+      end
+    end
+
+    describe "a logger assigned to one service class" do
+      before { Citadel::ArchiveService.logger = other_logger }
+      after { Citadel::ArchiveService.logger = nil }
+
+      it "is used by that class and its subclasses" do
+        expect(Citadel::ArchiveService.logger).to be(other_logger)
+        expect(Citadel::AssessStanding::Service.logger).to be(other_logger)
+      end
+
+      it "leaves every other service on the default" do
+        expect(Citadel::ConsultRecords::Service.logger).to be(Rails.logger)
+      end
+
+      it "receives the lines Servus writes and the service's own" do
+        Citadel::AssessStanding::Service.call(house: house)
+
+        expect(io.string).to include("Calling Citadel::AssessStanding::Service", "Assessing House #{house.name}")
+      end
     end
   end
 end
