@@ -9,6 +9,7 @@ require "rails_helper"
 # Features exercised:
 #   - The call / success / failure / guard-failure log lines
 #   - log_filter_parameters masking sensitive arguments
+#   - The log line for a stream, written when a read ends
 #   - Event emission logging via Bus.enable_logging!
 #
 # -----------------------------------------------------------------------------
@@ -99,6 +100,33 @@ RSpec.describe "logging" do
       end
 
       expect(log).to include("hunter2")
+    end
+  end
+
+  describe "a stream" do
+    # The call is logged as a success as soon as the service returns, because
+    # it has: the stream exists. The stream gets a line of its own when a read
+    # of it ends, with how many values were written.
+    let(:vault) { create(:vault) }
+    let(:stream) { Ledger::StreamEntries::Service.call(vault: vault).data }
+
+    before { create_list(:ledger_entry, 2, vault: vault) }
+
+    it "logs how many values were streamed" do
+      log = captured_log { stream.to_a }
+
+      expect(log).to include("Ledger::StreamEntries::Service streamed 2 values")
+    end
+
+    it "logs nothing for a stream that is never read" do
+      expect(captured_log { stream }).not_to include("streamed")
+    end
+
+    # A stream that fails part-way is a warning, with where it stopped.
+    it "logs a stream that failed, and why" do
+      log = captured_log { stream.each { vault.update!(sealed: true) } }
+
+      expect(log).to match(/Ledger::StreamEntries::Service stream failed after 1 values with error: .*vault_sealed/)
     end
   end
 

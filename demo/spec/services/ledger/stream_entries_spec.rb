@@ -1,0 +1,170 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# =============================================================================
+# Ledger::StreamEntries::Service — a stream, read without HTTP
+# =============================================================================
+#
+# Features exercised:
+#   - `stream` returning a success whose data is a Servus::Stream
+#   - The block running when the stream is read, not when the service is called
+#   - Servus::Stream as an Enumerable: each, map, first, lazy
+#   - `out.fail!` ending a stream, and `stream.error`
+#   - A rescue_from exception raised while streaming
+#   - A failure before the stream starts
+#
+# -----------------------------------------------------------------------------
+# Why test a stream without a controller
+# -----------------------------------------------------------------------------
+#
+# spec/requests/ledger_entries_spec.rb shows this service sent over HTTP. But a
+# stream is a plain Ruby object: a job, a rake task or another service can read
+# it with `each`. Everything a stream promises is visible here, with no
+# response in sight.
+RSpec.describe Ledger::StreamEntries::Service do
+  let(:vault) { create(:vault) }
+
+  let!(:entries) do
+    [
+      create(:ledger_entry, vault: vault, direction: "debit", amount: 50, memo: "to Tully"),
+      create(:ledger_entry, vault: vault, direction: "credit", amount: 20, memo: nil),
+      create(:ledger_entry, vault: vault, direction: "debit", amount: 5, memo: "tolls")
+    ]
+  end
+
+  subject(:result) { described_class.call(vault: vault) }
+
+  let(:stream) { result.data }
+
+  # How many times the block touches the ledger_entries table.
+  def ledger_reads(&)
+    count = 0
+    counter = ->(*, payload) { count += 1 if payload[:sql].include?("ledger_entries") }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &)
+    count
+  end
+
+  describe "calling the service" do
+    it "succeeds, with a stream as its data" do
+      expect(result).to be_service_success
+      expect(stream).to be_a(Servus::Stream)
+    end
+
+    # The block given to `stream` has not run yet. `call` returned as soon as
+    # the stream was built, so a stream nobody reads does no work.
+    it "reads nothing until the stream is read" do
+      expect(ledger_reads { result }).to eq(0)
+    end
+
+    it "reads the ledger when the stream is read" do
+      result
+
+      expect(ledger_reads { stream.to_a }).to be >= 1
+    end
+  end
+
+  describe "reading the stream" do
+    # The service writes hashes, not JSON. What they become is the reader's
+    # decision.
+    it "yields each value the service wrote" do
+      values = []
+      stream.each { |value| values << value }
+
+      expect(values.first).to eq(id: entries.first.id, direction: "debit", amount: 50, memo: "to Tully")
+      expect(values.size).to eq(3)
+    end
+
+    # A stream is Enumerable, so the whole of that module works on it.
+    it "is Enumerable" do
+      expect(stream.map { |entry| entry[:amount] }).to eq([50, 20, 5])
+      expect(stream.select { |entry| entry[:direction] == "debit" }.size).to eq(2)
+    end
+
+    it "has no error when it ends cleanly" do
+      stream.to_a
+
+      expect(stream.error).to be_nil
+    end
+
+    # `first` stops reading once it has what it asked for. The service's block
+    # is abandoned where it stood, so the rest of the ledger is never written.
+    it "stops early when the reader has had enough" do
+      written = []
+      allow_any_instance_of(Servus::Stream::Writer).to receive(:<<).and_wrap_original do |original, value|
+        written << value
+        original.call(value)
+      end
+
+      expect(stream.first(1).size).to eq(1)
+      expect(written.size).to eq(1)
+    end
+
+    it "can be read lazily" do
+      amounts = stream.lazy.map { |entry| entry[:amount] }.first(2)
+
+      expect(amounts).to eq([50, 20])
+    end
+  end
+
+  describe "a failure before the stream starts" do
+    # Nothing has been written, so this is an ordinary failure response. The
+    # caller never sees a stream at all.
+    before { vault.update!(sealed: true) }
+
+    it "is a failure, not a stream" do
+      expect(result).to be_service_failure(:"ledger.vault_sealed")
+      expect(result.data).to be_nil
+    end
+  end
+
+  describe "a failure part-way through" do
+    # The vault is sealed while the first entry is being read. The service
+    # checks before each entry and calls `out.fail!`.
+    let(:read) do
+      [].tap do |values|
+        stream.each do |value|
+          values << value
+          vault.update!(sealed: true)
+        end
+      end
+    end
+
+    # The response was a success when `call` returned and stays one. The
+    # failure belongs to the stream.
+    it "keeps what was read before it" do
+      expect(read.size).to eq(1)
+      expect(result).to be_service_success
+    end
+
+    it "leaves the failure on stream.error" do
+      read
+
+      expect(stream.error).to be_a(Servus::Error)
+      expect(stream.error.code).to eq(:"ledger.vault_sealed")
+      expect(stream.error.kind).to eq(:conflict)
+      expect(stream.error.message).to eq("The ledger of a sealed vault cannot be read")
+    end
+  end
+
+  describe "an exception part-way through" do
+    # The vault is destroyed while the first entry is being read, so the next
+    # `vault.reload` raises ActiveRecord::RecordNotFound. ApplicationService
+    # declares that exception with rescue_from, and the declaration holds
+    # inside a stream too: the stream ends with the failure it maps to.
+    let(:read) do
+      [].tap do |values|
+        stream.each do |value|
+          values << value
+          Vault.find(vault.id).destroy!
+        end
+      end
+    end
+
+    it "ends the stream with the failure rescue_from declares" do
+      expect(read.size).to eq(1)
+      expect(stream.error.code).to eq(:record_not_found)
+      expect(stream.error.cause).to be_a(ActiveRecord::RecordNotFound)
+    end
+  end
+end
