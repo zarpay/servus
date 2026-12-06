@@ -44,6 +44,7 @@ The Railtie also wires up additional features when their dependencies are availa
 | Extension | Loads when | What it adds |
 | --- | --- | --- |
 | Controller helpers | `ActionController` loads | `run_service` and `render_service_error` on all controllers |
+| Error catalog | Every boot, and on reload in development | Reads `config/servus/errors.yml` (or `config.errors_path`) and watches it for changes |
 | Async execution | `ActiveJob` loads | `.call_async` on all services, and event `enqueue` declarations |
 | Lazy resolvers | `ActiveRecord` loads | `lazily` DSL on all services |
 

@@ -49,9 +49,9 @@ module Servus
     # The message, resolved when read so it follows the reader's locale.
     #
     # In order: the message given where the failure was made, the I18n key
-    # +servus.errors.<code>+, the catalog entry's message, its description,
-    # and last the kind in words. Catalog and I18n messages are interpolated
-    # with the error's data.
+    # +servus.errors.<code>+, the catalog entry's message, and last the
+    # kind in words. The entry's description is for the team and is never used.
+    # Catalog and I18n messages are interpolated with the error's data.
     #
     # @return [String]
     def message

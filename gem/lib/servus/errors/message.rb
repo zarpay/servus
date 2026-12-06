@@ -13,7 +13,7 @@ module Servus
           template = translated(error) || catalogued(error.entry)
           return interpolate(template, error.data) if template
 
-          error.entry&.description || error.kind.to_s.tr('_', ' ').capitalize
+          error.kind.to_s.tr('_', ' ').capitalize
         end
 
         private

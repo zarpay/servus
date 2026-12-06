@@ -35,9 +35,9 @@ When a schema check fails, the outcome is `:exception` and `exception_object` te
 
 | Error | When |
 | --- | --- |
-| `Servus::Support::Errors::InvalidArgumentsError` | The arguments failed their schema |
-| `Servus::Support::Errors::InvalidResultError` | The result (or failure data) failed its schema |
-| `Servus::Support::Errors::InvalidEventError` | An emitted event's payload failed its schema |
+| `Servus::InvalidArgumentsError` | The arguments failed their schema |
+| `Servus::InvalidResultError` | The result (or failure data) failed its schema |
+| `Servus::InvalidEventError` | An emitted event's payload failed its schema |
 
 All three are subclasses of `ValidationError`, so `rescue ValidationError` and `rescue_from ValidationError` still catch them.
 

@@ -86,9 +86,9 @@ Argument validation runs before your `call` method. This means you can trust the
 ```ruby
 # Without schemas — defensive code creeps in
 def call
-  return failure("amount required") unless @gold_dragons
-  return failure("amount must be integer") unless @gold_dragons.is_a?(Integer)
-  return failure("amount must be positive") unless @gold_dragons > 0
+  return failure(:invalid, message: "amount required") unless @gold_dragons
+  return failure(:invalid, message: "amount must be integer") unless @gold_dragons.is_a?(Integer)
+  return failure(:invalid, message: "amount must be positive") unless @gold_dragons > 0
 
   # finally, the actual business logic...
 end
@@ -202,10 +202,12 @@ schema(
 )
 
 # In your call method:
-failure("Card declined", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
+failure(:card_declined, data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
 ```
 
 Failure validation is skipped when no failure schema is defined or when the failure has no `data:`.
+
+A schema can also be attached to one error code in the [error catalog](/features/error-catalog#data-schema). That one applies to every service that fails with the code; the service's `failure:` schema applies to every failure of the service. Both are checked.
 
 ## What happens on validation failure
 

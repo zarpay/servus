@@ -80,6 +80,12 @@ RSpec.describe Servus::Support::Rescuer do
       expect(klass.call(error: 1)).to be_service_failure(:invalid).with_message('Custom failure: custom error 1')
     end
 
+    it 'keeps the exception as the cause of the failure' do
+      klass = service { rescue_from(MixinService::CustomError1) { failure(:invalid) } }
+
+      expect(klass.call(error: 1).error.cause).to be_a(MixinService::CustomError1)
+    end
+
     it 'can recover with a success' do
       klass = service do
         rescue_from(MixinService::CustomError1) { |e| success({ recovered: true, original_error: e.message }) }

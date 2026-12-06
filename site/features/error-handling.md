@@ -228,7 +228,7 @@ class Treasury::TransferGold::Service < Servus::Base
 end
 ```
 
-`failure` in a block takes the same arguments it does in `call`, and short codes are looked up the same way.
+`failure` in a block takes the same arguments it does in `call`, and short codes are looked up the same way. The exception is kept on `error.cause` here too.
 
 Blocks can call `success` too — this allows recovering from certain exceptions:
 

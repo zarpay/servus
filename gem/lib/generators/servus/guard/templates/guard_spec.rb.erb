@@ -23,7 +23,7 @@ RSpec.describe <%= guard_class_name %> do
     #     it 'returns true' do
     #       object = test_class.new(attribute: valid_value)
     #       guard = described_class.new(object: object)
-    #       expect(guard.test(object: object)).to be true
+    #       expect(guard.test).to be true
     #     end
     #   end
     #
@@ -31,7 +31,7 @@ RSpec.describe <%= guard_class_name %> do
     #     it 'returns false' do
     #       object = test_class.new(attribute: invalid_value)
     #       guard = described_class.new(object: object)
-    #       expect(guard.test(object: object)).to be false
+    #       expect(guard.test).to be false
     #     end
     #   end
 

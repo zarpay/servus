@@ -24,6 +24,74 @@ Changed:
 - Service durations are measured on the monotonic clock.
 - `require 'servus'` no longer loads the controller helpers. The Railtie loads them.
 
+### 2.0 error model
+
+A failure is now a value with a code and a kind, declared in a YAML catalog,
+in place of an exception class that carries an HTTP status.
+
+Breaking:
+
+- The `Servus::Support::Errors` hierarchy is removed: `ServiceError`,
+  `NotFoundError`, `GuardError` and every other HTTP-named class. `result.error`
+  is a `Servus::Error` with `code`, `kind`, `message`, `data` and `to_h`.
+  `error.http_status` and `error.api_error` are gone; the status belongs to
+  the kind (`Servus::Errors.catalog.kinds.status(error.kind)`).
+- `failure`, `failure!` and `error!` take a code or a kind, not a message and
+  a class: `failure(:insufficient_funds, data: { available: 10 })` or
+  `failure(kind: :not_found, message: "Account not found")`. A String as the
+  first argument raises `ArgumentError`, and a code that is in no catalog file
+  raises `Servus::Errors::UnknownCodeError`.
+- Failure data lives on the error. `result.error.data` holds it and
+  `result.data` is `nil` for a failed response.
+- `error!` raises `Servus::Failure`, which carries the failed `response` and
+  its `error`, in place of the error class itself.
+- `rescue_from ..., use:` takes a code or a kind (`use: :unavailable`). The
+  failure's message comes from the catalog and no longer embeds the
+  exception's class and text; the exception is kept as `error.cause`.
+  `rescue_from` without a block now requires `use:`.
+- The validation exceptions moved out of `Servus::Support::Errors`:
+  `Servus::ValidationError`, `Servus::InvalidArgumentsError`,
+  `Servus::InvalidResultError`, `Servus::InvalidEventError` and
+  `Servus::SchemaRequiredError`.
+- `Servus::Support::Response` is now `Servus::Response`, built with
+  `Response.success(data)` and `Response.failure(error)`.
+- Guards declare `error :code` in place of `http_status` and `error_code`. A
+  guard without one fails with the kind `:unprocessable`. The built-in guards
+  fail with `servus.guards.presence`, `.truthy`, `.falsey` and `.state`.
+- `be_guard_failure` is removed. Use `be_service_failure(:code).from_guard`.
+  `be_service_failure` takes a code, group or kind in place of an error class.
+- `servus_failure_response` takes the arguments `failure` takes:
+  `servus_failure_response(:code, data: { ... })` or
+  `servus_failure_response(kind: :not_found, message: "...")`.
+  `servus_failure_example(service, overrides, code: nil)` returns a response
+  whose example is on `error.data`.
+- `run_service` and `render_service_error` render `{ error: error.to_h }`
+  (`code`, `kind`, `message`, `data`) with the status of the error's kind.
+- The failure log line reads `<code>: <message>`.
+
+Added:
+
+- The error catalog, `config/servus/errors.yml`: `kinds:` to add a kind or
+  change a status, and `errors:` holding entries, flat or nested in groups. An
+  entry has a `kind` and may have a `message` (one string, or one per locale,
+  interpolated with the failure's data), a `description` and a `data` schema
+  that the failure's data is validated against.
+- Short codes: `failure(:insufficient_funds)` in
+  `Treasury::TransferGold::Service` finds `treasury.insufficient_funds`,
+  looking outwards from the service's namespace.
+- Nine default kinds: `invalid`, `unauthorized`, `forbidden`, `not_found`,
+  `conflict`, `unprocessable`, `rate_limited`, `unavailable` and `internal`.
+- Messages from I18n under `servus.errors.<code>`, resolved in the reader's
+  locale when the message is read.
+- `error.matches?(name)` for a code, a group or a kind, `error.guard?` and
+  `error.cause`.
+- `config.errors_path` (a path or a glob), `config.error_catalog`
+  (`:open` or `:strict`, which refuses a failure that names no catalogued
+  code) and `config.root`.
+- `be_service_failure(...).with_data(...)` and `.from_guard`.
+- In Rails the catalog is loaded at boot and reloaded in development when a
+  catalog file changes.
+
 ---
 
 

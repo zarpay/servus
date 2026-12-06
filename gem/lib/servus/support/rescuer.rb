@@ -41,6 +41,7 @@ module Servus
 
         # @return [Servus::Response, nil]
         def evaluate(exception, &)
+          @exception = exception
           instance_exec(exception, &)
           @response
         end
@@ -49,8 +50,8 @@ module Servus
           @response = super
         end
 
-        def failure(...)
-          @response = super
+        def failure(code = nil, **)
+          @response = Response.failure(Errors.build(code, from: @service_class, cause: @exception, **))
         end
 
         private

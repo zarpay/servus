@@ -70,12 +70,12 @@ RSpec.describe Servus::Error do
       end
     end
 
-    it 'uses the description when the entry has no message' do
+    it 'never uses the description, which is written for the team' do
       with_error_catalog(<<~YAML) do
         errors:
           odd: { kind: conflict, description: Something odd happened. }
       YAML
-        expect(build(:odd).message).to eq('Something odd happened.')
+        expect(build(:odd).message).to eq('Conflict')
       end
     end
 

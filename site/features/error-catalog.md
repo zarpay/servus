@@ -165,12 +165,9 @@ The message is resolved when `error.message` is read. The first of these that ex
 1. `message:` passed to `failure`
 2. The I18n key `servus.errors.<code>`
 3. The catalog entry's `message`
-4. The catalog entry's `description`
-5. The kind in words, such as `"Not found"`
+4. The kind in words, such as `"Not found"`
 
-::: warning Give every entry a message
-An entry with no message falls back to its `description`, which is written for your team, not your clients. Servus logs a warning at load for every entry that has no message in the default locale.
-:::
+The `description` is never used as a message: it is written for your team, not your clients. Servus logs a warning at load for every entry that has no message in the default locale.
 
 ## Data schema
 
