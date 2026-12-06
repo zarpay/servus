@@ -1,13 +1,28 @@
 # Generators
 
-Servus ships with three Rails generators for scaffolding services, events, and guards.
+Servus ships with Rails generators that set it up and scaffold services, events, and guards.
+
+## `servus:install`
+
+```bash
+rails g servus:install
+```
+
+Creates:
+
+```
+config/servus/errors.yml
+config/initializers/servus.rb
+```
+
+`errors.yml` is an empty [error catalog](/features/error-catalog) with a commented example. The initializer lists the settings most applications change, all commented out. Servus works without either file.
 
 ## `servus:service`
 
-Generates a service class, spec, and schema files.
+Generates a service class and its spec.
 
 ```bash
-rails g servus:service treasury/transfer_gold from_account to_account gold_dragons
+rails g servus:service treasury/transfer_gold from_account to_account gold_dragons:integer
 
 => create  app/services/treasury/transfer_gold/service.rb
 => create  spec/services/treasury/transfer_gold/service_spec.rb
@@ -16,13 +31,13 @@ rails g servus:service treasury/transfer_gold from_account to_account gold_drago
 | Argument | Description |
 | --- | --- |
 | `name` | **Required.** The namespaced service name (e.g., `treasury/transfer_gold`) |
-| `parameters` | Optional. Keyword arguments for `initialize` (e.g., `from_account to_account gold_dragons`) |
+| `parameters` | Optional. Keyword arguments for `initialize`, each `name` or `name:type` (e.g., `from_account gold_dragons:integer`) |
 
 | Option | Description |
 | --- | --- |
 | `--no-docs` | Skip YARD documentation comments in generated files |
 
-When parameters are provided, the generated service includes `initialize` with kwargs, instance variable assignments, and `attr_reader` declarations.
+When parameters are provided, the generated service includes `initialize` with kwargs, instance variable assignments, and `attr_reader` declarations. Each parameter is required in the arguments schema, and a `name:type` parameter gets that JSON Schema type.
 
 ## `servus:event`
 
@@ -32,18 +47,18 @@ Generates an Event class and spec.
 rails g servus:event gold_transferred
 
 => create  app/events/gold_transferred_event.rb
-=> create  spec/app/events/gold_transferred_event_spec.rb
+=> create  spec/events/gold_transferred_event_spec.rb
 ```
 
 | Argument | Description |
 | --- | --- |
-| `name` | **Required.** The event name in snake_case (e.g., `gold_transferred`) |
+| `name` | **Required.** The event name in snake_case, optionally namespaced (e.g., `gold_transferred`, `treasury/gold_transferred`) |
 
 | Option | Description |
 | --- | --- |
 | `--no-docs` | Skip YARD documentation comments in generated files |
 
-The generated class inherits from `Servus::Event` with a payload schema placeholder. The event name is inferred from the class name.
+The generated class inherits from `Servus::Event` with a payload schema placeholder. The event name is inferred from the class name: `GoldTransferredEvent` is `:gold_transferred_event`.
 
 ## `servus:guard`
 
@@ -58,17 +73,17 @@ rails g servus:guard eligible_transfer
 
 | Argument | Description |
 | --- | --- |
-| `name` | **Required.** The guard name in snake_case, without the `Guard` suffix (e.g., `eligible_transfer`) |
+| `name` | **Required.** The guard name in snake_case, optionally namespaced (e.g., `eligible_transfer`, `treasury/eligible_transfer`) |
 
 | Option | Description |
 | --- | --- |
 | `--no-docs` | Skip YARD documentation comments in generated files |
 
-The generated guard includes a commented-out `error` code to declare in your [error catalog](/features/error-catalog), a `message`, and a placeholder `test` method. Until it names a code, it fails with the kind `:unprocessable`. It automatically defines `enforce_eligible_transfer!` and `check_eligible_transfer?` on all services.
+The generated guard includes a commented-out `error` code to declare in your [error catalog](/features/error-catalog), a `message`, and a placeholder `test?` method. Until it names a code, it fails with the kind `:unprocessable`. It automatically defines `enforce_eligible_transfer!` and `check_eligible_transfer?` on all services.
 
 ## Configuration
 
-All generators respect the directory settings in `Servus.configure`. If you've changed `events_dir`, `guards_dir`, or `tests_dir`, the generated file paths follow those settings:
+All generators respect the directory settings in `Servus.configure`. If you've changed `events_dir`, `guards_dir`, `services_dir`, or `tests_dir`, the generated file paths follow those settings. Specs mirror the source directory under `tests_dir`, without the leading `app/`:
 
 ```ruby
 # config/initializers/servus.rb

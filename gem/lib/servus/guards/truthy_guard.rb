@@ -26,7 +26,7 @@ module Servus
       # Reads `on` and `check` from the kwargs stored at initialization.
       #
       # @return [Boolean] true if all attributes are truthy
-      def test
+      def test?
         Array(check).all? { |attr| !!on.public_send(attr) }
       end
 

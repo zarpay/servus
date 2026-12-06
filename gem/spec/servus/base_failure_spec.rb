@@ -71,7 +71,7 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
     before do
       stub_const('Treasury::FundedGuard', Class.new(Servus::Guard) do
         error :insufficient_funds
-        def test = false
+        def test? = false
       end)
     end
 
@@ -89,7 +89,7 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
     end
 
     it 'fails as unprocessable when it declares no code' do
-      guard = stub_const('PlainGuard', Class.new(Servus::Guard) { def test = false })
+      guard = stub_const('PlainGuard', Class.new(Servus::Guard) { def test? = false })
 
       expect(guard.new.error.code).to eq(:unprocessable)
     end

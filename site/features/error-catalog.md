@@ -29,7 +29,7 @@ result.error.kind     # => :unprocessable
 result.error.message  # => "Only 10 gold dragons available"
 ```
 
-Servus reads `config/servus/errors.yml`: at boot in Rails, and otherwise when the first failure is built. An application with no catalog file still works: failures name a [kind](/features/error-handling#failure-without-a-code) instead of a code.
+Servus reads `config/servus/errors.yml`: at boot in Rails, and otherwise when the first failure is built. `rails g servus:install` writes a starter file. An application with no catalog file still works: failures name a [kind](/features/error-handling#failure-without-a-code) instead of a code.
 
 ## Entries and groups
 

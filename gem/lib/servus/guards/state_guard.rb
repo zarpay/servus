@@ -26,7 +26,7 @@ module Servus
       # Reads `on`, `check`, and `is` from the kwargs stored at initialization.
       #
       # @return [Boolean] true if attribute matches expected value(s)
-      def test
+      def test?
         Array(kwargs[:is]).include?(on.public_send(check))
       end
 

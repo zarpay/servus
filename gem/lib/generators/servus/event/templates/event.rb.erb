@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
+<%- within(modules) do -%>
 <%- unless options[:no_docs] -%>
-# Defines the :<%= file_name %> event.
+# Defines the :<%= file_name %>_event event.
 #
 # Event classes declare the contract (schema) for an event and optionally
 # wire up service invocations that run when the event fires. The event
@@ -35,13 +36,16 @@
 # @see Servus::Event
 # @see Servus::Events::Bus
 <%- end -%>
-class <%= event_class_name %> < Servus::Event
+class <%= event_class_name.demodulize %> < Servus::Event
   schema payload: {
     type: 'object',
-    description: '<%= event_class_name %> event payload',
+    description: '<%= event_class_name %> event payload'
   }
+<%- unless options[:no_docs] -%>
 
   # enqueue YourService do |payload|
   #   { example_arg: payload[:example_field] }
   # end
+<%- end -%>
 end
+<%- end -%>

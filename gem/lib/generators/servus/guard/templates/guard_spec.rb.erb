@@ -14,7 +14,7 @@ RSpec.describe <%= guard_class_name %> do
   # end
 
 <%- end -%>
-  describe '#test' do
+  describe '#test?' do
 <%- unless options[:no_docs] -%>
     # TODO: Add test cases for your guard logic
     #
@@ -23,7 +23,7 @@ RSpec.describe <%= guard_class_name %> do
     #     it 'returns true' do
     #       object = test_class.new(attribute: valid_value)
     #       guard = described_class.new(object: object)
-    #       expect(guard.test).to be true
+    #       expect(guard.test?).to be true
     #     end
     #   end
     #
@@ -31,14 +31,14 @@ RSpec.describe <%= guard_class_name %> do
     #     it 'returns false' do
     #       object = test_class.new(attribute: invalid_value)
     #       guard = described_class.new(object: object)
-    #       expect(guard.test).to be false
+    #       expect(guard.test?).to be false
     #     end
     #   end
 
 <%- end -%>
     it 'returns true when validation passes' do
       guard = described_class.new
-      expect(guard.test).to be true
+      expect(guard.test?).to be true
     end
   end
 

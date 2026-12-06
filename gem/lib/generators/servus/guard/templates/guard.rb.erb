@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+<%- within(modules) do -%>
 <%- unless options[:no_docs] -%>
 # Guard that validates <%= file_name.humanize.downcase %> conditions.
 #
@@ -24,49 +25,43 @@
 # @see Servus::Guard
 # @see Servus::Guards
 <%- end -%>
-class <%= guard_class_name %> < Servus::Guard
+class <%= guard_class_name.demodulize %> < Servus::Guard
+<%- unless options[:no_docs] -%>
   # The catalog code this guard fails with. Declare it in your error catalog
   # (config/servus/errors.yml), then uncomment:
   # error :<%= file_name %>
 
+<%- end -%>
   message '%<class_name>s <%= file_name.humanize.downcase %> validation failed' do
     message_data
   end
 
-  # Tests whether the <%= file_name.humanize.downcase %> condition is met.
+<%- unless options[:no_docs] -%>
+  # The arguments given to `<%= enforce_method_name %>` and `<%= check_method_name %>` are
+  # readable by name here.
   #
-  # Arguments passed to `enforce_*!` / `check_*?` are stored as `@kwargs`
-  # and exposed via `method_missing`, so read them directly off the instance.
+  # @example
+  #   def test?
+  #     account.balance >= amount
+  #   end
   #
-  # @return [Boolean] true if validation passes
-  def test
-    # TODO: Implement validation logic
-    # Return true if the condition is met, false otherwise
-    #
-    # Example:
-    #   def test
-    #     account.balance >= amount
-    #   end
+  # @return [Boolean] true if the condition is met
+<%- end -%>
+  def test?
+    # TODO: Implement the condition
     true
   end
 
   private
 
-  # Builds the interpolation data for the error message.
+<%- unless options[:no_docs] -%>
+  # The values the message template interpolates.
   #
-  # @return [Hash] message interpolation data
+  # @example
+  #   { class_name: account.class.name, balance: account.balance, required: amount }
+<%- end -%>
   def message_data
-    # TODO: Return hash of values for message interpolation
-    # Access guard arguments via kwargs[:argument_name]
-    #
-    # Example:
-    #   {
-    #     class_name: kwargs[:account].class.name,
-    #     balance: kwargs[:account].balance,
-    #     required: kwargs[:amount]
-    #   }
-    {
-      class_name: 'Object'
-    }
+    { class_name: 'Object' }
   end
 end
+<%- end -%>

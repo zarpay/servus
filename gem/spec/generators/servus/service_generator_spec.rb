@@ -61,7 +61,7 @@ RSpec.describe Servus::Generators::ServiceGenerator do
 
     # Commented-out scaffolding gets skipped. Real code gets filled in.
     it 'is live code rather than a comment block' do
-      expect(contents).to match(/^\s{4}schema\(/)
+      expect(contents).to match(/^\s{6}schema\(/)
     end
 
     it 'declares both an arguments and a result schema' do
@@ -85,19 +85,15 @@ RSpec.describe Servus::Generators::ServiceGenerator do
       )
       written = File.read(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
 
-      expect(written).to match(/^\s{4}schema\(/)
+      expect(written).to match(/^\s{6}schema\(/)
     end
 
     it 'produces a service whose schema Servus accepts' do
-      invoke('treasury/transfer_gold', 'from_account')
-      written = File.read(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
+      invoke('generated/transfer_gold', 'from_account')
 
-      # Strip the module nesting and evaluate the class body against Servus::Base
-      # to prove the generated declaration is valid, not merely well-shaped text.
-      body = written[/class Service < Servus::Base\n(.*)\n  end\nend/m, 1]
-      klass = Class.new(Servus::Base)
-      expect { klass.class_eval(body) }.not_to raise_error
-      expect(klass.arguments_schema['required']).to eq(['from_account'])
+      load File.join(tmp_root, 'app/services/generated/transfer_gold/service.rb')
+
+      expect(Generated::TransferGold::Service.arguments_schema['required']).to eq(['from_account'])
     end
   end
 
@@ -105,9 +101,9 @@ RSpec.describe Servus::Generators::ServiceGenerator do
     invoke('treasury/transfer_gold', 'from_account', 'to_account')
 
     contents = File.read(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
-    body = contents[/def initialize.*?\n(.*?)\n    end/m, 1]
+    body = contents[/def initialize.*?\n(.*?)\n      end/m, 1]
 
-    expect(body.lines.map { |line| line[/\A */].length }.uniq).to eq([6])
+    expect(body.lines.map { |line| line[/\A */].length }.uniq).to eq([8])
   end
 
   describe 'a service generated with no parameters' do
@@ -118,6 +114,37 @@ RSpec.describe Servus::Generators::ServiceGenerator do
 
     it 'declares an empty required list rather than omitting it' do
       expect(contents).to include('required: []')
+    end
+  end
+
+  it 'nests the service in a module for each part of its name' do
+    invoke('treasury/transfer_gold')
+
+    contents = File.read(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
+    expect(contents).to include("module Treasury\n  module TransferGold\n")
+  end
+
+  it 'mirrors a custom services_dir in the spec path' do
+    Servus.config.services_dir = 'app/domain'
+
+    invoke('treasury/transfer_gold')
+
+    expect(File).to exist(File.join(tmp_root, 'spec/domain/treasury/transfer_gold/service_spec.rb'))
+  end
+
+  context 'with typed parameters' do
+    let(:contents) do
+      invoke('treasury/transfer_gold', 'from_account', 'gold_dragons:integer')
+      File.read(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
+    end
+
+    it 'uses the type in the arguments schema' do
+      expect(contents).to include("gold_dragons: { type: 'integer' }")
+      expect(contents).to include('from_account: {}')
+    end
+
+    it 'names the keyword argument without the type' do
+      expect(contents).to include('def initialize(from_account:, gold_dragons:)')
     end
   end
 end

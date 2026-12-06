@@ -1,109 +1,79 @@
 # frozen_string_literal: true
 
+require_relative '../namespacing'
+
 module Servus
   module Generators
-    # Rails generator for creating Servus service objects.
+    # Generates a service and its spec.
     #
-    # Generates a complete service structure including:
-    # - Service class file
-    # - RSpec test file
+    # @example
+    #   rails g servus:service treasury/transfer_gold from_account amount:integer
     #
-    # @example Generate a service
-    #   rails g servus:service namespace/do_something_helpful user amount
-    #
-    # @example Generated files
-    #   app/services/namespace/do_something_helpful/service.rb
-    #   spec/services/namespace/do_something_helpful/service_spec.rb
-    #
-    # @see https://guides.rubyonrails.org/generators.html
+    #   app/services/treasury/transfer_gold/service.rb
+    #   spec/services/treasury/transfer_gold/service_spec.rb
     class ServiceGenerator < Rails::Generators::NamedBase
+      # A keyword argument of the service, with the JSON Schema type it was given.
+      Parameter = Struct.new(:name, :type) do
+        def schema
+          type ? "{ type: '#{type}' }" : '{}'
+        end
+      end
+
+      include Namespacing
+
       source_root File.expand_path('templates', __dir__)
 
-      argument :parameters, type: :array, default: [], banner: 'parameter'
+      argument :parameters, type: :array, default: [], banner: 'name[:type]'
 
       class_option :no_docs, type: :boolean,
                              default: false,
                              desc: 'Skip documentation comments in generated files'
 
-      # Creates all service-related files.
-      #
-      # Generates the service class and spec file from templates.
-      #
-      # Schemas are declared inline with the +schema+ DSL, so there are no
-      # schema files to generate — the service template scaffolds them in place.
-      #
-      # @return [void]
       def create_service_file
         template 'service.rb.erb', service_path
-        template 'service_spec.rb.erb', service_path_spec
+        template 'service_spec.rb.erb', service_spec_path
       end
 
       private
 
-      # Returns the path for the service file.
-      #
-      # @return [String] service file path
-      # @api private
       def service_path
         File.join(Servus.config.services_dir, file_path, 'service.rb')
       end
 
-      # Returns the path for the service spec file.
-      #
-      # @return [String] spec file path
-      # @api private
-      def service_path_spec
-        "#{Servus.config.tests_dir}/services/#{file_path}/service_spec.rb"
+      def service_spec_path
+        File.join(Servus.config.tests_dir, spec_dir, file_path, 'service_spec.rb')
       end
 
-      # Returns the service class name with ::Service appended.
-      #
-      # @return [String] service class name
-      # @api private
+      def spec_dir
+        Servus.config.services_dir.delete_prefix('app/')
+      end
+
       def service_class_name
         "#{class_name}::Service"
       end
 
-      # Returns the fully-qualified service class name.
-      #
-      # @return [String] fully-qualified class name
-      # @api private
-      def service_full_class_name
-        service_class_name.include?('::') ? service_class_name : "::#{service_class_name}"
+      def modules
+        class_name.split('::')
       end
 
-      # Generates the parameter list for the initialize method.
-      #
-      # @return [String] parameter list with keyword syntax
-      # @example
-      #   parameter_list # => "(user:, amount:)"
-      # @api private
-      def parameter_list
-        return '' if parameters.empty?
-
-        "(#{parameters.map { |param| "#{param}:" }.join(', ')})"
+      def service_parameters
+        @service_parameters ||= parameters.map { |parameter| Parameter.new(*parameter.split(':')) }
       end
 
-      # Generates instance variable assignments for initialize method.
-      #
-      # @return [String] multi-line instance variable assignments
-      # @example
-      #   initialize_params # => "@user = user\n      @amount = amount"
-      # @api private
-      def initialize_params
-        parameters.map { |param| "@#{param} = #{param}" }.join("\n      ")
+      def parameter_names
+        service_parameters.map(&:name)
       end
 
-      # Generates attr_reader declarations for parameters.
-      #
-      # @return [String] attr_reader declaration or empty string
       # @example
-      #   attr_readers # => "attr_reader :user, :amount"
-      # @api private
-      def attr_readers
-        return '' if parameters.empty?
+      #   keyword_parameters # => "(user:, amount:)"
+      def keyword_parameters
+        "(#{parameter_names.map { |name| "#{name}:" }.join(', ')})" if parameters.any?
+      end
 
-        "attr_reader #{parameters.map { |param| ":#{param}" }.join(', ')}"
+      # @example
+      #   call_arguments('value') # => "(user: value, amount: value)"
+      def call_arguments(value = nil)
+        "(#{parameter_names.map { |name| "#{name}: #{value || name}" }.join(', ')})" if parameters.any?
       end
     end
   end

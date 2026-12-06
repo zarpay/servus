@@ -4,10 +4,10 @@ Full reference for all Servus Rails generators — commands, arguments, options,
 
 ## `servus:service`
 
-Generates a service class, spec, and JSON schema files.
+Generates a service class and its spec.
 
 ```bash
-rails g servus:service treasury/transfer_gold from_account to_account gold_dragons
+rails g servus:service treasury/transfer_gold from_account to_account gold_dragons:integer
 
 => create  app/services/treasury/transfer_gold/service.rb
 => create  spec/services/treasury/transfer_gold/service_spec.rb
@@ -16,7 +16,7 @@ rails g servus:service treasury/transfer_gold from_account to_account gold_drago
 | Argument | Required | Description |
 | --- | --- | --- |
 | `name` | Yes | Namespaced service name (e.g., `treasury/transfer_gold`) |
-| `parameters` | No | Space-separated list of keyword arguments (e.g., `from_account to_account gold_dragons`) |
+| `parameters` | No | Space-separated keyword arguments, each `name` or `name:type` (e.g., `from_account gold_dragons:integer`). The type is a JSON Schema type and goes into the arguments schema. |
 
 | Option | Description |
 | --- | --- |
@@ -28,39 +28,41 @@ With parameters:
 
 ```ruby
 # app/services/treasury/transfer_gold/service.rb
-module Treasury::TransferGold
-  class Service < Servus::Base
-    schema(
-      arguments: {
-        type: 'object',
-        required: %w[from_account to_account gold_dragons],
-        properties: {
-          from_account: {},
-          to_account: {},
-          gold_dragons: {}
+module Treasury
+  module TransferGold
+    class Service < Servus::Base
+      schema(
+        arguments: {
+          type: 'object',
+          required: %w[from_account to_account gold_dragons],
+          properties: {
+            from_account: {},
+            to_account: {},
+            gold_dragons: { type: 'integer' }
+          }
+        },
+        result: {
+          type: 'object',
+          required: [],
+          properties: {}
         }
-      },
-      result: {
-        type: 'object',
-        required: [],
-        properties: {}
-      }
-    )
+      )
 
-    def initialize(from_account:, to_account:, gold_dragons:)
-      @from_account = from_account
-      @to_account = to_account
-      @gold_dragons = gold_dragons
+      def initialize(from_account:, to_account:, gold_dragons:)
+        @from_account = from_account
+        @to_account = to_account
+        @gold_dragons = gold_dragons
+      end
+
+      def call
+        # TODO: Implement service logic here
+        success({})
+      end
+
+      private
+
+      attr_reader :from_account, :to_account, :gold_dragons
     end
-
-    def call
-      # TODO: Implement service logic here
-      success({})
-    end
-
-    private
-
-    attr_reader :from_account, :to_account, :gold_dragons
   end
 end
 ```
@@ -69,20 +71,27 @@ Without parameters:
 
 ```ruby
 # app/services/treasury/transfer_gold/service.rb
-module Treasury::TransferGold
-  class Service < Servus::Base
-    def initialize
-      # TODO: Initialize instance variables
+module Treasury
+  module TransferGold
+    class Service < Servus::Base
+      schema(
+        arguments: {
+          type: 'object',
+          required: [],
+          properties: {}
+        },
+        result: {
+          type: 'object',
+          required: [],
+          properties: {}
+        }
+      )
+
+      def call
+        # TODO: Implement service logic here
+        success({})
+      end
     end
-
-    def call
-      # TODO: Implement service logic here
-      success({})
-    end
-
-    private
-
-    # TODO: Add attr_readers for instance variables
   end
 end
 ```
@@ -93,11 +102,11 @@ end
 # spec/services/treasury/transfer_gold/service_spec.rb
 RSpec.describe Treasury::TransferGold::Service do
   let(:from_account) { nil } # TODO: Set valid test value
-  let(:to_account) { nil }   # TODO: Set valid test value
-  let(:gold_dragons) { nil }  # TODO: Set valid test value
+  let(:to_account) { nil } # TODO: Set valid test value
+  let(:gold_dragons) { nil } # TODO: Set valid test value
 
   describe '#call' do
-    # TODO: Add success and failure tests
+    # TODO: Add your tests here
   end
 end
 ```
@@ -118,12 +127,12 @@ Generates an Event class and spec.
 rails g servus:event gold_transferred
 
 => create  app/events/gold_transferred_event.rb
-=> create  spec/app/events/gold_transferred_event_spec.rb
+=> create  spec/events/gold_transferred_event_spec.rb
 ```
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `name` | Yes | Event name in snake_case (e.g., `gold_transferred`) |
+| `name` | Yes | Event name in snake_case, optionally namespaced (e.g., `gold_transferred`, `treasury/gold_transferred`) |
 
 | Option | Description |
 | --- | --- |
@@ -136,10 +145,10 @@ rails g servus:event gold_transferred
 class GoldTransferredEvent < Servus::Event
   schema payload: {
     type: 'object',
-    description: 'GoldTransferredEvent event payload',
+    description: 'GoldTransferredEvent event payload'
   }
 
-  # enqueue ExampleService do |payload|
+  # enqueue YourService do |payload|
   #   { example_arg: payload[:example_field] }
   # end
 end
@@ -148,7 +157,7 @@ end
 ### Generated spec
 
 ```ruby
-# spec/app/events/gold_transferred_event_spec.rb
+# spec/events/gold_transferred_event_spec.rb
 RSpec.describe GoldTransferredEvent do
   let(:payload) do
     {
@@ -181,7 +190,7 @@ rails g servus:guard eligible_transfer
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `name` | Yes | Guard name in snake_case, without the `Guard` suffix (e.g., `eligible_transfer`) |
+| `name` | Yes | Guard name in snake_case, optionally namespaced (e.g., `eligible_transfer`, `treasury/eligible_transfer`) |
 
 | Option | Description |
 | --- | --- |
@@ -200,15 +209,14 @@ class EligibleTransferGuard < Servus::Guard
     message_data
   end
 
-  def test
-    # TODO: Implement validation logic — read args via method_missing (e.g., `account`, `amount`)
+  def test?
+    # TODO: Implement the condition
     true
   end
 
   private
 
   def message_data
-    # TODO: Return hash of values for message interpolation
     { class_name: 'Object' }
   end
 end
@@ -219,10 +227,10 @@ end
 ```ruby
 # spec/guards/eligible_transfer_guard_spec.rb
 RSpec.describe EligibleTransferGuard do
-  describe '#test' do
+  describe '#test?' do
     it 'returns true when validation passes' do
       guard = described_class.new
-      expect(guard.test).to be true
+      expect(guard.test?).to be true
     end
   end
 
@@ -257,7 +265,7 @@ rails d servus:guard eligible_transfer
 
 ## Configuration
 
-All generators respect the directory settings in `Servus.configure`:
+All generators respect the directory settings in `Servus.configure`. Specs mirror the source directory under `tests_dir`, without the leading `app/`: a guard in `app/guards` gets its spec in `spec/guards`.
 
 ```ruby
 # config/initializers/servus.rb

@@ -30,7 +30,7 @@ RSpec.describe Servus::Generators::EventGenerator do
   it 'places the spec under spec/ by default' do
     invoke('gold_transferred')
 
-    expect(File).to exist(File.join(tmp_root, 'spec/app/events/gold_transferred_event_spec.rb'))
+    expect(File).to exist(File.join(tmp_root, 'spec/events/gold_transferred_event_spec.rb'))
   end
 
   it 'honours config.tests_dir when placing the spec' do
@@ -38,8 +38,8 @@ RSpec.describe Servus::Generators::EventGenerator do
 
     invoke('gold_transferred')
 
-    expect(File).to exist(File.join(tmp_root, 'test/app/events/gold_transferred_event_spec.rb'))
-    expect(File).not_to exist(File.join(tmp_root, 'spec/app/events/gold_transferred_event_spec.rb'))
+    expect(File).to exist(File.join(tmp_root, 'test/events/gold_transferred_event_spec.rb'))
+    expect(File).not_to exist(File.join(tmp_root, 'spec/events/gold_transferred_event_spec.rb'))
   end
 
   it 'generates a class inheriting from Servus::Event' do
@@ -47,5 +47,29 @@ RSpec.describe Servus::Generators::EventGenerator do
 
     content = File.read(File.join(tmp_root, 'app/events/gold_transferred_event.rb'))
     expect(content).to include('class GoldTransferredEvent < Servus::Event')
+  end
+
+  it 'keeps the namespace in the path and nests the class in it' do
+    invoke('treasury/gold_transferred')
+
+    content = File.read(File.join(tmp_root, 'app/events/treasury/gold_transferred_event.rb'))
+    expect(content).to include("module Treasury\n").and include('  class GoldTransferredEvent < Servus::Event')
+    expect(File).to exist(File.join(tmp_root, 'spec/events/treasury/gold_transferred_event_spec.rb'))
+  end
+
+  it 'does not repeat a suffix the name already has' do
+    invoke('GoldTransferredEvent')
+
+    expect(File).to exist(File.join(tmp_root, 'app/events/gold_transferred_event.rb'))
+  end
+
+  it 'mirrors a custom events_dir in the spec path' do
+    Servus.config.events_dir = 'app/domain_events'
+
+    invoke('gold_transferred')
+
+    expect(File).to exist(File.join(tmp_root, 'spec/domain_events/gold_transferred_event_spec.rb'))
+  ensure
+    Servus.config.events_dir = 'app/events'
   end
 end

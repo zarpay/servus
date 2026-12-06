@@ -55,7 +55,7 @@ A guard inherits from `Servus::Guard` and defines its behavior with a small DSL:
 
 | Method | Purpose |
 | --- | --- |
-| `test` | **Required.** Zero-argument method that must return `true` (guard passes) or `false` (guard fails). Reads call arguments off the instance — they're stored as `@kwargs` and exposed as methods via `method_missing` |
+| `test?` | **Required.** Zero-argument method that must return `true` (guard passes) or `false` (guard fails). Reads call arguments off the instance — they're stored as `@kwargs` and exposed as methods via `method_missing` |
 | `error` | The [catalog](/features/error-catalog) code the guard fails with. Without one, the guard fails with the kind `:unprocessable` |
 | `message` | Human-readable error message, with optional `%<key>s` interpolation via a block. Without one, the catalog entry's message is used |
 
@@ -119,7 +119,7 @@ class EligibleTransferGuard < Servus::Guard
     { reason: find_reason }
   end
 
-  def test
+  def test?
     from.open? &&
     to.open? &&
     !from.frozen? &&

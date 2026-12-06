@@ -2,69 +2,41 @@
 
 require 'rails_helper'
 
-RSpec.describe <%= service_full_class_name %> do
+RSpec.describe <%= service_class_name %> do
 <%- unless options[:no_docs] -%>
-  # Test the service by calling it with valid arguments and asserting on the result.
-  #
   # Example test patterns:
   #
-  #   it 'returns success with expected data' do
-  #     result = described_class.call(<%= parameters.empty? ? '' : parameters.map { |p| "#{p}: #{p}_value" }.join(', ') %>)
+  #   it 'succeeds with the expected data' do
+  #     result = described_class.call<%= call_arguments %>
   #
-  #     expect(result).to be_success
+  #     expect(result).to be_service_success
   #     expect(result.data).to include(expected_key: expected_value)
   #   end
   #
-  #   it 'returns failure when validation fails' do
-  #     result = described_class.call(<%= parameters.empty? ? '' : parameters.map { |p| "#{p}: invalid_value" }.join(', ') %>)
+  #   it 'fails when conditions are not met' do
+  #     result = described_class.call<%= call_arguments %>
   #
-  #     expect(result).to be_failure
-  #     expect(result.error.message).to eq('Expected error message')
+  #     expect(result).to be_service_failure(:error_code)
   #   end
   #
-  # For testing async execution:
+  #   it 'emits an event on success' do
+  #     expect { described_class.call<%= call_arguments %> }
+  #       .to emit_event(:event_name).with(hash_including(key: value))
+  #   end
+  #
   #   it 'enqueues the service job' do
-  #     expect {
-  #       described_class.call_async(<%= parameters.empty? ? '' : parameters.map { |p| "#{p}: #{p}_value" }.join(', ') %>)
-  #     }.to have_enqueued_job(Servus::ServiceJob)
-  #   end
-  #
-  # For testing event emissions:
-  #   include Servus::Testing::EventHelpers
-  #
-  #   it 'emits expected event on success' do
-  #     servus_expect_event(:event_name)
-  #       .with_payload(hash_including(key: value))
-  #       .when { described_class.call(<%= parameters.empty? ? '' : parameters.map { |p| "#{p}: value" }.join(', ') %>) }
+  #     expect { described_class.call_async<%= call_arguments %> }
+  #       .to have_enqueued_job(<%= class_name %>::ServiceJob)
   #   end
 
 <%- end -%>
-<%- if parameters.any? -%>
-  let(:<%= parameters.first %>) { nil } # TODO: Set valid test value
-<%- parameters[1..-1]&.each do |param| -%>
-  let(:<%= param %>) { nil } # TODO: Set valid test value
+<%- parameter_names.each do |name| -%>
+  let(:<%= name %>) { nil } # TODO: Set valid test value
 <%- end -%>
+<%- if parameters.any? -%>
 
 <%- end -%>
   describe '#call' do
-<%- unless options[:no_docs] -%>
-    # TODO: Add success case test
-    # it 'returns success with expected data' do
-    #   result = described_class.call(<%= parameters.empty? ? '' : parameters.map { |p| "#{p}: #{p}" }.join(', ') %>)
-    #
-    #   expect(result).to be_success
-    #   expect(result.data).to include(key: value)
-    # end
-
-    # TODO: Add failure case test
-    # it 'returns failure when conditions are not met' do
-    #   result = described_class.call(<%= parameters.empty? ? '' : parameters.map { |p| "#{p}: invalid_#{p}" }.join(', ') %>)
-    #
-    #   expect(result).to be_failure
-    #   expect(result.error.message).to eq('Expected error')
-    # end
-<%- else -%>
-    # Add your tests here
-<%- end -%>
+    # TODO: Add your tests here
   end
 end

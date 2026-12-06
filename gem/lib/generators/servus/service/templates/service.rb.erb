@@ -1,14 +1,11 @@
 # frozen_string_literal: true
 
+<%- within(modules) do -%>
 <%- unless options[:no_docs] -%>
 # Performs <%= file_name.humanize.downcase %> operations.
 #
-# Services encapsulate business logic with automatic validation, logging,
-# benchmarking, and error handling. They return Response objects indicating
-# success or failure.
-#
-# @example Basic usage
-#   result = <%= service_full_class_name %>.call(<%= parameters.empty? ? '' : parameters.map { |p| "#{p}: value" }.join(', ') %>)
+# @example
+#   result = <%= service_class_name %>.call<%= call_arguments('value') %>
 #
 #   if result.success?
 #     result.data # => { ... }
@@ -16,85 +13,60 @@
 #     result.error.message # => "Error description"
 #   end
 #
-<%- unless parameters.empty? -%>
-# @example With all parameters
-#   result = <%= service_full_class_name %>.call(
-<%- parameters.each do |param| -%>
-#     <%= param %>: <%= param %>_value<%= param == parameters.last ? '' : ',' %>
-<%- end -%>
-#   )
-#
-<%- end -%>
 # @example Async execution (via ActiveJob)
-#   <%= service_full_class_name %>.call_async(<%= parameters.empty? ? '' : parameters.map { |p| "#{p}: value" }.join(', ') %>)
-#
-# @example With event emission
-#   class <%= service_class_name %> < Servus::Base
-#     emits :completed, on: :success
-#     emits :failed, on: :failure
-#     # ...
-#   end
+#   <%= service_class_name %>.call_async<%= call_arguments('value') %>
 #
 # @see Servus::Base
 # @see Servus::Response
 <%- end -%>
-module <%= class_name %>
-  class Service < Servus::Base
-<%- unless options[:no_docs] -%>
-    # TODO: give each property a type. An empty property schema accepts anything,
-    # so until these are filled in only presence is enforced.
-    # Shared shapes can be referenced instead: { '$ref' => '#/core/$defs/amount' }
+class Service < Servus::Base
+  schema(
+    arguments: {
+      type: 'object',
+<%- if parameters.any? -%>
+      required: %w[<%= parameter_names.join(' ') %>],
+      properties: {
+<%- service_parameters.each do |parameter| -%>
+        <%= parameter.name %>: <%= parameter.schema %><%= ',' unless parameter == service_parameters.last %>
 <%- end -%>
-    schema(
-      arguments: {
-        type: 'object',
-        required: <%= parameters.empty? ? '[]' : "%w[#{parameters.join(' ')}]" %>,
-        properties: {
-<%- parameters.each do |param| -%>
-          <%= param %>: {}<%= param == parameters.last ? '' : ',' %>
-<%- end -%>
-        }
-      },
-      result: {
-        type: 'object',
-        required: [],
-        properties: {}
       }
-    )
-
-<%- unless options[:no_docs] -%>
-    # Initializes the service with required parameters.
-    #
-<%- parameters.each do |param| -%>
-    # @param <%= param %> [Object] TODO: document this parameter
+<%- else -%>
+      required: [],
+      properties: {}
 <%- end -%>
-<%- if parameters.empty? -%>
-    # @param args [Hash] service arguments
-<%- end -%>
-<%- end -%>
-    def initialize<%= parameter_list %>
-      <%= initialize_params.empty? ? '# TODO: Initialize instance variables' : initialize_params %>
-    end
+    },
+    result: {
+      type: 'object',
+      required: [],
+      properties: {}
+    }
+  )
 
-<%- unless options[:no_docs] -%>
-    # Executes the service logic.
-    #
-    # @return [Servus::Response] success or failure response
-    #
-    # @example Returning success
-    #   success({ user_id: 123, status: 'active' })
-    #
-    # @example Returning failure
-    #   failure(:account_not_found)                        # a code from your error catalog
-    #   failure(kind: :not_found, message: 'No such user') # before it has a code
+<%- if parameters.any? -%>
+  def initialize<%= keyword_parameters %>
+<%- parameter_names.each do |name| -%>
+    @<%= name %> = <%= name %>
 <%- end -%>
-    def call
-      # TODO: Implement service logic here
-      success({})
-    end
-
-    private
-
-    <%= attr_readers.empty? ? '# TODO: Add attr_readers for instance variables' : attr_readers %>
   end
+
+<%- end -%>
+<%- unless options[:no_docs] -%>
+  # @example Returning success
+  #   success({ user_id: 123, status: 'active' })
+  #
+  # @example Returning failure
+  #   failure(:account_not_found)                        # a code from your error catalog
+  #   failure(kind: :not_found, message: 'No such user') # before it has a code
+<%- end -%>
+  def call
+    # TODO: Implement service logic here
+    success({})
+  end
+<%- if parameters.any? -%>
+
+  private
+
+  attr_reader <%= parameter_names.map { |name| ":#{name}" }.join(', ') %>
+<%- end -%>
 end
+<%- end -%>
