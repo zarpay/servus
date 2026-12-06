@@ -1,0 +1,17 @@
+# =============================================================================
+# The error catalog — Ravens
+# =============================================================================
+#
+# Features exercised:
+#   - A code a service raises with `error!` rather than returns
+
+errors:
+  ravens:
+    unreachable:
+      kind: unavailable
+      message: "No raven can reach %{destination}"
+      data:
+        type: object
+        required: [destination]
+        properties:
+          destination: { type: string }

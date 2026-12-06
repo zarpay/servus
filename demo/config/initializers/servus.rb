@@ -88,17 +88,21 @@ Servus.configure do |config|
   # ---------------------------------------------------------------------------
   #
   # `errors_path` is where the catalog is read from: a path or a glob,
-  # relative to the app's root. This is the default, set here only to show it.
-  # A larger app can split the catalog by domain with
-  # "config/servus/errors/**/*.yml".
+  # relative to `config.root`, which the railtie sets to Rails.root. The
+  # default is one file, config/servus/errors.yml. This app splits its catalog
+  # by domain, so it uses a glob and every match is read into one catalog.
+  # Servus::Errors.files lists what was read, and Servus::Errors.reload! reads
+  # it again.
   #
   # `error_catalog` is :open by default: a failure may name a code from the
   # catalog or just a kind, as Citadel::ConsultRecords does for a failure that
   # has no code yet. :strict refuses those with UncataloguedError, so every
-  # failure a service can produce is written down in the catalog.
+  # failure a service can produce is written down in the catalog. That
+  # includes a `rescue_from ..., use:` that names a kind and a guard that
+  # declares no `error`.
   #
   # `rails g servus:install` writes a starter catalog and this initializer.
-  config.errors_path   = "config/servus/errors.yml"
+  config.errors_path   = "config/servus/errors/*.yml"
   config.error_catalog = :open
 
   # ---------------------------------------------------------------------------

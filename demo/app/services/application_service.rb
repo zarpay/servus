@@ -6,7 +6,9 @@
 #
 # Features exercised:
 #   - rescue_from with `use:` a catalog code
-#   - rescue_from with a block
+#   - rescue_from with `use:` a kind
+#   - rescue_from with a block, which passes `message:` and `data:`
+#   - error.cause
 #
 # ---------------------------------------------------------------------------
 # Why have a base class at all?
@@ -30,12 +32,31 @@ class ApplicationService < Servus::Base
   rescue_from ActiveRecord::RecordNotFound, use: :record_not_found
 
   # ---------------------------------------------------------------------------
+  # Form one again: name a kind
+  # ---------------------------------------------------------------------------
+  #
+  # A kind is enough when no client needs to tell this failure from any other
+  # of its kind. The failure's code is then the kind itself, and its message
+  # is the kind in words: "Timeout". This app's catalog changes the status of
+  # `timeout` to 504.
+  #
+  # Under `config.error_catalog = :strict` this would raise, because strict
+  # mode wants a catalogued code for every failure.
+  rescue_from Timeout::Error, use: :timeout
+
+  # ---------------------------------------------------------------------------
   # Form two: a block, when the failure needs more than a code
   # ---------------------------------------------------------------------------
   #
   # The block's value is the response. It sees only `success` and `failure`,
   # not the service instance, which keeps it a translation step.
+  #
+  # `failure` takes here what it takes in a service. `message:` replaces the
+  # catalog's "The record was invalid" with something specific, and `data:` is
+  # checked against the entry's data schema like any other failure's.
   rescue_from ActiveRecord::RecordInvalid do |exception|
-    failure(:record_invalid, message: exception.record.errors.full_messages.to_sentence)
+    messages = exception.record.errors.full_messages
+
+    failure(:record_invalid, message: messages.to_sentence, data: { errors: messages })
   end
 end

@@ -110,11 +110,13 @@ RSpec.describe Servus.config do
   end
 
   describe "the error catalog" do
-    # Unset in the initializer, so the default applies: one file, relative to
-    # the application root. A glob would read several files into one catalog.
-    it "is read from config/servus/errors.yml" do
-      expect(described_class.errors_path).to eq("config/servus/errors.yml")
-      expect(Servus::Errors.files).to eq([Rails.root.join("config/servus/errors.yml").to_s])
+    # The default is one file, config/servus/errors.yml. The initializer sets
+    # a glob, relative to the application root, and every match is read into
+    # one catalog. spec/errors/catalog_spec.rb covers the catalog itself.
+    it "is read from every file under config/servus/errors" do
+      expect(Servus::Config::DEFAULT_ERRORS_PATH).to eq("config/servus/errors.yml")
+      expect(described_class.errors_path).to eq("config/servus/errors/*.yml")
+      expect(Servus::Errors.files).to include(Rails.root.join("config/servus/errors/treasury.yml").to_s)
     end
 
     # Proof it was loaded at boot: a code and a kind that exist only in this

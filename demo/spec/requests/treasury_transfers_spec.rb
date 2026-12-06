@@ -8,7 +8,9 @@ require "rails_helper"
 #
 # Features exercised:
 #   - call_service with on.success and on.failure
+#   - on.failure matching a code and a group, in the order written
 #   - A failure the action handles, and failures ApiController answers
+#   - rescue_from one kind's Servus::Failure subclass
 #   - Each kind mapping to its own HTTP status
 #   - A custom kind and its status
 #   - Invalid arguments answered with a 422
@@ -18,9 +20,10 @@ require "rails_helper"
 # What these specs are really asserting
 # -----------------------------------------------------------------------------
 #
-# The action has one failure handler, for :insufficient_gold. Every other
-# status below is decided by the service layer, through the kind of the code
-# it failed with, and answered by the one rescue_from in ApiController.
+# The action has two failure handlers: one for the code :insufficient_gold and
+# one for the rest of the `treasury` group. Every other failure is answered by
+# the one rescue_from in ApiController. In every case the status comes from
+# the service layer, through the kind of the code it failed with.
 #
 # So this file is the proof that the split holds: change what a service fails
 # with and the HTTP response follows, without touching the controller.
@@ -77,6 +80,12 @@ RSpec.describe "POST /treasury/transfers" do
     it "adds what only this handler knows" do
       expect(response.parsed_body["lender"]).to eq("Iron Bank of Braavos")
     end
+
+    # treasury.insufficient_gold is in the `treasury` group as well, and the
+    # action has a handler for that group. The handler written first wins.
+    it "is not passed on to the group's handler" do
+      expect(response.parsed_body).not_to have_key("appeal_to")
+    end
   end
 
   describe "a failure the action does not handle" do
@@ -93,8 +102,9 @@ RSpec.describe "POST /treasury/transfers" do
       expect(response.parsed_body.dig("error", "code")).to eq("servus.guards.state")
     end
 
-    it "has none of the handler's additions" do
-      expect(response.parsed_body).not_to have_key("lender")
+    # servus.guards.state is not in the `treasury` group either.
+    it "has none of the handlers' additions" do
+      expect(response.parsed_body).not_to include("lender", "appeal_to")
     end
   end
 
@@ -118,7 +128,8 @@ RSpec.describe "POST /treasury/transfers" do
 
   describe "a custom kind" do
     # treasury.house_attainted has the kind `attainted`, which this app's
-    # catalog defines with the status 451. Nothing in a controller says 451.
+    # catalog defines with the status 451. Nothing in a controller says 451:
+    # the handler for the `treasury` group asks the catalog.
     before do
       from_house.update!(attainted: true)
       post_transfer(10)
@@ -133,6 +144,11 @@ RSpec.describe "POST /treasury/transfers" do
 
       expect(error["message"]).to eq("House #{from_house.name} is attainted and may not move gold")
       expect(error["data"]).to eq("name" => from_house.name)
+    end
+
+    # on.failure(:treasury) matches every code under that group.
+    it "is handled by the group's handler" do
+      expect(response.parsed_body["appeal_to"]).to eq("Master of Coin")
     end
   end
 
@@ -182,13 +198,30 @@ RSpec.describe "POST /treasury/tributes" do
     expect(response).to have_http_status(:unprocessable_content)
   end
 
-  # Ravens::DispatchMessage ends with `error!`, which raises Servus::Failure
-  # from inside the service. It reaches ApiController the same way.
-  it "answers a service that raised with error!" do
-    post_tribute(100, destination: "beyond_the_wall")
+  # Ravens::DispatchMessage ends with `error!`, which raises from inside the
+  # service. What it raises is the Servus::Failure subclass of the error's
+  # kind, here Servus::Failure::Unavailable.
+  describe "a service that raised with error!" do
+    before { post_tribute(100, destination: "beyond_the_wall") }
 
-    expect(response).to have_http_status(:service_unavailable)
-    expect(response.parsed_body.dig("error", "message")).to eq("No raven can reach beyond_the_wall")
+    it "is answered with the status of its kind" do
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.parsed_body.dig("error", "message")).to eq("No raven can reach beyond_the_wall")
+    end
+
+    # The controller rescues Servus::Failure::Unavailable itself. That handler
+    # is more specific than ApiController's, so it is the one that ran.
+    it "is rescued by the handler for its kind's subclass" do
+      expect(response.headers["Retry-After"]).to eq("3600")
+    end
+  end
+
+  # A failure of any other kind is not an Unavailable, so it still goes to
+  # ApiController.
+  it "leaves other kinds to ApiController" do
+    post_tribute(99_999)
+
+    expect(response.headers).not_to have_key("Retry-After")
   end
 
   # raise_service_failure asserts on the failure itself, for a spec that calls

@@ -1,8 +1,11 @@
 # Two scopes Servus reads:
 #
 #   guards.<key>          a guard's `message :key`
-#   servus.errors.<code>  the message of a catalog code, ahead of the one in
-#                         config/servus/errors.yml
+#   servus.errors.<code>  the message of a catalog code. It is used ahead of
+#                         the entry's own message in the catalog, and behind a
+#                         `message:` given where the failure is made.
+#
+# These are ordinary Rails locale files: nothing here is loaded by Servus.
 en:
   guards:
     disloyal_house: "House %{name} is %{standing}; only loyal houses may move gold"
@@ -10,3 +13,11 @@ en:
   servus:
     errors:
       disloyal_house: "Only loyal houses may move gold"
+
+      iron_bank:
+        loans:
+          # The catalog entry has no message, so this is the only one.
+          declined: "The Iron Bank will not lend %{amount} dragons to House %{house}"
+
+          # The catalog entry has a message too. This one is used.
+          defaulted: "House %{house} has defaulted. The Iron Bank will have its due."

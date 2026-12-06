@@ -19,5 +19,18 @@ Rails.application.routes.draw do
   get "ledger/vaults/:vault_id/entries", to: "ledger/entries#index"
   get "ledger/vaults/:vault_id/entries/live", to: "ledger/entries#live"
 
+  # A handler's value, an optional step, and a handler that ends the action.
+  post "ledger/vaults/:vault_id/postings", to: "ledger/postings#create"
+
+  # handle_response, for a response built from a chain of services.
+  post "citadel/houses/:house_id/summons", to: "citadel/summons#create"
+
+  # No handlers and no rescue_from: the view reads @result and Rails answers
+  # failures with the status of their kind.
+  get "citadel/houses/:house_id", to: "citadel/houses#show"
+
+  # respond_to inside the handlers.
+  post "treasury/payments", to: "treasury/payments#create"
+
   get "up" => "rails/health#show", as: :rails_health_check
 end
