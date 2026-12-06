@@ -3,35 +3,18 @@
 module Servus
   module Extensions
     module Async
-      # Error classes for asynchronous service execution.
-      #
-      # These errors are raised when async operations fail, such as job enqueueing
-      # failures or missing service classes during job execution.
+      # Errors raised by asynchronous execution.
       module Errors
-        # Base error class for all async extension errors.
-        #
-        # All async-related errors inherit from this class for easy rescue handling.
+        # Base class for every async error.
         class AsyncError < StandardError; end
 
-        # Raised when enqueueing a background job fails.
-        #
-        # This typically occurs due to connection issues with the job backend
-        # (Redis, database, etc.) or configuration problems.
-        #
-        # @example
-        #   Services::SendEmail::Service.call_async(user_id: 123)
-        #   # => Servus::Extensions::Async::Errors::JobEnqueueError: Failed to enqueue async job
+        # Raised when enqueueing a job fails, usually because the job backend is
+        # unreachable or misconfigured.
         class JobEnqueueError < AsyncError; end
 
-        # Raised when +call_async+ is invoked on a service whose generated job was
-        # never published because the application already owns the constant.
-        #
-        # The generated job class exists but has no name, and ActiveJob serializes a
-        # job by its class name — enqueueing it would succeed and then fail on the
-        # worker at deserialization, far from the call site. Refusing here keeps the
-        # failure where it was caused.
-        #
-        # @see Servus::Extensions::Async::Call#call_async
+        # Raised by +call_async+ when the service's generated job has no name
+        # because the application already owns the constant. No worker could
+        # deserialize such a job.
         class JobNameConflictError < AsyncError
           # @param service [Class] the service whose job constant is taken
           # @param const_name [String] the constant the application owns

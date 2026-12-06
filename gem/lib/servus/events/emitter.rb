@@ -2,107 +2,48 @@
 
 module Servus
   module Events
-    # Provides event emission DSL for service objects.
+    # Adds the +emits+ declaration to services: events emitted when a call
+    # succeeds, fails, or raises through +error!+.
     #
-    # This module adds the `emits` class method to services, allowing them to
-    # declare events that will be automatically emitted on success, failure, or error.
-    #
-    # @example Basic usage
+    # @example
     #   class CreateUser < Servus::Base
     #     emits :user_created, on: :success
-    #     emits :user_failed, on: :failure
     #   end
     module Emitter
       extend ActiveSupport::Concern
 
-      # Triggers accepted by the +emits+ DSL.
-      #
-      # +:success+ and +:failure+ are selected from the service's result after
-      # +call+ returns. +:error!+ is fired by {Servus::Base#error!} immediately
-      # before it raises, so it never coincides with +:failure+.
-      #
-      # Note the bang on +:error!+ — it mirrors the method that triggers it.
+      # The triggers +emits+ accepts. +:success+ and +:failure+ are chosen from
+      # the result. +:error!+ fires from {Servus::Base#error!} before it raises.
       EMISSION_TRIGGERS = %i[success failure error!].freeze
 
-      # Emits events for a service result.
-      #
-      # Called automatically after service execution completes. Determines the
-      # trigger type based on the result and emits all configured events.
+      # Emits the events declared for the result's outcome. Called after +call+.
       #
       # @param instance [Servus::Base] the service instance
       # @param result [Servus::Response] the service result
       # @return [void]
-      # @api private
       def self.emit_result_events!(instance, result)
         trigger = result.success? ? :success : :failure
         instance.send(:emit_events_for, trigger, result)
       end
 
       class_methods do
-        # Declares an event that this service will emit.
+        # Declares an event the service emits.
         #
-        # Events are automatically emitted when the service completes with the specified
-        # trigger condition (:success, :failure, or :error!). Use the `with` option or a
-        # block to provide a custom payload builder. Use `if` or `unless` to gate emission
-        # on a runtime condition.
-        #
-        # @param event_name [Symbol] the name of the event to emit
-        # @param on [Symbol] when to emit (:success, :failure, or :error!)
-        # @option options [Symbol, nil] :with instance method name for building the payload
-        # @option options [Proc, Symbol, nil] :if condition proc or method name; event only emits when truthy
-        # @option options [Proc, Symbol, nil] :unless condition proc or method name; event only emits when falsy
-        # @yield [result] optional block for building the payload
+        # @param event_name [Symbol] the event to emit
+        # @param on [Symbol] +:success+, +:failure+ or +:error!+
+        # @option options [Symbol] :with instance method that builds the payload
+        # @option options [Proc, Symbol] :if emit only when this is truthy
+        # @option options [Proc, Symbol] :unless emit only when this is falsy
+        # @yield [result] builds the payload, in place of +:with+
         # @yieldparam result [Servus::Response] the service result
         # @yieldreturn [Hash] the event payload
         # @return [void]
+        # @raise [ArgumentError] on an unknown trigger
         #
-        # @example Emit on success with default payload
-        #   class CreateUser < Servus::Base
-        #     emits :user_created, on: :success
+        # @example
+        #   emits :user_created, on: :success do |result|
+        #     { user_id: result.data[:user].id }
         #   end
-        #
-        # @example Emit with custom payload builder method
-        #   class CreateUser < Servus::Base
-        #     emits :user_created, on: :success, with: :user_payload
-        #
-        #     private
-        #
-        #     def user_payload(result)
-        #       { user_id: result.data[:user].id }
-        #     end
-        #   end
-        #
-        # @example Emit with custom payload builder block
-        #   class CreateUser < Servus::Base
-        #     emits :user_created, on: :success do |result|
-        #       { user_id: result.data[:user].id }
-        #     end
-        #   end
-        #
-        # @example Conditional emission with if: lambda
-        #   class CreateUser < Servus::Base
-        #     emits :premium_user_created, on: :success, if: ->(result) { result.data[:plan] == :premium }
-        #   end
-        #
-        # @example Conditional emission with unless: method reference
-        #   class CreateUser < Servus::Base
-        #     emits :user_created, on: :success, unless: :suppressed?
-        #
-        #     private
-        #
-        #     def suppressed?(result)
-        #       result.data[:suppressed]
-        #     end
-        #   end
-        #
-        # @example Multiple events on one trigger, each with its own payload
-        #   class CreateUser < Servus::Base
-        #     emits :user_created, on: :success
-        #     emits :welcome_queued, on: :success, with: :welcome_payload
-        #   end
-        #
-        # @see Servus::Events::Bus
-        # @see Servus::Event
         def emits(event_name, on:, **options, &block)
           unless EMISSION_TRIGGERS.include?(on)
             raise ArgumentError,
@@ -113,27 +54,16 @@ module Servus
           @event_emissions[on] << build_emission(event_name, options, block)
         end
 
-        # Returns all event emissions declared for this service.
-        #
-        # @return [Hash] hash of event emissions grouped by trigger
-        #   { success: [...], failure: [...], error!: [...] }
+        # @return [Hash{Symbol => Array<Hash>}] the declared emissions, by trigger
         def event_emissions = @event_emissions || empty_emissions
 
-        # Returns event emissions for a specific trigger.
-        #
-        # @param trigger [Symbol] the trigger type (:success, :failure, :error!)
-        # @return [Array<Hash>] array of event configurations for this trigger
+        # @param trigger [Symbol] +:success+, +:failure+ or +:error!+
+        # @return [Array<Hash>] the emissions declared for it
         def emissions_for(trigger) = event_emissions[trigger] || []
 
         private
 
-        # An empty emission set, one entry per supported trigger.
-        #
-        # Derived from {Emitter::EMISSION_TRIGGERS} rather than written out, so
-        # the shape cannot drift from the list of triggers actually accepted.
-        #
-        # @return [Hash{Symbol => Array}]
-        # @api private
+        # Built from EMISSION_TRIGGERS so the shape cannot drift from the triggers.
         def empty_emissions = EMISSION_TRIGGERS.to_h { |trigger| [trigger, []] }
 
         def build_emission(event_name, options, block)
@@ -146,14 +76,12 @@ module Servus
         end
       end
 
-      # Emits events for a specific trigger with the given result. Each payload
-      # is built, then given to the configured
-      # {Servus::Config#event_payload_enricher}, then validated and dispatched.
+      # Builds, enriches, validates and dispatches each event declared for the
+      # trigger.
       #
-      # @param trigger [Symbol] the trigger type (:success, :failure, :error!)
+      # @param trigger [Symbol] +:success+, +:failure+ or +:error!+
       # @param result [Servus::Response] the service result
       # @return [void]
-      # @api private
       def emit_events_for(trigger, result)
         self.class.emissions_for(trigger).each do |emission|
           next unless emission_condition_met?(emission, result)
@@ -166,14 +94,6 @@ module Servus
         end
       end
 
-      # Instance methods for emitting events during service execution
-
-      # Returns true when all declared conditions on the emission pass.
-      #
-      # @param emission [Hash] the emission configuration
-      # @param result [Servus::Response] the service result
-      # @return [Boolean]
-      # @api private
       def emission_condition_met?(emission, result)
         if_condition = emission[:if_condition]
         unless_condition = emission[:unless_condition]
@@ -184,26 +104,13 @@ module Servus
         true
       end
 
-      # Evaluates a single emission condition — either a Proc/lambda or a Symbol method reference.
-      #
-      # Both forms receive the result object so conditions can inspect result.data,
-      # result.error, result.success?, etc.
-      #
-      # @param condition [Proc, Symbol] the condition to evaluate
-      # @param result [Servus::Response] the service result
-      # @return [Object] truthy or falsy value
-      # @api private
+      # A condition is a Proc or a method name. Both receive the result.
       def evaluate_emission_condition(condition, result)
         condition.is_a?(Proc) ? instance_exec(result, &condition) : send(condition, result)
       end
 
-      # Validates the payload against the Event class's schema registered for the event.
-      #
-      # @param event_name [Symbol] the event name
-      # @param payload [Hash] the event payload
-      # @return [void]
-      # @raise [Servus::ValidationError] if payload fails validation
-      # @api private
+      # @raise [Servus::ValidationError] if the payload does not match the
+      #   Event class's schema
       def validate_event_payload!(event_name, payload)
         event_class = Servus::Events::Bus.event_for(event_name)
         return require_event_schema!(event_name) unless event_class
@@ -211,18 +118,10 @@ module Servus
         Servus::Schema::Validator.validate_event_payload!(event_class, payload)
       end
 
-      # Enforces {Servus::Config#require_event_payload_schema} for an event that
-      # has no Event class to carry a schema.
+      # An event with no Event class cannot be validated at all, so this is
+      # where {Servus::Config#require_event_payload_schema} matters most.
       #
-      # An unregistered event name is the one case where a payload cannot be
-      # validated at all, so it is exactly where the flag matters most. Skipping
-      # it here would mean the setting silently passed over the events furthest
-      # from having a contract.
-      #
-      # @param event_name [Symbol] the event being emitted
-      # @return [void]
-      # @raise [Servus::SchemaRequiredError] if enforcement is enabled
-      # @api private
+      # @raise [Servus::SchemaRequiredError] if the setting is on
       def require_event_schema!(event_name)
         return unless Servus.config.require_event_payload_schema
 
@@ -231,12 +130,8 @@ module Servus
               'schema missing! require_event_payload_schema is set to true.'
       end
 
-      # Builds the event payload using the configured payload builder or defaults.
-      #
-      # @param emission [Hash] the emission configuration
-      # @param result [Servus::Response] the service result
-      # @return [Hash] the event payload
-      # @api private
+      # Without a builder, the payload is the result's data on success and its
+      # error otherwise.
       def build_event_payload(emission, result)
         builder = emission[:payload_builder]
 
