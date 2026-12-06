@@ -57,8 +57,9 @@ jobs:
     # An integration test of the gem in a real Rails application. demo/
     # path-pins ../gem, so this runs against the working tree.
     #
-    # No ruby-version is given: setup-ruby reads demo/.ruby-version. One Ruby
-    # on purpose, because the rspec job above covers the supported matrix.
+    # One Ruby on purpose, because the rspec job above covers the supported
+    # matrix. The series is named here and not read from demo/.ruby-version:
+    # the runner only carries the latest patch of each series.
     defaults:
       run:
         working-directory: demo
@@ -66,6 +67,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
+          ruby-version: '4.0'
           working-directory: demo
           bundler-cache: true
 
