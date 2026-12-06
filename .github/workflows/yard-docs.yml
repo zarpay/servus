@@ -1,17 +1,39 @@
 name: Deploy docs
 
+# Each maintained line of Servus publishes its docs to its own directory of
+# the gh-pages branch. The directories and labels are in site/.vitepress/versions.ts.
+#
+#   main  ->  /servus/        the latest release
+#   2.0   ->  /servus/next/   a preview of the next major version
+#   1.x   ->  /servus/v1/     the previous major version, once that branch exists
+
 on:
   push:
-    branches: [ main ]
+    branches: [main, '2.0', '1.x']
 
 permissions:
   contents: write
+
+# Every deploy writes to the same branch, so they run one at a time.
+concurrency:
+  group: deploy-docs
+  cancel-in-progress: false
 
 jobs:
   deploy-docs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Choose where this branch publishes
+        id: target
+        run: |
+          case "$GITHUB_REF_NAME" in
+            main) echo "version=current" >> "$GITHUB_OUTPUT"; echo "dir=" >> "$GITHUB_OUTPUT" ;;
+            2.0)  echo "version=next"    >> "$GITHUB_OUTPUT"; echo "dir=next" >> "$GITHUB_OUTPUT" ;;
+            1.x)  echo "version=v1"      >> "$GITHUB_OUTPUT"; echo "dir=v1" >> "$GITHUB_OUTPUT" ;;
+            *)    echo "No docs target for branch $GITHUB_REF_NAME"; exit 1 ;;
+          esac
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -24,10 +46,28 @@ jobs:
 
       - name: Build VitePress site
         working-directory: site
+        env:
+          DOCS_VERSION: ${{ steps.target.outputs.version }}
         run: npm run build
 
-      - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
+      - name: Check out the published site
+        uses: actions/checkout@v7
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./site/.vitepress/dist
+          ref: gh-pages
+          path: pages
+
+      - name: Replace this version's directory
+        run: site/deploy.sh site/.vitepress/dist pages "${{ steps.target.outputs.dir }}"
+
+      - name: Publish
+        working-directory: pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+          else
+            git commit -m "Deploy docs from $GITHUB_REF_NAME@${GITHUB_SHA::7}"
+            git push
+          fi

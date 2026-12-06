@@ -1,7 +1,17 @@
 import { defineConfig } from 'vitepress';
+import { base, published, urlFor, version, versionKey, versions } from './versions';
+
+// Leaves room above the fixed navigation bar for the version banner.
+const noticeHead = version.notice
+  ? [
+      ['style', {}, ':root { --vp-layout-top-height: 40px; }'],
+      ['meta', { name: 'robots', content: 'noindex' }],
+    ]
+  : [];
 
 export default defineConfig({
-  base: '/servus/',
+  base,
+  head: noticeHead as [string, Record<string, string>, string?][],
   title: 'Servus',
   description: 'A disciplined service-object pattern for Ruby and Rails',
   lang: 'en-US',
@@ -26,7 +36,14 @@ export default defineConfig({
       { text: 'Rails', link: '/rails/controllers' },
       { text: 'Testing', link: '/testing/services' },
       { text: 'Reference', link: '/reference/generators' },
+      {
+        text: version.label,
+        items: published
+          .filter((key) => key !== versionKey)
+          .map((key) => ({ text: versions[key].label, link: urlFor(key), target: '_self' })),
+      },
     ],
+    versionNotice: version.notice && { text: version.notice, link: urlFor('current'), linkText: 'Go to the latest release' },
     sidebar: [
       {
         text: 'Introduction',
