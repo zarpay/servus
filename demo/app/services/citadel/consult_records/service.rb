@@ -33,7 +33,7 @@ module Citadel
         type: "object",
         required: %w[house_id],
         properties: {
-          house_id: Servus::Schema.ref("core", "$defs", "record_id"),
+          house_id: { "$ref" => "#/core/$defs/record_id" },
           depth: {
             "type" => "string",
             "enum" => %w[shallow full forbidden],
@@ -50,8 +50,8 @@ module Citadel
       def call
         house = House.find(@house_id)
 
-        return failure(:vault_sealed) if house.vault&.sealed?
-        return unknown_depth if @depth == "forbidden"
+        failure(:"citadel.vault_sealed") if house.vault&.sealed?
+        failure(:"citadel.stacks_forbidden") if @depth == "forbidden"
 
         # Nested structure on purpose. On the other side this reads as
         # `result.data.house.vault.gold_dragons` — DataObject re-wraps nested
@@ -77,15 +77,6 @@ module Citadel
         )
       end
 
-      private
-
-      # A failure with no catalog entry: it names a kind and carries its own
-      # message. Useful while a failure is still finding its shape. Under
-      # `config.error_catalog = :strict` this raises UncataloguedError, which is
-      # how an app keeps every failure in the catalog.
-      def unknown_depth
-        failure(kind: :forbidden, message: "The forbidden stacks are closed")
-      end
     end
   end
 end

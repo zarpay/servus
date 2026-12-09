@@ -38,8 +38,8 @@ class VaultAuditedEvent < Servus::Event
     type: "object",
     required: %w[vault_id balance],
     properties: {
-      vault_id: Servus::Schema.ref("core", "$defs", "record_id"),
-      balance: Servus::Schema.ref("core", "$defs", "gold_dragons")
+      vault_id: { "$ref" => "#/core/$defs/record_id" },
+      balance: { "$ref" => "#/core/$defs/gold_dragons" }
     }
   }
 end

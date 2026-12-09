@@ -33,15 +33,15 @@ module Treasury
           properties: {
             house: { "description" => "A House or its id" },
             sponsor: { "type" => %w[string null], "description" => "The name of a sponsoring house" },
-            opening_balance: Servus::Schema.ref("core", "$defs", "gold_dragons")
+            opening_balance: { "$ref" => "#/core/$defs/gold_dragons" }
           }
         },
         result: {
           type: "object",
           required: %w[vault_id gold_dragons sponsored_by],
           properties: {
-            vault_id: Servus::Schema.ref("core", "$defs", "record_id"),
-            gold_dragons: Servus::Schema.ref("core", "$defs", "gold_dragons"),
+            vault_id: { "$ref" => "#/core/$defs/record_id" },
+            gold_dragons: { "$ref" => "#/core/$defs/gold_dragons" },
             sponsored_by: { "type" => %w[string null] }
           }
         }

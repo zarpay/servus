@@ -8,8 +8,7 @@ module IronBank
       # =======================================================================
       #
       # Features exercised:
-      #   - A short code found two groups up: :declined is
-      #     iron_bank.loans.declined
+      #   - A full code two groups deep: :"iron_bank.loans.declined"
       #   - A message that comes from I18n, interpolated with the failure's data
       #   - `message:` given to `failure`, which wins over every other source
       #   - A code with no message anywhere, which reads as its kind in words
@@ -17,18 +16,12 @@ module IronBank
       #     entry's data schema
       #
       # -----------------------------------------------------------------------
-      # How a short code is found
+      # Codes are written in full
       # -----------------------------------------------------------------------
       #
-      # This service's namespace is IronBank::Loans::Request. `:declined` is
-      # looked up from there outwards, the way Ruby looks up a constant:
-      #
-      #     iron_bank.loans.request.declined
-      #     iron_bank.loans.declined          <- found
-      #     iron_bank.declined
-      #     declined
-      #
-      # `:frozen` is found one step further out, at iron_bank.frozen.
+      # A failure names the whole code, whatever module the service is in:
+      # :"iron_bank.loans.declined" and :"iron_bank.frozen". A code the catalog
+      # does not have raises, with the nearest codes it does have.
       #
       # -----------------------------------------------------------------------
       # Two schemas for one failure
@@ -60,7 +53,7 @@ module IronBank
             required: %w[house lent],
             properties: {
               house: { "type" => "string", "example" => "Stark" },
-              lent: Servus::Schema.ref("core", "$defs", "gold_dragons")
+              lent: { "$ref" => "#/core/$defs/gold_dragons" }
             }
           },
           failure: {
@@ -81,8 +74,8 @@ module IronBank
         end
 
         def call
-          return failure(:frozen, data: { house: house.name }) if house.attainted?
-          return declined if @amount > LIMIT
+          failure(:"iron_bank.frozen", data: { house: house.name }) if house.attainted?
+          decline if @amount > LIMIT
 
           success(house: house.name, lent: @amount)
         end
@@ -93,10 +86,10 @@ module IronBank
         # the catalog entry has none, and I18n is asked before the catalog
         # anyway. A plea gets an answer written here, and `message:` wins over
         # both.
-        def declined
-          return failure(:declined, data: refusal) unless @plea
+        def decline
+          failure(:"iron_bank.loans.declined", data: refusal) unless @plea
 
-          failure(:declined, data: refusal, message: "The Iron Bank is unmoved by '#{@plea}'")
+          failure(:"iron_bank.loans.declined", data: refusal, message: "The Iron Bank is unmoved by '#{@plea}'")
         end
 
         def refusal

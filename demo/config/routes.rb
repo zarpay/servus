@@ -23,7 +23,7 @@ Rails.application.routes.draw do
   # A handler's value, an optional step, and a handler that ends the action.
   post "ledger/vaults/:vault_id/postings", to: "ledger/postings#create"
 
-  # handle_response, for a response built from a chain of services.
+  # Two services in order: the second only runs after the first succeeds.
   post "citadel/houses/:house_id/summons", to: "citadel/summons#create"
 
   # No handlers and no rescue_from: the view reads @result and Rails answers

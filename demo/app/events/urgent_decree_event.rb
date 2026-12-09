@@ -15,7 +15,7 @@ class UrgentDecreeEvent < Servus::Event
     required: %w[ravens_sent issued_by],
     properties: {
       ravens_sent: { "type" => "integer", "example" => 3 },
-      issued_by: Servus::Schema.ref("core", "$defs", "record_id")
+      issued_by: { "$ref" => "#/core/$defs/record_id" }
     }
   }
 

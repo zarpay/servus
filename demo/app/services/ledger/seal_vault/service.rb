@@ -7,9 +7,9 @@ module Ledger
     # =========================================================================
     #
     # Features exercised:
-    #   - A namespaced guard with a short code and its catalog entry's message
-    #   - A guard with no code, failing with the kind :unprocessable
-    #   - A guard with a plain String message
+    #   - A namespaced guard whose full code names its catalog entry
+    #   - A guard with a code and no data, whose message has nothing to fill
+    #   - A guard whose data fills its message
     #   - enforce_state! with a single expected value
     #   - enforce_truthy! with one attribute
     #   - `lazily` with an Array and `by:`, resolving to a relation by a column

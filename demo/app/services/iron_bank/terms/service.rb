@@ -23,7 +23,7 @@ module IronBank
           type: "object",
           required: %w[limit lender],
           properties: {
-            limit: Servus::Schema.ref("core", "$defs", "gold_dragons"),
+            limit: { "$ref" => "#/core/$defs/gold_dragons" },
             lender: { "type" => "string", "example" => "Iron Bank of Braavos" }
           }
         }

@@ -6,8 +6,8 @@
 #
 # Features exercised:
 #   - Subclassing Servus::Guard
-#   - `error`, naming the catalog code the guard fails with
-#   - `message` with a data block
+#   - `error`, naming the catalog code the guard fails with, and a block
+#     that gives the error its data
 #   - #test?, and arguments read by name
 #   - The generated enforce_sufficient_gold! / check_sufficient_gold? pair
 #
@@ -32,23 +32,15 @@
 # `config.guards_dir`; a guard outside that path, or without the suffix, never
 # defines its methods.
 class SufficientGoldGuard < Servus::Guard
-  # The full code, because this guard is not inside the Treasury namespace. A
-  # guard declared as Treasury::SufficientGoldGuard could write
-  # :insufficient_gold. Without `error`, a guard fails with the kind
-  # :unprocessable and no code.
-  error :'treasury.insufficient_gold'
-
-  # %<key>s interpolation, with the data supplied by the block. The block runs
-  # in the guard, so it reads the same arguments #test? does. This message
-  # wins over the catalog entry's.
-  message "Vault holds %<balance>s dragons, needs %<needed>s" do
+  # A failure always names the full code of a catalog entry. The block runs
+  # in the guard, so it reads the same arguments #test? does. What it returns
+  # is the error's data, which fills the entry's message in
+  # config/servus/errors/treasury.yml.
+  error :"treasury.insufficient_gold" do
     { balance: vault.gold_dragons, needed: amount }
   end
 
   # `vault` and `amount` are the arguments given to enforce_sufficient_gold!.
-  #
-  # Careful: an argument passed as `false` or `nil` raises NoMethodError when
-  # read this way. Guards should take the things they need, not optional flags.
   def test?
     vault.gold_dragons >= amount
   end

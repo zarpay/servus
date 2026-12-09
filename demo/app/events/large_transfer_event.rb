@@ -28,9 +28,9 @@ class LargeTransferEvent < Servus::Event
     type: "object",
     required: %w[transferred from_balance to_balance],
     properties: {
-      transferred: Servus::Schema.ref("core", "$defs", "gold_dragons"),
-      from_balance: Servus::Schema.ref("core", "$defs", "gold_dragons"),
-      to_balance: Servus::Schema.ref("core", "$defs", "gold_dragons")
+      transferred: { "$ref" => "#/core/$defs/gold_dragons" },
+      from_balance: { "$ref" => "#/core/$defs/gold_dragons" },
+      to_balance: { "$ref" => "#/core/$defs/gold_dragons" }
     }
   }
 

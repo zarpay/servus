@@ -2,15 +2,13 @@
 
 module Citadel
   # ===========================================================================
-  # Citadel::RecordedSigilGuard — a plain message
+  # Citadel::RecordedSigilGuard — a code and nothing else
   # ===========================================================================
   #
   # Features exercised:
-  #   - `message` given a String and no block
-  #
-  # A message with nothing to interpolate needs no data block.
+  #   - `error` with no block, for a message with nothing to fill in
   class RecordedSigilGuard < Servus::Guard
-    message "The Citadel has no sigil on record for this house"
+    error :"citadel.sigil_unrecorded"
 
     def test?
       house.sigil.present?

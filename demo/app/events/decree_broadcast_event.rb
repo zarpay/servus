@@ -25,7 +25,7 @@ class DecreeBroadcastEvent < Servus::Event
     required: %w[ravens_sent issued_by emitted_by],
     properties: {
       ravens_sent: { "type" => "integer", "example" => 3 },
-      issued_by: Servus::Schema.ref("core", "$defs", "record_id"),
+      issued_by: { "$ref" => "#/core/$defs/record_id" },
       urgent: { "type" => "boolean", "example" => false },
       emitted_by: { "type" => "string", "example" => "Ravens::BroadcastDecree::Service" }
     }

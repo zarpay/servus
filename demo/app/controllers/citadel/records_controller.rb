@@ -29,7 +29,7 @@ module Citadel
         on.success { |data| render json: { records: data.as_json } }
 
         # A kind, not a code: any `not_found` failure, whatever its code.
-        on.failure(:not_found) { head :not_found }
+        on.failure(kind: :not_found) { head :not_found }
 
         on.failure { |error| render json: { errors: [json_api_error(error)] }, status: status_of(error) }
       end

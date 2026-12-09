@@ -94,16 +94,11 @@ Servus.configure do |config|
   # Servus::Errors.files lists what was read, and Servus::Errors.reload! reads
   # it again.
   #
-  # `error_catalog` is :open by default: a failure may name a code from the
-  # catalog or just a kind, as Citadel::ConsultRecords does for a failure that
-  # has no code yet. :strict refuses those with UncataloguedError, so every
-  # failure a service can produce is written down in the catalog. That
-  # includes a `rescue_from ..., use:` that names a kind and a guard that
-  # declares no `error`.
+  # Every failure names the full code of an entry in the catalog, so every
+  # failure a service can produce is written down here.
   #
   # `rails g servus:install` writes a starter catalog and this initializer.
-  config.errors_path   = "config/servus/errors/*.yml"
-  config.error_catalog = :open
+  config.errors_path = "config/servus/errors/*.yml"
 
   # ---------------------------------------------------------------------------
   # Streams
@@ -113,18 +108,6 @@ Servus.configure do |config|
   # schema: :first (the default), :all or :off. A service can choose for
   # itself, as Ledger::StreamEntries does.
   config.stream_validation = :first
-
-  # ---------------------------------------------------------------------------
-  # Lockdown
-  # ---------------------------------------------------------------------------
-  #
-  # When true (the default), `.new` is private on every service and instance
-  # `#call` is privatised automatically. Callers must go through `.call`, which
-  # is what runs validation, logging, benchmarking, guards, and event emission.
-  #
-  # Bypassing it would skip all of that silently, so the gem makes it
-  # impossible rather than merely discouraged.
-  config.lockdown_enabled = true
 
   # ---------------------------------------------------------------------------
   # Log filtering

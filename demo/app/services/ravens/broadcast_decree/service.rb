@@ -42,10 +42,10 @@ module Ravens
         type: "object",
         required: %w[house_id message],
         properties: {
-          house_id: Servus::Schema.ref("core", "$defs", "record_id"),
+          house_id: { "$ref" => "#/core/$defs/record_id" },
           message: { "type" => "string", "examples" => ["The king is dead", "Long live the king"] },
           urgent: { "type" => "boolean", "example" => false },
-          deliver_at: Servus::Schema.ref("core", "$defs", "timestamp")
+          deliver_at: { "$ref" => "#/core/$defs/timestamp" }
         }
       }
 
@@ -61,7 +61,7 @@ module Ravens
       end
 
       def call
-        return failure(kind: :not_found, message: "No house is left to hear the decree") if recipients.empty?
+        failure(:"ravens.no_recipients") if recipients.empty?
 
         recipients.each { |house| send_raven_to(house) }
 

@@ -7,6 +7,10 @@
 
 errors:
   ravens:
+    no_recipients:
+      kind: not_found
+      message: "No house is left to hear the decree"
+
     unreachable:
       kind: unavailable
       message: "No raven can reach %{destination}"

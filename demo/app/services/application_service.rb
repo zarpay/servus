@@ -32,20 +32,16 @@ class ApplicationService < Servus::Base
   rescue_from ActiveRecord::RecordNotFound, use: :record_not_found
 
   # ---------------------------------------------------------------------------
-  # Form one again: name a kind
+  # Form one again, for several exceptions
   # ---------------------------------------------------------------------------
   #
-  # A kind is enough when no client needs to tell this failure from any other
-  # of its kind. The failure's code is then the kind itself, and its message
-  # is the kind in words: "Timeout". This app's catalog changes the status of
-  # `timeout` to 504.
-  #
-  # Under `config.error_catalog = :strict` this would raise, because strict
-  # mode wants a catalogued code for every failure.
+  # `use:` always names a code in the catalog, never a bare kind: every
+  # failure a client can see is written down. upstream_timeout's kind is
+  # `timeout`, which this app's catalog answers with a 504.
   #
   # One declaration takes any number of exception classes. A row lock that
   # never came is a timeout as much as a slow call is.
-  rescue_from Timeout::Error, ActiveRecord::LockWaitTimeout, use: :timeout
+  rescue_from Timeout::Error, ActiveRecord::LockWaitTimeout, use: :upstream_timeout
 
   # ---------------------------------------------------------------------------
   # Form two: a block, when the failure needs more than a code

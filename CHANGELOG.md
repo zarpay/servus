@@ -3,6 +3,61 @@
 Servus 2.0. [Upgrading to 2.0](https://zarpay.github.io/servus/getting-started/upgrading)
 walks through the breaking changes in the order to make them.
 
+### 2.0 one way to do each thing
+
+Servus 2.0 is written for agents as much as for people, so each outcome has
+one explicit path. Every removal below has a replacement in the upgrade
+guide.
+
+Breaking:
+
+- `failure(code)` names the full code of a catalog entry, and ends the
+  service wherever it is called: in `call`, in a method it calls, inside a
+  `stream` block or in a `rescue_from` block. `failure!` and the stream
+  writer's `fail!` are removed.
+- Short codes, looked up from the service's namespace, are removed, as is
+  `failure(kind:)` with no code. A code the catalog does not have raises
+  `Servus::Errors::UnknownCodeError`, with the nearest codes it does have.
+  `config.error_catalog` is removed: every failure is catalogued.
+- `error.matches?`, `on.failure`, `be_service_failure` and
+  `raise_service_failure` take a full code or a group, or `kind:` as a
+  keyword. The last part of a code no longer matches it, and a name that is
+  neither a code nor a group raises when the handler is declared.
+- The `invalid` kind is removed. `unprocessable` is the 422.
+- A catalog entry's message is a String in the default language. Messages
+  keyed by locale are refused; translations go in the locale files under
+  `servus.errors.<code>`.
+- A guard's message comes from its catalog entry. `error :code do ... end`
+  declares the code and the block returns the error's data. The `message`
+  DSL, `Guard.message` and `Servus::Support::MessageResolver` are removed. A
+  guard that declares no code fails with the new built-in
+  `servus.guards.failed`.
+- `Response#then` and the controller's `handle_response` are removed. Call a
+  service and check its response; in a controller, `call_service` without a
+  block returns the data of a success and raises for a failure.
+  `Response#then` is now Ruby's `Kernel#then`.
+- `Servus::Events::Bus.emit` is private. Emit through `emits` on a service
+  or `SomeEvent.emit(payload)`, which build and validate the payload.
+- The 1.x shims are removed: `Event.invoke`, and the explanatory error for
+  `enqueue(async:)`. `enqueue` raises `ArgumentError` for any option it does
+  not know.
+- Lockdown is always on and `config.lockdown_enabled` is removed.
+  `Service.new(...).call` is not a way to run a service.
+- The schema example fixtures are removed: `servus_result_example`,
+  `servus_failure_example` and `Servus::Testing::ExampleExtractor`.
+  `Servus::Testing::ExampleBuilders` is now `Servus::Testing::ResponseBuilders`,
+  with `servus_success_response` and `servus_failure_response(code, message:,
+  data:)`.
+- `schema_for(:arguments)` and its siblings are the only schema readers.
+  `arguments_schema`, `result_schema`, `failure_schema`, `stream_schema` and
+  `Servus::Schema.ref` are removed; a reference is written as
+  `{ "$ref" => "#/key/path" }`.
+
+Fixed:
+
+- A guard argument that is `false` or `nil` is read as that value, where it
+  was treated as missing.
+
 ### 2.0 demo app
 
 Fixed:

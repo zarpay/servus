@@ -20,8 +20,8 @@ module Treasury
   # nothing itself: the action says what a success looks like, and what each
   # failure it cares about looks like.
   #
-  # `on.failure` matches a code (:insufficient_gold, with or without its
-  # group), a group (:treasury) or a kind (:unprocessable), in the order the
+  # `on.failure` matches a full code (:"treasury.insufficient_gold") or a group
+  # (:treasury), or a kind given as `kind: :unprocessable`, in the order the
   # handlers are written. A failure none of them matches raises
   # Servus::Failure, which ApiController answers. So this file has a branch
   # for the one failure it has something particular to say about and no
@@ -47,12 +47,12 @@ module Treasury
 
         # The treasury's clients want to know where to turn when a vault runs
         # dry, which no other failure needs.
-        on.failure(:insufficient_gold) do |error|
+        on.failure(:"treasury.insufficient_gold") do |error|
           render json: { error: error.to_h, lender: "Iron Bank of Braavos" }, status: :unprocessable_entity
         end
 
         # A group: every other code under `treasury`. Handlers are tried in
-        # the order they are written, so :insufficient_gold, which is in this
+        # the order they are written, so :"treasury.insufficient_gold", which is in this
         # group too, never gets here. Swap the two and it always would.
         on.failure(:treasury) do |error|
           render json: { error: error.to_h, appeal_to: "Master of Coin" }, status: status_of(error)

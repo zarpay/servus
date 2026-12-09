@@ -26,7 +26,7 @@ class TransferFailedEvent < Servus::Event
     type: "object",
     required: %w[reason detail],
     properties: {
-      from_vault_id: Servus::Schema.ref("core", "$defs", "record_id"),
+      from_vault_id: { "$ref" => "#/core/$defs/record_id" },
       reason: { "type" => "string", "example" => "insufficient_gold" },
       detail: { "type" => "string", "example" => "Vault holds 100 dragons, needs 500" }
     }

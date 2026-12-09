@@ -9,7 +9,7 @@
 # Features exercised in this file:
 #   - A catalog split over several files, read through a glob
 #   - `kinds:` adding a kind, and changing the status of a default one
-#   - Top-level codes, which every namespace can reach
+#   - Top-level codes, outside any group
 #   - An entry with no message, whose message lives in the I18n locale file
 #
 # -----------------------------------------------------------------------------
@@ -37,14 +37,18 @@ kinds:
   timeout: 504
 
 errors:
-  # ApplicationService maps infrastructure exceptions to these two, so every
+  # ApplicationService maps infrastructure exceptions to these three, so every
   # service shares them.
   record_not_found:
     kind: not_found
     message: "No such record"
 
+  upstream_timeout:
+    kind: timeout
+    message: "The upstream did not answer in time"
+
   record_invalid:
-    kind: invalid
+    kind: unprocessable
     description: A record failed its validations on save.
     message: "The record was invalid"
     data:
@@ -56,7 +60,16 @@ errors:
           items: { type: string }
 
   # No message here: it lives in config/locales/en.yml under
-  # servus.errors.disloyal_house. LoyalHouseGuard, which fails with this code,
-  # declares a message of its own, and that one wins for the guard.
+  # servus.errors.disloyal_house, and LoyalHouseGuard's data fills it.
   disloyal_house:
     kind: forbidden
+    data:
+      type: object
+      required: [name, standing]
+
+  quorum_not_met:
+    kind: unprocessable
+    message: "Needs %{needed} witnesses, has %{present}"
+    data:
+      type: object
+      required: [needed, present]

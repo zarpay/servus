@@ -42,7 +42,7 @@ module Ledger
             # seeing — a tighter schema here would reject the record form.
             vault: { "description" => "A Vault or its id" },
             direction: { "type" => "string", "enum" => %w[debit credit], "example" => "debit" },
-            amount: Servus::Schema.ref("core", "$defs", "gold_dragons"),
+            amount: { "$ref" => "#/core/$defs/gold_dragons" },
             memo: { "type" => "string", "example" => "Transfer to House Tully" }
           }
         },
@@ -56,9 +56,9 @@ module Ledger
             entry: {
               "type" => "object",
               "properties" => {
-                "id" => Servus::Schema.ref("core", "$defs", "record_id"),
+                "id" => { "$ref" => "#/core/$defs/record_id" },
                 "direction" => { "type" => "string", "example" => "debit" },
-                "amount" => Servus::Schema.ref("core", "$defs", "gold_dragons")
+                "amount" => { "$ref" => "#/core/$defs/gold_dragons" }
               }
             },
             vault: { "$ref" => "#/houses/$defs/summary" }
@@ -96,7 +96,7 @@ module Ledger
         # declares that data: leave out `detail` and the service raises
         # InvalidResultError rather than returning a bad failure. The same
         # value fills %{detail} in the entry's message.
-        failure(:invalid_entry, data: { detail: e.record.errors.full_messages.to_sentence })
+        failure(:"ledger.invalid_entry", data: { detail: e.record.errors.full_messages.to_sentence })
       end
     end
   end

@@ -29,7 +29,7 @@ module Ravens
         type: "object",
         required: %w[house_id message],
         properties: {
-          house_id: Servus::Schema.ref("core", "$defs", "record_id"),
+          house_id: { "$ref" => "#/core/$defs/record_id" },
           message: { "type" => "string", "example" => "Winter is coming" },
           destination: { "type" => "string", "example" => "kings_landing" }
         }
