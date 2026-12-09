@@ -264,7 +264,7 @@ enqueue Ravens::SendReceipt::Service, wait: 5.minutes do |payload|
 end
 ```
 
-`queue:`, `wait:`, `wait_until:`, `priority:`, and `job_options:` are passed through to ActiveJob. `if:` and `unless:` gate the invocation, as below. Any other option raises `ArgumentError` when the Event class loads, so a mistyped option fails on deploy rather than on the first emit.
+`queue:`, `wait:`, `wait_until:`, and `priority:` schedule the job, as [`set`](/features/async-execution#scheduling-one-call) does for one `call_async`. `if:` and `unless:` gate the invocation, as below. Any other option raises `ArgumentError` when the Event class loads, so a mistyped option fails on deploy rather than on the first emit.
 
 Running a reaction inline would put its latency and its failures back into the emitting service — an exception in a follow-up would propagate through a service that already succeeded, and its caller would never receive the result. That is the coupling events exist to remove, which is why the choice is gone rather than merely discouraged.
 
@@ -292,19 +292,11 @@ enqueue Ravens::DispatchMessage::Service, unless: ->(p) { p[:transferred] > 100 
     destination: :iron_bank
   }
 end
-
-# Conditions work the same on every declaration
-enqueue Ravens::DispatchMessage::Service, if: ->(p) { p[:transferred] > 100 } do |payload|
-  {
-    message: "Large transfer of #{payload[:transferred]} gold dragons completed",
-    destination: :iron_bank
-  }
-end
 ```
 
 ## Payload schema validation
 
-Event classes can define a JSON Schema to validate event payloads. Payload validation runs on both emission paths — the `emits` DSL and `Event.emit`. When a payload doesn't match the Event's schema, Servus raises a `ValidationError` before any invocations run.
+Event classes can define a JSON Schema to validate event payloads. Payload validation runs on both emission paths — the `emits` DSL and `Event.emit`. When a payload doesn't match the Event's schema, Servus raises `Servus::InvalidEventError` (a `Servus::ValidationError`) before any invocations run.
 
 ```ruby
 class GoldTransferredEvent < Servus::Event

@@ -63,7 +63,7 @@ end
 
 Even at a basic level, a few conventions matter:
 
-**One module, one service.** Each service lives in its own namespaced module with a `Service` class at the root. The only public method is `.call` — this treats the service as an internal API with a standard contract for its inputs (arguments) and outputs (response).
+**One module, one service.** Each service lives in its own namespaced module with a `Service` class at the root. Callers run it only through `.call` — this treats the service as an internal API with a standard contract for its inputs (arguments) and outputs (response).
 
 **Keyword arguments only.** Always use kwargs in `initialize`, never positional arguments. Error messages become more helpful and callers gain freedom in argument ordering.
 

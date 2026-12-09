@@ -125,10 +125,10 @@ The same service runs inline through `.call` or through ActiveJob via [`.call_as
 The handbook moves outward from the basics:
 
 - **Getting Started** — a minimum service and the mental model behind it
-- **Core Concepts** — services, the call chain, responses, architecture
-- **Features** — schema validation, error handling, guards, events, async, lazy resolvers
-- **Rails Integration** — controllers, generators, configuration, background jobs
-- **Testing** — framework testing and the RSpec matchers
+- **Core Concepts** — services, the call chain, responses, composition
+- **Features** — schema validation, error handling and the error catalog, streaming, async, logging, instrumentation, events, guards, lazy resolvers
+- **Rails Integration** — controllers, generators, configuration, autoloading
+- **Testing** — testing services, guards, and events with the RSpec matchers
 - **Reference** — generators and dry-initializer
 
 ## The running example

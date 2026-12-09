@@ -18,11 +18,13 @@ Service.call(**args)
   ├── Instantiate the service
   ├── Run your `call` method
   ├── Validate the result against schema (if defined)
-  ├── Emit events (if defined)
   ├── Log success or failure with duration
+  ├── Emit events (if defined)
   │
   └── Return Response
 ```
+
+An exception the service declares with `rescue_from` becomes a failure `Response` instead of propagating. The full sequence is in [Call Chain](/core/call-chain).
 
 Your `call` method only contains business logic. Everything above and below it is handled by the runtime.
 

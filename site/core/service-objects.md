@@ -42,7 +42,7 @@ def call
   reserve = Treasury::ReserveFunds::Service.call(account: @account, amount: @amount)
   return reserve unless reserve.success?
 
-  dispatch = Ravens::DispatchReceipt::Service.call(transfer: reserve.data.transfer_id)
+  dispatch = Ravens::DispatchReceipt::Service.call(transfer_id: reserve.data.transfer_id)
   return dispatch unless dispatch.success?
 
   success(transfer: reserve.data, receipt: dispatch.data)

@@ -32,7 +32,7 @@ Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_accoun
 
 ### 2. Validate arguments
 
-If the service defines `schema(arguments: ...)`, the arguments are validated against that JSON Schema. Invalid arguments raise a `ValidationError` — the service is never instantiated.
+If the service defines `schema(arguments: ...)`, the arguments are validated against that JSON Schema. Invalid arguments raise `Servus::InvalidArgumentsError`, a `Servus::ValidationError` — the service is never instantiated.
 
 ```ruby
 schema(
@@ -83,12 +83,12 @@ schema(
 )
 ```
 
-A schema violation raises `ValidationError`. This catches bugs where the service returns data that doesn't match its contract — not just in tests, but in production. If someone changes the `call` method and forgets to return a required field, the schema catches it immediately.
+A schema violation raises `Servus::InvalidResultError`, a `Servus::ValidationError`. This catches bugs where the service returns data that doesn't match its contract — not just in tests, but in production. If someone changes the `call` method and forgets to return a required field, the schema catches it immediately.
 
 Just like argument validation gives you confidence inside `call`, result validation gives callers confidence in what they receive. The response shape is guaranteed, not assumed.
 
 ::: tip Failure schemas
-Failure responses skip result validation. If a `schema(failure: ...)` is defined, failure data is validated against that schema instead. This is less commonly used, but useful when callers depend on structured failure data.
+Failure responses skip result validation. A failure's data is validated instead against the `data` schema of its [catalog entry](/features/error-catalog#data-schema), and, if a `schema(failure: ...)` is defined, against that schema too. A violation raises `Servus::InvalidResultError`. The failure schema is less commonly used, but useful when callers depend on structured failure data.
 
 ```ruby
 schema(
@@ -113,10 +113,16 @@ The framework logs the outcome with the duration from the timer. A response that
 Treasury::TransferGold::Service succeeded in 0.013s
 ```
 
-On failure:
+On failure, the line carries the error's code and message:
 
 ```
-Treasury::TransferGold::Service failed in 0.008s with error: Insufficient funds
+Treasury::TransferGold::Service failed in 0.008s with error: treasury.insufficient_funds: Insufficient funds
+```
+
+A failed guard is logged with its message alone:
+
+```
+Treasury::TransferGold::Service guard failed: Insufficient funds
 ```
 
 ### 7. Emit events
@@ -137,11 +143,11 @@ The payload depends on the trigger:
 - **On failure** — the payload is `result.error` (the `Servus::Error`)
 - **On error!** — the payload is `result.error`. The event is emitted synchronously *before* the exception is raised, so handlers can enqueue async work (like alerting) before the error propagates
 
-Events only fire after result validation, so handlers never receive invalid data. How handlers subscribe to these events is covered in [Event Bus](/features/event-bus).
+Success and failure events only fire after result validation, so handlers never receive invalid data. How handlers subscribe to these events is covered in [Event Bus](/features/event-bus).
 
 ## Exception handling
 
-Two rescue blocks wrap the entire chain:
+An exception raised anywhere in the chain is logged, then handed to the service's [`rescue_from`](/features/error-handling) declarations. One the service does not declare is re-raised to the caller.
 
 ### `ValidationError`
 
@@ -150,10 +156,11 @@ Logged and re-raised. These are programming errors — bad arguments or a result
 ```ruby
 # Caller passes a string where the schema requires an integer
 Treasury::TransferGold::Service.call(from_account: 1, to_account: 2, gold_dragons: "fifty")
-# => raises ValidationError: value at `/gold_dragons` is not an integer
+# => raises Servus::InvalidArgumentsError:
+#    Invalid arguments for Treasury::TransferGold::Service: value at `/gold_dragons` is not an integer
 
 # Log output:
-# Treasury::TransferGold::Service validation error: value at `/gold_dragons` is not an integer
+# Treasury::TransferGold::Service validation error: Invalid arguments for Treasury::TransferGold::Service: value at `/gold_dragons` is not an integer
 ```
 
 ### `StandardError`
@@ -168,9 +175,10 @@ class Service < Servus::Base
   rescue_from Net::HTTPError, Timeout::Error, use: :"treasury.ledger_unavailable"
 end
 
-# Without rescue_from:
+# Logged either way:
 # Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNotFound - Couldn't find Account with 'id'=999
 
+# Without rescue_from, the exception reaches the caller.
 # With rescue_from:
 # result.success?       # => false
 # result.error.code     # => :"treasury.account_not_found"

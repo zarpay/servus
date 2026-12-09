@@ -49,7 +49,7 @@ Sent when a stream is read, which is after the `call.servus` of the call that re
 | Key | Value |
 | --- | --- |
 | `service` | The service class |
-| `values` | How many values were written |
+| `written` | How many values were written |
 | `error` | The `Servus::Error` the stream failed with, or `nil` |
 | `exception`, `exception_object` | Set by ActiveSupport when reading raises |
 
@@ -58,7 +58,7 @@ Sent when a stream is read, which is after the `call.servus` of the call that re
 | Key | Value |
 | --- | --- |
 | `service` | The service class |
-| `args` | The service arguments |
+| `args` | The service arguments, filtered like `call.servus` |
 | `job` | What `perform_later` returned |
 
 ## emit.servus
@@ -67,6 +67,8 @@ Sent when a stream is read, which is after the `call.servus` of the call that re
 | --- | --- |
 | `event` | The event name, a symbol |
 | `payload` | The event payload |
+
+Inside `emit.servus`, each emit is also sent as `servus.events.<event name>` with the payload alone, which is what [`Bus.subscribe_all`](/features/event-bus#instrumentation) listens to.
 
 An event a service emits is sent inside that service's `call.servus`, so a tracer nests the emit span under the call span.
 

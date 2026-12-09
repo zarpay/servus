@@ -66,7 +66,7 @@ result.error.message   # => "Cannot transfer to the same account"
 | `data` | Structured detail, wrapped in a `DataObject`. `nil` when the failure carried none. |
 | `matches?(name)`, `matches?(kind:)` | Whether `name` is the code or a group the code sits under; or, with `kind:`, whether the error is of that kind. |
 | `guard?` | Whether a [guard](/features/guards) produced it. |
-| `cause` | The exception [`rescue_from`](/features/error-handling#rescue-from-declarative-exception-handling) converted, if any. |
+| `cause` | The exception [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) converted, if any. |
 | `to_h` | `{ code:, kind:, message:, data: }`, ready to serialize. |
 
 ### Failure with structured data

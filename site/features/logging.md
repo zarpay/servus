@@ -23,7 +23,7 @@ WARN  Treasury::TransferGold::Service failed in 0.008s with error: treasury.same
 ### Validation error
 
 ```
-ERROR Treasury::TransferGold::Service validation error: value at `/gold_dragons` is not an integer
+ERROR Treasury::TransferGold::Service validation error: Invalid arguments for Treasury::TransferGold::Service: value at `/gold_dragons` is not an integer
 ```
 
 ### Guard failure
@@ -35,7 +35,18 @@ WARN  Treasury::TransferGold::Service guard failed: Account must not be frozen
 ### Event emission
 
 ```
-INFO  Event :gold_transferred_event emitted with payload: {:transferred=>50, :from_balance=>950, :to_balance=>550}
+INFO  [78dee7db91107346d32f] Event :gold_transferred_event (0.4ms) {:transferred=>50, :from_balance=>950, :to_balance=>550}
+```
+
+The bracketed value is the notification id, for correlating the line with other subscribers (see [Instrumentation](/features/event-bus#instrumentation)). The Railtie turns this line on at boot; outside Rails, call `Servus::Events::Bus.enable_logging!` once.
+
+### Stream
+
+A [stream](/features/streaming) logs once more when it has been read:
+
+```
+INFO  Ledger::Rows::Service streamed 2 values
+WARN  Ledger::Rows::Service stream failed after 1 values with error: ledger.unavailable: Unavailable
 ```
 
 ### Uncaught exception
@@ -52,8 +63,10 @@ ERROR Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNo
 | Success | `info` | Call completed successfully, with duration |
 | Business failure | `warn` | `failure(...)` called, with the error's code, message and duration |
 | Guard failure | `warn` | A guard failed, with its error message |
-| Event emission | `info` | Event emitted via `emits` DSL, with payload |
-| Validation error | `error` | Schema validation failed (arguments or result) |
+| Event emission | `info` | Event emitted via `emits` or an Event class's `emit`, with payload and duration |
+| Stream read | `info` | A stream finished, with how many values it wrote |
+| Stream failure | `warn` | A stream failed, with how many values it wrote and the error |
+| Validation error | `error` | Schema validation failed (arguments, result, or an emitted event's payload) |
 | Uncaught exception | `error` | Exception raised and not handled by `rescue_from` |
 
 ## Logger configuration
@@ -130,7 +143,7 @@ end
 ```
 
 ```
-INFO  Calling Sessions::Resolve::Service with args: {token: "[FILTERED]"}
+INFO  Calling Sessions::Resolve::Service with args: {:token=>"[FILTERED]"}
 ```
 
 The option accepts the same notations as `ActiveSupport::ParameterFilter`: partial-match strings/symbols, regexps, and procs. It defaults to `[]` — no filtering — so it's entirely opt-in, and it works in any Ruby app, not just Rails.
