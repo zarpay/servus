@@ -69,4 +69,9 @@ RSpec.describe 'Servus without Rails' do
     expect(error.kind).to eq(:unavailable)
     expect(error.cause).to be_a(ZeroDivisionError)
   end
+
+  it 'defines the extension error classes, so rescue_from can name them' do
+    expect(Servus::Extensions::Lazily::Errors::NotFoundError).to be < StandardError
+    expect(Servus::Extensions::Async::Errors::JobEnqueueError).to be < StandardError
+  end
 end

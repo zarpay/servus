@@ -10,8 +10,8 @@ module Servus
   #         log the call
   #         validate the arguments
   #         run #call               a guard or failure! ends it early
+  #         validate the response   so a response that is logged is one that is valid
   #         log the outcome
-  #         validate the response
   #         emit events
   #
   # @api private
@@ -62,7 +62,6 @@ module Servus
       instance = service_class.send(:new, **args)
       response = execute(instance)
 
-      Validator.validate_result!(service_class, response)
       Events::Emitter.emit_result_events!(instance, response)
       response
     end
@@ -72,6 +71,7 @@ module Servus
     def execute(instance)
       started = now
       response = catch(:service_failure) { instance.send(:call) }
+      Validator.validate_result!(service_class, response)
       log_outcome(response, now - started)
       response
     end

@@ -3,6 +3,22 @@
 Servus 2.0. [Upgrading to 2.0](https://zarpay.github.io/servus/getting-started/upgrading)
 walks through the breaking changes in the order to make them.
 
+### 2.0 demo app
+
+Fixed:
+
+- A response is validated before its outcome is logged. A failure whose data
+  lacked a key its message interpolates raised
+  `I18n::MissingInterpolationArgument` from the log line, where it now raises
+  `Servus::InvalidResultError`. A response that breaks its schema is logged
+  once, as a validation error.
+- An exception raised by the code reading a stream reaches the reader. It
+  was handled by the service's `rescue_from`, which ended the stream with a
+  failure the service never had.
+- The error classes of the async and lazy-resolver extensions load with
+  `require 'servus'`. A `rescue_from` naming one in a base service raised
+  `NameError` when it was read before ActiveRecord or ActiveJob had loaded.
+
 ### 2.0 groundwork
 
 Breaking:

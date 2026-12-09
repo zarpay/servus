@@ -4,6 +4,10 @@ module Servus
   class Stream
     # What a service writes its values to: the +out+ of a +stream+ block.
     class Writer
+      # Thrown with an exception the reader raised, so that it leaves the
+      # service's block without being taken for one of the service's own.
+      READER_RAISED = :stream_reader_raised
+
       # @return [Integer] how many values have been written
       attr_reader :written
 
@@ -24,7 +28,7 @@ module Servus
         Schema::Validator.validate_stream!(@service_class, value) if validate?
 
         @written += 1
-        @consumer.call(value)
+        deliver(value)
         self
       end
 
@@ -41,6 +45,12 @@ module Servus
       end
 
       private
+
+      def deliver(value)
+        @consumer.call(value)
+      rescue StandardError => e
+        throw READER_RAISED, e
+      end
 
       def validate?
         case @service_class.stream_validation_mode || Servus.config.stream_validation

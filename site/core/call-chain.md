@@ -70,21 +70,7 @@ Your `call` method runs inside two wrappers:
 
 This is the only step you write. Everything else is handled by the framework.
 
-### 5. Log the result
-
-The framework logs the outcome with the duration from the timer:
-
-```
-Treasury::TransferGold::Service succeeded in 0.013s
-```
-
-On failure:
-
-```
-Treasury::TransferGold::Service failed in 0.008s with error: Insufficient funds
-```
-
-### 6. Validate the result
+### 5. Validate the result
 
 If the service defines a result schema, the data inside a successful `Response` is validated against it at runtime — every time the service runs.
 
@@ -123,6 +109,20 @@ schema(
 failure(:card_declined, data: { reason: "insufficient_funds" })
 ```
 :::
+
+### 6. Log the result
+
+The framework logs the outcome with the duration from the timer. A response that broke its schema never gets here: it is logged as a validation error instead.
+
+```
+Treasury::TransferGold::Service succeeded in 0.013s
+```
+
+On failure:
+
+```
+Treasury::TransferGold::Service failed in 0.008s with error: Insufficient funds
+```
 
 ### 7. Emit events
 

@@ -1,0 +1,62 @@
+# =============================================================================
+# The error catalog — kinds, and the codes every service shares
+# =============================================================================
+#
+# Every way a service in this app can fail is written down under
+# config/servus/errors/, one file per domain. A service names a code; the
+# kind, the message and the shape of the data come from here.
+#
+# Features exercised in this file:
+#   - A catalog split over several files, read through a glob
+#   - `kinds:` adding a kind, and changing the status of a default one
+#   - Top-level codes, which every namespace can reach
+#   - An entry with no message, whose message lives in the I18n locale file
+#
+# -----------------------------------------------------------------------------
+# One catalog, several files
+# -----------------------------------------------------------------------------
+#
+# config/initializers/servus.rb points `config.errors_path` at
+# "config/servus/errors/*.yml". Servus reads every match into one catalog, at
+# boot and again in development when a file changes. The files are one
+# namespace: a code declared in two of them stops the app from booting, and so
+# does an entry whose kind is not defined. A file may hold `kinds:`, `errors:`
+# or both.
+#
+# The file a code is in has no bearing on its name. The groups under `errors:`
+# do: `treasury.insufficient_gold` is that code because of the `treasury:` key
+# above it, not because it sits in treasury.yml.
+
+kinds:
+  # Not one of the defaults. A failure of this kind is answered with a 451.
+  attainted: 451
+
+  # A default, with its status changed. Servus answers `timeout` with a 408,
+  # which blames the client. Here a timeout is always an upstream that never
+  # answered, so this app says 504.
+  timeout: 504
+
+errors:
+  # ApplicationService maps infrastructure exceptions to these two, so every
+  # service shares them.
+  record_not_found:
+    kind: not_found
+    message: "No such record"
+
+  record_invalid:
+    kind: invalid
+    description: A record failed its validations on save.
+    message: "The record was invalid"
+    data:
+      type: object
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          items: { type: string }
+
+  # No message here: it lives in config/locales/en.yml under
+  # servus.errors.disloyal_house. LoyalHouseGuard, which fails with this code,
+  # declares a message of its own, and that one wins for the guard.
+  disloyal_house:
+    kind: forbidden

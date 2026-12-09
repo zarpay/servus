@@ -56,6 +56,11 @@ require_relative 'servus/events/class_router'
 require_relative 'servus/guard'
 require_relative 'servus/guards'
 
+# The errors of the extensions, which load later with ActiveJob and
+# ActiveRecord. A service can name them in rescue_from before then.
+require_relative 'servus/extensions/async/errors'
+require_relative 'servus/extensions/lazily/errors'
+
 # Core
 require_relative 'servus/version'
 require_relative 'servus/call'

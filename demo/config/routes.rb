@@ -1,0 +1,42 @@
+# =============================================================================
+# Routes
+# =============================================================================
+#
+# Every endpoint is thin: each action calls a service with `call_service` and
+# says what the outcome renders.
+Rails.application.routes.draw do
+  # call_service with handlers: one failure answered by the action, the rest by
+  # ApiController.
+  post "treasury/transfers", to: "treasury/transfers#create"
+
+  # Two services in one action.
+  post "treasury/tributes", to: "treasury/transfers#tribute"
+
+  # A controller that gives every failure its own envelope.
+  get "citadel/records/:house_id", to: "citadel/records#show"
+
+  # A stream, sent as a response body and as server-sent events.
+  get "ledger/vaults/:vault_id/entries", to: "ledger/entries#index"
+  get "ledger/vaults/:vault_id/entries/live", to: "ledger/entries#live"
+  get "ledger/vaults/:vault_id/entries/feed", to: "ledger/entries#feed"
+
+  # A handler's value, an optional step, and a handler that ends the action.
+  post "ledger/vaults/:vault_id/postings", to: "ledger/postings#create"
+
+  # handle_response, for a response built from a chain of services.
+  post "citadel/houses/:house_id/summons", to: "citadel/summons#create"
+
+  # No handlers and no rescue_from: the view reads @result and Rails answers
+  # failures with the status of their kind.
+  get "citadel/houses/:house_id", to: "citadel/houses#show"
+
+  # respond_to inside the handlers.
+  post "treasury/payments", to: "treasury/payments#create"
+
+  # call_service with no params, with permitted params, and one handler for
+  # several failures.
+  get "iron_bank/terms", to: "iron_bank/loans#terms"
+  post "iron_bank/loans", to: "iron_bank/loans#create"
+
+  get "up" => "rails/health#show", as: :rails_health_check
+end

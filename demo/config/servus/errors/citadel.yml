@@ -1,0 +1,15 @@
+# =============================================================================
+# The error catalog — Citadel
+# =============================================================================
+#
+# Features exercised:
+#   - A message per locale. The reader's locale is used, then the default
+#     locale, then the first one listed.
+
+errors:
+  citadel:
+    vault_sealed:
+      kind: conflict
+      message:
+        en: "The vault is sealed; records cannot be consulted"
+        es: "La bóveda está sellada; no se pueden consultar los registros"

@@ -1,0 +1,51 @@
+# frozen_string_literal: true
+
+module IronBank
+  # ===========================================================================
+  # IronBank::LoansController — the arguments of call_service
+  # ===========================================================================
+  #
+  # Features exercised:
+  #   - call_service with no params
+  #   - call_service given permitted params as they are
+  #   - on.failure naming several failures in one handler
+  #
+  # ---------------------------------------------------------------------------
+  # What call_service takes
+  # ---------------------------------------------------------------------------
+  #
+  # The second argument is the service's keyword arguments. It may be a Hash
+  # or ActionController::Parameters, with String or Symbol keys: call_service
+  # turns either into keywords. So `params.permit(...)` goes straight in, and
+  # the service's arguments schema does the checking a controller would
+  # otherwise do by hand.
+  #
+  # A service that takes nothing is called with the class alone.
+  class LoansController < ApiController
+    # GET /iron_bank/terms
+    def terms
+      render json: { terms: call_service(IronBank::Terms::Service).as_json }
+    end
+
+    # POST /iron_bank/loans
+    #
+    # One handler for two failures. A handler given several names runs for a
+    # failure that matches any of them; each name may be a code, a group or a
+    # kind, as with one.
+    def create
+      call_service(IronBank::Loans::Request::Service, loan_params) do |on|
+        on.success { |loan| render json: { loan: loan.as_json }, status: :created }
+
+        on.failure(:declined, :frozen) do |error|
+          render json: { refused: error.message, by: "Iron Bank of Braavos" }, status: :payment_required
+        end
+      end
+    end
+
+    private
+
+    def loan_params
+      params.permit(:house, :amount, :plea)
+    end
+  end
+end

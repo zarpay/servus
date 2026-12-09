@@ -1,0 +1,26 @@
+# =============================================================================
+# The error catalog — Treasury
+# =============================================================================
+#
+# Features exercised:
+#   - A group. Each code is the dotted path to its entry.
+#   - Short codes: inside the Treasury namespace, :insufficient_gold is enough
+#   - A `description`, which is for the team and never shown to a client
+#   - A message interpolated with the failure's data
+#   - A data schema, which the failure's data is validated against
+#   - An entry of a custom kind
+
+errors:
+  treasury:
+    insufficient_gold:
+      kind: unprocessable
+      description: The source vault cannot cover the transfer.
+
+    house_attainted:
+      kind: attainted
+      message: "House %{name} is attainted and may not move gold"
+      data:
+        type: object
+        required: [name]
+        properties:
+          name: { type: string }
