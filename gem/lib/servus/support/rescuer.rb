@@ -49,17 +49,17 @@ module Servus
         end
 
         # @param declaration [Declaration]
-        # @return [Object] what its block returned, or the failure its +use:+ names
+        # @return [Object] what its block returned or ended with, or the failure its +use:+ names
         def respond_to(declaration)
-          return failure(declaration.use) unless declaration.handler
+          return failure_response(declaration.use) unless declaration.handler
 
-          instance_exec(@exception, &declaration.handler)
+          catch(:service_failure) { instance_exec(@exception, &declaration.handler) }
         end
 
         private
 
-        def failure_context
-          { from: @service_class, cause: @exception }
+        def failure_attributes
+          { cause: @exception }
         end
       end
 
@@ -67,25 +67,26 @@ module Servus
       module ClassMethods
         # Declares exceptions that become a response instead of propagating.
         #
-        # Without a block, the exception becomes a failure with the code or
-        # kind +use+ names, and is kept as the error's +cause+. With a block,
-        # the block receives the exception and returns a +success+ or a
+        # Without a block, the exception becomes a failure with the code
+        # +use+ names, and is kept as the error's +cause+. With a block, the
+        # block receives the exception and returns a +success+ or calls
         # +failure+.
         #
         # @param errors [Array<Class>] the exception classes to rescue
-        # @param use [Symbol, nil] a catalog code, or a kind; required without a block
+        # @param use [Symbol, nil] the full code of a catalog entry; required without a block
         # @yieldparam exception [StandardError]
         # @return [void]
         # @raise [ArgumentError] when given neither +use:+ nor a block
+        # @raise [Servus::Errors::UnknownCodeError] when +use:+ is not in the catalog
         #
         # @example
-        #   rescue_from Net::OpenTimeout, Timeout::Error, use: :unavailable
+        #   rescue_from Net::OpenTimeout, Timeout::Error, use: :"ledger.unavailable"
         #
         #   rescue_from ActiveRecord::RecordInvalid do |exception|
-        #     failure(:invalid, data: { errors: exception.record.errors.to_hash })
+        #     failure(:"records.invalid", data: { errors: exception.record.errors.to_hash })
         #   end
         def rescue_from(*errors, use: nil, &block)
-          raise ArgumentError, 'rescue_from needs use: with a code or kind, or a block' unless use || block
+          raise ArgumentError, 'rescue_from needs use: with a code, or a block' unless use || block
 
           self.rescuable_configs += [Declaration.new(errors, use, block)]
         end

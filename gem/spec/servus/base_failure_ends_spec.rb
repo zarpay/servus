@@ -3,7 +3,7 @@
 require 'spec_helper'
 require 'active_support/core_ext/object/json'
 
-RSpec.describe Servus::Base, '#failure!' do
+RSpec.describe Servus::Base, '#failure ending the service' do
   after { Servus::Events::Bus.clear }
 
   let(:service_class) do
@@ -24,7 +24,7 @@ RSpec.describe Servus::Base, '#failure!' do
       def account_open!
         return if @open
 
-        failure!(:account_frozen, message: 'Account is closed', data: { reason: 'closed' })
+        failure(:account_frozen, message: 'Account is closed', data: { reason: 'closed' })
       end
     end
   end
@@ -37,7 +37,7 @@ RSpec.describe Servus::Base, '#failure!' do
     expect(result).not_to be_success
   end
 
-  it 'answers the same response as failure' do
+  it 'answers a failed response' do
     result = service_class.call
 
     expect(result).to be_service_failure(:account_frozen).with_message('Account is closed')
@@ -51,7 +51,7 @@ RSpec.describe Servus::Base, '#failure!' do
 
   it "uses the code's catalog message" do
     klass = Class.new(described_class) do
-      def call = failure!(:'treasury.account_not_found')
+      def call = failure(:'treasury.account_not_found')
     end
 
     expect(klass.call.error.message).to eq('Account not found')
@@ -70,7 +70,7 @@ RSpec.describe Servus::Base, '#failure!' do
     klass = Class.new(described_class) do
       emits :account_refused, on: :failure
 
-      def call = failure!(kind: :unprocessable, message: 'refused')
+      def call = failure(:'records.invalid', message: 'refused')
     end
     allow(Servus::Events::Bus).to receive(:emit)
 
@@ -83,7 +83,7 @@ RSpec.describe Servus::Base, '#failure!' do
     klass = Class.new(described_class) do
       schema failure: { type: 'object', required: %w[reason], properties: { reason: { type: 'string' } } }
 
-      def call = failure!(kind: :unprocessable, message: 'refused', data: { reason: 123 })
+      def call = failure(:'records.invalid', message: 'refused', data: { reason: 123 })
     end
 
     expect { klass.call }.to raise_error(Servus::ValidationError, /Invalid failure structure/)
@@ -91,7 +91,7 @@ RSpec.describe Servus::Base, '#failure!' do
 
   it "validates its data against the code's catalog schema" do
     klass = Class.new(described_class) do
-      def call = failure!(:'treasury.insufficient_funds', data: { available: 'ten' })
+      def call = failure(:'treasury.insufficient_funds', data: { available: 'ten' })
     end
 
     expect { klass.call }
@@ -100,7 +100,7 @@ RSpec.describe Servus::Base, '#failure!' do
 
   it 'reports missing data as invalid before the message that needs it is read' do
     klass = Class.new(described_class) do
-      def call = failure!(:'treasury.insufficient_funds', data: {})
+      def call = failure(:'treasury.insufficient_funds', data: {})
     end
 
     expect { klass.call }
@@ -111,7 +111,7 @@ RSpec.describe Servus::Base, '#failure!' do
     ran = []
     klass = Class.new(described_class) do
       define_method(:call) do
-        failure!(kind: :unprocessable, message: 'refused')
+        failure(:'records.invalid', message: 'refused')
       rescue StandardError
         success({ rescued: true })
       ensure
@@ -125,7 +125,7 @@ RSpec.describe Servus::Base, '#failure!' do
 
   it 'ends only the service that called it' do
     inner = Class.new(described_class) do
-      def call = failure!(kind: :unprocessable, message: 'inner refused')
+      def call = failure(:'records.invalid', message: 'inner refused')
     end
     outer = Class.new(described_class) do
       define_method(:call) do
@@ -142,9 +142,9 @@ RSpec.describe Servus::Base, '#failure!' do
 
   it 'passes through rescue_from untouched' do
     klass = Class.new(described_class) do
-      rescue_from ArgumentError, use: :internal
+      rescue_from ArgumentError, use: :'ledger.unbalanced'
 
-      def call = failure!(kind: :unprocessable, message: 'refused')
+      def call = failure(:'records.invalid', message: 'refused')
     end
 
     expect(klass.call.error.message).to eq('refused')

@@ -42,7 +42,7 @@ RSpec.describe 'Servus notifications' do
     end
 
     it 'reports a failure response as :failure' do
-      failing = service('Failing') { def call = failure(kind: :unprocessable, message: 'nope') }
+      failing = service('Failing') { def call = failure(:'records.invalid', message: 'nope') }
 
       event = notifications('call.servus') { failing.call }.sole
 
@@ -51,7 +51,7 @@ RSpec.describe 'Servus notifications' do
     end
 
     it 'reports failure! as :failure' do
-      failing = service('FailingBang') { def call = failure!(kind: :unprocessable, message: 'nope') }
+      failing = service('FailingBang') { def call = failure(:'records.invalid', message: 'nope') }
 
       expect(notifications('call.servus') { failing.call }.sole.payload).to include(outcome: :failure)
     end
@@ -153,7 +153,7 @@ RSpec.describe 'Servus notifications' do
 
     it 'reports an exception that rescue_from handles as the failure the caller gets' do
       rescued = service('Rescued') do
-        rescue_from ArgumentError, use: :internal
+        rescue_from ArgumentError, use: :'ledger.unbalanced'
 
         def call = raise(ArgumentError, 'boom')
       end
@@ -169,7 +169,7 @@ RSpec.describe 'Servus notifications' do
     it 'reports invalid arguments that rescue_from handles as :failure' do
       rescued = service('RescuedValidation') do
         schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
-        rescue_from Servus::ValidationError, use: :invalid
+        rescue_from Servus::ValidationError, use: :'records.invalid'
 
         def initialize(id:) = @id = id
         def call = success({})
@@ -249,7 +249,7 @@ RSpec.describe 'Servus notifications' do
 
   describe 'emit.servus' do
     it 'reports the event and the payload' do
-      event = notifications('emit.servus') { Servus::Events::Bus.emit(:direct, { id: 1 }) }.sole
+      event = notifications('emit.servus') { Servus::Events::Bus.send(:emit, :direct, { id: 1 }) }.sole
 
       expect(event.payload).to eq(event: :direct, payload: { id: 1 })
     end
@@ -268,7 +268,7 @@ RSpec.describe 'Servus notifications' do
     end
 
     it 'wraps the servus.events notification' do
-      events = notifications(/\Aservus\.events\.|\Aemit\.servus\z/) { Servus::Events::Bus.emit(:direct, {}) }
+      events = notifications(/\Aservus\.events\.|\Aemit\.servus\z/) { Servus::Events::Bus.send(:emit, :direct, {}) }
 
       expect(events.map(&:name)).to eq(%w[servus.events.direct emit.servus])
     end

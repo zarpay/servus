@@ -42,7 +42,7 @@ module Servus
         #
         # @example
         #   emits :user_created, on: :success do |result|
-        #     { user_id: result.data[:user].id }
+        #     { user_id: result.data.user.id }
         #   end
         def emits(event_name, on:, **options, &block)
           unless EMISSION_TRIGGERS.include?(on)
@@ -90,7 +90,7 @@ module Servus
                                                        event_name: emission[:event_name],
                                                        service: self)
           validate_event_payload!(emission[:event_name], payload)
-          Servus::Events::Bus.emit(emission[:event_name], payload)
+          Servus::Events::Bus.send(:emit, emission[:event_name], payload)
         end
       end
 

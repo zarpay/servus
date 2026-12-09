@@ -20,7 +20,6 @@ module Servus
         precondition_failed: 412,
         too_large: 413,
         unsupported: 415,
-        invalid: 422,
         unprocessable: 422,
         locked: 423,
         rate_limited: 429,

@@ -52,11 +52,10 @@ class Service < Servus::Base
 <%- end -%>
 <%- unless options[:no_docs] -%>
   # @example Returning success
-  #   success({ user_id: 123, status: 'active' })
+  #   success(user_id: 123, status: 'active')
   #
-  # @example Returning failure
-  #   failure(:account_not_found)                        # a code from your error catalog
-  #   failure(kind: :not_found, message: 'No such user') # before it has a code
+  # @example Failing, which ends the service
+  #   failure(:"accounts.not_found") # the full code of an entry in your error catalog
 <%- end -%>
   def call
     # TODO: Implement service logic here

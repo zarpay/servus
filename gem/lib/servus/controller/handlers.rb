@@ -8,9 +8,11 @@ module Servus
       # A failure handler and the failures it is for.
       #
       # @api private
-      FailureHandler = Struct.new(:names, :block) do
+      FailureHandler = Struct.new(:names, :kinds, :block) do
         def handles?(error)
-          names.empty? || names.any? { |name| error.matches?(name) }
+          return true if names.empty? && kinds.empty?
+
+          names.any? { |name| error.matches?(name) } || kinds.any? { |kind| error.matches?(kind:) }
         end
       end
 
@@ -35,11 +37,23 @@ module Servus
       # Declares what a failure does. Handlers are tried in the order they are
       # written and the first match wins.
       #
-      # @param names [Array<Symbol>] codes, groups or kinds; none matches every failure
+      # @param names [Array<Symbol>] full codes or groups
+      # @param kind [Symbol, Array<Symbol>, nil] kinds; with no names and no kind, it matches every failure
       # @yieldparam error [Servus::Error]
       # @return [void]
-      def failure(*names, &block)
-        @failure_handlers << FailureHandler.new(names, block)
+      # @raise [Servus::Errors::UnknownCodeError] for a name that is neither a code nor a group
+      # @raise [ArgumentError] for an unknown kind
+      #
+      # @example
+      #   on.failure(:"payments.card.declined") { |error| ... } # a code
+      #   on.failure(:"payments.card")          { |error| ... } # a group
+      #   on.failure(kind: :not_found)          { |error| ... } # a kind
+      #   on.failure                            { |error| ... } # any failure
+      def failure(*names, kind: nil, &block)
+        names = names.map { |name| Errors.verify_name!(name) }
+        kinds = Array(kind).map { |each_kind| Errors.verify_kind!(each_kind) }
+
+        @failure_handlers << FailureHandler.new(names, kinds, block)
       end
 
       # @param error [Servus::Error]

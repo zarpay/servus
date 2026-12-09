@@ -15,7 +15,7 @@ module Servus
   #     end
   #
   #     def call
-  #       return failure(:insufficient_funds) if @from.balance < @gold_dragons
+  #       failure(:"treasury.insufficient_funds") if @from.balance < @gold_dragons
   #
   #       @from.withdraw!(@gold_dragons)
   #       @to.deposit!(@gold_dragons)
@@ -49,15 +49,6 @@ module Servus
     #       arguments: { type: 'object', required: ['amount'], properties: { amount: { type: 'number' } } },
     #       result: { type: 'object', required: ['transaction_id'] }
     #     )
-    #
-    # @!method self.arguments_schema
-    #   @return [Hash, nil] the compiled arguments schema
-    # @!method self.result_schema
-    #   @return [Hash, nil] the compiled result schema
-    # @!method self.failure_schema
-    #   @return [Hash, nil] the compiled failure schema
-    # @!method self.stream_schema
-    #   @return [Hash, nil] the compiled schema for each value of a stream
     declare_schemas :arguments, :result, :failure, :stream
 
     class_attribute :stream_validation_mode, instance_accessor: false
@@ -106,7 +97,7 @@ module Servus
 
     # @!method success(data = nil)
     #   @see Servus::Support::Outcomes#success
-    # @!method failure(code = nil, kind: nil, message: nil, data: nil)
+    # @!method failure(code, message: nil, data: nil)
     #   @see Servus::Support::Outcomes#failure
 
     # A successful response whose data is a {Servus::Stream}. The block runs
@@ -125,25 +116,6 @@ module Servus
       success(Stream.new(self.class, &))
     end
 
-    # Ends the service with a failure response, from anywhere +call+ reaches.
-    #
-    # Takes the same arguments as {#failure} and the caller cannot tell the
-    # two apart. It is a +throw+, not an exception: +rescue+ does not see it
-    # and +ensure+ still runs.
-    #
-    # @return [void] never returns
-    #
-    # @example
-    #   def account_open!
-    #     failure!(:account_closed) unless account.open?
-    #   end
-    #
-    # @note Leaving an ActiveRecord +transaction+ or +with_lock+ block this way
-    #   commits it, as any non-exception exit does.
-    def failure!(...)
-      throw :service_failure, failure(...)
-    end
-
     # Emits +on: :error!+ events and raises {Servus::Failure}.
     #
     # Takes the same arguments as {#failure}. Use it for a broken invariant
@@ -153,9 +125,9 @@ module Servus
     # @raise [Servus::Failure] carrying the failed response
     #
     # @example
-    #   error!(:ledger_unbalanced) unless ledger.balanced?
-    def error!(...)
-      response = failure(...)
+    #   error!(:"ledger.unbalanced") unless ledger.balanced?
+    def error!(code, message: nil, data: nil)
+      response = failure_response(code, message:, data:)
       emit_events_for(:error!, response)
 
       raise Servus::Failure.for(response)

@@ -9,7 +9,7 @@ module Servus
   #       log exceptions            before rescue_from sees them
   #         log the call
   #         validate the arguments
-  #         run #call               a guard or failure! ends it early
+  #         run #call               a guard or failure ends it early
   #         validate the response   so a response that is logged is one that is valid
   #         log the outcome
   #         emit events
@@ -66,7 +66,7 @@ module Servus
       response
     end
 
-    # Runs the service's own +call+. Guards and +failure!+ throw their
+    # Runs the service's own +call+. Guards and +failure+ throw their
     # response to here.
     def execute(instance)
       started = now

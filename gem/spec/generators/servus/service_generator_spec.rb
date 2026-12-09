@@ -93,7 +93,7 @@ RSpec.describe Servus::Generators::ServiceGenerator do
 
       load File.join(tmp_root, 'app/services/generated/transfer_gold/service.rb')
 
-      expect(Generated::TransferGold::Service.arguments_schema['required']).to eq(['from_account'])
+      expect(Generated::TransferGold::Service.schema_for(:arguments)['required']).to eq(['from_account'])
     end
   end
 

@@ -183,22 +183,4 @@ RSpec.describe Servus::Config do
       expect(Servus.config.logger).to be_nil
     end
   end
-
-  describe '#lockdown_enabled' do
-    after { Servus.config.lockdown_enabled = false }
-
-    it 'toggles the public/private visibility of Servus::Base.new' do
-      Servus.config.lockdown_enabled = true
-      expect(Servus::Base.singleton_class.private_method_defined?(:new)).to be true
-
-      Servus.config.lockdown_enabled = false
-      expect(Servus::Base.singleton_class.public_method_defined?(:new)).to be true
-    end
-
-    it 'can be re-enabled after being disabled' do
-      Servus.config.lockdown_enabled = false
-      Servus.config.lockdown_enabled = true
-      expect(Servus.config.lockdown_enabled).to be true
-    end
-  end
 end

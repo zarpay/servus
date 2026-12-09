@@ -49,7 +49,7 @@ RSpec.describe Servus::Base, 'event emission' do
         emits :user_error, on: :error!
 
         def call
-          error!(kind: :internal, message: 'Something really bad happened')
+          error!(:'ledger.unbalanced', message: 'Something really bad happened')
         end
       end
 
@@ -473,7 +473,7 @@ RSpec.describe Servus::Base, 'event emission' do
         emits :failure_emission, on: :failure
 
         def call
-          failure(kind: :not_found, message: 'User not found')
+          failure(:'treasury.account_not_found', message: 'User not found')
         end
       end)
 
@@ -532,7 +532,7 @@ RSpec.describe Servus::Base, 'event emission' do
         emits :critical_error_emission, on: :error!
 
         def call
-          error!(kind: :internal, message: 'System failure')
+          error!(:'ledger.unbalanced', message: 'System failure')
         end
       end)
 

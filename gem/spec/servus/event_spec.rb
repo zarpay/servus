@@ -105,31 +105,14 @@ RSpec.describe Servus::Event, :inline_jobs do
       expect(dummy_service.called_with).to eq({ user_id: 123, email: 'test@example.com' })
     end
 
-    # `async: false` asked for synchronous invocation, which no longer exists.
-    # Silently giving it the opposite would be worse than refusing.
-    it 'rejects the removed async: option, whatever its value' do
-      dummy_service = named_service
-
-      [true, false].each do |value|
-        expect do
-          Class.new(described_class) do
-            enqueue dummy_service, async: value
-          end
-        end.to raise_error(ArgumentError, /`async:` is no longer a valid option/)
-      end
-    end
-
-    it 'points at enqueue when a class still uses invoke' do
+    it 'refuses an option it does not know, when the class is declared' do
       dummy_service = named_service
 
       expect do
         Class.new(described_class) do
-          invoke dummy_service, async: true
+          enqueue dummy_service, async: true
         end
-      end.to raise_error(NoMethodError) { |error|
-        expect(error.message).to include('renamed to `enqueue`')
-        expect(error.message).to include('drop `async:`')
-      }
+      end.to raise_error(ArgumentError, /unknown enqueue option :async/)
     end
 
     it 'supports conditional execution with :if option' do
@@ -500,8 +483,8 @@ RSpec.describe Servus::Event, :inline_jobs do
         }
       end
 
-      expect(event_class.payload_schema).to include('type' => 'object')
-      expect(event_class.payload_schema['required']).to eq(['user_id'])
+      expect(event_class.schema_for(:payload)).to include('type' => 'object')
+      expect(event_class.schema_for(:payload)['required']).to eq(['user_id'])
     end
 
     it 'validates payload when emitting' do

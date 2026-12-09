@@ -11,27 +11,13 @@ RSpec.describe Servus::Response do
     end
 
     it 'builds a failure that carries the error and no data' do
-      error = Servus::Errors.build(kind: :not_found, data: { id: 1 })
+      error = Servus::Errors.build(:'treasury.account_not_found', data: { id: 1 })
       response = described_class.new(error: error)
 
       expect(response).to be_failure
       expect(response.error).to equal(error)
       expect(response.data).to be_nil
       expect(response.error.data.id).to eq(1)
-    end
-  end
-
-  describe '#then' do
-    it 'gives a success its data and returns the next response' do
-      following = described_class.new(data: { step: 2 })
-
-      expect(described_class.new(data: { step: 1 }).then { |data| data.step == 1 && following }).to be(following)
-    end
-
-    it 'returns a failure as it is, without running the block' do
-      failed = described_class.new(error: Servus::Errors.build(:not_found))
-
-      expect(failed.then { raise 'the next step ran' }).to be(failed)
     end
   end
 
@@ -42,7 +28,7 @@ RSpec.describe Servus::Response do
     end
 
     it 'returns false for a failed response' do
-      error = Servus::Errors.build(kind: :unprocessable, message: 'error')
+      error = Servus::Errors.build(:'records.invalid', message: 'error')
       response = described_class.new(error: error)
       expect(response.success?).to be false
     end
@@ -50,7 +36,7 @@ RSpec.describe Servus::Response do
 
   describe '#failure?' do
     it 'returns true for a failed response' do
-      error = Servus::Errors.build(kind: :unprocessable, message: 'error')
+      error = Servus::Errors.build(:'records.invalid', message: 'error')
       response = described_class.new(error: error)
       expect(response.failure?).to be true
     end
@@ -68,7 +54,7 @@ RSpec.describe Servus::Response do
     end
 
     it 'returns nil when data is nil' do
-      error = Servus::Errors.build(kind: :unprocessable, message: 'error')
+      error = Servus::Errors.build(:'records.invalid', message: 'error')
       response = described_class.new(error: error)
       expect(response.data).to be_nil
     end

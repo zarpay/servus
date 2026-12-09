@@ -16,7 +16,7 @@ RSpec.describe <%= service_class_name %> do
   #   it 'fails when conditions are not met' do
   #     result = described_class.call<%= call_arguments %>
   #
-  #     expect(result).to be_service_failure(:error_code)
+  #     expect(result).to be_service_failure(:"group.error_code")
   #   end
   #
   #   it 'emits an event on success' do

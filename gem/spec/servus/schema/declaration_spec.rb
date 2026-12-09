@@ -7,30 +7,30 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
     it 'stores a declared schema with indifferent access' do
       service_class.schema arguments: { type: 'object', required: ['name'] }
 
-      expect(service_class.arguments_schema[:type]).to eq('object')
-      expect(service_class.arguments_schema['type']).to eq('object')
+      expect(service_class.schema_for(:arguments)[:type]).to eq('object')
+      expect(service_class.schema_for(:arguments)['type']).to eq('object')
     end
 
     it 'leaves other kinds untouched' do
       service_class.schema arguments: { type: 'object' }
 
-      expect(service_class.result_schema).to be_nil
-      expect(service_class.failure_schema).to be_nil
+      expect(service_class.schema_for(:result)).to be_nil
+      expect(service_class.schema_for(:failure)).to be_nil
     end
 
     it 'preserves an earlier declaration when a keyword is omitted' do
       service_class.schema arguments: { type: 'object' }
       service_class.schema result: { type: 'array' }
 
-      expect(service_class.arguments_schema['type']).to eq('object')
-      expect(service_class.result_schema['type']).to eq('array')
+      expect(service_class.schema_for(:arguments)['type']).to eq('object')
+      expect(service_class.schema_for(:result)['type']).to eq('array')
     end
 
     it 'replaces an earlier declaration of the same kind' do
       service_class.schema arguments: { type: 'object' }
       service_class.schema arguments: { type: 'array' }
 
-      expect(service_class.arguments_schema['type']).to eq('array')
+      expect(service_class.schema_for(:arguments)['type']).to eq('array')
     end
 
     # A nil here is almost always a lookup that failed. Accepting it would
@@ -66,29 +66,29 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
     end
 
     it 'resolves refs' do
-      expect(service_class.arguments_schema.dig('properties', 'fee')).to eq({ 'type' => 'integer' })
+      expect(service_class.schema_for(:arguments).dig('properties', 'fee')).to eq({ 'type' => 'integer' })
     end
 
     it 'memoizes the compiled result' do
-      first = service_class.arguments_schema
+      first = service_class.schema_for(:arguments)
 
-      expect(service_class.arguments_schema).to equal(first)
+      expect(service_class.schema_for(:arguments)).to equal(first)
     end
 
     it 'recompiles when a referenced fragment changes' do
-      service_class.arguments_schema
+      service_class.schema_for(:arguments)
 
       Servus::Schema.register('core', { '$defs' => { 'amount' => { 'type' => 'number' } } })
 
-      expect(service_class.arguments_schema.dig('properties', 'fee')).to eq({ 'type' => 'number' })
+      expect(service_class.schema_for(:arguments).dig('properties', 'fee')).to eq({ 'type' => 'number' })
     end
 
     it 'recompiles when the schema is redeclared' do
-      service_class.arguments_schema
+      service_class.schema_for(:arguments)
 
       service_class.schema arguments: { type: 'array' }
 
-      expect(service_class.arguments_schema['type']).to eq('array')
+      expect(service_class.schema_for(:arguments)['type']).to eq('array')
     end
   end
 
@@ -104,18 +104,18 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
     # Without this a subclass silently validates nothing, which is the exact
     # failure this subsystem exists to prevent.
     it 'inherits a parent schema' do
-      expect(child.arguments_schema['required']).to eq(['name'])
+      expect(child.schema_for(:arguments)['required']).to eq(['name'])
     end
 
     it 'lets a child override without affecting the parent' do
       child.schema arguments: { type: 'object', required: ['email'] }
 
-      expect(child.arguments_schema['required']).to eq(['email'])
-      expect(parent.arguments_schema['required']).to eq(['name'])
+      expect(child.schema_for(:arguments)['required']).to eq(['email'])
+      expect(parent.schema_for(:arguments)['required']).to eq(['name'])
     end
 
     it 'returns nil when no ancestor declares one' do
-      expect(child.result_schema).to be_nil
+      expect(child.schema_for(:result)).to be_nil
     end
   end
 
@@ -155,7 +155,7 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
       Servus::Schema.register('core', { '$defs' => { 'id' => { 'type' => 'integer' } } })
       event_class.schema payload: { properties: { id: { '$ref' => '#/core/$defs/id' } } }
 
-      expect(event_class.payload_schema.dig('properties', 'id')).to eq({ 'type' => 'integer' })
+      expect(event_class.schema_for(:payload).dig('properties', 'id')).to eq({ 'type' => 'integer' })
     end
 
     it 'raises on an explicit nil payload' do

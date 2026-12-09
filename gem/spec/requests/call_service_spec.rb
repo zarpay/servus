@@ -90,11 +90,11 @@ RSpec.describe 'call_service', type: :request do
     it 'runs the handler with the error' do
       action do
         call_service Treasury::TransferGold, transfer_params do |on|
-          on.failure(:insufficient_funds) { |error| render json: error.to_h, status: :unprocessable_entity }
+          on.failure(:'treasury.insufficient_funds') { |error| render json: error.to_h, status: :unprocessable_entity }
         end
       end
 
-      transfer(failing_with: 'insufficient_funds')
+      transfer(failing_with: 'treasury.insufficient_funds')
 
       expect(response).to have_http_status(:unprocessable_entity)
       expect(response.parsed_body).to include('code' => 'treasury.insufficient_funds', 'data' => { 'available' => 10 })
@@ -105,7 +105,7 @@ RSpec.describe 'call_service', type: :request do
         call_service Treasury::TransferGold, transfer_params do |on|
           on.failure(:'payments.card.expired') { render plain: 'code' }
           on.failure(:payments) { render plain: 'group' }
-          on.failure(:conflict) { render plain: 'kind' }
+          on.failure(kind: :conflict) { render plain: 'kind' }
         end
       end
 
@@ -117,7 +117,7 @@ RSpec.describe 'call_service', type: :request do
     it 'uses the first handler that matches, and a handler with no name matches any failure' do
       action do
         call_service Treasury::TransferGold, transfer_params do |on|
-          on.failure(:not_found) { render plain: 'not found' }
+          on.failure(kind: :not_found) { render plain: 'not found' }
           on.failure { render plain: 'anything else' }
         end
       end
@@ -163,7 +163,7 @@ RSpec.describe 'call_service', type: :request do
     it 'raises when no handler matches' do
       action do
         call_service Treasury::TransferGold, transfer_params do |on|
-          on.failure(:not_found) { head :not_found }
+          on.failure(kind: :not_found) { head :not_found }
         end
       end
 
@@ -193,17 +193,24 @@ RSpec.describe 'call_service', type: :request do
     end
   end
 
-  describe 'handle_response' do
-    it 'handles a response the action already has' do
+  describe 'a handler that names what the catalog does not have' do
+    it 'raises when the handlers are declared, before any failure' do
       action do
-        result = Treasury::TransferGold.call(amount: 5).then { |first| Treasury::TransferGold.call(amount: first.transferred + 1) }
-
-        handle_response(result) { |on| on.success { |data| render json: data } }
+        call_service Treasury::TransferGold, transfer_params do |on|
+          on.failure(:insufficient_funds) { head :unprocessable_entity }
+        end
       end
 
-      transfer
+      expect { transfer(amount: 5) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"treasury.insufficient_funds"/)
+    end
 
-      expect(response.parsed_body).to eq('transferred' => 6)
+    it 'raises for a kind that is not one' do
+      action do
+        call_service(Treasury::TransferGold, transfer_params) { |on| on.failure(kind: :teapot) { head :ok } }
+      end
+
+      expect { transfer(amount: 5) }.to raise_error(ArgumentError, /:teapot is not a kind/)
     end
   end
 

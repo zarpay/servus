@@ -46,48 +46,46 @@ module Servus
         Dir.glob(File.expand_path(Servus.config.errors_path, Servus.config.root))
       end
 
-      # Builds the error for a failure. A failure names a catalog code, or
-      # only a kind when it has no entry in the catalog.
+      # Builds the error for a failure, from the full code of a catalog entry.
       #
-      # @param name [Symbol, nil] a catalog code, or a kind
-      # @param kind [Symbol, nil] the kind of a failure that names no code
-      # @param from [Class, nil] the class a short code is looked up from
+      # @param code [Symbol, String] a full catalog code, such as +:"treasury.insufficient_funds"+
       # @param attributes [Hash] +message+, +data+, +cause+ and +guard+, as {Servus::Error#initialize} takes them
       # @return [Servus::Error]
-      # @raise [UnknownCodeError] for a name that is neither a code nor a kind
-      # @raise [UncataloguedError] for a failure without a code when the catalog is strict
-      def build(name = nil, kind: nil, from: nil, **attributes)
-        entry = catalog.resolve(name, namespace: namespace_of(from)) if name
+      # @raise [UnknownCodeError] for a code that is not in the catalog
+      def build(code, **attributes)
+        entry = verify_code!(code)
 
-        entry ? catalogued(entry, **attributes) : uncatalogued(kind || name, **attributes)
-      end
-
-      # The dotted path short codes are looked up from, for a class: its
-      # enclosing modules. +Treasury::Transfers::Create::Service+ gives
-      # +"treasury.transfers.create"+.
-      #
-      # @param klass [Class, nil]
-      # @return [String] empty for no class, or one outside any module
-      def namespace_of(klass)
-        klass&.name.to_s.deconstantize.underscore.tr('/', '.')
-      end
-
-      private
-
-      def catalogued(entry, **attributes)
         Error.new(code: entry.code, kind: entry.kind, entry: entry, **attributes)
       end
 
-      # A failure with no catalog entry: its kind stands in for the code.
-      def uncatalogued(kind, **attributes)
-        raise UnknownCodeError.new(kind, catalog.suggestions(kind)) unless catalog.kinds.known?(kind)
-        raise UncataloguedError, kind if strict?
-
-        Error.new(code: kind, kind: kind, **attributes)
+      # @param code [Symbol, String]
+      # @return [Entry] the catalog entry for a full code
+      # @raise [UnknownCodeError] when the catalog has no such code
+      def verify_code!(code)
+        catalog[code] || raise(UnknownCodeError.for(code, catalog))
       end
 
-      def strict?
-        Servus.config.error_catalog == :strict
+      # A name +on.failure+ and {Servus::Error#matches?} accept: a full code,
+      # or a group of codes.
+      #
+      # @param name [Symbol, String]
+      # @return [Symbol]
+      # @raise [UnknownCodeError] when it is neither
+      def verify_name!(name)
+        raise UnknownCodeError.for(name, catalog) unless catalog[name] || catalog.group?(name)
+
+        name.to_sym
+      end
+
+      # @param kind [Symbol, String]
+      # @return [Symbol]
+      # @raise [ArgumentError] for a kind the catalog does not define
+      def verify_kind!(kind)
+        unless catalog.kinds.known?(kind)
+          raise ArgumentError, "#{kind.inspect} is not a kind. Known: #{catalog.kinds.names.join(', ')}"
+        end
+
+        kind.to_sym
       end
     end
   end

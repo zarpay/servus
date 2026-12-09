@@ -9,7 +9,7 @@ RSpec.describe Servus::Call do
       schema arguments: { type: 'object', required: ['amount'] },
              result: { type: 'object', required: ['amount'] }
 
-      rescue_from(ArgumentError) { |error| failure(kind: :internal, message: "rescued #{error.message}") }
+      rescue_from(ArgumentError) { |error| failure(:'ledger.unbalanced', message: "rescued #{error.message}") }
 
       define_method(:initialize) { |amount:, outcome: :success| (@amount = amount) && (@outcome = outcome) }
 
@@ -18,7 +18,7 @@ RSpec.describe Servus::Call do
         case @outcome
         when :success then success(amount: @amount)
         when :bad_result then success(wrong: true)
-        when :failure then failure!(kind: :unprocessable, message: 'no')
+        when :failure then failure(:'records.invalid', message: 'no')
         else raise ArgumentError, 'boom'
         end
       end

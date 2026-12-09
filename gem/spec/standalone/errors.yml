@@ -1,0 +1,12 @@
+# The catalog the standalone spec runs with.
+errors:
+  transfers:
+    refused:
+      kind: conflict
+      message: Refused
+    amount_not_positive:
+      kind: unprocessable
+      message: Amount must be positive
+  ledger:
+    unavailable:
+      kind: unavailable

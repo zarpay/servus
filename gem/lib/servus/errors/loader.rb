@@ -57,8 +57,18 @@ module Servus
 
       def build_entry(code, attributes, path)
         attributes = attributes.transform_keys(&:to_sym)
+        refuse_localized_message!(code, attributes, path)
 
         Entry.new(**attributes, code: code.to_sym, kind: attributes[:kind].to_sym, source: path)
+      end
+
+      # Translations live in locale files, so a message has one form.
+      def refuse_localized_message!(code, attributes, path)
+        return if attributes[:message].nil? || attributes[:message].is_a?(String)
+
+        raise InvalidCatalogError,
+              "#{path}: #{code} has a message that is not a String. Write the message in the default " \
+              "language here, and its translations in your locale files under servus.errors.#{code}."
       end
 
       def refuse_duplicate_codes!

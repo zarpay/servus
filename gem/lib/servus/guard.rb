@@ -8,9 +8,7 @@ module Servus
   #
   # @example
   #   class SufficientBalanceGuard < Servus::Guard
-  #     error :'treasury.insufficient_funds'
-  #
-  #     message 'Insufficient balance: need %{required}, have %{available}' do
+  #     error :"treasury.insufficient_funds" do
   #       { required: amount, available: account.balance }
   #     end
   #
@@ -21,6 +19,9 @@ module Servus
   #
   #   enforce_sufficient_balance!(account: from_account, amount: amount)
   class Guard
+    # The code a guard that declares none fails with.
+    DEFAULT_CODE = :'servus.guards.failed'
+
     class << self
       # Runs a guard and ends the service with a failure if it does not pass.
       #
@@ -44,41 +45,31 @@ module Servus
         guard_class.new(**).test?
       end
 
-      # Names the catalog code a failed guard fails with. A short code is
-      # looked up from the guard's namespace outwards. Without one, the guard
-      # fails with the kind +:unprocessable+.
+      # Names the catalog code a failed guard fails with. Its message comes
+      # from the catalog, like any failure's. The block runs on the guard
+      # instance and returns the error's data, which the message interpolates.
+      # Without +error+, the guard fails with +servus.guards.failed+.
       #
-      # @param code [Symbol]
-      # @return [void]
-      def error(code)
-        @error_code = code
-      end
-
-      # @return [Symbol, nil] the code declared with {.error}
-      attr_reader :error_code
-
-      # Declares the guard's message. The block returns the data the template
-      # interpolates and runs on the guard instance.
-      #
-      # @param template [String, Symbol, Proc, Hash] a string, an I18n key, a
-      #   callable, or one string per locale
-      # @yieldreturn [Hash] interpolation data
+      # @param code [Symbol] the full code of a catalog entry
+      # @yieldreturn [Hash] the error's data
       # @return [void]
       #
       # @example
-      #   message 'Balance must be at least %{minimum}' do
-      #     { minimum: 100 }
+      #   error :"treasury.insufficient_funds" do
+      #     { required: amount, available: account.balance }
       #   end
-      def message(template, &block)
-        @message_template = template
-        @message_block    = block if block_given?
+      def error(code, &block)
+        @error_code = code
+        @error_data = block
       end
 
-      # @return [String, Symbol, Proc, Hash, nil] the template declared with {.message}
-      attr_reader :message_template
+      # @return [Symbol] the code declared with {.error}
+      def error_code
+        @error_code || DEFAULT_CODE
+      end
 
-      # @return [Proc, nil] the data block declared with {.message}
-      attr_reader :message_block
+      # @return [Proc, nil] the data block declared with {.error}
+      attr_reader :error_data
 
       def inherited(subclass)
         super
@@ -132,42 +123,22 @@ module Servus
       raise NotImplementedError, "#{self.class} must implement #test?"
     end
 
-    # @return [String] the declared message, with its data interpolated
-    def message
-      Servus::Support::MessageResolver.new(
-        template: self.class.message_template,
-        data: self.class.message_block ? instance_exec(&self.class.message_block) : {},
-        i18n_scope: 'guards'
-      ).resolve(context: self)
-    end
-
     # The error a failed guard fails with: the code the class declared, with
-    # the guard's own message when it has one.
+    # the data its block returns.
     #
     # @return [Servus::Error]
     def error
-      Servus::Errors.build(error_name, message: declared_message, from: self.class, guard: true)
+      data = instance_exec(&self.class.error_data) if self.class.error_data
+      Servus::Errors.build(self.class.error_code, data: data, guard: true)
     end
 
     # Reads the guard's arguments by name: +amount+ for +kwargs[:amount]+.
     def method_missing(method_name, *args, &)
-      kwargs[method_name] || super
+      kwargs.key?(method_name) ? kwargs[method_name] : super
     end
 
     def respond_to_missing?(method_name, include_private = false)
       kwargs.key?(method_name) || super
-    end
-
-    private
-
-    # The code the class declared. A guard that declared none fails as unprocessable.
-    def error_name
-      self.class.error_code || :unprocessable
-    end
-
-    # The guard's own message. A guard that declared none leaves it to the catalog.
-    def declared_message
-      message if self.class.message_template
     end
   end
 end

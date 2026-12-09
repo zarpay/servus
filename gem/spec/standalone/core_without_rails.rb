@@ -6,9 +6,10 @@
 require 'servus'
 
 Servus.config.logger = Logger.new(nil)
+Servus.config.errors_path = File.expand_path('errors.yml', __dir__)
 
 class PositiveAmountGuard < Servus::Guard
-  message 'Amount must be positive'
+  error :'transfers.amount_not_positive'
 
   def test? = amount.positive?
 end
@@ -17,7 +18,7 @@ class StandaloneTransfer < Servus::Base
   schema arguments: { type: 'object', required: ['amount'], properties: { amount: { type: 'integer' } } },
          result: { type: 'object', required: ['transferred'] }
 
-  rescue_from ZeroDivisionError, use: :unavailable
+  rescue_from ZeroDivisionError, use: :'ledger.unavailable'
 
   def initialize(amount:, mode: :transfer)
     @amount = amount
@@ -26,7 +27,7 @@ class StandaloneTransfer < Servus::Base
 
   def call
     enforce_positive_amount!(amount: @amount)
-    return failure(kind: :conflict, message: 'Refused', data: { reason: 'closed' }) if @mode == :refuse
+    failure(:'transfers.refused', data: { reason: 'closed' }) if @mode == :refuse
 
     1 / 0 if @mode == :crash
     success(transferred: @amount)
@@ -47,7 +48,8 @@ RSpec.describe 'Servus without Rails' do
 
     expect(response).to be_failure
     expect(response.data).to be_nil
-    expect(response.error.to_h).to eq(code: :conflict, kind: :conflict, message: 'Refused', data: { reason: 'closed' })
+    expect(response.error.to_h)
+      .to eq(code: :'transfers.refused', kind: :conflict, message: 'Refused', data: { reason: 'closed' })
   end
 
   it 'validates arguments against the schema' do

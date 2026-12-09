@@ -2,27 +2,23 @@
 
 module Servus
   module Errors
-    # A failure named something that is neither a catalog code nor a kind.
+    # A failure, a handler or a matcher named a code that is not in the
+    # error catalog.
     class UnknownCodeError < StandardError
-      MESSAGE = '%<name>s is not a code in the error catalog, nor a kind.'
-      HINT = ' Did you mean %<suggestions>s?'
+      MESSAGE = '%<name>s is not a code in the error catalog.'
+      SUGGESTION = ' Did you mean %<suggestions>s?'
+      KIND = ' It is a kind: name a catalog code whose kind is %<name>s, or match it with kind:.'
 
-      # @param name [Object] what the failure named
-      # @param suggestions [Array<Symbol>] codes it may have been meant to be
-      def initialize(name, suggestions = [])
+      # @param name [Object] what was named
+      # @param catalog [Catalog]
+      # @return [UnknownCodeError]
+      def self.for(name, catalog)
+        suggestions = catalog.suggestions(name)
         message = format(MESSAGE, name: name.inspect)
-        message += format(HINT, suggestions: suggestions.map(&:inspect).join(', ')) if suggestions.any?
-        super(message)
-      end
-    end
+        message += format(SUGGESTION, suggestions: suggestions.map(&:inspect).join(', ')) if suggestions.any?
+        message += format(KIND, name: name.inspect) if catalog.kinds.known?(name)
 
-    # A failure named only a kind while +config.error_catalog+ is +:strict+.
-    class UncataloguedError < StandardError
-      MESSAGE = 'a failure of kind %<kind>s names no catalogued code, and config.error_catalog is :strict'
-
-      # @param kind [Symbol]
-      def initialize(kind)
-        super(format(MESSAGE, kind: kind.inspect))
+        new(message)
       end
     end
 

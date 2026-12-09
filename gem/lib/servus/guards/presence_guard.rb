@@ -7,10 +7,8 @@ module Servus
     # @example
     #   enforce_presence!(user: user, account: account)
     class PresenceGuard < Servus::Guard
-      error :'servus.guards.presence'
-
-      message '%<key>s must be present (got %<value>s)' do
-        message_data
+      error :'servus.guards.presence' do
+        failure_data
       end
 
       # @return [Boolean] true if every value is present
@@ -20,7 +18,7 @@ module Servus
 
       private
 
-      def message_data
+      def failure_data
         failed_key, failed_value = find_failing_entry
 
         {

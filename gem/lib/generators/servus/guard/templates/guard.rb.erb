@@ -27,15 +27,16 @@
 <%- end -%>
 class <%= guard_class_name.demodulize %> < Servus::Guard
 <%- unless options[:no_docs] -%>
-  # The catalog code this guard fails with. Declare it in your error catalog
-  # (config/servus/errors.yml), then uncomment:
-  # error :<%= file_name %>
+  # The full code of the catalog entry this guard fails with. Declare it in
+  # your error catalog (config/servus/errors.yml), then uncomment. The block
+  # returns the error's data, which the entry's message interpolates. Until
+  # then, the guard fails with servus.guards.failed.
+  #
+  # error :"guards.<%= file_name %>" do
+  #   { balance: account.balance, required: amount }
+  # end
 
 <%- end -%>
-  message '%<class_name>s <%= file_name.humanize.downcase %> validation failed' do
-    message_data
-  end
-
 <%- unless options[:no_docs] -%>
   # The arguments given to `<%= enforce_method_name %>` and `<%= check_method_name %>` are
   # readable by name here.
@@ -50,18 +51,6 @@ class <%= guard_class_name.demodulize %> < Servus::Guard
   def test?
     # TODO: Implement the condition
     true
-  end
-
-  private
-
-<%- unless options[:no_docs] -%>
-  # The values the message template interpolates.
-  #
-  # @example
-  #   { class_name: account.class.name, balance: account.balance, required: amount }
-<%- end -%>
-  def message_data
-    { class_name: 'Object' }
   end
 end
 <%- end -%>

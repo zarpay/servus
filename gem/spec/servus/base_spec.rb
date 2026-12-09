@@ -14,12 +14,12 @@ RSpec.describe Servus::Base do
       if @should_succeed
         success(@data)
       else
-        failure(kind: :unprocessable, message: 'error message')
+        failure(:'records.invalid', message: 'error message')
       end
     end
 
     def call_error
-      error!(kind: :internal, message: 'error message')
+      error!(:'ledger.unbalanced', message: 'error message')
     end
   end
 
@@ -140,30 +140,56 @@ RSpec.describe Servus::Base do
 
     it 'has an error with a kind, a code and a message' do
       expect(result.error.to_h)
-        .to eq({ code: :unprocessable, kind: :unprocessable, message: 'error message', data: nil })
+        .to eq({ code: :'records.invalid', kind: :unprocessable, message: 'error message', data: nil })
+    end
+
+    # What +failure+ ends the service with.
+    def failure_of(...)
+      catch(:service_failure) { TestServiceV2.send(:new).failure(...) }
+    end
+
+    it 'ends the service: nothing after it runs' do
+      service = Class.new(Servus::Base) do
+        def call
+          failure(:account_frozen)
+          success(reached: true)
+        end
+      end
+
+      expect(service.call).to be_service_failure(:account_frozen)
     end
 
     it 'refuses a message given in place of a code' do
-      expect { TestServiceV2.new.failure('Custom message') }
+      expect { failure_of('Custom message') }
         .to raise_error(Servus::Errors::UnknownCodeError, /"Custom message" is not a code/)
     end
 
-    it 'uses the kind in words when given no message' do
-      result = TestServiceV2.new.failure(kind: :not_found)
+    it 'refuses a kind given in place of a code' do
+      expect { failure_of(:not_found) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /It is a kind/)
+    end
 
-      expect(result.error.kind).to eq(:not_found)
-      expect(result.error.message).to eq('Not found')
+    it 'refuses a short code, and suggests the full one' do
+      expect { failure_of(:insufficient_funds, data: { available: 1 }) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"treasury.insufficient_funds"/)
+    end
+
+    it 'uses the kind in words when the entry has no message' do
+      result = failure_of(:'ledger.unavailable')
+
+      expect(result.error.kind).to eq(:unavailable)
+      expect(result.error.message).to eq('Unavailable')
     end
 
     it 'uses the catalog message of the code it names' do
-      result = TestServiceV2.new.failure(:account_frozen)
+      result = failure_of(:account_frozen)
 
       expect(result).to be_service_failure(:account_frozen).with_message('Account is frozen')
       expect(result.error.kind).to eq(:conflict)
     end
 
     it 'prefers a message given at the call site' do
-      result = TestServiceV2.new.failure(:account_frozen, message: 'Custom message')
+      result = failure_of(:account_frozen, message: 'Custom message')
 
       expect(result.error.code).to eq(:account_frozen)
       expect(result.error.message).to eq('Custom message')
@@ -171,7 +197,7 @@ RSpec.describe Servus::Base do
 
     it 'carries data on the error, not on the response' do
       data = { reason: 'invalid', code: 42 }
-      result = TestServiceV2.new.failure(kind: :invalid, message: 'Something failed', data: data)
+      result = failure_of(:'records.invalid', message: 'Something failed', data: data)
 
       expect(result.success?).to be false
       expect(result.error.message).to eq('Something failed')
@@ -180,11 +206,11 @@ RSpec.describe Servus::Base do
     end
 
     it 'defaults the error data to nil' do
-      expect(TestServiceV2.new.failure(kind: :invalid).error.data).to be_nil
+      expect(failure_of(:'records.invalid').error.data).to be_nil
     end
 
     it 'works with data and a catalog code' do
-      result = TestServiceV2.new.failure(:'treasury.account_not_found', data: { searched_id: 99 })
+      result = failure_of(:'treasury.account_not_found', data: { searched_id: 99 })
 
       expect(result.error.kind).to eq(:not_found)
       expect(result.error.message).to eq('Account not found')
@@ -204,7 +230,9 @@ RSpec.describe Servus::Base do
     end
 
     it 'allows child classes to access error method' do
-      expect { TestServiceV2.new.call_error }.to raise_error(Servus::Failure, 'internal: error message') do |failure|
+      call_error = -> { TestServiceV2.send(:new).call_error }
+
+      expect(&call_error).to raise_error(Servus::Failure, 'ledger.unbalanced: error message') do |failure|
         expect(failure.error.kind).to eq(:internal)
         expect(failure.response).to be_failure
       end
