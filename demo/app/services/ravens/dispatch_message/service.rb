@@ -58,7 +58,7 @@ module Ravens
         #
         # It raises Servus::Failure, which carries the failed response. The
         # catalog entry interpolates `destination` into its message.
-        error!(:unreachable, data: { destination: @destination }) if unreachable?
+        error!(:"ravens.unreachable", data: { destination: @destination }) if unreachable?
 
         raven = Raven.create!(
           house: House.find(@house_id),

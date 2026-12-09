@@ -10,7 +10,7 @@ require "rails_helper"
 #   - A `stream` schema, and Servus::InvalidStreamError
 #   - stream_validation :all, :first and :off
 #   - config.stream_validation as the default for every service
-#   - out.fail! with a code, with data, and with a kind
+#   - failure inside a stream block, with data and with a message of its own
 #   - An exception no rescue_from declares
 #
 # -----------------------------------------------------------------------------
@@ -123,10 +123,10 @@ RSpec.describe "stream validation" do
     end
   end
 
-  describe "out.fail!" do
-    # `out.fail!` takes what `failure` takes. The service is under Ravens, so
-    # :unreachable is ravens.unreachable, and the catalog entry both checks
-    # the data and interpolates it into the message.
+  describe "failure inside a stream block" do
+    # `failure` ends the service wherever it is called, a stream block
+    # included. It names the full code, and the catalog entry both checks the
+    # data and interpolates it into the message.
     let(:service) do
       stub_const("Ravens::StreamSightings", Class.new(ApplicationService) do
         schema arguments: { type: "object", properties: { ending: { "type" => "string" } } }
@@ -138,9 +138,9 @@ RSpec.describe "stream validation" do
             out << "a raven over the Neck"
 
             case @ending
-            when "code" then out.fail!(:unreachable, data: { destination: "the Wall" })
-            when "kind" then out.fail!(kind: :timeout, message: "The rookery fell silent")
-            when "bad_data" then out.fail!(:unreachable, data: {})
+            when "code" then failure(:"ravens.unreachable", data: { destination: "the Wall" })
+            when "message" then failure(:upstream_timeout, message: "The rookery fell silent")
+            when "bad_data" then failure(:"ravens.unreachable", data: {})
             end
 
             out << "never written"
@@ -165,9 +165,10 @@ RSpec.describe "stream validation" do
       expect(error.message).to eq("No raven can reach the Wall")
     end
 
-    it "fails with a kind and a message of its own" do
-      error = read("kind").error
+    it "fails with a message of its own in place of the catalog's" do
+      error = read("message").error
 
+      expect(error.code).to eq(:upstream_timeout)
       expect(error.kind).to eq(:timeout)
       expect(error.message).to eq("The rookery fell silent")
     end

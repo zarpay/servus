@@ -10,7 +10,7 @@ require "rails_helper"
 #   - Argument and result schema validation, including $ref resolution
 #   - Sibling-merge tightening a shared fragment at one call site
 #   - Guards ending the service with a failure that carries a code and a kind
-#   - failure! with checked data and a custom kind
+#   - failure with checked data and a custom kind
 #   - rescue_from converting an exception into a failure Response
 #   - Lockdown: .new and #call are unavailable
 #   - The Response object and DataObject access
@@ -91,19 +91,20 @@ RSpec.describe Treasury::TransferGold::Service do
       expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold").from_guard
     end
 
-    # The matcher takes what `error.matches?` takes: the full code, the code
-    # without its group, the group, or the kind.
-    it "matches the failure by short code, group or kind" do
+    # The matcher takes what `error.matches?` takes: the full code, the
+    # group, or the kind as a keyword.
+    it "matches the failure by full code, group or kind" do
       result = transfer(99_999)
 
-      expect(result).to be_service_failure(:insufficient_gold)
+      expect(result).to be_service_failure(:"treasury.insufficient_gold")
       expect(result).to be_service_failure(:treasury)
-      expect(result).to be_service_failure(:unprocessable)
+      expect(result).to be_service_failure(kind: :unprocessable)
     end
 
-    # The guard's own message wins over the catalog entry's.
-    it "carries the guard's message" do
-      expect(transfer(99_999)).to be_service_failure(:insufficient_gold)
+    # A guard's message comes from its catalog entry, filled with the data
+    # its `error` block returns.
+    it "carries the catalog message, filled with the guard's data" do
+      expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold")
         .with_message("Vault holds 1000 dragons, needs 99999")
     end
 
@@ -112,9 +113,10 @@ RSpec.describe Treasury::TransferGold::Service do
     end
   end
 
-  describe "failure!" do
-    # Not a guard: the service ends itself from a private method. The code is
-    # written short in the service and found in its namespace.
+  describe "failure" do
+    # Not a guard: the service ends itself from a private method, which
+    # `failure` can do because it ends the service wherever it is called. The
+    # code is written in full.
     subject(:result) { transfer(10) }
 
     before { from_house.update!(attainted: true) }
@@ -126,7 +128,7 @@ RSpec.describe Treasury::TransferGold::Service do
 
     # The entry's data schema requires `name`, and its message interpolates it.
     it "carries the data its catalog entry declares" do
-      expect(result).to be_service_failure(:house_attainted).with_data(name: from_house.name)
+      expect(result).to be_service_failure(:"treasury.house_attainted").with_data(name: from_house.name)
       expect(result.error.message).to eq("House #{from_house.name} is attainted and may not move gold")
     end
 
@@ -183,14 +185,14 @@ RSpec.describe Treasury::TransferGold::Service do
     # catalog, so this service needs no failure schema of its own.
     it "leaves failure data to the catalog" do
       expect(described_class).not_to have_schema(:failure)
-      expect(Servus::Errors.catalog.resolve(:"treasury.house_attainted").data).to include("required" => ["name"])
+      expect(Servus::Errors.catalog[:"treasury.house_attainted"].data).to include("required" => ["name"])
     end
 
     # Refs are resolved when the schema is read, so what validation sees is a
     # self-contained document with no $ref left in it.
     it "resolves its refs" do
-      expect(described_class.arguments_schema.to_s).not_to include("$ref")
-      expect(described_class.arguments_schema.dig("properties", "from_vault_id", "type"))
+      expect(described_class.schema_for(:arguments).to_s).not_to include("$ref")
+      expect(described_class.schema_for(:arguments).dig("properties", "from_vault_id", "type"))
         .to eq("integer")
     end
   end
