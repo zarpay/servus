@@ -43,8 +43,9 @@ Breaking:
   not know.
 - Lockdown is always on and `config.lockdown_enabled` is removed.
   `Service.new(...).call` is not a way to run a service.
-- The schema example fixtures are removed: `servus_result_example`,
-  `servus_failure_example` and `Servus::Testing::ExampleExtractor`.
+- The schema example fixtures are removed: `servus_arguments_example`,
+  `servus_result_example`, `servus_failure_example` and
+  `Servus::Testing::ExampleExtractor`.
   `Servus::Testing::ExampleBuilders` is now `Servus::Testing::ResponseBuilders`,
   with `servus_success_response` and `servus_failure_response(code, message:,
   data:)`.
@@ -52,13 +53,15 @@ Breaking:
   argument called `queue`, `wait`, `wait_until` or `priority`. Scheduling for
   one call goes through `Service.set(queue:, wait:, wait_until:,
   priority:).call_async(**args)`, as with ActiveJob's `set(...).perform_later`;
-  `set` raises `ArgumentError` for any other option. `job_options:` is
+  `set` raises `ArgumentError` for any other option. A scheduling option
+  left in `call_async` is passed to the service as an argument. `job_options:` is
   removed, from `call_async`, from `enqueue` and from a router's
   `Invocation` options. A router's `Invocation` raises `ArgumentError` for an
   option it does not schedule by, where it dropped it.
 - `async` takes only a block, evaluated in the job class, for the service's
   defaults: `async do queue_as :critical; queue_with_priority 5 end`. The
-  `queue:` and `priority:` keywords are removed.
+  `queue:` and `priority:` keywords are removed, and `async` without a block
+  raises `ArgumentError`.
 - The `call_service(...).async` matcher's `.with` names the service's
   arguments only, without the scheduling options.
 - `schema_for(:arguments)` and its siblings are the only schema readers.
@@ -272,8 +275,7 @@ Added:
 - In Rails the catalog is loaded at boot and reloaded in development when a
   catalog file changes.
 
----
-
+### Instrumentation
 
 Servus sends ActiveSupport notifications, so a subscriber can trace,
 log or measure services. `call.servus` and `enqueue.servus` do no work until

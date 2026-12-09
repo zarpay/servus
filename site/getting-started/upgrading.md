@@ -48,13 +48,25 @@ Work through it one error class at a time: give each failure an entry whose `kin
 | `AuthenticationError`, `UnauthorizedError` | `unauthorized` |
 | `ForbiddenError` | `forbidden` |
 | `NotFoundError` | `not_found` |
+| `NotAcceptableError` | `not_acceptable` |
+| `RequestTimeoutError` | `timeout` |
 | `ConflictError` | `conflict` |
-| `UnprocessableEntityError` | `unprocessable` |
+| `GoneError` | `gone` |
+| `PreconditionFailedError` | `precondition_failed` |
+| `PayloadTooLargeError` | `too_large` |
+| `UnsupportedMediaTypeError` | `unsupported` |
+| `UnprocessableEntityError`, `UnprocessableContentError` | `unprocessable` |
+| `LockedError` | `locked` |
 | `TooManyRequestsError` | `rate_limited` |
 | `InternalServerError` | `internal` |
+| `NotImplementedError` | `not_implemented` |
+| `BadGatewayError` | `bad_gateway` |
 | `ServiceUnavailableError` | `unavailable` |
+| `GatewayTimeoutError` | `gateway_timeout` |
 
-The full list of kinds is in the [error catalog](/features/error-catalog#kinds). 1.x had a class for every HTTP status; for a status with no default kind, add one under `kinds:` in the catalog.
+The full list of kinds is in the [error catalog](/features/error-catalog#kinds). 1.x had a class for every HTTP status; for a status with no default kind, such as 405 for `MethodNotAllowedError`, add one under `kinds:` in the catalog.
+
+An entry's `message` is one String in your default language, interpolated with the failure's `data`. Its translations go in your locale files under `servus.errors.<code>`, as in [I18n](/features/error-catalog#i18n). A message that is not a String stops the catalog from loading with `Servus::Errors::InvalidCatalogError`.
 
 A one-off text can still be passed with `message:`, which overrides the entry's message for that failure.
 
@@ -85,44 +97,58 @@ See [Error Handling](/features/error-handling) and the [Error Catalog](/features
 | 1.x | 2.0 |
 | --- | --- |
 | `result.error.message` | `result.error.message` |
-| `result.error.is_a?(NotFoundError)` | `result.error.matches?(kind: :not_found)` |
+| `result.error.is_a?(Servus::Support::Errors::NotFoundError)` | `result.error.matches?(kind: :not_found)` |
 | `result.error.api_error` | `result.error.to_h` |
 | `result.error.http_status` | `Servus::Errors.catalog.kinds.status(result.error.kind)` |
 | `result.data` on a failure | `result.error.data` |
 
-`result.data` is `nil` for a failed response. `error.to_h` is `{ code:, kind:, message:, data: }`.
+`result.data` is `nil` for a failed response, in an `emits ..., on: :failure` block too. `error.to_h` is `{ code:, kind:, message:, data: }`. The status is an Integer, such as `404`, where `http_status` was a Symbol such as `:not_found`.
 
 `matches?` takes a full code or a group, such as `:"treasury.insufficient_funds"` or `:treasury`, or `kind:`. A name that is in neither form in the catalog raises `UnknownCodeError`.
 
 ## 3. `rescue_from`
 
-`use:` takes the full code of a catalog entry.
+`use:` takes the full code of a catalog entry, and `failure` in a block takes one too.
 
 ```ruby
 # 1.x
 rescue_from Net::OpenTimeout, use: ServiceUnavailableError
 
+rescue_from Timeout::Error do |exception|
+  failure("The ledger timed out", type: ServiceUnavailableError)
+end
+
 # 2.0
 rescue_from Net::OpenTimeout, use: :"treasury.ledger_unavailable"
+
+rescue_from Timeout::Error do |exception|
+  failure(:"treasury.ledger_unavailable")
+end
 ```
 
 - The failure's message comes from the catalog or the kind. It no longer embeds the exception's class and text. The exception is on `error.cause`.
-- `rescue_from` without a block requires `use:`.
+- `rescue_from` without a block requires `use:`. 1.x used `ServiceError`.
 - In a block, `failure` ends the block with that failure, and a returned `success` is the response. 1.x took the last `success` or `failure` called, so check any block that calls `success` without returning it.
 
 ## 4. `error!`
 
-`error!` raises `Servus::Failure`, which carries the failed `response` and its `error`. 1.x raised the error class itself.
+`error!` takes a code, as `failure` does, and raises `Servus::Failure`, which carries the failed `response` and its `error`. 1.x raised the error class itself.
 
 ```ruby
 # 1.x
+error!("Account not found", type: NotFoundError)
+
 rescue Servus::Support::Errors::NotFoundError => e
   # ...
 
 # 2.0
+error!(:"accounts.not_found")
+
 rescue Servus::Failure => e
   e.error.matches?(kind: :not_found)
 ```
+
+The exception raised is the `Servus::Failure` subclass for the kind, such as `Servus::Failure::NotFound`, so `rescue Servus::Failure::NotFound` catches one kind.
 
 ## 5. Guards
 
@@ -164,10 +190,11 @@ errors:
       message: "Insufficient balance: need %{required}, have %{available}"
 ```
 
-- `message` is removed, with its String, Symbol, Hash and Proc forms and the `%<name>s` syntax. Move the text to the catalog entry, with `%{name}` placeholders, and its translations to your locale files.
-- A guard with no `error` fails with `servus.guards.failed`.
-- The built-in guards fail with `servus.guards.presence`, `.truthy`, `.falsey` and `.state`. Their details are on `error.data`, and their messages are in Servus's built-in catalog.
+- `message` is removed, with its String, Symbol, Hash and Proc forms and the `%<name>s` syntax. Move the text to the catalog entry, with `%{name}` placeholders. Translations a Symbol message found under `guards.<name>` move to `servus.errors.<code>` in your locale files.
+- A guard with no `error` fails with `servus.guards.failed`, where 1.x used the code `validation_failed`.
+- The built-in guards fail with `servus.guards.presence`, `.truthy`, `.falsey` and `.state`, where 1.x used `must_be_present`, `must_be_truthy`, `must_be_falsey` and `invalid_state`. Their messages read as before, and their details are on `error.data`.
 - A failed guard is an ordinary failure response. `GuardError` and the `:guard_failure` throw are gone; ask `error.guard?`.
+- A guard argument that is `false` or `nil` reads as that value. 1.x raised `NameError` for it.
 
 ## 6. Controllers
 
@@ -200,7 +227,10 @@ end
 
 The error body changes from `{ code:, message: }` to `{ code:, kind:, message:, data: }`.
 
-A handler that renders ends the action: code after `call_service` does not run. `on.failure` takes full codes, groups or `kind:`, as `matches?` does; `on.failure(kind: :not_found)` handles every failure of a kind. See [Controllers](/rails/controllers).
+A handler that renders ends the action: code after `call_service` does not run. `on.failure` takes full codes, groups or `kind:`, as `matches?` does; `on.failure(kind: :not_found)` handles every failure of a kind. `call_service` still sets `@result`. See [Controllers](/rails/controllers).
+
+- `Servus::Helpers::ControllerHelpers` is now `Servus::Controller`. The Railtie includes it in every controller, as before; remove any `include` of the old module.
+- An unhandled `Servus::InvalidArgumentsError` is answered with a 422, where 1.x's `ValidationError` was a 500.
 
 ## 7. Renamed constants
 
@@ -208,11 +238,23 @@ A handler that renders ends the action: code after `call_service` does not run. 
 | --- | --- |
 | `Servus::Support::Response` | `Servus::Response` |
 | `Servus::Support::Errors::ValidationError` | `Servus::ValidationError` |
-| `Servus::Support::Errors::InvalidArgumentsError` | `Servus::InvalidArgumentsError` |
-| `Servus::Support::Errors::InvalidResultError` | `Servus::InvalidResultError` |
-| `Servus::Support::Errors::InvalidEventError` | `Servus::InvalidEventError` |
 | `Servus::Support::Errors::SchemaRequiredError` | `Servus::SchemaRequiredError` |
 | `Servus::Support::Validator` | `Servus::Schema::Validator` |
+| `Servus::Helpers::ControllerHelpers` | `Servus::Controller` |
+| `Servus::Testing::ExampleBuilders` | `Servus::Testing::ResponseBuilders` |
+
+A failed schema check raises a subclass of `Servus::ValidationError` that names the check: `InvalidArgumentsError`, `InvalidResultError` or `InvalidEventError`. `rescue Servus::ValidationError` still catches all three.
+
+A response is built with keywords:
+
+```ruby
+# 1.x
+Servus::Support::Response.new(true, { id: 1 }, nil)
+
+# 2.0
+Servus::Response.new(data: { id: 1 })
+Servus::Response.new(error: Servus::Errors.build(:"accounts.not_found"))
+```
 
 `Servus::Base.before_call`, `.after_call` and `.benchmark` are removed, as are `Validator.load_schema`, `.cache` and `.clear_cache!`.
 
@@ -234,29 +276,73 @@ GoldTransferredEvent.schema_for(:payload)
 { "$ref" => "#/core/$defs/amount" }
 ```
 
-`result_schema`, `failure_schema` and `stream_schema` become `schema_for(:result)`, `schema_for(:failure)` and `schema_for(:stream)`.
+`result_schema` and `failure_schema` become `schema_for(:result)` and `schema_for(:failure)`. A `failure` schema checks `error.data`, where the failure's data now lives.
 
-## 9. Specs
+## 9. Background jobs
 
-| 1.x | 2.0 |
-| --- | --- |
-| `config.include Servus::Testing::ExampleBuilders` | `config.include Servus::Testing::ResponseBuilders` |
-| `be_service_failure(NotFoundError)` | `be_service_failure(kind: :not_found)` |
-| `be_guard_failure` | `be_service_failure(:"treasury.insufficient_funds").from_guard` |
-| `servus_failure_response("message", type: NotFoundError)` | `servus_failure_response(:"accounts.not_found", message: "message")` |
-| `guard.test` | `guard.test?` |
+`call_async` takes only the service's arguments. Scheduling one call goes through `set`, as with ActiveJob's `set(...).perform_later`, and a service's defaults go in an `async` block, evaluated in its job class.
 
-`be_service_failure` and `raise_service_failure` take a full code or a group, or `kind:`, as `matches?` does. Request specs get `raise_service_failure`. See [Testing Services](/testing/services).
+```ruby
+# 1.x
+class Payments::Charge::Service < Servus::Base
+  async queue: :critical, priority: 10 do
+    retry_on Net::OpenTimeout, wait: 5.seconds, attempts: 3
+  end
+end
 
-The schema example fixtures are removed: `servus_arguments_example`, `servus_result_example`, `servus_failure_example`, and `Servus::Testing::ExampleExtractor`. Build arguments in the spec, and stub a service with `servus_success_response(data)` or `servus_failure_response(code, message:, data:)`. An `example` or `examples` keyword in a schema is plain JSON Schema now: no Servus feature reads it.
+Payments::Charge::Service.call_async(order_id: 456, queue: :low_priority, wait: 5.minutes)
+Reports::Generate::Service.call_async(report_type: :sales, job_options: { wait_until: Date.tomorrow.beginning_of_day })
 
-## 10. Generators
+# 2.0
+class Payments::Charge::Service < Servus::Base
+  async do
+    queue_as :critical
+    queue_with_priority 10
+    retry_on Net::OpenTimeout, wait: 5.seconds, attempts: 3
+  end
+end
 
-- `servus:event` and `servus:guard` write specs to `spec/events` and `spec/guards`. 1.x wrote them to `spec/app/events` and `spec/app/guards`. Existing specs keep working where they are.
-- Namespaced events and guards keep the namespace in the path: `app/events/treasury/gold_transferred_event.rb`.
+Payments::Charge::Service.set(queue: :low_priority, wait: 5.minutes).call_async(order_id: 456)
+Reports::Generate::Service.set(wait_until: Date.tomorrow.beginning_of_day).call_async(report_type: :sales)
+```
 
-## 11. Events
+- `set` takes `queue:`, `wait:`, `wait_until:` and `priority:`, and raises `ArgumentError` for anything else.
+- `job_options:` is removed. Move its `queue`, `wait`, `wait_until` and `priority` into `set`, and drop anything else in it: ActiveJob ignored it.
+- `async queue:, priority:` raises `ArgumentError`, and so does `async` without a block. A base service's `async` block still configures every service beneath it.
 
+::: warning A leftover scheduling option is not refused
+`call_async(order_id: 456, wait: 5.minutes)` enqueues the job at once, with `wait` as one of the service's arguments. The job then fails on the worker, with an unknown keyword or an `InvalidArgumentsError`. Search for `call_async(` and move every `queue:`, `wait:`, `wait_until:`, `priority:` and `job_options:` into `set`.
+:::
+
+See [Async Execution](/features/async-execution).
+
+## 10. Events
+
+- `enqueue` raises `ArgumentError` for any option it does not know. It knows `queue:`, `wait:`, `wait_until:`, `priority:`, `if:` and `unless:`, so `job_options:` is refused. The error is raised when the Event class loads.
+
+  ```ruby
+  # 1.x
+  enqueue SendReceipt::Service, queue: :mailers, job_options: { priority: 5 } do |payload|
+    { transfer_id: payload[:transfer_id] }
+  end
+
+  # 2.0
+  enqueue SendReceipt::Service, queue: :mailers, priority: 5 do |payload|
+    { transfer_id: payload[:transfer_id] }
+  end
+  ```
+
+- A custom router's `Servus::Events::Invocation` takes `queue:`, `wait:`, `wait_until:` and `priority:` in its `options:`, and raises `ArgumentError` for anything else, `job_options:` included. 1.x dropped an option it did not know. Move what `job_options:` held into `options:` itself:
+
+  ```ruby
+  # 1.x
+  Servus::Events::Invocation.new(service: SendReceipt::Service, params: { transfer_id: 1 },
+                                 options: { queue: :mailers, job_options: { priority: 5 } })
+
+  # 2.0
+  Servus::Events::Invocation.new(service: SendReceipt::Service, params: { transfer_id: 1 },
+                                 options: { queue: :mailers, priority: 5 })
+  ```
 - `Servus::Events::Bus.emit` is private. Emit an event with a service's `emits` declaration or with its Event class, which enrich and validate the payload first:
 
   ```ruby
@@ -267,56 +353,35 @@ The schema example fixtures are removed: `servus_arguments_example`, `servus_res
   GoldTransferredEvent.emit({ transferred: 50 })
   ```
 
-- The 1.0 shims are removed. `invoke` on an Event class is an ordinary `NoMethodError`, and `async:` on `enqueue` no longer has its own message.
-- `enqueue` raises `ArgumentError` for any option it does not know. It knows `queue:`, `wait:`, `wait_until:`, `priority:`, `job_options:`, `if:` and `unless:`. The error is raised when the Event class loads.
+- The 1.0 shims are removed. `invoke` on an Event class is an ordinary `NoMethodError`, and `async:` on `enqueue` is refused as any unknown option is.
 
 `Bus.subscribe_all` is unchanged.
 
-## 12. Lockdown
+## 11. Lockdown
 
-Lockdown is always on and `config.lockdown_enabled` is removed. `.new` and the instance `#call` are private, so `Service.call` is the only way to run a service. Remove the setting from your initializer, and change any spec that builds a service with `.new` to call it with `.call`.
+Lockdown is always on and `config.lockdown_enabled` is removed. It was on by default in 1.x, so only an application that turned it off sees a change: `.new` and the instance `#call` are private, and `Service.call` is the only way to run a service. Remove the setting from your initializer, and change any code or spec that builds a service with `.new` to call it with `.call`.
 
-## 13. From an earlier 2.0 build
+## 12. Specs
 
-Code written against the 2.0 branch before its release used some forms that 2.0 removes, so that each thing has one way to be done. Each one raises or is refused, except `Response#then`.
-
-| Earlier 2.0 build | 2.0 |
+| 1.x | 2.0 |
 | --- | --- |
-| `failure(kind: :conflict, message: "Account is closed")` | `failure(:"accounts.closed")`, with a catalog entry |
-| `failure(:not_found)`, a kind as the code | `failure(:"accounts.not_found")` |
-| `failure(:insufficient_funds)`, looked up from the namespace | `failure(:"treasury.insufficient_funds")` |
-| `out.fail!(:"treasury.ledger_locked")` in a `stream` block | `failure(:"treasury.ledger_locked")` |
-| `config.error_catalog = :strict` | Remove it: the catalog is always strict |
-| `kind: invalid` | `kind: unprocessable` |
-| `error.matches?(:declined)`, the last part of a code | `error.matches?(:"payments.card.declined")` |
-| `error.matches?(:not_found)`, a kind | `error.matches?(kind: :not_found)` |
-| `on.failure(:not_found)` | `on.failure(kind: :not_found)` |
-| `be_service_failure(:unprocessable)` | `be_service_failure(kind: :unprocessable)` |
-| `rescue_from Timeout::Error, use: :unavailable` | `rescue_from Timeout::Error, use: :"treasury.ledger_unavailable"` |
-| `servus_failure_response(kind: :not_found)` | `servus_failure_response(:"accounts.not_found")` |
-| `message:` in the catalog as one string per locale | One string in the default language; translations under `servus.errors.<code>` in your locale files |
-| `handle_response(result) { \|on\| ... }` | `call_service`, or branch on `result.success?` |
-| `X.call(...).then { \|data\| Y.call(...) }` | `result = X.call(...)`, then `return result unless result.success?` |
+| `config.include Servus::Testing::ExampleBuilders` | `config.include Servus::Testing::ResponseBuilders` |
+| `be_service_failure(Servus::Support::Errors::NotFoundError)` | `be_service_failure(kind: :not_found)` |
+| `be_guard_failure("insufficient_balance")` | `be_service_failure(:"treasury.insufficient_funds").from_guard` |
+| `servus_failure_response("message", type: Servus::Support::Errors::NotFoundError)` | `servus_failure_response(:"accounts.not_found", message: "message")` |
+| `guard.test` | `guard.test?` |
+| `call_service(Payments::Charge::Service).with(order_id: 456, queue: :low_priority).async` | `call_service(Payments::Charge::Service).with(order_id: 456).async` |
 
-A catalog message that is not a String stops the catalog from loading with `Servus::Errors::InvalidCatalogError`.
+`be_service_failure` and `raise_service_failure` take a full code or a group, or `kind:`, as `matches?` does. Request specs get `raise_service_failure`. See [Testing Services](/testing/services).
 
-`Response#then` and `handle_response` are removed. Composition is explicit, as in [Composition](/core/composition):
+The `call_service(...).async` matcher sees `call_async` and `set(...).call_async` alike, and its `.with` names the service's arguments only. A spec that stubs `call_async` on the service itself, as in `expect(Payments::Charge::Service).to receive(:call_async)`, does not see a call made through `set`: use the matcher.
 
-```ruby
-# earlier 2.0 build
-Treasury::ReserveFunds::Service.call(**params)
-  .then { |reserve| Ravens::DispatchReceipt::Service.call(transfer_id: reserve.transfer_id) }
+The schema example fixtures are removed: `servus_arguments_example`, `servus_result_example`, `servus_failure_example`, and `Servus::Testing::ExampleExtractor`. Build arguments in the spec, and stub a service with `servus_success_response(data)` or `servus_failure_response(code, message:, data:)`. An `example` or `examples` keyword in a schema is plain JSON Schema now: no Servus feature reads it.
 
-# 2.0
-reserve = Treasury::ReserveFunds::Service.call(**params)
-return reserve unless reserve.success?
+## 13. Generators
 
-Ravens::DispatchReceipt::Service.call(transfer_id: reserve.data.transfer_id)
-```
-
-::: warning A leftover `.then` does not raise
-With `Response#then` gone, `.then` falls through to Ruby's `Kernel#then`, which yields the receiver. A leftover chain runs its block with the **Response**, not the data, and runs it after a failure too. Search for `.then` on service results and rewrite each chain.
-:::
+- `servus:event` and `servus:guard` write specs to `spec/events` and `spec/guards`. 1.x wrote them to `spec/app/events` and `spec/app/guards`. Existing specs keep working where they are.
+- Namespaced events and guards keep the namespace in the path: `app/events/treasury/gold_transferred_event.rb`.
 
 ## Smaller changes
 
@@ -331,3 +396,4 @@ Nothing here needs a change on upgrade.
 - [Streaming](/features/streaming): a service returns a stream of values, and a controller sends it as a response body or as server-sent events.
 - Messages from [I18n](/features/error-catalog#i18n), resolved in the reader's locale.
 - `call_service` returns the data and sets `@result`, so one action can [call several services](/rails/controllers#several-services-in-one-action).
+- [Instrumentation](/features/instrumentation): `call.servus`, `enqueue.servus` and `emit.servus` notifications.
