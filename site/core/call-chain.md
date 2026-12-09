@@ -13,17 +13,12 @@ result = Treasury::TransferGold::Service.call(
 )
 ```
 
-```ruby
-# Bypasses the lifecycle — no validation, no logging, no events
-service = Treasury::TransferGold::Service.new(
-  from_account: crown_account,
-  to_account: wall_account,
-  gold_dragons: 50
-)
-result = service.call
-```
+`.call` is the only way to run a service. `.new` and the instance `#call` are private, so nothing can skip the lifecycle:
 
-Instantiating directly skips everything the framework provides.
+```ruby
+Treasury::TransferGold::Service.new(from_account: crown_account, to_account: wall_account, gold_dragons: 50)
+# => raises NoMethodError: private method 'new' called
+```
 
 ## The chain, step by step
 
@@ -66,7 +61,7 @@ The framework calls `new(**args)`, which runs your `initialize`. Instance variab
 Your `call` method runs inside two wrappers:
 
 - **A timer** that records how long execution takes.
-- **A catch block** — a failed `enforce_*!` guard, or a `failure!`, throws a failure `Response` to it, which ends the service there.
+- **A catch block** — a failed `enforce_*!` guard, or a `failure`, throws a failure `Response` to it, which ends the service there.
 
 This is the only step you write. Everything else is handled by the framework.
 
@@ -106,7 +101,7 @@ schema(
 )
 
 # In your call method:
-failure(:card_declined, data: { reason: "insufficient_funds" })
+failure(:"payments.card.declined", data: { reason: "insufficient_funds" })
 ```
 :::
 
@@ -169,8 +164,8 @@ If you want to convert specific exceptions into failure responses instead of let
 
 ```ruby
 class Service < Servus::Base
-  rescue_from ActiveRecord::RecordNotFound, use: :not_found
-  rescue_from Net::HTTPError, Timeout::Error, use: :unavailable
+  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"
+  rescue_from Net::HTTPError, Timeout::Error, use: :"treasury.ledger_unavailable"
 end
 
 # Without rescue_from:
@@ -178,6 +173,7 @@ end
 
 # With rescue_from:
 # result.success?       # => false
+# result.error.code     # => :"treasury.account_not_found"
 # result.error.kind     # => :not_found
 # result.error.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
 ```

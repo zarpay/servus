@@ -36,4 +36,4 @@ Your `call` method only contains business logic. Everything above and below it i
 
 ## One rule for reading services
 
-The `call` method should contain the business decision. Private methods and `Support::` classes can support it, but they should not become a second response layer or a second orchestration boundary. If a private method is returning `success` or `failure`, it probably belongs in its own service.
+The `call` method should contain the business decision. Private methods and `Support::` classes can support it, and a private check may end the service with `failure`, but they should not become a second response layer or a second orchestration boundary. If a private method is building a `success`, it probably belongs in its own service.

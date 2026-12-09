@@ -8,10 +8,12 @@ A business failure is a value, not an exception. It is named by a **code** your 
 
 Use `failure` when the domain expects the condition — insufficient funds, invalid state, a rule that prevents the action. The caller receives a `Response` and can branch on `success?`.
 
+`failure` ends the service where it is called. Nothing after it runs, so there is no `return` in front of it:
+
 ```ruby
 def call
-  return failure(:same_account) if from_account == to_account
-  return failure(:insufficient_funds, data: { available: from_account.balance }) if short?
+  failure(:"treasury.same_account") if from_account == to_account
+  failure(:"treasury.insufficient_funds", data: { available: from_account.balance }) if short?
 
   from_account.withdraw!(@gold_dragons)
   to_account.deposit!(@gold_dragons)
@@ -24,7 +26,7 @@ def call
 end
 ```
 
-The code is a Symbol. The catalog entry supplies the kind and the message:
+The code is the full code of an entry in the catalog. The entry supplies the kind and the message:
 
 ```yaml
 # config/servus/errors.yml
@@ -38,23 +40,41 @@ errors:
       message: "Only %{available} gold dragons available"
 ```
 
-A short code such as `:insufficient_funds` is looked up from the service's namespace outwards, so `Treasury::TransferGold::Service` finds `treasury.insufficient_funds`. See [how codes are looked up](/features/error-catalog#short-codes).
+Every failure has an entry. A code that is not in the catalog raises `Servus::Errors::UnknownCodeError`. The message suggests the full code when one ends the same way (`Did you mean :"treasury.insufficient_funds"?`), and says so when the name is a kind. Text goes in `message:`, never in the code's place.
 
-A code that is in no catalog file raises `Servus::Errors::UnknownCodeError`, with a suggestion when a similar code exists.
+### Ending the service from a method
 
-### Failure without a code
-
-Not every failure needs a catalog entry on day one. Name a kind instead:
+`failure` works anywhere `call` reaches, including a private method, so each check can live in a named method and `call` reads as a list of steps:
 
 ```ruby
-return failure(kind: :not_found, message: "Account not found")
-return failure(kind: :forbidden)   # message defaults to "Forbidden"
-return failure(:not_found)         # a kind also works in the code's place
+def call
+  distinct_accounts!
+  funds_available!
+
+  from_account.withdraw!(@gold_dragons)
+  to_account.deposit!(@gold_dragons)
+
+  success(transferred: @gold_dragons)
+end
+
+private
+
+def distinct_accounts!
+  failure(:"treasury.same_account") if from_account == to_account
+end
+
+def funds_available!
+  failure(:"treasury.insufficient_funds", data: { available: from_account.balance }) if from_account.balance < @gold_dragons
+end
 ```
 
-The error's `code` is then the kind itself. Teams that want every failure catalogued can turn this off with [`config.error_catalog = :strict`](/features/error-catalog#strict-mode).
+Wherever it is called, the response is logged, validated against the failure schema, and emits `on: :failure` events.
 
-A name that is neither a code nor a kind raises `Servus::Errors::UnknownCodeError`. That includes a String in the code's place: text goes in `message:`.
+It is a `throw`, not an exception. `rescue` inside the service does not catch it, `ensure` still runs, and `rescue_from` never sees it. A `failure` in a nested service ends only that service; the outer one receives a failed `Response`.
+
+::: warning Inside a database transaction
+Leaving an ActiveRecord `transaction` or `with_lock` block with `failure` **commits** it, because no exception was raised. Run checks before the first write, or raise (for example `ActiveRecord::Rollback`) when the writes must be undone.
+:::
 
 ### Kinds
 
@@ -66,20 +86,19 @@ The most used kinds are below; the [catalog page](/features/error-catalog#kinds)
 | `:forbidden` | 403 |
 | `:not_found` | 404 |
 | `:conflict` | 409 |
-| `:invalid` | 422 |
 | `:unprocessable` | 422 |
 | `:rate_limited` | 429 |
 | `:internal` | 500 |
 | `:unavailable` | 503 |
 
-Add your own, or change a status, in the catalog's [`kinds:` section](/features/error-catalog#kinds).
+Add your own, or change a status, in the catalog's [`kinds:` section](/features/error-catalog#kinds). A kind is never a failure's code: it comes from the entry.
 
 ### Overriding the message
 
 `message:` replaces the catalog's message for one failure:
 
 ```ruby
-failure(:insufficient_funds, message: "The Iron Bank will not cover this")
+failure(:"treasury.insufficient_funds", message: "The Iron Bank will not cover this")
 ```
 
 ### Failure with structured data
@@ -87,7 +106,7 @@ failure(:insufficient_funds, message: "The Iron Bank will not cover this")
 Use `data:` to attach structured information. A Hash is wrapped in a `DataObject`, and catalog messages are interpolated with it:
 
 ```ruby
-failure(:insufficient_funds, data: { available: 10, required: 50 })
+failure(:"treasury.insufficient_funds", data: { available: 10, required: 50 })
 
 # Caller can access:
 result.error.message         # => "Only 10 gold dragons available"
@@ -113,54 +132,17 @@ error.cause    # => nil, or the exception rescue_from converted
 error.to_h     # => { code: ..., kind: ..., message: ..., data: { available: 10, required: 50 } }
 ```
 
-`matches?` answers for the code, any group the code sits under, the code without its groups, or the kind:
+`matches?` takes a full code, or a group the code sits under, or `kind:`:
 
 ```ruby
-error.matches?(:"treasury.insufficient_funds")  # => true
-error.matches?(:treasury)                       # => true
-error.matches?(:insufficient_funds)             # => true
-error.matches?(:unprocessable)                  # => true
+error.matches?(:"treasury.insufficient_funds")  # => true, the code
+error.matches?(:treasury)                       # => true, a group
+error.matches?(kind: :unprocessable)            # => true, the kind
 ```
+
+A name that is neither a code nor a group in the catalog raises `Servus::Errors::UnknownCodeError`, so a typo fails loudly instead of matching nothing. An unknown kind raises `ArgumentError`.
 
 The message is resolved when it is read, so it follows the reader's locale.
-
-## `failure!()` — ending the service from a check
-
-`failure` only ends the service when `call` returns it. `failure!` ends it from anywhere `call` reaches, including a private method, so each check can live in a named method and `call` reads as a list of steps:
-
-```ruby
-def call
-  distinct_accounts!
-  funds_available!
-
-  from_account.withdraw!(@gold_dragons)
-  to_account.deposit!(@gold_dragons)
-
-  success(transferred: @gold_dragons)
-end
-
-private
-
-def distinct_accounts!
-  return unless from_account == to_account
-
-  failure!(:same_account)
-end
-
-def funds_available!
-  return if from_account.balance >= @gold_dragons
-
-  failure!(:insufficient_funds, data: { available: from_account.balance })
-end
-```
-
-It takes the same arguments as `failure`, and the caller cannot tell the two apart: the response is logged, validated against the failure schema, and emits `on: :failure` events exactly as a returned one does.
-
-It is a `throw`, not an exception. `rescue` inside the service does not catch it, `ensure` still runs, and `rescue_from` never sees it. A `failure!` in a nested service ends only that service; the outer one receives a failed `Response`, as it would from a returned failure.
-
-::: warning Inside a database transaction
-Leaving an ActiveRecord `transaction` or `with_lock` block with `failure!` **commits** it, because no exception was raised. Run checks before the first write, or raise (for example `ActiveRecord::Rollback`) when the writes must be undone.
-:::
 
 ## `error!()` — exceptional halts
 
@@ -168,14 +150,14 @@ Use `error!` when something is genuinely broken and the service cannot continue.
 
 ```ruby
 def call
-  error!(:ledger_unbalanced) unless ledger.balanced?
+  error!(:"treasury.ledger_unbalanced") unless ledger.balanced?
 
   # This line never runs if the ledger is broken
   from_account.withdraw!(@gold_dragons)
 end
 ```
 
-The exception carries the response the service would have returned:
+The exception carries the response the service would have ended with:
 
 ```ruby
 begin
@@ -188,20 +170,20 @@ rescue Servus::Failure => e
 end
 ```
 
-`failure` returns a `Response`. `error!` raises. Use `failure` for business conditions the caller can handle. Use `error!` for invariants that should never be normalized away.
+`failure` ends the service with a failed `Response`. `error!` raises. Use `failure` for business conditions the caller can handle. Use `error!` for invariants that should never be normalized away.
 
 ## `rescue_from` — declarative exception handling
 
 `rescue_from` converts specific exceptions into responses instead of letting them propagate. This keeps your `call` method free of begin/rescue blocks.
 
-### With a code or kind
+### With a code
 
-Map one or more exception classes to a catalog code, or to a kind:
+Map one or more exception classes to the full code of a catalog entry:
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
-  rescue_from ActiveRecord::RecordNotFound, use: :account_not_found
-  rescue_from Net::OpenTimeout, Timeout::Error, use: :unavailable
+  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"
+  rescue_from Net::OpenTimeout, Timeout::Error, use: :"treasury.ledger_unavailable"
 end
 ```
 
@@ -219,17 +201,17 @@ The message comes from the catalog, not from the exception. The exception's text
 
 ### With a block
 
-For more control, provide a block. The block receives the exception and returns a `success` or a `failure`:
+For more control, provide a block. The block receives the exception and returns a `success` or calls `failure`:
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   rescue_from ActiveRecord::RecordInvalid do |exception|
-    failure(:invalid, data: { errors: exception.record.errors.to_hash })
+    failure(:"treasury.invalid_transfer", data: { errors: exception.record.errors.to_hash })
   end
 end
 ```
 
-`failure` in a block takes the same arguments it does in `call`, and short codes are looked up the same way. The exception is kept on `error.cause` here too.
+`failure` in a block takes the same arguments it does in `call` and ends the service the same way. The exception is kept on `error.cause` here too.
 
 Blocks can return a `success` too — this allows recovering from certain exceptions:
 
@@ -239,7 +221,7 @@ rescue_from Cache::MissError do |_exception|
 end
 ```
 
-A block that returns neither leaves the exception to propagate.
+A block that neither returns a `success` nor calls `failure` leaves the exception to propagate.
 
 `rescue_from` needs either `use:` or a block.
 
@@ -248,7 +230,6 @@ A block that returns neither leaves the exception to propagate.
 | Situation | Use | Why |
 | --- | --- | --- |
 | Business rule prevents the action | `failure(...)` | Caller can handle it — it's an expected outcome |
-| The same, checked in a helper method | `failure!(...)` | Ends the service without threading a return value back to `call` |
 | Input violates the schema | Schema validation | Caught before `call` runs — see [Schema Validation](/features/schema-validation) |
 | External dependency times out | `rescue_from` | Converts infrastructure exceptions into caller-friendly failures |
 | System invariant is broken | `error!()` or let it raise | The application is in a bad state — don't normalize it |

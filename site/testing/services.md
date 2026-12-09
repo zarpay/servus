@@ -9,11 +9,11 @@ Services are designed to be tested as standalone units — explicit inputs, expl
 require 'servus/testing'
 
 RSpec.configure do |config|
-  config.include Servus::Testing::ExampleBuilders
+  config.include Servus::Testing::ResponseBuilders
 end
 ```
 
-This gives you the schema example helpers and the RSpec matchers.
+This gives you the response builders and the RSpec matchers.
 
 ## Testing a service
 
@@ -159,116 +159,25 @@ RSpec.describe Treasury::SettleLedger::Service do
 end
 ```
 
-## Test helpers
+## Response builders
 
-Servus provides two sets of test helpers: **schema example extractors** that pull example values from your schemas, and **response builders** for creating mock responses.
+`Servus::Testing::ResponseBuilders` builds `Response` objects for stubbing a service, without calling the constructor directly.
 
-### Response builders
-
-Build `Response` objects without calling the constructor directly:
-
-#### `servus_success_response`
+### `servus_success_response`
 
 ```ruby
 servus_success_response(transferred: 50, from_balance: 950, to_balance: 550)
-# => Response(success: true, data: { transferred: 50, from_balance: 950, to_balance: 550 })
+# => a successful Response; its data reads as data.transferred, data.from_balance, data.to_balance
 ```
 
-#### `servus_failure_response`
+### `servus_failure_response`
 
 ```ruby
 servus_failure_response(:"treasury.insufficient_funds", data: { available: 10 })
 # => a failed Response whose error has the catalog entry's kind and message
-
-servus_failure_response(kind: :not_found, message: "Account not found")
-# => a failed Response for a failure with no code
-
-servus_failure_response(:insufficient_funds, from: Treasury::TransferGold::Service)
-# => looks the short code up from the service's namespace, as the service would
 ```
 
-It takes the same arguments as [`failure`](/features/error-handling), and raises for a code that is not in the catalog, so a stub cannot drift from the errors a service can really produce.
-
-### Schema example extractors
-
-When your schemas include `example` values, these helpers extract them for quick argument hashes and mock responses. Useful for services that handle scalar values and for mocking in other tests. For services that require real records, use factories or fixtures instead — schema examples won't create database records.
-
-```ruby
-schema(
-  arguments: {
-    type: "object",
-    properties: {
-      from_account: { type: "integer", example: 1 },
-      to_account: { type: "integer", example: 2 },
-      gold_dragons: { type: "integer", example: 50 }
-    }
-  },
-  result: {
-    type: "object",
-    properties: {
-      transferred: { type: "number", example: 50 },
-      from_balance: { type: "number", example: 950 },
-      to_balance: { type: "number", example: 550 }
-    }
-  }
-)
-```
-
-::: tip examples (plural)
-Properties can use `examples: [...]` instead of `example:`. The helper will sample a random value from the array each time:
-
-```ruby
-gold_dragons: { type: "integer", examples: [50, 75, 100] }
-
-servus_arguments_example(Treasury::TransferGold::Service)
-# => { ..., gold_dragons: 75 }  (randomly sampled)
-```
-:::
-
-#### `servus_arguments_example`
-
-Extracts argument examples, with optional overrides:
-
-```ruby
-args = servus_arguments_example(Treasury::TransferGold::Service)
-# => { from_account: 1, to_account: 2, gold_dragons: 50 }
-
-args = servus_arguments_example(Treasury::TransferGold::Service, gold_dragons: 100)
-# => { from_account: 1, to_account: 2, gold_dragons: 100 }
-```
-
-Overrides are deep-merged, so you can override nested values without rebuilding the whole hash:
-
-```ruby
-args = servus_arguments_example(
-  Ravens::DispatchMessage::Service,
-  destination: { castle: "Winterfell", urgency: :critical }
-)
-# => { rookery: 1, destination: { castle: "Winterfell", region: "North", urgency: :critical } }
-#    ↑ region came from the schema example, urgency was overridden
-```
-
-#### `servus_result_example`
-
-Returns a successful `Response` with result examples — useful for mocking a service in other tests:
-
-```ruby
-expected = servus_result_example(Treasury::TransferGold::Service)
-# => Response(success: true, data: { transferred: 50, from_balance: 950, to_balance: 550 })
-
-allow(Treasury::TransferGold::Service).to receive(:call).and_return(expected)
-```
-
-#### `servus_failure_example`
-
-Returns a failure `Response` with failure schema examples:
-
-```ruby
-expected = servus_failure_example(Treasury::TransferGold::Service)
-# => a failed Response; expected.error.data is { reason: "insufficient_funds" }
-
-allow(Treasury::TransferGold::Service).to receive(:call).and_return(expected)
-```
+It takes the same arguments as [`failure`](/features/error-handling): the full code of a catalog entry, and `message:` and `data:`. It raises `Servus::Errors::UnknownCodeError` for a code that is not in the catalog, so a stub cannot drift from the errors a service can really produce.
 
 ## Stream helpers
 
@@ -312,20 +221,20 @@ expect(result).to be_service_success
 
 ### `be_service_failure`
 
-Match any failure, or narrow it by code, group or kind, and by message, data and whether a guard produced it:
+Match any failure, or narrow it by a full code, a group or `kind:`, and by message, data and whether a guard produced it:
 
 ```ruby
 expect(result).to be_service_failure
 expect(result).to be_service_failure(:"treasury.insufficient_funds")
 expect(result).to be_service_failure(:treasury)        # any code in the group
-expect(result).to be_service_failure(:unprocessable)   # any failure of the kind
-expect(result).to be_service_failure(:not_found).with_message("Account not found")
+expect(result).to be_service_failure(kind: :unprocessable)  # any failure of the kind
+expect(result).to be_service_failure(kind: :not_found).with_message("Account not found")
 expect(result).to be_service_failure(:"treasury.insufficient_funds").with_data(available: 10)
 expect(result).to be_service_failure.from_guard
 expect(result).to be_service_failure(:"treasury.ineligible_transfer").from_guard
 ```
 
-The name is matched with [`error.matches?`](/features/error-handling#the-error), so a code can be written without its groups: `be_service_failure(:insufficient_funds)`. `with_data` accepts RSpec matchers, such as `with_data(hash_including(available: 10))`.
+The name is matched with [`error.matches?`](/features/error-handling#the-error). A name that is neither a code nor a group in the catalog raises `Servus::Errors::UnknownCodeError`, so a typo fails the spec instead of passing it. `with_data` accepts RSpec matchers, such as `with_data(hash_including(available: 10))`.
 
 These replace verbose multi-line assertions:
 
@@ -341,12 +250,12 @@ expect(result).to be_service_failure(:"treasury.ineligible_transfer").from_guard
 
 ### `raise_service_failure`
 
-In a request spec, a failure the action has no handler for is raised as `Servus::Failure`. Match any, or narrow it by code, group or kind:
+In a request spec, a failure the action has no handler for is raised as `Servus::Failure`. Match any, or narrow it by a full code, a group or `kind:`:
 
 ```ruby
 expect { post transfers_path, params: }.to raise_service_failure
-expect { post transfers_path, params: }.to raise_service_failure(:insufficient_funds)
-expect { post transfers_path, params: }.to raise_service_failure(:unprocessable)
+expect { post transfers_path, params: }.to raise_service_failure(:"treasury.insufficient_funds")
+expect { post transfers_path, params: }.to raise_service_failure(kind: :unprocessable)
 ```
 
 ### `have_schema`

@@ -22,13 +22,12 @@ result.error             # => nil
 
 ### DataObject
 
-Any hash passed to `success(...)` is deeply wrapped in a `DataObject`. This means nested values are accessible as methods at any depth:
+Any hash passed to `success(...)` is deeply wrapped in a `DataObject`, which wraps the Hash. Read values with dot accessors, at any depth:
 
 ```ruby
-# Bracket access still works
-result.data[:transferred]  # => 50
+result.data.transferred    # => 50
 
-# Accessor access on nested hashes
+# Nested hashes
 result.data.transfer.from  # => "crown_account"
 result.data.transfer.to    # => "night_watch"
 
@@ -38,7 +37,7 @@ result.data.entries.first.amount  # => 50
 
 ## Failure
 
-When a service calls `failure(...)`, the caller receives a `Response` with an error:
+When a service calls `failure(...)`, the service ends and the caller receives a `Response` with an error:
 
 ```ruby
 result = Treasury::TransferGold::Service.call(
@@ -61,11 +60,11 @@ result.error.message   # => "Cannot transfer to the same account"
 
 | Method | What it gives |
 | --- | --- |
-| `code` | The stable name of the failure, from the [error catalog](/features/error-catalog). For a failure that named only a kind, the kind. |
+| `code` | The stable name of the failure: the full code of an entry in the [error catalog](/features/error-catalog). |
 | `kind` | The broad category: `:not_found`, `:conflict`, `:unprocessable` and so on. |
 | `message` | Text for a person, resolved in the current locale when read. |
 | `data` | Structured detail, wrapped in a `DataObject`. `nil` when the failure carried none. |
-| `matches?(name)` | Whether `name` is the code, a group the code sits under, or the kind. |
+| `matches?(name)`, `matches?(kind:)` | Whether `name` is the code or a group the code sits under; or, with `kind:`, whether the error is of that kind. |
 | `guard?` | Whether a [guard](/features/guards) produced it. |
 | `cause` | The exception [`rescue_from`](/features/error-handling#rescue-from-declarative-exception-handling) converted, if any. |
 | `to_h` | `{ code:, kind:, message:, data: }`, ready to serialize. |
@@ -75,7 +74,7 @@ result.error.message   # => "Cannot transfer to the same account"
 `failure` accepts a `data:` keyword. The data travels on the error, not on the response:
 
 ```ruby
-failure(:card_declined, data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
+failure(:"payments.card.declined", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
 
 # Caller can access:
 result.error.message            # => "Card declined"
@@ -86,11 +85,10 @@ result.data                     # => nil
 
 ### Codes and kinds
 
-A failure is named by a code your team declares in the [error catalog](/features/error-catalog), or by a kind when it has no code yet:
+A failure is named by the full code of an entry your team declares in the [error catalog](/features/error-catalog). The entry gives it its kind:
 
 ```ruby
-failure(:account_not_found)                              # a catalog code
-failure(kind: :not_found, message: "Account not found")  # a kind
+failure(:"accounts.not_found")
 ```
 
 Kinds are the broad categories Servus ships, plus any you add. See [Error Handling](/features/error-handling#kinds) for the list.
@@ -100,11 +98,11 @@ Kinds are the broad categories Servus ships, plus any you add. See [Error Handli
 `error!` is for exceptional situations that should halt execution immediately. Unlike `failure`, it raises an exception, `Servus::Failure`, which carries the failed response. The exception is the subclass for the error's kind, such as `Servus::Failure::Conflict`, so a caller can rescue by kind:
 
 ```ruby
-# failure returns a Response — the caller branches on it
-return failure(:insufficient_funds)
+# failure ends the service with a Response — the caller branches on it
+failure(:"treasury.insufficient_funds")
 
 # error! raises Servus::Failure — execution stops
-error!(:ledger_unbalanced)
+error!(:"treasury.ledger_unbalanced")
 ```
 
 Use `failure` for expected business conditions. Use `error!` when something is genuinely wrong and the service cannot continue.
@@ -122,16 +120,4 @@ def call
 end
 ```
 
-Responses travel through a workflow without re-wrapping. The original error — code, kind, message and data — is preserved for the eventual caller.
-
-### Chaining with `then`
-
-`then` runs the next step only when the step before it succeeded. The block gets the data and returns the next response; a failure skips every block after it and comes out of the chain unchanged:
-
-```ruby
-result = Treasury::ReserveFunds::Service.call(account: account, amount: amount)
-  .then { |reserve| Ravens::DispatchReceipt::Service.call(transfer_id: reserve.transfer_id) }
-  .then { |receipt| Ledger::Record::Service.call(raven_id: receipt.raven_id) }
-
-result.success?  # => true only if all three succeeded
-```
+Responses travel through a workflow without re-wrapping. The original error — code, kind, message and data — is preserved for the eventual caller. Each step is written the same way; see [Composition](/core/composition).

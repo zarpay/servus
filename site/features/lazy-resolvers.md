@@ -235,7 +235,7 @@ Couldn't find Account (from_account was nil)
 ```ruby
 class Service < Servus::Base
   lazily :from_account, finds: Account
-  rescue_from ActiveRecord::RecordNotFound, use: :not_found
+  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"
 end
 ```
 

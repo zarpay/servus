@@ -87,13 +87,7 @@ Path segments are literal hash keys. There is no JSON Pointer escaping and no
 array indexing. `$defs` has no special meaning to Servus — it's a conventional
 place to keep definitions, and any key would work.
 
-`Servus::Schema.ref` builds these for you, which avoids typos in the prefix and
-separator:
-
-```ruby
-Servus::Schema.ref("core", "$defs", "amount")
-# => { "$ref" => "#/core/$defs/amount" }
-```
+Write a ref as a plain `{ "$ref" => "#/key/path" }` hash.
 
 In a service:
 
@@ -252,8 +246,9 @@ Servus::Schema::CircularReferenceError:
 ## How it works
 
 Compilation is lazy and memoized. A schema is compiled the first time it is
-*read* — whether that read comes from validating a call, from the test example
-builders, or from your own code asking a service for its contract. The result
+*read* — whether that read comes from validating a call, from `have_schema`, or
+from your own code asking a service for its contract with
+`schema_for(:arguments)`. The result
 is cached on the class.
 
 Resolved fragments are memoized globally, so a fragment referenced by two
@@ -287,17 +282,4 @@ passing and failing later in production:
 
 ```ruby
 it { expect(described_class).to have_schema(:arguments) }
-```
-
-Examples declared inside a fragment flow through to the example builders, so a
-shared fragment can carry its own examples and every service referencing it
-inherits them:
-
-```ruby
-Servus::Schema.register("core", {
-  "$defs" => { "amount" => { "type" => "integer", "example" => 1000 } }
-})
-
-servus_arguments_example(Treasury::TransferGold::Service)
-# => { gold_dragons: 1000, ... }
 ```

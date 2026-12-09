@@ -50,7 +50,7 @@ end
 
 ## Testing the error metadata
 
-When a guard fails, the error carries a code, a kind and a message. Test these to ensure callers and controllers receive the right response:
+When a guard fails, the error carries a code, a kind, data and a message from the catalog. Test these to ensure callers and controllers receive the right response:
 
 ```ruby
 describe "#error" do
@@ -60,6 +60,10 @@ describe "#error" do
     expect(guard.error.code).to eq(:"treasury.ineligible_transfer")
     expect(guard.error.kind).to eq(:unprocessable)
     expect(guard.error).to be_guard
+  end
+
+  it "carries the reason as data" do
+    expect(guard.error.data.reason).to eq("Sender account is frozen")
   end
 
   it "includes a descriptive message" do

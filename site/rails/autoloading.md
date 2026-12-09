@@ -43,7 +43,7 @@ The Railtie also wires up additional features when their dependencies are availa
 
 | Extension | Loads when | What it adds |
 | --- | --- | --- |
-| Controllers | `ActionController` loads | `call_service` and `handle_response` on all controllers, and the HTTP status of each `Servus::Failure` |
+| Controllers | `ActionController` loads | `call_service` on all controllers, and the HTTP status of each `Servus::Failure` |
 | Error catalog | Every boot, and on reload in development | Reads `config/servus/errors.yml` (or `config.errors_path`) and watches it for changes |
 | Async execution | `ActiveJob` loads | `.call_async` on all services, and event `enqueue` declarations |
 | Lazy resolvers | `ActiveRecord` loads | `lazily` DSL on all services |

@@ -50,13 +50,14 @@ a reader having to know that some other construct decided it for them.
 ## Handling a failure instead
 
 When the outer service has something to add — a fallback, a retry, an error
-specific to its own domain — branch on the result:
+specific to its own domain — branch on the result. `failure` ends the outer
+service where it is called:
 
 ```ruby
 def call
   result = Payments::ChargeCard::Service.call(**params)
   return success(charge_id: result.data.id) if result.success?
-  return failure(:card_declined) if result.error.matches?(:'payments.card')
+  failure(:"checkout.card_declined") if result.error.matches?(:"payments.card")
 
   # Let other failures pass through untouched
   result
@@ -84,7 +85,7 @@ class UsersController < ApplicationController
   def create
     call_service Services::CreateUser::Service, user_params do |on|
       on.success { |data| redirect_to user_path(data.user_id) }
-      on.failure(:invalid) { |error| @error = error; render :new, status: :unprocessable_entity }
+      on.failure(kind: :unprocessable) { |error| @error = error; render :new, status: :unprocessable_entity }
     end
   end
 end
@@ -107,6 +108,6 @@ A service has a single public entry point: `.call(**args)`. A controller, a job,
 an event router, another service — all invoke it identically and all get back
 the same `Response`.
 
-There is no second helper that returns `data` and jumps away on failure.
-Writing `.call` and an explicit `return` or `raise` costs a line and makes the
+There is no second helper that returns `data` and jumps away on failure, and no
+chaining method on `Response`. Writing `.call` and an explicit `return` or `raise` costs a line and makes the
 control flow something you can see rather than something you have to know.

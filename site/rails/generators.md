@@ -15,7 +15,7 @@ config/servus/errors.yml
 config/initializers/servus.rb
 ```
 
-`errors.yml` is an empty [error catalog](/features/error-catalog) with a commented example. The initializer lists the settings most applications change, all commented out. Servus works without either file.
+`errors.yml` is an empty [error catalog](/features/error-catalog) with a commented example. The initializer lists the settings most applications change, all commented out. Every `failure` names the full code of an entry in the catalog, so a service that fails needs `errors.yml`.
 
 ## `servus:service`
 
@@ -79,7 +79,7 @@ rails g servus:guard eligible_transfer
 | --- | --- |
 | `--no-docs` | Skip YARD documentation comments in generated files |
 
-The generated guard includes a commented-out `error` code to declare in your [error catalog](/features/error-catalog), a `message`, and a placeholder `test?` method. Until it names a code, it fails with the kind `:unprocessable`. It automatically defines `enforce_eligible_transfer!` and `check_eligible_transfer?` on all services.
+The generated guard includes a commented-out `error` code to declare in your [error catalog](/features/error-catalog), with a block that returns the error's data, and a placeholder `test?` method. Until it names a code, it fails with `servus.guards.failed`. It automatically defines `enforce_eligible_transfer!` and `check_eligible_transfer?` on all services.
 
 ## Configuration
 

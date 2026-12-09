@@ -171,6 +171,6 @@ class Service < Servus::Base
   # rescue_from is NOT defined for Net::HTTPError
 
   # This will NOT retry — converted to a failure Response
-  rescue_from Timeout::Error, use: :unavailable
+  rescue_from Timeout::Error, use: :"treasury.ledger_unavailable"
 end
 ```

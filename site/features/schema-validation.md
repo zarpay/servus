@@ -62,6 +62,15 @@ end
 Subclasses inherit their parent's schemas, and can override any of them
 without affecting the parent.
 
+Read a class's compiled schema, with every `$ref` resolved, with `schema_for`:
+
+```ruby
+Treasury::TransferGold::Service.schema_for(:arguments)  # also :result, :failure, :stream
+GoldTransferred.schema_for(:payload)
+```
+
+It returns `nil` when the class declares no schema of that type.
+
 ## Sharing schemas between services
 
 Declaring schemas inline keeps a service's contract in the file that implements
@@ -86,9 +95,9 @@ Argument validation runs before your `call` method. This means you can trust the
 ```ruby
 # Without schemas — defensive code creeps in
 def call
-  return failure(:invalid, message: "amount required") unless @gold_dragons
-  return failure(:invalid, message: "amount must be integer") unless @gold_dragons.is_a?(Integer)
-  return failure(:invalid, message: "amount must be positive") unless @gold_dragons > 0
+  failure(:"treasury.invalid_amount", message: "amount required") unless @gold_dragons
+  failure(:"treasury.invalid_amount", message: "amount must be integer") unless @gold_dragons.is_a?(Integer)
+  failure(:"treasury.invalid_amount", message: "amount must be positive") unless @gold_dragons > 0
 
   # finally, the actual business logic...
 end
@@ -114,76 +123,7 @@ Result validation runs after `call` returns. This catches bugs where the service
 
 With schemas in place, there's no need to write tests that verify a service rejects bad types or missing fields — the schema *is* the test. That entire category of specs disappears.
 
-Adding `description` and `example` values to your schema properties also makes the schema a useful source of documentation. The test helpers come into play not when testing the service itself, but in other tests where you need to call a service or mock its result:
-
-```ruby
-schema(
-  arguments: {
-    type: "object",
-    properties: {
-      from_account: {
-        type: "integer",
-        description: "The account ID to withdraw from",
-        example: 1
-      },
-      to_account: {
-        type: "integer",
-        description: "The account ID to deposit into",
-        example: 2
-      },
-      gold_dragons: {
-        type: "integer",
-        description: "The number of gold dragons to transfer",
-        minimum: 1,
-        examples: [50, 75, 100]
-      }
-    }
-  },
-  result: {
-    type: "object",
-    properties: {
-      transferred: {
-        type: "number",
-        description: "The amount that was transferred",
-        example: 50
-      },
-      from_balance: {
-        type: "number",
-        description: "The sender's balance after the transfer",
-        example: 950
-      },
-      to_balance: {
-        type: "number",
-        description: "The receiver's balance after the transfer",
-        example: 550
-      }
-    }
-  }
-)
-```
-
-Then use the helpers wherever you need quick args or a mock result:
-
-```ruby
-# spec/spec_helper.rb
-require 'servus/testing'
-
-RSpec.configure do |config|
-  config.include Servus::Testing::ExampleBuilders
-end
-```
-
-```ruby
-# In a controller spec — need to call the service with valid args
-args = servus_arguments_example(Treasury::TransferGold::Service, gold_dragons: 100)
-# => { from_account: 1, to_account: 2, gold_dragons: 100 }
-
-# In an integration test — need to mock a service result
-expected = servus_result_example(Treasury::TransferGold::Service)
-allow(Treasury::TransferGold::Service).to receive(:call).and_return(expected)
-```
-
-The schema becomes the single source of truth for types, constraints, and test fixtures.
+Adding `description` values to your schema properties also makes the schema a useful source of documentation for the people and agents calling the service.
 
 ## Failure schemas
 
@@ -202,7 +142,7 @@ schema(
 )
 
 # In your call method:
-failure(:card_declined, data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
+failure(:"payments.card.declined", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
 ```
 
 Failure validation is skipped when no failure schema is defined or when the failure has no `data:`.

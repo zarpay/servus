@@ -10,7 +10,7 @@ Servus sends an [ActiveSupport notification](https://guides.rubyonrails.org/acti
 | --- | --- |
 | `call.servus` | `Service.call`, including `rescue_from` handling |
 | `enqueue.servus` | `Service.call_async` |
-| `emit.servus` | `Servus::Events::Bus.emit`, so every event emit |
+| `emit.servus` | Every event emit, from a service's `emits` or an Event class's `emit` |
 | `stream.servus` | Each read of a [stream](/features/streaming), from its first value to its end |
 
 ## call.servus
@@ -28,7 +28,7 @@ Servus sends an [ActiveSupport notification](https://guides.rubyonrails.org/acti
 | Outcome | When |
 | --- | --- |
 | `:success` | The response is a success |
-| `:failure` | A failure response that is not a guard: `failure`, `failure!`, or an exception that `rescue_from` handles |
+| `:failure` | A failure response that is not a guard: `failure`, or an exception that `rescue_from` handles |
 | `:guard` | A guard failed |
 | `:exception` | An exception raised out of the call, or a `throw` through it |
 

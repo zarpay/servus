@@ -4,15 +4,15 @@ Guards are reusable precondition checks that halt service execution when a condi
 
 ## The problem guards solve
 
-Without guards, preconditions accumulate as early returns in every service that needs them:
+Without guards, preconditions accumulate as checks at the top of every service that needs them:
 
 ```ruby
 def call
-  return failure(:sender_closed)      unless @from_account.open?
-  return failure(:receiver_closed)    unless @to_account.open?
-  return failure(:sender_frozen)      if @from_account.frozen?
-  return failure(:receiver_frozen)    if @to_account.frozen?
-  return failure(:insufficient_funds) unless @from_account.balance >= @gold_dragons
+  failure(:"treasury.sender_closed")      unless @from_account.open?
+  failure(:"treasury.receiver_closed")    unless @to_account.open?
+  failure(:"treasury.sender_frozen")      if @from_account.frozen?
+  failure(:"treasury.receiver_frozen")    if @to_account.frozen?
+  failure(:"treasury.insufficient_funds") unless @from_account.balance >= @gold_dragons
 
   # finally, the actual business logic...
 end
@@ -39,7 +39,7 @@ def call
 end
 ```
 
-The guard reads as a single precondition in domain language. When it fails, it automatically returns a failure `Response` with an error code, a kind, and a human-readable message — no manual wiring needed.
+The guard reads as a single precondition in domain language. When it fails, it ends the service with a failure `Response` with an error code, a kind, and a human-readable message — no manual wiring needed.
 
 ## Creating a guard
 
@@ -56,66 +56,14 @@ A guard inherits from `Servus::Guard` and defines its behavior with a small DSL:
 | Method | Purpose |
 | --- | --- |
 | `test?` | **Required.** Zero-argument method that must return `true` (guard passes) or `false` (guard fails). Reads call arguments off the instance — they're stored as `@kwargs` and exposed as methods via `method_missing` |
-| `error` | The [catalog](/features/error-catalog) code the guard fails with. Without one, the guard fails with the kind `:unprocessable` |
-| `message` | Human-readable error message, with optional `%<key>s` interpolation via a block. Without one, the catalog entry's message is used |
+| `error` | The full [catalog](/features/error-catalog) code the guard fails with, and a block that returns the error's data. Without it, the guard fails with `servus.guards.failed` |
 
-The `message` block is evaluated in the guard instance's context, where all kwargs are accessible directly as methods (e.g., `amount` instead of `kwargs[:amount]`).
-
-### Message templates
-
-The `message` class method supports four template formats:
-
-**String with interpolation** — use `%<key>s` placeholders and a block that returns the interpolation data:
-
-```ruby
-message 'Insufficient balance: need %<required>s, have %<available>s' do
-  { required: amount, available: account.balance }
-end
-```
-
-**Static string** — no interpolation needed:
-
-```ruby
-message 'Transfer is not permitted between frozen accounts'
-```
-
-**I18n symbol** — looks up `I18n.t('guards.insufficient_balance')`, falls back to a humanized version of the symbol:
-
-```ruby
-message :insufficient_balance
-# => I18n.t('guards.insufficient_balance')
-# => "Insufficient balance" (fallback if key is missing)
-```
-
-The `guards` scope is added automatically. Use a dotted key to bypass it:
-
-```ruby
-message :'errors.transfers.ineligible'
-# => I18n.t('errors.transfers.ineligible')
-```
-
-**Inline translations** — a hash keyed by locale, useful when you don't want a full I18n setup:
-
-```ruby
-message(
-  en: 'Insufficient balance',
-  es: 'Saldo insuficiente',
-  fr: 'Solde insuffisant'
-)
-```
-
-**Proc** — evaluated in the guard instance's context for fully dynamic messages:
-
-```ruby
-message -> { "Cannot transfer more than #{account.balance} gold dragons" }
-```
+A guard's message comes from the catalog, like every other failure's. The `error` block returns the error's **data**, which the catalog message interpolates with `%{name}` placeholders. The block is evaluated in the guard instance's context, where all kwargs are accessible directly as methods (e.g., `amount` instead of `kwargs[:amount]`).
 
 ```ruby
 # app/guards/eligible_transfer_guard.rb
 class EligibleTransferGuard < Servus::Guard
-  error :'treasury.ineligible_transfer'
-
-  message 'Transfer ineligible: %<reason>s' do
+  error :"treasury.ineligible_transfer" do
     { reason: find_reason }
   end
 
@@ -147,10 +95,13 @@ errors:
   treasury:
     ineligible_transfer:
       kind: unprocessable
-      message: "This transfer is not eligible"
+      message: "Transfer ineligible: %{reason}"
+      data:
+        type: object
+        required: [reason]
 ```
 
-A short code is looked up from the guard's own namespace outwards, so a guard defined at the top level names the full code. The guard's `message` wins over the catalog's; a guard with no `message` uses the catalog's.
+The guard names the full code wherever it is defined. Translations of the message go in your locale files under `servus.errors.treasury.ineligible_transfer`, as for [any code](/features/error-catalog#i18n).
 
 This gives you a single, testable, and reusable guard that can be applied in any service that transfers gold — not just `Treasury::TransferGold`. The guard asserts itself the same way whether the service is called synchronously from an API request or asynchronously from a background job. Write the rule once, test it once, and enforce it everywhere.
 
@@ -165,14 +116,19 @@ Servus ships with four basic guards — `PresenceGuard`, `TruthyGuard`, `FalseyG
 | `FalseyGuard` | `enforce_falsey!(on: user, check: :banned?)` | Attribute is falsey | `servus.guards.falsey` |
 | `StateGuard` | `enforce_state!(on: order, check: :status, is: :open)` | Attribute matches a value | `servus.guards.state` |
 
-All four are of kind `:unprocessable`.
+All four are of kind `:unprocessable`. Their details are on `error.data` and their messages are in Servus's [built-in catalog](/features/error-catalog#built-in-codes). A service that calls `enforce_presence!(user: nil)` fails with:
+
+```ruby
+result.error.code     # => :"servus.guards.presence"
+result.error.message  # => "user must be present (got nil)"
+```
 
 ## Bang vs predicate
 
 Each guard provides two methods:
 
 ```ruby
-# Bang (!) — halts execution on failure, returns a failure Response
+# Bang (!) — on failure, ends the service with a failure Response
 enforce_eligible_transfer!(
   from: from_account,
   to: to_account,
@@ -199,7 +155,7 @@ Use bang methods for preconditions that must pass. Use predicate methods for con
 
 Guards use Ruby's `throw`/`catch` mechanism rather than `raise`/`rescue`. This is a deliberate choice — `throw`/`catch` is roughly 3-4x faster because `raise` has to generate a full stack trace on every exception. Ruby allocates the backtrace array, walks the call stack, and formats each frame into a string. For a precondition check that fires on every service call, that overhead adds up. `throw` skips all of it — it simply unwinds the stack to the nearest `catch` block with no backtrace generation.
 
-When a bang guard fails, it throws a failure `Response`, the same way `failure!` does. The framework catches this in the [call chain](/core/call-chain#_4-run-your-call-method) and returns it:
+When a bang guard fails, it throws a failure `Response`, the same way `failure` does. The framework catches this in the [call chain](/core/call-chain#_4-run-your-call-method) and the service ends with it:
 
 ```ruby
 result = Treasury::TransferGold::Service.call(

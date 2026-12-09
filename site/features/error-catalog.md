@@ -1,6 +1,6 @@
 # Error Catalog
 
-The error catalog is one YAML file that lists every way your services can fail: the code, the kind of failure it is, and the message a person reads. Services name a code; the catalog supplies the rest.
+The error catalog is one YAML file that lists every way your services can fail: the code, the kind of failure it is, and the message a person reads. Services name a code; the catalog supplies the rest. Every failure a service can produce has an entry.
 
 ```yaml
 # config/servus/errors.yml
@@ -22,14 +22,14 @@ errors:
 ```
 
 ```ruby
-failure(:insufficient_funds, data: { available: 10 })
+failure(:"treasury.insufficient_funds", data: { available: 10 })
 
 result.error.code     # => :"treasury.insufficient_funds"
 result.error.kind     # => :unprocessable
 result.error.message  # => "Only 10 gold dragons available"
 ```
 
-Servus reads `config/servus/errors.yml`: at boot in Rails, and otherwise when the first failure is built. `rails g servus:install` writes a starter file. An application with no catalog file still works: failures name a [kind](/features/error-handling#failure-without-a-code) instead of a code.
+Servus reads `config/servus/errors.yml`: at boot in Rails, and otherwise when the first failure is built. `rails g servus:install` writes a starter file. A failure names the full code of an entry, so add an entry before the first `failure` that uses it.
 
 ## Entries and groups
 
@@ -55,7 +55,7 @@ An entry is a leaf: it cannot hold other entries.
 | Key | Required | What it is |
 | --- | --- | --- |
 | `kind` | Yes | One of the [kinds](#kinds). Decides how callers and the Rails layer treat the failure. |
-| `message` | No | What a person reads. A string, or one string per locale. |
+| `message` | No | What a person reads: one string, in the default language. |
 | `description` | No | A note for the team: when this error happens and what it means. |
 | `data` | No | A JSON Schema the failure's `data:` must match. |
 
@@ -77,7 +77,6 @@ A kind is the broad category of a failure. Servus ships these, each with the HTT
 | `precondition_failed` | 412 |
 | `too_large` | 413 |
 | `unsupported` | 415 |
-| `invalid` | 422 |
 | `unprocessable` | 422 |
 | `locked` | 423 |
 | `rate_limited` | 429 |
@@ -101,72 +100,45 @@ errors:
 
 An entry whose kind is not defined stops the catalog from loading.
 
-## Short codes
+## Naming a code
 
-Inside a service, a code is looked up from the service's namespace outwards, the way Ruby looks up a constant. The namespace is the service's enclosing modules:
-
-```ruby
-module Treasury
-  module Transfers
-    module Create
-      class Service < Servus::Base
-        def call
-          failure(:insufficient_funds)
-          # tries treasury.transfers.create.insufficient_funds
-          #       treasury.transfers.insufficient_funds
-          #       treasury.insufficient_funds
-          #       insufficient_funds
-        end
-      end
-    end
-  end
-end
-```
-
-The first match wins. A full code is found from anywhere, and a dotted code can be relative too:
+A service, a guard and `rescue_from` name an entry by its full code, the whole dotted path, from anywhere:
 
 ```ruby
-failure(:"payments.card.declined")  # from any service
-failure(:"card.declined")           # from a service under Payments
+failure(:"payments.card.declined")
 ```
 
-Guards and `rescue_from` resolve short codes the same way, from the guard's or the service's namespace.
-
-A code that matches nothing raises `Servus::Errors::UnknownCodeError`:
+The catalog is always strict. A code that is not in it raises `Servus::Errors::UnknownCodeError`, with the full code when one ends the same way:
 
 ```
-:insufficent_funds is not a code in the error catalog, nor a kind. Did you mean :"treasury.insufficient_funds"?
+:insufficient_funds is not a code in the error catalog. Did you mean :"treasury.insufficient_funds"?
 ```
+
+A kind in the code's place raises the same error and says it is a kind:
+
+```
+:not_found is not a code in the error catalog. It is a kind: name a catalog code whose kind is :not_found, or match it with kind:.
+```
+
+[`error.matches?`](/features/error-handling#the-error), `on.failure` in a controller and the RSpec matchers take a full code or a group, and check it against the catalog the same way.
 
 ## Messages
 
-A message can be one string, or one per locale:
-
-```yaml
-errors:
-  treasury:
-    insufficient_funds:
-      kind: unprocessable
-      message:
-        en: "Only %{available} gold dragons available"
-        es: "Solo hay %{available} dragones de oro"
-```
-
-A per-locale message uses the current `I18n.locale`, then the default locale, then the first one listed.
+A message is one string, written in the default language. Translations go in your [locale files](#i18n). A message that is not a String, such as one string per locale, stops the catalog from loading with `Servus::Errors::InvalidCatalogError`.
 
 `%{name}` is filled from the failure's `data:`. Reading the message of a failure that did not carry the data its template names raises `I18n::MissingInterpolationArgument`, so declare that data as required in the entry's [data schema](#data-schema).
 
 ### I18n
 
-Messages can live in your locale files instead, under `servus.errors.<code>`:
+Translations live in your locale files, under `servus.errors.<code>`:
 
 ```yaml
-# config/locales/en.yml
-en:
+# config/locales/es.yml
+es:
   servus:
     errors:
       treasury:
-        insufficient_funds: "Only %{available} gold dragons available"
+        insufficient_funds: "Solo hay %{available} dragones de oro"
 ```
 
 ### Precedence
@@ -185,7 +157,7 @@ The `description` is never used as a message: it is written for your team, not y
 An entry's `data` is a JSON Schema. When a service fails with that code, the failure's data is validated against it, the same way a [result schema](/features/schema-validation) is:
 
 ```ruby
-failure(:insufficient_funds, data: { available: "ten" })
+failure(:"treasury.insufficient_funds", data: { available: "ten" })
 # => raises Servus::InvalidResultError:
 #    Invalid data for error treasury.insufficient_funds from Treasury::TransferGold::Service:
 #    value at `/available` is not an integer
@@ -208,39 +180,19 @@ With a glob, every matching file is read into one catalog. Each file may hold `k
 
 Outside Rails, relative paths are taken from `config.root`, which defaults to the working directory.
 
-## Strict mode
-
-By default the catalog is open: a failure may name a kind instead of a code.
-
-```ruby
-failure(kind: :conflict, message: "Account is closed")
-```
-
-Strict mode refuses those, so every failure a service can produce is in the catalog:
-
-```ruby
-Servus.configure do |config|
-  config.error_catalog = :strict
-end
-```
-
-```ruby
-failure(kind: :conflict, message: "Account is closed")
-# => raises Servus::Errors::UncataloguedError
-```
-
-This covers guards and `rescue_from` too. A guard that declares no `error` code fails with the kind `:unprocessable`, which a strict catalog refuses.
-
 ## Built-in codes
 
-Servus's own guards fail with codes under the `servus` group:
+Servus's own guards fail with codes under the `servus` group. Their details are on `error.data`, and their messages interpolate them:
 
-| Code | Kind |
-| --- | --- |
-| `servus.guards.presence` | `unprocessable` |
-| `servus.guards.truthy` | `unprocessable` |
-| `servus.guards.falsey` | `unprocessable` |
-| `servus.guards.state` | `unprocessable` |
+| Code | Kind | Message |
+| --- | --- | --- |
+| `servus.guards.failed` | `unprocessable` | `A precondition was not met`, for a guard that declares no `error` |
+| `servus.guards.presence` | `unprocessable` | `%{key} must be present (got %{value})` |
+| `servus.guards.truthy` | `unprocessable` | `%{class_name}.%{failed_attr} must be truthy (got %{value})` |
+| `servus.guards.falsey` | `unprocessable` | `%{class_name}.%{failed_attr} must be falsey (got %{value})` |
+| `servus.guards.state` | `unprocessable` | `%{class_name}.%{attr} must be %{expected} (got %{actual})` |
+
+Translate them like any other code, under `servus.errors.servus.guards.<name>`.
 
 Leave the `servus` group to Servus.
 
@@ -250,8 +202,9 @@ The catalog does not load when:
 
 - two entries have the same code, which raises `Servus::Errors::DuplicateCodeError`
 - an entry's kind is not defined, which raises `Servus::Errors::UnknownKindError`
+- an entry's `message` is not a String
 
-Both are `Servus::Errors::InvalidCatalogError`s and name the file and the entry. Beyond that the catalog is taken as written.
+All are `Servus::Errors::InvalidCatalogError`s and name the file and the entry. Beyond that the catalog is taken as written.
 
 ## Reloading
 

@@ -50,7 +50,7 @@ ERROR Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNo
 | --- | --- | --- |
 | Call started | `info` | Every call, with arguments |
 | Success | `info` | Call completed successfully, with duration |
-| Business failure | `warn` | `failure(...)` returned, with the error's code, message and duration |
+| Business failure | `warn` | `failure(...)` called, with the error's code, message and duration |
 | Guard failure | `warn` | A guard failed, with its error message |
 | Event emission | `info` | Event emitted via `emits` DSL, with payload |
 | Validation error | `error` | Schema validation failed (arguments or result) |

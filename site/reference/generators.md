@@ -201,23 +201,18 @@ rails g servus:guard eligible_transfer
 ```ruby
 # app/guards/eligible_transfer_guard.rb
 class EligibleTransferGuard < Servus::Guard
-  # The catalog code this guard fails with. Declare it in your error catalog
-  # (config/servus/errors.yml), then uncomment:
-  # error :eligible_transfer
-
-  message '%<class_name>s eligible transfer validation failed' do
-    message_data
-  end
+  # The full code of the catalog entry this guard fails with. Declare it in
+  # your error catalog (config/servus/errors.yml), then uncomment. The block
+  # returns the error's data, which the entry's message interpolates. Until
+  # then, the guard fails with servus.guards.failed.
+  #
+  # error :"guards.eligible_transfer" do
+  #   { balance: account.balance, required: amount }
+  # end
 
   def test?
     # TODO: Implement the condition
     true
-  end
-
-  private
-
-  def message_data
-    { class_name: 'Object' }
   end
 end
 ```

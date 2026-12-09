@@ -40,12 +40,6 @@ Servus.configure do |config|
 
   config.errors_path = "config/servus/errors.yml"  # default
 
-  # :open accepts a failure that names only a kind, such as
-  # failure(kind: :conflict). :strict raises UncataloguedError for
-  # those, so every failure names a catalogued code.
-
-  config.error_catalog = :open  # default: :open
-
   # ── Streaming ───────────────────────────────────────────────────────
   # Which values of a stream are checked against the service's stream
   # schema: :all of them, only the :first, or none (:off). A service

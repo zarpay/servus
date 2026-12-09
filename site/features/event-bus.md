@@ -117,7 +117,7 @@ The event fires only when the lambda returns a truthy value:
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   # Only notify the Iron Bank for large transfers
-  emits :large_transfer_event, on: :success, if: ->(result) { result.data[:transferred] > 100 }
+  emits :large_transfer_event, on: :success, if: ->(result) { result.data.transferred > 100 }
 
   def call
     from_account.withdraw!(@gold_dragons)
@@ -134,7 +134,7 @@ The event fires only when the lambda returns a falsy value:
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   # Skip the standard receipt for large transfers (they get a different event)
-  emits :standard_transfer_event, on: :success, unless: ->(result) { result.data[:transferred] > 100 }
+  emits :standard_transfer_event, on: :success, unless: ->(result) { result.data.transferred > 100 }
 
   def call
     # ...
@@ -159,7 +159,7 @@ class Treasury::TransferGold::Service < Servus::Base
   private
 
   def vip_sender?(result)
-    result.data[:account_tier] == :vip
+    result.data.account_tier == :vip
   end
 end
 ```
@@ -177,7 +177,7 @@ class Treasury::TransferGold::Service < Servus::Base
   private
 
   def suppressed_account?(result)
-    result.error.message.include?("suppressed")
+    result.error.matches?(:"treasury.account_suppressed")
   end
 end
 ```
@@ -189,7 +189,7 @@ Both conditions must pass for the event to emit. If either blocks, the event is 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   emits :audit_transfer_event, on: :success,
-    if: ->(result) { result.data[:transferred] > 50 },
+    if: ->(result) { result.data.transferred > 50 },
     unless: :internal_transfer?
 
   def call
@@ -264,7 +264,7 @@ enqueue Ravens::SendReceipt::Service, wait: 5.minutes do |payload|
 end
 ```
 
-`queue:`, `wait:`, `wait_until:`, `priority:`, and `job_options:` are passed through to ActiveJob.
+`queue:`, `wait:`, `wait_until:`, `priority:`, and `job_options:` are passed through to ActiveJob. `if:` and `unless:` gate the invocation, as below. Any other option raises `ArgumentError` when the Event class loads, so a mistyped option fails on deploy rather than on the first emit.
 
 Running a reaction inline would put its latency and its failures back into the emitting service — an exception in a follow-up would propagate through a service that already succeeded, and its caller would never receive the result. That is the coupling events exist to remove, which is why the choice is gone rather than merely discouraged.
 
@@ -414,6 +414,8 @@ end
 
 When a payload schema is defined on the Event class, `emit` validates the payload before dispatching.
 
+A service's `emits` and an Event class's `emit` are the two ways to emit an event. Both enrich and validate the payload first. The bus has no public `emit`.
+
 ## Event name inference
 
 The event name is inferred from the class name by default — `GoldTransferredEvent` becomes `:gold_transferred_event`. You can override this with an explicit `event_name` call:
@@ -428,7 +430,7 @@ Each event name maps to exactly one Event class. Attempting to register a second
 
 ## Routing
 
-When `Bus.emit` fires, it delegates to configured routers to resolve which services to invoke. Each router returns a list of `Invocation` objects; the Bus deduplicates by key (first wins) and executes.
+When an event is emitted, the bus delegates to configured routers to resolve which services to invoke. Each router returns a list of `Invocation` objects; the Bus deduplicates by key (first wins) and executes.
 
 Servus ships with `ClassRouter` as the default — it reads `enqueue` declarations from Event classes. Applications can add additional routers (e.g. a data-driven router backed by a database) via configuration:
 
