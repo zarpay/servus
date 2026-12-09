@@ -129,6 +129,8 @@ end
 - The failure's message comes from the catalog or the kind. It no longer embeds the exception's class and text. The exception is on `error.cause`.
 - `rescue_from` without a block requires `use:`. 1.x used `ServiceError`.
 - In a block, `failure` ends the block with that failure, and a returned `success` is the response. 1.x took the last `success` or `failure` called, so check any block that calls `success` without returning it.
+- A rescued response takes the same path as any other: it is checked against the catalog entry and the failure schema, logged as `failed`, and fires the service's `on: :failure` events. 1.x skipped all three, so a service with failure emitters now emits for rescued exceptions too.
+- `rescue_from` covers what the service's `call` raises. 1.x wrapped the whole call, so a `rescue_from StandardError` or `ValidationError` also turned invalid arguments, an invalid result, exceptions from `initialize` and errors while emitting events into failures. Those now raise.
 
 ## 4. `error!`
 
@@ -195,6 +197,7 @@ errors:
 - The built-in guards fail with `servus.guards.presence`, `.truthy`, `.falsey` and `.state`, where 1.x used `must_be_present`, `must_be_truthy`, `must_be_falsey` and `invalid_state`. Their messages read as before, and their details are on `error.data`.
 - A failed guard is an ordinary failure response. `GuardError` and the `:guard_failure` throw are gone; ask `error.guard?`.
 - A guard argument that is `false` or `nil` reads as that value. 1.x raised `NameError` for it.
+- `config.include_default_guards = false` takes effect when it is set. 1.x ignored it in an initializer, so an app that set it there kept `enforce_presence!` and the other built-in methods, and loses them in 2.0. Remove the setting if your services call them.
 
 ## 6. Controllers
 
