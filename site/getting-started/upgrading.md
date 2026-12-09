@@ -311,7 +311,7 @@ Reports::Generate::Service.set(wait_until: Date.tomorrow.beginning_of_day).call_
 - `async queue:, priority:` raises `ArgumentError`, and so does `async` without a block. A base service's `async` block still configures every service beneath it.
 
 ::: warning A leftover scheduling option is not refused
-`call_async(order_id: 456, wait: 5.minutes)` enqueues the job at once, with `wait` as one of the service's arguments. The job then fails on the worker, with an unknown keyword or an `InvalidArgumentsError`. Search for `call_async(` and move every `queue:`, `wait:`, `wait_until:`, `priority:` and `job_options:` into `set`.
+`call_async(order_id: 456, wait: 5.minutes)` enqueues the job at once, with `wait` as one of the service's arguments. On the worker the service then refuses it, with an unknown keyword or an `InvalidArgumentsError`, unless it takes an argument of that name. Search for `call_async(` and move every `queue:`, `wait:`, `wait_until:`, `priority:` and `job_options:` into `set`.
 :::
 
 See [Async Execution](/features/async-execution).
