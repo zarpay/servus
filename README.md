@@ -29,6 +29,12 @@ gem 'servus'
 bundle install
 ```
 
+Set it up — a starter [error catalog](https://zarpay.github.io/servus/features/error-catalog) and an initializer:
+
+```bash
+rails g servus:install
+```
+
 Generate a service:
 
 ```bash
@@ -107,4 +113,4 @@ result.data.to_balance   # => 550
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE.txt)

@@ -35,7 +35,7 @@ rails g servus:service treasury/transfer_gold from_account to_account gold_drago
 
 | Option | Description |
 | --- | --- |
-| `--no-docs` | Skip YARD documentation comments in generated files |
+| `--no-docs` | Leave out the documentation comments and commented examples in generated files |
 
 When parameters are provided, the generated service includes `initialize` with kwargs, instance variable assignments, and `attr_reader` declarations. Each parameter is required in the arguments schema, and a `name:type` parameter gets that JSON Schema type.
 
@@ -56,7 +56,7 @@ rails g servus:event gold_transferred
 
 | Option | Description |
 | --- | --- |
-| `--no-docs` | Skip YARD documentation comments in generated files |
+| `--no-docs` | Leave out the documentation comments and commented examples in generated files |
 
 The generated class inherits from `Servus::Event` with a payload schema placeholder. The event name is inferred from the class name: `GoldTransferredEvent` is `:gold_transferred_event`.
 
@@ -77,19 +77,19 @@ rails g servus:guard eligible_transfer
 
 | Option | Description |
 | --- | --- |
-| `--no-docs` | Skip YARD documentation comments in generated files |
+| `--no-docs` | Leave out the documentation comments and commented examples in generated files |
 
-The generated guard includes a commented-out `error` code to declare in your [error catalog](/features/error-catalog), with a block that returns the error's data, and a placeholder `test?` method. Until it names a code, it fails with `servus.guards.failed`. It automatically defines `enforce_eligible_transfer!` and `check_eligible_transfer?` on all services.
+The generated guard includes a commented-out `error` code to declare in your [error catalog](/features/error-catalog), with a block that returns the error's data, and a placeholder `test?` method. Until it names a code, it fails with `servus.guards.failed`. Loading it defines `enforce_eligible_transfer!` and `check_eligible_transfer?` on all services.
 
 ## Configuration
 
-All generators respect the directory settings in `Servus.configure`. If you've changed `events_dir`, `guards_dir`, `services_dir`, or `tests_dir`, the generated file paths follow those settings. Specs mirror the source directory under `tests_dir`, without the leading `app/`:
+All generators respect the directory settings in `Servus.configure`. If you've changed `events_dir`, `guards_dir`, `services_dir`, or `tests_dir`, the generated file paths follow those settings. Specs mirror the source directory under `tests_dir`, without the leading `app/`. With the settings below, `rails g servus:guard eligible_transfer` writes `app/rules/eligible_transfer_guard.rb` and `test/rules/eligible_transfer_guard_spec.rb`:
 
 ```ruby
 # config/initializers/servus.rb
 Servus.configure do |config|
   config.events_dir   = "app/domain_events"  # default: "app/events"
-  config.guards_dir   = "lib/guards"         # default: "app/guards"
+  config.guards_dir   = "app/rules"          # default: "app/guards"
   config.services_dir = "app/services"       # default: "app/services"
   config.tests_dir    = "test"               # default: "spec"
 end
