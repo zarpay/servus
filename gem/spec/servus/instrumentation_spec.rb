@@ -166,7 +166,9 @@ RSpec.describe 'Servus notifications' do
       expect(event.payload[:response].error.cause.message).to eq('boom')
     end
 
-    it 'reports invalid arguments that rescue_from handles as :failure' do
+    # rescue_from answers what the service's own code raises. Arguments that
+    # break the schema are the caller's mistake, and still raise.
+    it 'reports invalid arguments as :exception, even with a rescue_from for them' do
       rescued = service('RescuedValidation') do
         schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
         rescue_from Servus::ValidationError, use: :'records.invalid'
@@ -175,7 +177,10 @@ RSpec.describe 'Servus notifications' do
         def call = success({})
       end
 
-      expect(notifications('call.servus') { rescued.call(id: 'x') }.sole.payload).to include(outcome: :failure)
+      events = notifications('call.servus') do
+        expect { rescued.call(id: 'x') }.to raise_error(Servus::InvalidArgumentsError)
+      end
+      expect(events.sole.payload).to include(outcome: :exception)
     end
 
     it 'filters args with the configured log filter' do

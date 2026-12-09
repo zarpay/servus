@@ -55,6 +55,8 @@ WARN  Ledger::Rows::Service stream failed after 1 values with error: ledger.unav
 ERROR Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNotFound - Couldn't find Account with 'id'=999
 ```
 
+An exception that `rescue_from` turns into a response is not logged here: its response is logged like any other, as a `succeeded` or `failed` line.
+
 ## Log levels
 
 | Outcome | Level | When |
@@ -67,7 +69,7 @@ ERROR Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNo
 | Stream read | `info` | A stream finished, with how many values it wrote |
 | Stream failure | `warn` | A stream failed, with how many values it wrote and the error |
 | Validation error | `error` | Schema validation failed (arguments, result, or an emitted event's payload) |
-| Uncaught exception | `error` | Exception raised out of `call`. It is logged before `rescue_from` sees it, so an exception `rescue_from` turns into a failure is logged here too, with no `failed` line |
+| Uncaught exception | `error` | Exception raised out of `call` that no `rescue_from` declares |
 
 ## Logger configuration
 

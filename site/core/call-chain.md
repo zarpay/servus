@@ -165,7 +165,7 @@ Treasury::TransferGold::Service.call(from_account: 1, to_account: 2, gold_dragon
 
 ### `StandardError`
 
-Any uncaught exception from your `call` method is logged and re-raised. The log includes the exception class and message, which helps trace failures without swallowing them.
+Any exception from your `call` method that no `rescue_from` declares is logged and re-raised. The log includes the exception class and message, which helps trace failures without swallowing them.
 
 If you want to convert specific exceptions into failure responses instead of letting them propagate, use [`rescue_from`](/features/error-handling):
 
@@ -175,10 +175,9 @@ class Service < Servus::Base
   rescue_from Net::HTTPError, Timeout::Error, use: :"treasury.ledger_unavailable"
 end
 
-# Logged either way:
+# Without rescue_from, the exception reaches the caller, and is logged:
 # Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNotFound - Couldn't find Account with 'id'=999
 
-# Without rescue_from, the exception reaches the caller.
 # With rescue_from:
 # result.success?       # => false
 # result.error.code     # => :"treasury.account_not_found"
@@ -186,7 +185,7 @@ end
 # result.error.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
 ```
 
-With `rescue_from`, the exception becomes a failure `Response` — the caller gets `result.success? # => false` instead of an exception.
+With `rescue_from`, the exception becomes a failure `Response` — the caller gets `result.success? # => false` instead of an exception. That response goes through the rest of the chain like any other: it is validated against the catalog entry and the failure schema, logged as a `failed` line, and emits the service's failure events.
 
 ## `.call_async`
 

@@ -80,23 +80,38 @@ RSpec::Matchers.define :call_service do |service_class|
   end
 
   match do |block|
-    # Both call_async and set(...).call_async enqueue through enqueue_async.
-    if @expect_async
-      expectation = expect(service_class).to receive(:enqueue_async)
-      expectation.with(@expected_args, anything) if @expected_args
-    else
-      expectation = expect(service_class).to receive(:call)
-      expectation.with(@expected_args) if @expected_args
-    end
-
+    @calls = record_calls(service_class)
     block.call
-
-    true
+    @calls.any? { |args| @expected_args.nil? || values_match?(@expected_args, args) }
   end
 
   failure_message do
+    "expected #{service_class} to receive #{call_description}, but it #{received_description}"
+  end
+
+  failure_message_when_negated do
+    "expected #{service_class} not to receive #{call_description}, but it #{received_description}"
+  end
+
+  # Stubs the call, so the service does not run, and records its arguments.
+  # Both call_async and set(...).call_async enqueue through enqueue_async.
+  def record_calls(service_class)
+    calls = []
+    if @expect_async
+      allow(service_class).to receive(:enqueue_async) { |args, _options| calls << args and nil }
+    else
+      allow(service_class).to receive(:call) { |**args| calls << args and nil }
+    end
+    calls
+  end
+
+  def call_description
     method = @expect_async ? 'call_async' : 'call'
-    "expected #{service_class} to receive #{method}"
+    @expected_args ? "#{method} with #{@expected_args.inspect}" : method
+  end
+
+  def received_description
+    @calls.empty? ? 'was not called' : "was called with #{@calls.map(&:inspect).join(', ')}"
   end
 end
 

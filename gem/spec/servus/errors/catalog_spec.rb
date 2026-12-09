@@ -66,6 +66,32 @@ RSpec.describe Servus::Errors::Catalog do
              /odd has a message that is not a String.*servus.errors.odd/)
     end
 
+    it 'refuses an entry with no kind, naming the file and the code' do
+      refuse("errors:\n  ledger:\n    odd: { message: Odd }\n",
+             /\.yml: ledger\.odd has no kind:\. An entry takes kind:/)
+    end
+
+    it 'refuses an entry whose kind is misspelled' do
+      refuse("errors:\n  odd: { knd: conflict, message: Odd }\n", /odd has no kind:/)
+    end
+
+    it 'refuses an empty entry' do
+      refuse("errors:\n  odd:\n", /\.yml: odd is empty/)
+    end
+
+    it 'refuses a key an entry does not take, naming the file and the code' do
+      refuse("errors:\n  odd: { kind: conflict, status: 409 }\n",
+             /\.yml: odd has status:, which an entry does not take\. An entry takes kind:, message:/)
+    end
+
+    it 'refuses a kind that is not a name' do
+      refuse("errors:\n  odd: { kind: , message: Odd }\n", /odd has kind: nil/)
+    end
+
+    it 'refuses errors: that is not a mapping' do
+      refuse("errors:\n  - odd\n", /errors: must hold groups and entries/)
+    end
+
     it 'lets a later file change the status of a kind' do
       expect(load("kinds:\n  gone: 410\n", "kinds:\n  gone: 404\n").kinds.status(:gone)).to eq(404)
     end

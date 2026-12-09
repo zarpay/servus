@@ -89,6 +89,21 @@ RSpec.describe Servus::Config do
       expect(Servus.config.include_default_guards).to be false
     end
 
+    it 'removes the built-in guard methods when turned off after loading' do
+      Servus.config.include_default_guards = false
+
+      expect(Servus::Guards.method_defined?(:enforce_presence!)).to be false
+      expect(Servus::Guards.method_defined?(:check_state?)).to be false
+    end
+
+    it 'defines them again when turned back on' do
+      Servus.config.include_default_guards = false
+      Servus.config.include_default_guards = true
+
+      expect(Servus::Guards.method_defined?(:enforce_presence!)).to be true
+      expect(Servus::Guards.method_defined?(:check_state?)).to be true
+    end
+
     after { Servus.config.include_default_guards = default_value }
   end
 

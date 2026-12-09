@@ -197,6 +197,8 @@ result.error.message  # => "Account not found"
 result.error.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
 ```
 
+The response then takes the same path as any failure: its data is checked against the catalog entry and the service's failure schema, it is logged as `failed`, and the service's `on: :failure` events fire. A `rescue_from` covers what the service's code raises; arguments that break the schema still raise `Servus::InvalidArgumentsError`.
+
 The message comes from the catalog, not from the exception. The exception's text often holds details a client should not see, so it is kept on `error.cause` for logs and debugging and never rendered.
 
 ### With a block

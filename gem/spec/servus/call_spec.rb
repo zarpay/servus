@@ -65,11 +65,11 @@ RSpec.describe Servus::Call do
     expect(log).to eq(%i[log_call validate_arguments call validate_result log_result emit_events])
   end
 
-  it 'logs an exception before rescue_from turns it into a response' do
+  it 'validates, logs and emits a response from rescue_from like any other' do
     response = service_class.call(amount: 5, outcome: :raise)
 
     expect(response.error.message).to eq('rescued boom')
-    expect(log).to eq(%i[log_call validate_arguments call log_exception])
+    expect(log).to eq(%i[log_call validate_arguments call validate_result log_result emit_events])
   end
 
   it 'reports what rescue_from returned to call.servus subscribers' do

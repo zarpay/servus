@@ -37,6 +37,15 @@ module Servus
       end
     end
 
+    # Services declare `async do ... end` in their class body, so the async
+    # extension has to be installed before the first service loads.
+    # ActiveJob::Base loads lazily, and in development nothing else may load
+    # it before an event or a guard pulls a service in; loading it here runs
+    # the hook above. Apps without ActiveJob are left alone.
+    initializer 'servus.load_active_job', after: :load_config_initializers do
+      require 'active_job/base' if defined?(ActiveJob)
+    end
+
     initializer 'servus.lazily' do
       ActiveSupport.on_load(:active_record) do
         require 'servus/extensions/lazily/ext'

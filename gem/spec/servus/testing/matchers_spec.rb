@@ -67,6 +67,34 @@ RSpec.describe 'Servus Testing Matchers' do
       expect { AsyncEmailService.set(queue: :low).call_async(user_id: 456) }
         .to call_service(AsyncEmailService).with(user_id: 456).async
     end
+
+    it 'passes negated when the service is not called' do
+      expect { nil }.not_to call_service(AsyncEmailService).async
+    end
+
+    it 'passes negated when the service is called with other arguments' do
+      expect { AsyncEmailService.call_async(user_id: 1) }
+        .not_to call_service(AsyncEmailService).with(user_id: 2).async
+    end
+
+    it 'fails negated when the service is called, naming the arguments' do
+      expect do
+        expect { AsyncEmailService.call_async(user_id: 1) }.not_to call_service(AsyncEmailService).async
+      end.to raise_error(RSpec::Expectations::ExpectationNotMetError,
+                         /not to receive call_async, but it was called with \{.*user_id.*1\}/)
+    end
+
+    it 'fails when the service is not called' do
+      expect do
+        expect { nil }.to call_service(AsyncEmailService).with(user_id: 1).async
+      end.to raise_error(RSpec::Expectations::ExpectationNotMetError,
+                         /to receive call_async with .* but it was not called/)
+    end
+
+    it 'takes argument matchers in with' do
+      expect { AsyncEmailService.call_async(user_id: 1, note: 'x') }
+        .to call_service(AsyncEmailService).with(hash_including(user_id: 1)).async
+    end
   end
 
   describe 'have_schema matcher' do

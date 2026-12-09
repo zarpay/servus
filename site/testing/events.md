@@ -116,10 +116,10 @@ RSpec.describe GoldTransferredEvent do
     it "does not dispatch a raven" do
       expect {
         described_class.handle(payload)
-      }.not_to have_enqueued_job(Ravens::DispatchMessage::ServiceJob)
+      }.not_to call_service(Ravens::DispatchMessage::Service).async
     end
   end
 end
 ```
 
-`call_service` asserts that a call happens; it cannot be negated. Assert that a service is not enqueued with `not_to have_enqueued_job` and its job class.
+Negated, `call_service` passes when the service is not called, or not with the arguments `.with` names.

@@ -93,17 +93,15 @@ end
 
 ## Built-in guards
 
-Servus ships four guards: `PresenceGuard`, `TruthyGuard`, `FalseyGuard` and `StateGuard`. They are loaded when the gem is required, which in a Rails application is before any initializer runs, so `config.include_default_guards = false` in `config/initializers/servus.rb` has no effect. To leave them out, require the gem yourself and turn the setting off between loading its config and loading the rest:
+Servus ships four guards: `PresenceGuard`, `TruthyGuard`, `FalseyGuard` and `StateGuard`, whose methods are `enforce_presence!`, `check_presence?` and so on. To leave those methods out, turn the setting off:
 
 ```ruby
-# Gemfile
-gem "servus", require: false
-
-# config/application.rb, after Bundler.require
-require "servus/config"
-Servus.config.include_default_guards = false  # default: true
-require "servus"
+Servus.configure do |config|
+  config.include_default_guards = false  # default: true
+end
 ```
+
+It takes effect when it is set, so the initializer is the place for it.
 
 Your own guards still load from `guards_dir`.
 

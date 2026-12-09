@@ -202,9 +202,13 @@ The catalog does not load when:
 
 - two entries have the same code, which raises `Servus::Errors::DuplicateCodeError`
 - an entry's kind is not defined, which raises `Servus::Errors::UnknownKindError`
-- an entry's `message` is not a String, which raises `Servus::Errors::InvalidCatalogError`
+- an entry is malformed: it has no `kind` (or a misspelled one), it is empty, its `kind` is not a name, it has a key other than `kind`, `message`, `description` and `data`, or its `message` is not a String. Each raises `Servus::Errors::InvalidCatalogError`.
 
-All three are `Servus::Errors::InvalidCatalogError`s and name the file and the entry. An entry with a key other than `kind`, `message`, `description` and `data` also stops the catalog from loading, with an `ArgumentError` such as `unknown keywords: status`. Beyond that the catalog is taken as written.
+All of these are `Servus::Errors::InvalidCatalogError`s and name the file and the entry, for example:
+
+```
+config/servus/errors/treasury.yml: treasury.insufficient_funds has status:, which an entry does not take. An entry takes kind:, message:, description:, data:.
+```
 
 ## Reloading
 

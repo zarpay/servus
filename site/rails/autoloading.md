@@ -48,16 +48,7 @@ The Railtie also wires up additional features when their dependencies are availa
 | Async execution | `ActiveJob` loads | `.call_async`, `.set` and `async` on all services, which event `enqueue` declarations use |
 | Lazy resolvers | `ActiveRecord` loads | `lazily` DSL on all services |
 
-These are loaded via `ActiveSupport.on_load`, so each activates when its Rails component is first loaded, not when the application boots.
-
-::: warning `async` in development
-Rails loads `ActiveJob::Base` lazily. In development, with eager loading off, a service whose class body calls `async do ... end` can load before anything has touched ActiveJob, and fails with `undefined method 'async'`. Load ActiveJob at the top of the initializer so every environment behaves the same:
-
-```ruby
-# config/initializers/servus.rb
-require "active_job/base"
-```
-:::
+These are loaded via `ActiveSupport.on_load`, so each activates when its Rails component is loaded. Servus loads `ActiveJob::Base` itself once your initializers have run, so `async do ... end` in a service's class body works in every environment, development included.
 
 ::: warning Events depend on ActiveJob
 Event invocation always enqueues, so an Event class that declares `enqueue` needs ActiveJob. Without it, emitting the event raises `Servus::Events::Errors::AsyncBackendMissingError`. Servus's core — services, schemas, guards, and the bus itself — works without ActiveJob; only `enqueue` declarations require it.
