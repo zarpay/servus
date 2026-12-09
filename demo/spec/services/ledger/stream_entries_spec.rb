@@ -10,7 +10,7 @@ require "rails_helper"
 #   - `stream` returning a success whose data is a Servus::Stream
 #   - The block running when the stream is read, not when the service is called
 #   - Servus::Stream as an Enumerable: each, map, first, lazy
-#   - `out.fail!` ending a stream, and `stream.error`
+#   - `failure` inside a stream block ending the stream, and `stream.error`
 #   - A rescue_from exception raised while streaming
 #   - A failure before the stream starts
 #
@@ -120,7 +120,7 @@ RSpec.describe Ledger::StreamEntries::Service do
 
   describe "a failure part-way through" do
     # The vault is sealed while the first entry is being read. The service
-    # checks before each entry and calls `out.fail!`.
+    # checks before each entry and calls `failure`.
     let(:read) do
       [].tap do |values|
         stream.each do |value|

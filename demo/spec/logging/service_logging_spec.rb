@@ -144,13 +144,12 @@ RSpec.describe "logging" do
   end
 
   describe "a failure" do
-    # The line reads `<code>: <message>`. This failure names only a kind, so
-    # its code is the kind.
+    # The line reads `<code>: <message>`.
     it "logs the failure with a duration, as a warning" do
       log = captured_log { Citadel::ConsultRecords::Service.call(house_id: house.id, depth: "forbidden") }
 
       expect(log).to match(
-        /Citadel::ConsultRecords::Service failed in [\d.]+s with error: forbidden: The forbidden stacks are closed/
+        /Citadel::ConsultRecords::Service failed in [\d.]+s with error: citadel\.stacks_forbidden: The forbidden stacks are closed/
       )
     end
   end

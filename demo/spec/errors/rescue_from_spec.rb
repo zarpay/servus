@@ -8,7 +8,7 @@ require "rails_helper"
 #
 # Features exercised:
 #   - `use:` with a catalog code
-#   - `use:` with a kind
+#   - `use:` with a code of another kind, and a kind refused in its place
 #   - The block form, passing `message:` and `data:`
 #   - error.cause
 #   - An exception no declaration covers
@@ -39,17 +39,31 @@ RSpec.describe "rescue_from" do
     end
   end
 
-  describe "use: with a kind" do
+  describe "use: with a code of another kind" do
     subject(:result) do
       service_that_raises("Ravens::Lost::Service") { raise Timeout::Error, "no word from the Wall" }.call
     end
 
-    # No catalog entry, so the code is the kind and the message is the kind
-    # in words. The exception's own text is on the cause, not in the message.
-    it "fails with that kind and nothing more specific" do
-      expect(result).to be_service_failure(:timeout).with_message("Timeout")
-      expect(result.error.code).to eq(:timeout)
-      expect(result.error.entry).to be_nil
+    # ApplicationService maps Timeout::Error to upstream_timeout, whose kind
+    # is timeout. The exception's own text is on the cause, not in the
+    # message.
+    it "fails with the code, of its entry's kind" do
+      expect(result).to be_service_failure(:upstream_timeout).with_message("The upstream did not answer in time")
+      expect(result).to be_service_failure(kind: :timeout)
+      expect(result.error.entry).to be_present
+    end
+
+    # `use:` names a catalog code. A kind in its place raises when the
+    # exception is rescued.
+    it "refuses a kind in the code's place" do
+      kindly = stub_const("Ravens::Kindly::Service", Class.new(Servus::Base) do
+        schema arguments: { type: "object" }
+        rescue_from Timeout::Error, use: :timeout
+
+        def call = raise(Timeout::Error)
+      end)
+
+      expect { kindly.call }.to raise_error(Servus::Errors::UnknownCodeError, /:timeout is not a code.*It is a kind/)
     end
 
     it "keeps the exception on the error" do

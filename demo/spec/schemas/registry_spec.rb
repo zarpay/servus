@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - Servus::Schema.register / fetch / resolve / ref / keys / compile_all
+#   - Servus::Schema.register / fetch / resolve / keys / compile_all
 #   - $ref resolution, including transitive refs
 #   - Sibling-merge override semantics
 #   - generation, snapshot / restore
@@ -70,12 +70,12 @@ RSpec.describe Servus::Schema do
     end
   end
 
-  describe "building refs" do
-    # Prefer this to hand-writing the string — it is typo-proof in the prefix
-    # and the separator, which are the parts people get wrong.
-    it "builds a ref hash from a key and path" do
-      expect(described_class.ref("core", "$defs", "gold_dragons"))
-        .to eq({ "$ref" => "#/core/$defs/gold_dragons" })
+  describe "writing refs" do
+    # A ref is written as a raw JSON Schema pointer, "#/<key>/<path>". There
+    # is no builder for it.
+    it "is a raw $ref hash; there is no ref builder" do
+      expect(described_class).not_to respond_to(:ref)
+      expect(described_class.compile({ "$ref" => "#/core/$defs/gold_dragons" })["type"]).to eq("integer")
     end
   end
 
@@ -165,7 +165,7 @@ RSpec.describe Servus::Schema do
   describe "compiling an ad-hoc schema" do
     it "resolves refs in a schema that is not attached to any class" do
       compiled = described_class.compile(
-        { "type" => "object", "properties" => { "fee" => described_class.ref("core", "$defs", "gold_dragons") } }
+        { "type" => "object", "properties" => { "fee" => { "$ref" => "#/core/$defs/gold_dragons" } } }
       )
 
       expect(compiled.dig("properties", "fee", "type")).to eq("integer")

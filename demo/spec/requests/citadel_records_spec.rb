@@ -10,7 +10,7 @@ require "rails_helper"
 #   - on.failure matching a kind
 #   - on.failure with no name, matching every other failure
 #   - A message the catalog holds in more than one locale
-#   - A failure that names a kind and has no code
+#   - A failure answered with the status its catalog entry's kind gives it
 #
 # -----------------------------------------------------------------------------
 # The point of this file
@@ -45,8 +45,7 @@ RSpec.describe "GET /citadel/records/:house_id" do
   end
 
   describe "a sealed vault" do
-    # The service fails with :vault_sealed, which from the Citadel namespace
-    # is citadel.vault_sealed. Its kind is conflict, so the status is 409: the
+    # The service fails with citadel.vault_sealed. Its kind is conflict, so the status is 409: the
     # controller reads it from the catalog and never names it.
     let!(:vault) { create(:vault, house: house, sealed: true) }
 
@@ -68,8 +67,9 @@ RSpec.describe "GET /citadel/records/:house_id" do
       expect(error["status"]).to eq("409")
     end
 
-    # The catalog entry has a message per locale. The message is resolved when
-    # it is read, in the locale of whoever reads it.
+    # The catalog holds the English message and config/locales/es.yml the
+    # Spanish one. The message is resolved when it is read, in the locale of
+    # whoever reads it.
     it "speaks the reader's language" do
       I18n.with_locale(:es) { get "/citadel/records/#{house.id}" }
 
@@ -81,7 +81,7 @@ RSpec.describe "GET /citadel/records/:house_id" do
   describe "a house that is not there" do
     before { get "/citadel/records/999999" }
 
-    # on.failure(:not_found) matches the kind, so it catches :record_not_found
+    # on.failure(kind: :not_found) matches the kind, so it catches :record_not_found
     # and would catch any other not_found code. It comes before the catch-all.
     it "is answered by the handler for its kind" do
       expect(response).to have_http_status(:not_found)
@@ -89,9 +89,9 @@ RSpec.describe "GET /citadel/records/:house_id" do
     end
   end
 
-  describe "a failure with no code" do
-    # failure(kind: :forbidden, message: ...) is in no catalog. It has no code
-    # of its own, so its code is its kind, and the kind gives it a status.
+  describe "a forbidden failure" do
+    # citadel.stacks_forbidden is of the forbidden kind in the catalog. The
+    # catch-all handler renders its code and takes the status from its kind.
     before do
       create(:vault, house: house)
       get "/citadel/records/#{house.id}", params: { depth: "forbidden" }
@@ -101,7 +101,7 @@ RSpec.describe "GET /citadel/records/:house_id" do
       error = response.parsed_body["errors"].first
 
       expect(response).to have_http_status(:forbidden)
-      expect(error["code"]).to eq("forbidden")
+      expect(error["code"]).to eq("citadel.stacks_forbidden")
       expect(error["detail"]).to eq("The forbidden stacks are closed")
     end
   end

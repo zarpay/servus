@@ -9,33 +9,35 @@ require "rails_helper"
 # Features exercised:
 #   - The four kinds: arguments, result, failure, stream
 #   - Several kinds in one call, and one kind per call
-#   - The `*_schema` readers and `schema_for`
+#   - `schema_for`, the one reader
 #   - Symbol and String keys read alike
 #   - What `schema` refuses: a nil schema, an unknown kind
 RSpec.describe "the schema macro" do
+  # `schema_for(kind)` is the only reader. There is no `arguments_schema`
+  # and the like.
   describe "the readers" do
     it "reads an arguments and a result schema" do
-      expect(Treasury::OpenVault::Service.arguments_schema[:required]).to eq(%w[house])
-      expect(Treasury::OpenVault::Service.result_schema[:required]).to include("vault_id")
+      expect(Treasury::OpenVault::Service.schema_for(:arguments)[:required]).to eq(%w[house])
+      expect(Treasury::OpenVault::Service.schema_for(:result)[:required]).to include("vault_id")
     end
 
     it "reads a failure schema" do
-      expect(IronBank::Loans::Request::Service.failure_schema[:type]).to eq("object")
+      expect(IronBank::Loans::Request::Service.schema_for(:failure)[:type]).to eq("object")
     end
 
     it "reads a stream schema" do
-      expect(Ledger::StreamEntries::Service.stream_schema[:type]).to eq("object")
+      expect(Ledger::StreamEntries::Service.schema_for(:stream)[:type]).to eq("object")
     end
 
     it "is nil for a kind the service did not declare" do
-      expect(Ledger::SealVault::Service.result_schema).to be_nil
-      expect(Ledger::SealVault::Service.failure_schema).to be_nil
-      expect(Ledger::SealVault::Service.stream_schema).to be_nil
+      expect(Ledger::SealVault::Service.schema_for(:result)).to be_nil
+      expect(Ledger::SealVault::Service.schema_for(:failure)).to be_nil
+      expect(Ledger::SealVault::Service.schema_for(:stream)).to be_nil
     end
 
     # A schema is stored with indifferent access, however it was written.
     it "reads Symbol and String keys alike" do
-      schema = Ledger::SealVault::Service.arguments_schema
+      schema = Ledger::SealVault::Service.schema_for(:arguments)
 
       expect(schema["required"]).to eq(schema[:required])
       expect(schema.dig(:properties, :witnesses, :type)).to eq("array")
@@ -43,16 +45,18 @@ RSpec.describe "the schema macro" do
   end
 
   describe "schema_for" do
-    it "reads the same schema by name" do
+    it "is the only reader: there is none per kind" do
       service = Ledger::StreamEntries::Service
 
-      expect(service.schema_for(:arguments)).to eq(service.arguments_schema)
-      expect(service.schema_for(:stream)).to eq(service.stream_schema)
+      expect(service.schema_for(:stream)).to be_present
+      expect(service).not_to respond_to(:arguments_schema)
+      expect(service).not_to respond_to(:stream_schema)
     end
 
     it "takes a String as well" do
       expect(Treasury::OpenVault::Service.schema_for("result"))
-        .to eq(Treasury::OpenVault::Service.result_schema)
+        .to eq(Treasury::OpenVault::Service.schema_for(:result))
+        .and be_present
     end
 
     it "raises for a kind that does not exist" do
@@ -65,8 +69,8 @@ RSpec.describe "the schema macro" do
     # Citadel::ArchiveService calls `schema` twice. The second call adds to
     # the first.
     it "keeps the kinds declared by earlier calls" do
-      expect(Citadel::ArchiveService.arguments_schema).to be_present
-      expect(Citadel::ArchiveService.result_schema).to be_present
+      expect(Citadel::ArchiveService.schema_for(:arguments)).to be_present
+      expect(Citadel::ArchiveService.schema_for(:result)).to be_present
     end
   end
 

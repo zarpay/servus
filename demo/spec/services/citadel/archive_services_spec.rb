@@ -17,8 +17,8 @@ RSpec.describe Citadel::ArchiveService do
 
   describe Citadel::CountRavens::Service do
     it "inherits both schemas untouched" do
-      expect(described_class.arguments_schema).to eq(Citadel::ArchiveService.arguments_schema)
-      expect(described_class.result_schema).to eq(Citadel::ArchiveService.result_schema)
+      expect(described_class.schema_for(:arguments)).to eq(Citadel::ArchiveService.schema_for(:arguments))
+      expect(described_class.schema_for(:result)).to eq(Citadel::ArchiveService.schema_for(:result))
     end
 
     # The resolver and the initializer come from the parent too.
@@ -45,7 +45,7 @@ RSpec.describe Citadel::ArchiveService do
     it "inherits a declaration that covers several exceptions" do
       allow(House).to receive(:find).and_raise(ActiveRecord::LockWaitTimeout)
 
-      expect(Citadel::CountRavens::Service.call(house: house.id)).to be_service_failure(:timeout)
+      expect(Citadel::CountRavens::Service.call(house: house.id)).to be_service_failure(:upstream_timeout)
     end
   end
 
@@ -54,12 +54,12 @@ RSpec.describe Citadel::ArchiveService do
 
     # A subclass's declaration replaces the parent's for that kind only.
     it "replaces the result schema and keeps the arguments schema" do
-      expect(described_class.result_schema[:required]).to include("solvent")
-      expect(described_class.arguments_schema).to eq(Citadel::ArchiveService.arguments_schema)
+      expect(described_class.schema_for(:result)[:required]).to include("solvent")
+      expect(described_class.schema_for(:arguments)).to eq(Citadel::ArchiveService.schema_for(:arguments))
     end
 
     it "leaves the parent's schema as it was" do
-      expect(Citadel::ArchiveService.result_schema[:required]).to eq(%w[house])
+      expect(Citadel::ArchiveService.schema_for(:result)[:required]).to eq(%w[house])
     end
 
     # The predicates report where their enforce twins would halt.

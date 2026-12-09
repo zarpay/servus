@@ -10,9 +10,9 @@ require "rails_helper"
 #   - `success` with no data
 #   - `lazily` with an array, looked up by a column other than id
 #   - enforce_truthy! with one attribute, enforce_state! with one value
-#   - A namespaced guard that names its code by its last segment
-#   - A guard with a plain String message and no `error`
-#   - A guard with a Proc message and no `error`
+#   - Namespaced guards that name their full catalog code
+#   - A guard whose message is its catalog entry's, as written
+#   - A guard whose `error` block gives the data its catalog message is filled with
 RSpec.describe Ledger::SealVault::Service do
   let(:house) { create(:house, name: "Lannister", sigil: "lion") }
   let(:vault) { create(:vault, house: house) }
@@ -37,13 +37,14 @@ RSpec.describe Ledger::SealVault::Service do
   describe "Ledger::UnsealedVaultGuard" do
     subject(:result) { described_class.call(vault: create(:vault, :sealed, house: house), witnesses: witnesses) }
 
-    # `error :vault_sealed` in a guard under Ledger:: finds ledger.vault_sealed.
-    it "fails with the code from its own namespace" do
+    # `error :"ledger.vault_sealed"` names the full code. Being under Ledger::
+    # has no bearing on it.
+    it "fails with the full code it declares" do
       expect(result).to be_service_failure(:"ledger.vault_sealed").from_guard
       expect(result.error.kind).to eq(:conflict)
     end
 
-    # The guard declares no message, so the catalog's is used.
+    # A guard has no message of its own: the catalog's is used.
     it "takes its message from the catalog" do
       expect(result.error.message).to eq("The ledger of a sealed vault cannot be read")
     end
@@ -63,15 +64,16 @@ RSpec.describe Ledger::SealVault::Service do
       described_class.call(vault: create(:vault, house: create(:house, :unmarked)), witnesses: witnesses)
     end
 
-    # No `error` declaration: the failure is the kind :unprocessable, and an
-    # uncatalogued failure's code is its kind.
-    it "fails as :unprocessable" do
-      expect(result).to be_service_failure(:unprocessable).from_guard
-      expect(result.error.code).to eq(:unprocessable)
+    # `error :"citadel.sigil_unrecorded"`, with no block: the failure carries
+    # no data, and the entry gives its kind.
+    it "fails with citadel.sigil_unrecorded, of the unprocessable kind" do
+      expect(result).to be_service_failure(:"citadel.sigil_unrecorded").from_guard
+      expect(result.error.kind).to eq(:unprocessable)
+      expect(result.error.data).to be_nil
     end
 
-    # A String with no data block is used exactly as written.
-    it "says what the guard wrote" do
+    # The catalog message has nothing to fill in, so it is used as written.
+    it "says what the catalog entry says" do
       expect(result.error.message).to eq("The Citadel has no sigil on record for this house")
     end
   end
@@ -82,12 +84,13 @@ RSpec.describe Ledger::SealVault::Service do
     subject(:result) { described_class.call(vault: vault, witnesses: %w[Tyrell Nobody]) }
 
     it "halts short of two witnesses" do
-      expect(result).to be_service_failure(:unprocessable).from_guard
+      expect(result).to be_service_failure(:quorum_not_met).from_guard
       expect(vault.reload).not_to be_sealed
     end
 
-    # A Proc message is evaluated inside the guard, so it reads the kwargs.
-    it "builds its message from a Proc" do
+    # The `error` block runs inside the guard, so it reads the guard's
+    # arguments. What it returns is the data the catalog message is filled with.
+    it "fills the catalog message with the data its error block returns" do
       expect(result.error.message).to eq("Needs 2 witnesses, has 1")
     end
   end

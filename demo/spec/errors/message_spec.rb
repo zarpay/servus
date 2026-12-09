@@ -7,7 +7,9 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - A per-locale message read in a locale it does not have
+#   - A catalog message translated in a locale file, read in a locale that
+#     has no translation
+#   - A catalog message that is not a String, refused
 #   - A message whose template names data the failure did not carry
 #   - A message read more than once, in different locales
 #
@@ -39,10 +41,13 @@ RSpec.describe "a catalog message" do
     Servus::Errors.reload!
   end
 
-  describe "one string per locale" do
+  # A catalog message is one String, in the default language. Its
+  # translations live in the locale files, under servus.errors.<code>.
+  describe "a message translated in a locale file" do
     let(:sealed) { Citadel::ConsultRecords::Service.call(house_id: create(:vault, sealed: true).house_id).error }
 
-    # config/servus/errors/citadel.yml has `en` and `es`.
+    # config/servus/errors/citadel.yml has the English; config/locales/es.yml
+    # has the Spanish.
     it "is read in the current locale" do
       expect(I18n.with_locale(:es) { sealed.message }).to start_with("La bóveda")
     end
@@ -53,16 +58,18 @@ RSpec.describe "a catalog message" do
       expect(I18n.with_locale(:es) { sealed.message }).to start_with("La bóveda")
     end
 
-    it "falls back to the default locale" do
-      catalog("errors:\n  gate_shut:\n    kind: conflict\n    message:\n      en: The gate is shut\n")
-
-      expect(I18n.with_locale(:es) { Servus::Errors.build(:gate_shut).message }).to eq("The gate is shut")
+    # ledger.vault_sealed has no Spanish translation.
+    it "falls back to the catalog's message in a locale with no translation" do
+      expect(I18n.with_locale(:es) { Servus::Errors.build(:"ledger.vault_sealed").message })
+        .to eq("The ledger of a sealed vault cannot be read")
     end
 
-    it "falls back to the first one listed when the default is missing too" do
-      catalog("errors:\n  gate_shut:\n    kind: conflict\n    message:\n      es: La puerta está cerrada\n")
-
-      expect(Servus::Errors.build(:gate_shut).message).to eq("La puerta está cerrada")
+    # The 1.x form, a Hash of locales, stops the catalog from loading and says
+    # where the translations go instead.
+    it "is refused in the catalog as a Hash of locales" do
+      expect { catalog("errors:\n  gate_shut:\n    kind: conflict\n    message:\n      en: The gate is shut\n") }
+        .to raise_error(Servus::Errors::InvalidCatalogError,
+                        /gate_shut has a message that is not a String.*servus\.errors\.gate_shut/)
     end
   end
 

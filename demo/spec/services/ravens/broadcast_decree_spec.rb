@@ -43,7 +43,7 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     it "fails when no house is left to hear it" do
       House.where.not(id: issuer.id).destroy_all
 
-      expect(broadcast).to be_service_failure(:not_found).with_message("No house is left to hear the decree")
+      expect(broadcast).to be_service_failure(:"ravens.no_recipients").with_message("No house is left to hear the decree")
     end
   end
 
@@ -143,7 +143,8 @@ RSpec.describe Ravens::BroadcastDecree::Service do
 
       expect { broadcast }
         .to emit_event(DecreeUnheardEvent)
-        .with(hash_including(code: :not_found, kind: :not_found, message: "No house is left to hear the decree"))
+        .with(hash_including(code: :"ravens.no_recipients", kind: :not_found,
+                             message: "No house is left to hear the decree"))
     end
   end
 

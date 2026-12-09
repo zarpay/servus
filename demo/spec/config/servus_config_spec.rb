@@ -208,9 +208,11 @@ RSpec.describe Servus.config do
     end
   end
 
+  # Lockdown is always on. There is no setting for it.
   describe "lockdown" do
-    it "is enabled" do
-      expect(described_class.lockdown_enabled).to be(true)
+    it "is always on, with no setting to turn it off" do
+      expect(described_class).not_to respond_to(:lockdown_enabled)
+      expect(described_class).not_to respond_to(:lockdown_enabled=)
     end
 
     # The whole point: a caller cannot skip the lifecycle that runs validation,
@@ -228,13 +230,10 @@ RSpec.describe Servus.config do
       expect(Treasury::TransferGold::Service.private_instance_methods(false)).to include(:call)
     end
 
-    # Assigning the setting applies it at once, to every service.
-    it "opens .new again when turned off" do
-      with_config(:lockdown_enabled, false) do
-        expect(Citadel::CountRavens::Service.new(house: 1)).to be_a(Citadel::ArchiveService)
-      end
-
-      expect { Citadel::CountRavens::Service.new(house: 1) }.to raise_error(NoMethodError)
+    # It covers a service that inherits from an abstract base of the app's
+    # own, as well as a direct Servus::Base subclass.
+    it "keeps .new private on a service with an abstract base" do
+      expect { Citadel::CountRavens::Service.new(house: 1) }.to raise_error(NoMethodError, /private method/)
     end
   end
 
@@ -300,31 +299,32 @@ RSpec.describe Servus.config do
     # Proof it was loaded at boot: a code and a kind that exist only in this
     # app's catalog.
     it "loaded this app's codes and kinds at boot" do
-      expect(Servus::Errors.catalog.resolve(:"treasury.insufficient_gold").kind).to eq(:unprocessable)
+      expect(Servus::Errors.catalog[:"treasury.insufficient_gold"].kind).to eq(:unprocessable)
       expect(Servus::Errors.catalog.kinds.status(:attainted)).to eq(451)
     end
 
-    # The default. A failure may name a kind and carry its own message, which
-    # is how Citadel::ConsultRecords refuses the forbidden stacks.
-    it "is open, so a failure may name a kind instead of a code" do
+    # There is no open or strict mode: every failure names a catalog code.
+    # Citadel::ConsultRecords refuses the forbidden stacks with its own
+    # code, citadel.stacks_forbidden.
+    it "has no mode: every failure names a catalogued code" do
       house = create(:house)
 
-      expect(described_class.error_catalog).to eq(:open)
+      expect(described_class).not_to respond_to(:error_catalog)
       expect(Citadel::ConsultRecords::Service.call(house_id: house.id, depth: "forbidden"))
-        .to be_service_failure(:forbidden).with_message("The forbidden stacks are closed")
+        .to be_service_failure(:"citadel.stacks_forbidden").with_message("The forbidden stacks are closed")
     end
 
-    # Strict mode refuses that same failure, so every failure a service can
-    # produce has to be in the catalog. It raises rather than failing: an
-    # uncatalogued failure is a programming mistake, not an outcome.
-    it "refuses a failure with no code when strict" do
-      house = create(:house)
-      described_class.error_catalog = :strict
+    # A failure that names something other than a catalog code raises rather
+    # than failing: an uncatalogued failure is a programming mistake, not an
+    # outcome.
+    it "refuses a failure that names a kind instead of a code" do
+      kindly = stub_const("Citadel::Kindly::Service", Class.new(ApplicationService) do
+        schema arguments: { type: "object" }
 
-      expect { Citadel::ConsultRecords::Service.call(house_id: house.id, depth: "forbidden") }
-        .to raise_error(Servus::Errors::UncataloguedError)
-    ensure
-      described_class.error_catalog = :open
+        def call = failure(:forbidden, message: "The forbidden stacks are closed")
+      end)
+
+      expect { kindly.call }.to raise_error(Servus::Errors::UnknownCodeError, /It is a kind/)
     end
   end
 

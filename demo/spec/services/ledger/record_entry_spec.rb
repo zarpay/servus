@@ -84,10 +84,10 @@ RSpec.describe Ledger::RecordEntry::Service do
       expect(result).to be_service_failure
     end
 
-    # :invalid_entry in the service is ledger.invalid_entry in the catalog.
-    it "fails with the code from its own namespace" do
+    # The service names ledger.invalid_entry in full. Its kind is the 422.
+    it "fails with the full code of its catalog entry" do
       expect(result.error.code).to eq(:"ledger.invalid_entry")
-      expect(result.error.kind).to eq(:invalid)
+      expect(result.error.kind).to eq(:unprocessable)
     end
 
     # Failure data lives on the error. `result.data` is nil for a failure.
@@ -106,7 +106,7 @@ RSpec.describe Ledger::RecordEntry::Service do
     # malformed failure.
     it "rejects failure data that does not match the catalog entry" do
       broken = stub_const("Ledger::BrokenFailure", Class.new(described_class) do
-        def call = failure(:invalid_entry, data: { unexpected: true })
+        def call = failure(:"ledger.invalid_entry", data: { unexpected: true })
       end)
 
       expect { broken.call(vault: vault, direction: "debit", amount: 1) }

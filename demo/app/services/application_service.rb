@@ -6,7 +6,7 @@
 #
 # Features exercised:
 #   - rescue_from with `use:` a catalog code
-#   - rescue_from with `use:` a kind
+#   - rescue_from with several exception classes for one code
 #   - rescue_from with a block, which passes `message:` and `data:`
 #   - error.cause
 #

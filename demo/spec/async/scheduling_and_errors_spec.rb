@@ -150,7 +150,7 @@ RSpec.describe "scheduling and refusing jobs" do
   # is the service's own error, not an enqueueing error, so it is not wrapped.
   describe "errors that pass through unchanged", :inline_jobs do
     it "re-raises a Servus::Failure from error!" do
-      expect { dispatch_later(destination: "beyond_the_wall") }.to raise_service_failure(:unreachable)
+      expect { dispatch_later(destination: "beyond_the_wall") }.to raise_service_failure(:"ravens.unreachable")
     end
 
     it "re-raises a validation error" do

@@ -11,7 +11,7 @@ require "rails_helper"
 #   - `lazily` by id, a record passed straight through, and `optional: true`
 #   - enforce_presence! with several values
 #   - enforce_falsey! and enforce_truthy! with an array of attributes
-#   - A custom guard whose message is a Hash of locales
+#   - A custom guard whose catalog message is translated in a locale file
 #   - A custom guard beside a built-in one in the same service
 RSpec.describe Treasury::OpenVault::Service do
   let(:house) { create(:house, name: "Stark") }
@@ -112,11 +112,13 @@ RSpec.describe Treasury::OpenVault::Service do
     before { create(:house, :with_vault, name: "Tully") }
 
     it "halts with the code the guard declares" do
-      expect(result).to be_service_failure(:"treasury.insufficient_gold").from_guard
+      expect(result).to be_service_failure(:"treasury.sponsor_cannot_cover").from_guard
       expect(house.reload.vault).to be_nil
     end
 
-    # The guard's message is a Hash of locales. The current locale picks.
+    # The message is the catalog entry's, filled with the data the guard's
+    # `error` block returns. config/locales/es.yml translates it, and the
+    # reader's locale picks.
     it "speaks the current locale" do
       expect(result.error.message).to eq("House Tully cannot cover an opening balance of 5000 dragons")
     end
@@ -130,8 +132,8 @@ RSpec.describe Treasury::OpenVault::Service do
 
   describe "the schemas" do
     it "declared both in one call to schema" do
-      expect(described_class.arguments_schema[:required]).to eq(%w[house])
-      expect(described_class.result_schema[:required]).to eq(%w[vault_id gold_dragons sponsored_by])
+      expect(described_class.schema_for(:arguments)[:required]).to eq(%w[house])
+      expect(described_class.schema_for(:result)[:required]).to eq(%w[vault_id gold_dragons sponsored_by])
     end
 
     it "refuses a sponsor that is not a name" do
