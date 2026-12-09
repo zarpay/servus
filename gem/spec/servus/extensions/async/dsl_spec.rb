@@ -7,14 +7,14 @@ require 'servus/extensions/async/ext'
 RSpec.describe '.async DSL', type: :job do
   before { Servus::Base.extend(Servus::Extensions::Async::Call) }
 
-  it 'routes the job to the given queue' do
-    AsyncQueueService.async(queue: :critical)
+  it 'routes the job to the queue the block names' do
+    AsyncQueueService.async { queue_as :critical }
 
     expect(AsyncQueueService.servus_job_class.new.queue_name).to eq('critical')
   end
 
-  it 'sets the job priority' do
-    AsyncPriorityService.async(priority: 10)
+  it 'sets the job priority the block names' do
+    AsyncPriorityService.async { queue_with_priority 10 }
 
     expect(AsyncPriorityService.servus_job_class.new.priority).to eq(10)
   end
@@ -39,14 +39,24 @@ RSpec.describe '.async DSL', type: :job do
   end
 
   it 'returns the configured job class' do
-    expect(AsyncQueueService.async(queue: :default)).to eq(AsyncQueueService.servus_job_class)
+    expect(AsyncQueueService.async { queue_as :default }).to eq(AsyncQueueService.servus_job_class)
+  end
+
+  it 'takes no keywords: defaults are set in the block' do
+    expect { AsyncQueueService.async(queue: :critical) }.to raise_error(ArgumentError)
+  end
+
+  it 'refuses to be called without a block' do
+    expect { AsyncQueueService.async }.to raise_error(ArgumentError, /takes a block/)
   end
 
   describe 'inheritance' do
     before do
       stub_const('InheritedBoomError', Class.new(StandardError))
 
-      AsyncInheritingBaseService.async(queue: :inherited, priority: 7) do
+      AsyncInheritingBaseService.async do
+        queue_as :inherited
+        queue_with_priority 7
         retry_on InheritedBoomError, attempts: 4
       end
     end
@@ -73,13 +83,13 @@ RSpec.describe '.async DSL', type: :job do
     end
 
     it "lets a subclass's own async override its parent's" do
-      AsyncOverridingService.async(queue: :own)
+      AsyncOverridingService.async { queue_as :own }
 
       expect(AsyncOverridingService.servus_job_class.new.queue_name).to eq('own')
     end
 
     it "leaves the parent's job alone when a subclass overrides it" do
-      AsyncOverridingService.async(queue: :own)
+      AsyncOverridingService.async { queue_as :own }
 
       expect(AsyncInheritingBaseService.servus_job_class.new.queue_name).to eq('inherited')
     end

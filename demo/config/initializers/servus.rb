@@ -35,7 +35,7 @@
 # In production that happens for free: eager loading loads
 # `app/jobs/application_job.rb`, which subclasses `ActiveJob::Base`. In
 # development, eager loading is off and nothing touches it, so the hook never
-# fires and a service whose class body calls `async queue: :treasury` dies with
+# fires and a service whose class body calls `async do ... end` dies with
 #
 #     undefined method 'async' for class Treasury::TransferGold::Service
 #

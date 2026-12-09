@@ -80,10 +80,14 @@ RSpec::Matchers.define :call_service do |service_class|
   end
 
   match do |block|
-    method_name = @expect_async ? :call_async : :call
-
-    expectation = expect(service_class).to receive(method_name)
-    expectation.with(@expected_args) if @expected_args
+    # Both call_async and set(...).call_async enqueue through enqueue_async.
+    if @expect_async
+      expectation = expect(service_class).to receive(:enqueue_async)
+      expectation.with(@expected_args, anything) if @expected_args
+    else
+      expectation = expect(service_class).to receive(:call)
+      expectation.with(@expected_args) if @expected_args
+    end
 
     block.call
 

@@ -223,7 +223,7 @@ RSpec.describe 'Servus notifications' do
     before { Servus::Base.extend(Servus::Extensions::Async::Call) }
 
     it 'reports the service, its args and the job' do
-      event = notifications('enqueue.servus') { AsyncEmailService.call_async(to: 'ada', queue: :low) }.sole
+      event = notifications('enqueue.servus') { AsyncEmailService.set(queue: :low).call_async(to: 'ada') }.sole
 
       expect(event.payload).to include(service: AsyncEmailService, args: { to: 'ada' })
       expect(event.payload[:job]).to be_a(AsyncEmailServiceJob)

@@ -7,7 +7,8 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - .call_async scheduling options: priority:, wait_until:, job_options:
+#   - .set(...).call_async scheduling options: priority:, wait_until:, and
+#     an option set refuses
 #   - .call_async from a rake task
 #   - Job classes for a base service and its subclasses
 #   - The errors of call_async: JobNameConflictError, JobEnqueueError, and the
@@ -22,7 +23,7 @@ RSpec.describe "scheduling and refusing jobs" do
   before { Ravens::BroadcastDecree::Service }
 
   def dispatch_later(**options)
-    Ravens::DispatchMessage::Service.call_async(house_id: house.id, message: "Hello", **options)
+    Ravens::DispatchMessage::Service.set(**options).call_async(house_id: house.id, message: "Hello")
   end
 
   describe "scheduling options" do
@@ -38,23 +39,22 @@ RSpec.describe "scheduling and refusing jobs" do
         .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).at(dawn)
     end
 
-    it "takes the same options nested under job_options:" do
+    it "takes several options in one set" do
       freeze_time do
-        expect { dispatch_later(job_options: { queue: :night_ravens, priority: 1, wait: 5.minutes }) }
+        expect { dispatch_later(queue: :night_ravens, priority: 1, wait: 5.minutes) }
           .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob)
           .on_queue("night_ravens").at_priority(1).at(5.minutes.from_now)
       end
     end
 
-    # job_options: is merged over the options beside it.
-    it "lets job_options: win over an option given beside it" do
-      expect { dispatch_later(queue: :ravens, job_options: { queue: :night_ravens }) }
-        .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).on_queue("night_ravens")
+    it "keeps every scheduling option out of the service's arguments" do
+      expect { dispatch_later(priority: 7, wait: 1.minute, queue: :night_ravens) }
+        .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).with(house_id: house.id, message: "Hello")
     end
 
-    it "keeps every scheduling option out of the service's arguments" do
-      expect { dispatch_later(priority: 7, wait: 1.minute, job_options: { queue: :night_ravens }) }
-        .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).with(house_id: house.id, message: "Hello")
+    it "refuses an option ActiveJob does not schedule by" do
+      expect { dispatch_later(job_options: { queue: :night_ravens }) }
+        .to raise_error(ArgumentError, /unknown scheduling option :job_options/)
     end
   end
 
@@ -133,7 +133,7 @@ RSpec.describe "scheduling and refusing jobs" do
     # ActiveJob cannot serialize an arbitrary object. Servus wraps whatever
     # the enqueue raised and names the service.
     it "raises JobEnqueueError" do
-      expect { dispatch_later(destination: Object.new) }
+      expect { Ravens::DispatchMessage::Service.call_async(house_id: house.id, message: "Hello", destination: Object.new) }
         .to raise_error(Servus::Extensions::Async::Errors::JobEnqueueError,
                         /Failed to enqueue async job for Ravens::DispatchMessage::Service/)
     end
@@ -150,7 +150,8 @@ RSpec.describe "scheduling and refusing jobs" do
   # is the service's own error, not an enqueueing error, so it is not wrapped.
   describe "errors that pass through unchanged", :inline_jobs do
     it "re-raises a Servus::Failure from error!" do
-      expect { dispatch_later(destination: "beyond_the_wall") }.to raise_service_failure(:"ravens.unreachable")
+      expect { Ravens::DispatchMessage::Service.call_async(house_id: house.id, message: "Hello", destination: "beyond_the_wall") }
+        .to raise_service_failure(:"ravens.unreachable")
     end
 
     it "re-raises a validation error" do

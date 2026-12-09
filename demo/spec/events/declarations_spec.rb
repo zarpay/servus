@@ -8,7 +8,7 @@ require "rails_helper"
 #
 # Features exercised:
 #   - Event names: declared, inferred, and what a second declaration does
-#   - `enqueue` options: priority:, job_options:, wait_until:, unless:
+#   - `enqueue` options: priority:, queue:, wait_until:, unless:
 #   - What `enqueue` and `emits` refuse: an unknown option, an unknown trigger
 #   - Event.invocations and Event.invocations_for
 #   - Routers: the base class, Invocation options, and de-duplication
@@ -71,8 +71,8 @@ RSpec.describe "event declarations" do
         .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).at_priority(10)
     end
 
-    # UrgentDecreeEvent nests its queue and priority under job_options:.
-    it "passes job_options: to the job" do
+    # UrgentDecreeEvent sets both its queue and its priority.
+    it "passes queue: and priority: to the job" do
       expect { UrgentDecreeEvent.handle(ravens_sent: 2, issued_by: house.id) }
         .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob)
         .with(house_id: house.id, message: "Your urgent decree left for 2 houses")
@@ -165,7 +165,7 @@ RSpec.describe "event declarations" do
 
     # DecreeDigestRouter builds its invocation when the event is emitted, so
     # "the end of today" is today's.
-    it "can schedule a reaction with wait_until: and job_options:" do
+    it "can schedule a reaction with wait_until: and priority:" do
       freeze_time do
         expect { DecreeBroadcastEvent.emit(ravens_sent: 2, issued_by: house.id, emitted_by: "Citadel") }
           .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob)

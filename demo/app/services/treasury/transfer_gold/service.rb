@@ -13,7 +13,7 @@ module Treasury
     #   - emits on all three triggers, with block and `with:` payload builders
     #   - Conditional emission via if:
     #   - Multiple events on one trigger
-    #   - The async DSL, both keyword and block forms
+    #   - The async block: the job's defaults, retries and discards
     #
     # -------------------------------------------------------------------------
     # What a service is for
@@ -108,13 +108,13 @@ module Treasury
       # -----------------------------------------------------------------------
       #
       # `async` configures the ActiveJob class Servus generates for this
-      # service — here, Treasury::TransferGold::ServiceJob. These are
-      # class-level defaults; options passed to `.call_async` win per call.
-      async queue: :treasury, priority: 5
-
-      # The block form is class_eval'd on the job, so the whole ActiveJob
-      # surface is available — retries, discards, callbacks.
+      # service — here, Treasury::TransferGold::ServiceJob. Its block is
+      # class_eval'd on the job, so it is ActiveJob's own surface: queue,
+      # priority, retries, discards, callbacks. These are the defaults for
+      # every call; `.set(...).call_async` changes them for one.
       async do
+        queue_as :treasury
+        queue_with_priority 5
         retry_on ActiveRecord::Deadlocked, wait: 5.seconds, attempts: 3
         discard_on ActiveJob::DeserializationError
       end

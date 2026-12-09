@@ -16,7 +16,7 @@ module Servus
     extend Servus::Schema::Declaration
 
     # The options +enqueue+ accepts.
-    ENQUEUE_OPTIONS = %i[queue wait wait_until priority job_options if unless].freeze
+    ENQUEUE_OPTIONS = %i[queue wait wait_until priority if unless].freeze
 
     # @!method self.schema(payload: nil)
     #   Declares the JSON schema every emitted payload is validated against.
@@ -60,7 +60,7 @@ module Servus
       #
       # @param service_class [Class] a Servus::Base subclass
       # @param options [Hash] +:queue+, +:wait+, +:wait_until+, +:priority+,
-      #   +:job_options+, and the conditions +:if+ and +:unless+
+      #   and the conditions +:if+ and +:unless+
       # @yield [payload] maps the event payload to the service's keyword
       #   arguments; without a block the whole payload is passed
       # @return [void]

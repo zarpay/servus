@@ -266,15 +266,13 @@ RSpec.describe "Servus test helpers" do
         .to call_service(Ravens::DispatchMessage::Service).async
     end
 
-    # A sharp edge worth knowing: `.with` on an async call must include the
-    # SCHEDULING options too, not just the service's arguments. The enqueue
-    # declaration adds `queue: :ravens`, and Servus passes it through to
-    # call_async — so the actual call is the payload merged with the schedule.
-    it "chains expected arguments, including the scheduling options" do
+    # `.with` names the service's arguments only. The enqueue declaration's
+    # `queue: :ravens` goes to `set`, not into the arguments.
+    it "chains expected arguments, which leave out the scheduling options" do
       expect { RavenRequestedEvent.handle(house_id: house.id, message: "x") }
         .to call_service(Ravens::DispatchMessage::Service)
         .async
-        .with(house_id: house.id, message: "x", queue: :ravens)
+        .with(house_id: house.id, message: "x")
     end
 
     # Without `.async` the matcher expects a synchronous `.call`. An Event

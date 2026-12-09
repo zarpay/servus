@@ -35,6 +35,9 @@ module Ravens
       }
     }
 
-    async queue: :couriers, priority: 2
+    async do
+      queue_as :couriers
+      queue_with_priority 2
+    end
   end
 end

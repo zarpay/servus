@@ -22,7 +22,7 @@ module Servus
       attr_reader :params
 
       # @return [Hash] scheduling options: +queue+, +wait+, +wait_until+,
-      #   +priority+, +job_options+
+      #   +priority+
       attr_reader :options
 
       # @param service [Class] the service class
@@ -41,7 +41,7 @@ module Servus
       def enqueue
         raise Errors::AsyncBackendMissingError.for(service) unless service.respond_to?(:call_async)
 
-        service.call_async(**params, **async_options)
+        service.set(**async_options).call_async(**params)
       end
 
       # The deduplication key. It covers the service and params only: identity
@@ -55,7 +55,7 @@ module Servus
       private
 
       def async_options
-        options.slice(:queue, :wait, :wait_until, :priority, :job_options).compact
+        options.slice(:queue, :wait, :wait_until, :priority).compact
       end
     end
   end

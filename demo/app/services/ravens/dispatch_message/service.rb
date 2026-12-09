@@ -37,7 +37,7 @@ module Ravens
 
       # Ravens are cheap and numerous; give them their own queue so they cannot
       # crowd out treasury work.
-      async queue: :ravens
+      async { queue_as :ravens }
 
       def initialize(house_id:, message:, destination: "kings_landing")
         @house_id = house_id

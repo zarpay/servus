@@ -59,13 +59,13 @@ RSpec.describe 'Servus Testing Matchers' do
     end
 
     it 'passes when async service is called' do
-      service_class = Class.new(Servus::Base) do
-        def self.call_async(**args)
-          { args: args }
-        end
-      end
+      expect { AsyncEmailService.call_async(user_id: 456) }
+        .to call_service(AsyncEmailService).with(user_id: 456).async
+    end
 
-      expect { service_class.call_async(user_id: 456) }.to call_service(service_class).with(user_id: 456).async
+    it 'passes when async service is called with scheduling options' do
+      expect { AsyncEmailService.set(queue: :low).call_async(user_id: 456) }
+        .to call_service(AsyncEmailService).with(user_id: 456).async
     end
   end
 

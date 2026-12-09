@@ -255,7 +255,7 @@ a setting the app keeps at one value), the cell says why.
 | `enqueue` | `queue:` | app/events/gold_transferred_event.rb | spec/events/reactions_spec.rb — "routes the reaction to its declared queue" |
 | `enqueue` | `wait:` | app/events/gold_transferred_event.rb | spec/events/reactions_spec.rb — "applies the declared delay" |
 | `enqueue` | `priority:` | app/events/gold_transferred_event.rb | spec/events/declarations_spec.rb — "passes priority: to the job" |
-| `enqueue` | `job_options:` | app/events/urgent_decree_event.rb | spec/events/declarations_spec.rb — "passes job_options: to the job" |
+| `enqueue` | `queue:` and `priority:` together | app/events/urgent_decree_event.rb | spec/events/declarations_spec.rb — "passes queue: and priority: to the job" |
 | `enqueue` | `wait_until:` | not on an Event class: the value is read at class load, so the app schedules from app/routers/decree_digest_router.rb instead (see section 4) | spec/events/declarations_spec.rb — "passes wait_until: to the job" |
 | `enqueue` | `if:` | app/events/gold_transferred_event.rb | spec/events/declarations_spec.rb — "leaves out a reaction whose condition is not met" |
 | `enqueue` | `unless:` | app/events/decree_broadcast_event.rb | spec/events/declarations_spec.rb — "enqueue ..., unless:" (both ways) |
@@ -278,7 +278,7 @@ a setting the app keeps at one value), the cell says why.
 | `Servus::Events::Router` | custom subclass, `resolve` | app/routers/raven_roster_router.rb, app/routers/decree_digest_router.rb | spec/events/reactions_spec.rb — "contributes a reaction the Event class does not declare"; spec/events/declarations_spec.rb — "contribute nothing for an event they do not know" |
 | `Servus::Events::Router` | base `resolve` → `NotImplementedError` | error path; nothing to write in app code | spec/events/declarations_spec.rb — "must implement resolve" |
 | `Invocation` | `options: { queue: }` | app/routers/raven_roster_router.rb | spec/events/reactions_spec.rb — "contributes a reaction the Event class does not declare" |
-| `Invocation` | `options: { wait_until:, job_options: }` | app/routers/decree_digest_router.rb | spec/events/declarations_spec.rb — "can schedule a reaction with wait_until: and job_options:" |
+| `Invocation` | `options: { wait_until:, priority: }` | app/routers/decree_digest_router.rb | spec/events/declarations_spec.rb — "can schedule a reaction with wait_until: and priority:" |
 | `Invocation#key` | ignores options, differs by params | used by the bus | spec/events/reactions_spec.rb — "ignores scheduling options when comparing", "distinguishes different params" |
 | Bus de-duplication | two routers, same invocation → one job | init (`routers`) | spec/events/declarations_spec.rb — "are de-duplicated when two resolve the same invocation" |
 | `Invocation#enqueue` | service without `call_async` → `AsyncBackendMissingError` | error path; nothing to write in app code | spec/events/declarations_spec.rb — "cannot enqueue a service that has no call_async" |
@@ -289,14 +289,14 @@ a setting the app keeps at one value), the cell says why.
 | --- | --- | --- | --- |
 | `call_async` | no options | lib/tasks/ravens.rake (`ravens:decree`) | spec/async/scheduling_and_errors_spec.rb — "enqueues the service's job with the task's arguments" |
 | `call_async` | from inside a service | BD (`send_raven_to`) | spec/services/ravens/broadcast_decree_spec.rb — "passes the service's own arguments to each job", "sends a raven to each house when the jobs run" |
-| `call_async` | `queue:` | BD (urgent) | spec/services/ravens/broadcast_decree_spec.rb — "sends an urgent decree at once with queue: and priority:"; spec/async/call_async_spec.rb — "lets an inline queue override the declared one" |
-| `call_async` | `priority:` | BD (urgent) | spec/async/scheduling_and_errors_spec.rb — "sets a priority with priority:" |
-| `call_async` | `wait:` | BD (routine) | spec/async/call_async_spec.rb — "accepts a delay"; spec/services/ravens/broadcast_decree_spec.rb — "delays a routine decree with wait: ..." |
-| `call_async` | `wait_until:` | BD (`deliver_at`) | spec/services/ravens/broadcast_decree_spec.rb — "holds a decree for a given time with wait_until:"; spec/async/scheduling_and_errors_spec.rb — "schedules for a time with wait_until:" |
-| `call_async` | `job_options:` | BD (routine) | spec/async/scheduling_and_errors_spec.rb — "takes the same options nested under job_options:", "lets job_options: win over an option given beside it" |
-| `call_async` | scheduling keys removed from the arguments | BD | spec/async/scheduling_and_errors_spec.rb — "keeps every scheduling option out of the service's arguments"; spec/async/call_async_spec.rb — "swallows a service argument that collides with a scheduling option" |
-| `async` | `queue:`, `priority:` | TG, DM, app/services/ravens/courier_service.rb | spec/async/call_async_spec.rb — "applies the declared queue and priority" |
-| `async` | block (retry / discard) | TG | spec/async/call_async_spec.rb — "applies the block form's retry policy" |
+| `set(...).call_async` | `queue:` | BD (urgent) | spec/services/ravens/broadcast_decree_spec.rb — "sends an urgent decree at once with queue: and priority:"; spec/async/call_async_spec.rb — "lets a queue given to set override the declared one" |
+| `set(...).call_async` | `priority:` | BD (urgent) | spec/async/scheduling_and_errors_spec.rb — "sets a priority with priority:" |
+| `set(...).call_async` | `wait:` | BD (routine) | spec/async/call_async_spec.rb — "accepts a delay"; spec/services/ravens/broadcast_decree_spec.rb — "delays a routine decree with wait: and sets its priority with priority:" |
+| `set(...).call_async` | `wait_until:` | BD (`deliver_at`) | spec/services/ravens/broadcast_decree_spec.rb — "holds a decree for a given time with wait_until:"; spec/async/scheduling_and_errors_spec.rb — "schedules for a time with wait_until:" |
+| `set(...).call_async` | several options at once; an unknown one → `ArgumentError` | BD (routine) | spec/async/scheduling_and_errors_spec.rb — "takes several options in one set", "refuses an option ActiveJob does not schedule by" |
+| `call_async` | every keyword is a service argument, `queue:` included | BD | spec/async/scheduling_and_errors_spec.rb — "keeps every scheduling option out of the service's arguments"; spec/async/call_async_spec.rb — "passes an argument named like a scheduling option to the service", "runs the service with that argument" |
+| `async` | block: `queue_as`, `queue_with_priority` | TG, DM, app/services/ravens/courier_service.rb | spec/async/call_async_spec.rb — "applies the declared queue and priority" |
+| `async` | block: `retry_on`, `discard_on` | TG | spec/async/call_async_spec.rb — "applies the block form's retry policy" |
 | Generated job | sibling constant, `servus_service` | every service | spec/async/call_async_spec.rb — "is a sibling constant named after the service", "knows which service it runs" |
 | Generated job | named after a class not called `Service` | app/services/ravens/courier_service.rb | spec/async/scheduling_and_errors_spec.rb — "is named after the base service" |
 | Generated job | inherits from the parent service's job | BD < Ravens::CourierService | spec/async/scheduling_and_errors_spec.rb — "is the superclass of each subclass's job", "is not an ancestor of a job outside its family" |

@@ -5,8 +5,8 @@
 # =============================================================================
 #
 # Features exercised:
-#   - .call_async from inside a service, with each scheduling option:
-#     queue: and priority:, wait_until:, wait: and job_options:
+#   - .set(...).call_async from inside a service, with each scheduling
+#     option: queue: and priority:, wait_until:, and wait:
 #   - emits ..., if: and unless: naming a method (a Symbol)
 #   - emits ..., unless: with a lambda
 #   - emits ..., on: :failure with the default payload (the error)
@@ -21,9 +21,9 @@
 # Ravens::DispatchMessage job per house, so a single unreachable castle fails
 # one job and leaves the rest alone.
 #
-# The scheduling options sit beside the service's own arguments in
-# `call_async`. Servus takes them out before the job is enqueued; `job_options:`
-# is the same set nested in one hash.
+# `call_async` takes only the service's own arguments. Scheduling for one
+# call goes through `set`, the way ActiveJob's `set(...).perform_later` does,
+# and wins over the defaults the service's `async` block declares.
 #
 # -----------------------------------------------------------------------------
 # Conditions
@@ -85,14 +85,14 @@ module Ravens
       end
 
       def send_raven_to(house)
-        Ravens::DispatchMessage::Service.call_async(house_id: house.id, message: @message, **scheduling)
+        Ravens::DispatchMessage::Service.set(**scheduling).call_async(house_id: house.id, message: @message)
       end
 
       def scheduling
         return { queue: :urgent_ravens, priority: 0 } if @urgent
         return { wait_until: Time.iso8601(@deliver_at) } if @deliver_at
 
-        { wait: 1.minute, job_options: { priority: 20 } }
+        { wait: 1.minute, priority: 20 }
       end
 
       def summaries

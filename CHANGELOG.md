@@ -48,6 +48,18 @@ Breaking:
   `Servus::Testing::ExampleBuilders` is now `Servus::Testing::ResponseBuilders`,
   with `servus_success_response` and `servus_failure_response(code, message:,
   data:)`.
+- `call_async` takes only the service's arguments, so a service may have an
+  argument called `queue`, `wait`, `wait_until` or `priority`. Scheduling for
+  one call goes through `Service.set(queue:, wait:, wait_until:,
+  priority:).call_async(**args)`, as with ActiveJob's `set(...).perform_later`;
+  `set` raises `ArgumentError` for any other option. `job_options:` is
+  removed, from `call_async`, from `enqueue` and from a router's
+  `Invocation` options.
+- `async` takes only a block, evaluated in the job class, for the service's
+  defaults: `async do queue_as :critical; queue_with_priority 5 end`. The
+  `queue:` and `priority:` keywords are removed.
+- The `call_service(...).async` matcher's `.with` names the service's
+  arguments only, without the scheduling options.
 - `schema_for(:arguments)` and its siblings are the only schema readers.
   `arguments_schema`, `result_schema`, `failure_schema`, `stream_schema` and
   `Servus::Schema.ref` are removed; a reference is written as

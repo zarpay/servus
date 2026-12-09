@@ -7,57 +7,56 @@ module Servus
       # ActiveJob subclass so job runners show one job name per service.
       # +Treasury::TransferGold::Service+ gets +Treasury::TransferGold::ServiceJob+.
       module Call
-        # Enqueues the service through ActiveJob. Job options are taken out of
-        # +args+; the rest are the service's arguments.
+        # Enqueues the service through ActiveJob. Every keyword is an argument
+        # of the service; scheduling for this one call goes through {#set}, and
+        # the service's defaults through {#async}.
         #
-        # @param args [Hash] service arguments and job options
-        # @option args [ActiveSupport::Duration] :wait delay before the job runs
-        # @option args [Time] :wait_until time to run the job at
-        # @option args [Symbol, String] :queue queue name
-        # @option args [Integer] :priority job priority (adapter-dependent)
-        # @option args [Hash] :job_options any other ActiveJob options
-        # @return [void]
+        # @param args [Hash] the service's arguments
+        # @return [ActiveJob::Base, false] the enqueued job
         # @raise [Servus::Extensions::Async::Errors::JobEnqueueError] if enqueueing fails
         #
         # @example
-        #   Reports::Generate::Service.call_async(queue: :low, wait: 1.hour, report_type: :sales)
+        #   Reports::Generate::Service.call_async(report_type: :sales)
         def call_async(**args)
-          refuse_nameless_job!
-
-          job_options = extract_job_options!(args)
-
-          # The named job class identifies the service — only args are serialized.
-          job = job_options.any? ? servus_job_class.set(**job_options) : servus_job_class
-          enqueue_servus_job(job, args)
-        rescue Servus::Failure, Servus::ValidationError, Servus::SchemaRequiredError, Servus::Events::Errors::Error,
-               Errors::AsyncError
-          # With the :inline and :test adapters perform_later runs the service,
-          # so Servus's own errors surface here — as do this extension's own,
-          # like the name-conflict refusal above. Wrapping any of them as an
-          # enqueue failure would blame the wrong layer.
-          raise
-        rescue StandardError => e
-          raise Errors::JobEnqueueError, "Failed to enqueue async job for #{self}: #{e.message}"
+          enqueue_async(args, {})
         end
 
-        # Configures the service's job class. Options passed to {#call_async}
-        # override what is set here.
+        # Scheduling for one call: returns an object whose +call_async+
+        # enqueues this service with these options. They win over the
+        # service's {#async} defaults.
         #
-        # @param queue [Symbol, String, nil] the queue to route the job to
-        # @param priority [Integer, nil] the job priority (adapter-dependent)
-        # @yield evaluated in the job class, for +retry_on+, +discard_on+, callbacks
-        # @return [Class<Servus::Extensions::Async::Job>] the job class
+        # @param options [Hash] ActiveJob scheduling options
+        # @option options [ActiveSupport::Duration] :wait delay before the job runs
+        # @option options [Time] :wait_until time to run the job at
+        # @option options [Symbol, String] :queue queue name
+        # @option options [Integer] :priority job priority (adapter-dependent)
+        # @return [Servus::Extensions::Async::ConfiguredCall]
+        # @raise [ArgumentError] for an option ActiveJob does not schedule by
         #
         # @example
-        #   async queue: :critical do
+        #   Reports::Generate::Service.set(queue: :low, wait: 1.hour).call_async(report_type: :sales)
+        def set(**options)
+          ConfiguredCall.new(self, options)
+        end
+
+        # Configures the service's job class: its defaults for every
+        # +call_async+. The block is evaluated in the job class, so it takes
+        # ActiveJob's own class methods.
+        #
+        # @yield evaluated in the job class
+        # @return [Class<Servus::Extensions::Async::Job>] the job class
+        # @raise [ArgumentError] without a block
+        #
+        # @example
+        #   async do
+        #     queue_as :critical
+        #     queue_with_priority 5
         #     retry_on Net::OpenTimeout, attempts: 3
         #   end
-        def async(queue: nil, priority: nil, &block)
-          job = servus_job_class
-          job.queue_as(queue)     if queue
-          job.priority = priority if priority
-          job.class_eval(&block)  if block
-          job
+        def async(&block)
+          raise ArgumentError, "async takes a block, evaluated in #{self}'s job class" unless block
+
+          servus_job_class.tap { |job| job.class_eval(&block) }
         end
 
         # @return [Class<Servus::Extensions::Async::Job>] the service's job class,
@@ -75,6 +74,24 @@ module Servus
 
         private
 
+        # Enqueues the job with the scheduling options of one call.
+        def enqueue_async(args, options)
+          refuse_nameless_job!
+
+          # The named job class identifies the service — only args are serialized.
+          job = options.empty? ? servus_job_class : servus_job_class.set(**options)
+          enqueue_servus_job(job, args)
+        rescue Servus::Failure, Servus::ValidationError, Servus::SchemaRequiredError, Servus::Events::Errors::Error,
+               Errors::AsyncError
+          # With the :inline and :test adapters perform_later runs the service,
+          # so Servus's own errors surface here — as do this extension's own,
+          # like the name-conflict refusal above. Wrapping any of them as an
+          # enqueue failure would blame the wrong layer.
+          raise
+        rescue StandardError => e
+          raise Errors::JobEnqueueError, "Failed to enqueue async job for #{self}: #{e.message}"
+        end
+
         def enqueue_servus_job(job, args)
           return job.perform_later(**args) unless ActiveSupport::Notifications.notifier.listening?('enqueue.servus')
 
@@ -82,18 +99,6 @@ module Servus
           ActiveSupport::Notifications.instrument('enqueue.servus', payload) do
             payload[:job] = job.perform_later(**args)
           end
-        end
-
-        # Removes the job options from +args+ and returns them.
-        def extract_job_options!(args)
-          job_options = args.slice(:wait, :wait_until, :queue, :priority)
-          job_options.merge!(args.delete(:job_options) || {}) # merge custom job options
-          job_options.compact!
-
-          # Remove special keys that shouldn't be passed to the service
-          args.except!(:wait, :wait_until, :queue, :priority, :job_options)
-
-          job_options
         end
 
         # Generates the job class and publishes it beside the service as
