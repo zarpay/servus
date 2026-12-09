@@ -57,8 +57,8 @@ module Treasury
       end
 
       def call
-        # Business failure — returns a Response the caller can handle
-        return failure(kind: :unprocessable, message: "Cannot transfer to the same account") if transferring_to_self?
+        # Business failure — ends the service with a Response the caller can handle
+        failure(:"treasury.same_account") if transferring_to_self?
 
         # Guard — halts with a structured error if the precondition fails
         enforce_eligible_transfer!(
@@ -99,7 +99,7 @@ There's a lot on that page — here's what each piece does, with links to the re
 | `schema(arguments:, result:)` | Optional JSON Schema validation for arguments (before `call`) and results (after). Here it rejects decimals and amounts below 1. | [Schema Validation](/features/schema-validation) |
 | `emits :gold_transferred_event, on: :success` | Fires an event on successful completion for Event classes to pick up. | [Event Bus](/features/event-bus) |
 | `enforce_eligible_transfer!(...)` | A guard. Halts execution and returns a structured failure if the precondition isn't met. | [Guards](/features/guards) |
-| `failure(...)` and `success(...)` | The two ways a service returns. Both produce a `Response` the caller can branch on. | [Responses](/core/responses) |
+| `failure(...)` and `success(...)` | The two ways a service ends. `call` returns `success`; `failure` ends the service where it is called, with a code from the [error catalog](/features/error-catalog). Both produce a `Response` the caller can branch on. | [Responses](/core/responses) |
 
 Callers get a single, predictable shape:
 
@@ -125,10 +125,10 @@ The same service runs inline through `.call` or through ActiveJob via [`.call_as
 The handbook moves outward from the basics:
 
 - **Getting Started** — a minimum service and the mental model behind it
-- **Core Concepts** — services, the call chain, responses, architecture
-- **Features** — schema validation, error handling, guards, events, async, lazy resolvers
-- **Rails Integration** — controllers, generators, configuration, background jobs
-- **Testing** — framework testing and the RSpec matchers
+- **Core Concepts** — services, the call chain, responses, composition
+- **Features** — schema validation, error handling and the error catalog, streaming, async, logging, instrumentation, events, guards, lazy resolvers
+- **Rails Integration** — controllers, generators, configuration, autoloading
+- **Testing** — testing services, guards, and events with the RSpec matchers
 - **Reference** — generators and dry-initializer
 
 ## The running example

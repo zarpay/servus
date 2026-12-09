@@ -75,7 +75,7 @@ module Servus
       # @raise [RefNotFoundError] if the path is not in the fragment
       # @raise [Error] if a ref within it cannot be resolved
       def resolve(key, *path)
-        pointer = ref(key, *path)
+        pointer = { '$ref' => "#/#{[key, *path].join('/')}" }
 
         compile(pointer, context: "schema #{pointer['$ref']}")
       end
@@ -89,18 +89,6 @@ module Servus
       # @return [Array<String>] registered keys, sorted
       def keys
         @registry.keys.sort
-      end
-
-      # Builds a +$ref+ to a registered fragment.
-      #
-      # @param key [String, Symbol]
-      # @param path [Array<String, Symbol>]
-      # @return [Hash]
-      #
-      # @example
-      #   Servus::Schema.ref('core', '$defs', 'amount') # => { "$ref" => "#/core/$defs/amount" }
-      def ref(key, *path)
-        { '$ref' => "#/#{[key, *path].join('/')}" }
       end
 
       # Compiles a schema, replacing every +$ref+ with the fragment it names.

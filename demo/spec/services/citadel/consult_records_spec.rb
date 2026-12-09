@@ -9,7 +9,7 @@ require "rails_helper"
 # Features exercised:
 #   - A service with no result schema
 #   - Response#data as a DataObject: method access at every depth
-#   - failure with a code, and failure with only a kind and a message
+#   - failure with a full catalog code, whose entry gives the kind and message
 RSpec.describe Citadel::ConsultRecords::Service do
   let(:house) { create(:house, name: "Stark") }
 
@@ -52,12 +52,12 @@ RSpec.describe Citadel::ConsultRecords::Service do
   # No result schema is declared, and `require_service_result_schema` is off,
   # so whatever the service returns is the result.
   it "has no result schema" do
-    expect(described_class.result_schema).to be_nil
+    expect(described_class.schema_for(:result)).to be_nil
     expect(described_class.call(house_id: house.id)).to be_service_success
   end
 
   describe "the failures" do
-    # A short code is looked up in the service's own namespace first.
+    # The service names the full code of the catalog entry.
     it "fails with citadel.vault_sealed for a sealed vault" do
       create(:vault, :sealed, house: house)
 
@@ -67,12 +67,13 @@ RSpec.describe Citadel::ConsultRecords::Service do
       expect(result.data).to be_nil
     end
 
-    # No code at all: a kind and a message given where the failure is made.
-    it "fails with a kind and its own message" do
+    # Every failure names a catalog code. The kind and the message come from
+    # the entry.
+    it "fails with citadel.stacks_forbidden for the forbidden stacks" do
       error = described_class.call(house_id: house.id, depth: "forbidden").error
 
+      expect(error.code).to eq(:"citadel.stacks_forbidden")
       expect(error.kind).to eq(:forbidden)
-      expect(error.code).to eq(:forbidden)
       expect(error.message).to eq("The forbidden stacks are closed")
     end
 

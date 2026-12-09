@@ -4,7 +4,6 @@
 #
 # Features exercised:
 #   - A group. Each code is the dotted path to its entry.
-#   - Short codes: inside the Treasury namespace, :insufficient_gold is enough
 #   - A `description`, which is for the team and never shown to a client
 #   - A message interpolated with the failure's data
 #   - A data schema, which the failure's data is validated against
@@ -15,6 +14,18 @@ errors:
     insufficient_gold:
       kind: unprocessable
       description: The source vault cannot cover the transfer.
+      message: "Vault holds %{balance} dragons, needs %{needed}"
+      data:
+        type: object
+        required: [balance, needed]
+
+    sponsor_cannot_cover:
+      kind: unprocessable
+      description: The sponsoring house cannot cover a new vault's opening balance.
+      message: "House %{sponsor} cannot cover an opening balance of %{amount} dragons"
+      data:
+        type: object
+        required: [sponsor, amount]
 
     house_attainted:
       kind: attainted

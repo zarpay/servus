@@ -11,7 +11,7 @@ module Servus
     # @!attribute [r] description
     #   @return [String, nil] for the team and exported docs; never sent to clients
     # @!attribute [r] message
-    #   @return [String, Hash{Symbol => String}, nil] one message, or one per locale
+    #   @return [String, nil] the message, in the default language
     # @!attribute [r] data
     #   @return [Hash, nil] the JSON schema a failure's data must match
     # @!attribute [r] source

@@ -28,11 +28,4 @@ end
 
 RSpec.configure do |config|
   config.include ErrorCatalogHelpers
-
-  config.around(:each, :strict_catalog) do |example|
-    Servus.config.error_catalog = :strict
-    example.run
-  ensure
-    Servus.config.error_catalog = :open
-  end
 end

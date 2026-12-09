@@ -25,7 +25,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
         stream do |out|
           out << { id: 1, memo: 'Tax, harvest' }
           out << { id: 2, memo: 'Tolls' }
-          out.fail!(:conflict, message: 'Ledger locked') if @locked
+          failure(:account_frozen, message: 'Ledger locked') if @locked
         end
       end
     end)
@@ -80,7 +80,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
       get '/ledger/events', params: { locked: true }
 
       expect(sse_events(response).last).to eq(
-        described_event('error', { 'code' => 'conflict', 'kind' => 'conflict', 'message' => 'Ledger locked',
+        described_event('error', { 'code' => 'account_frozen', 'kind' => 'conflict', 'message' => 'Ledger locked',
                                    'data' => nil })
       )
     end

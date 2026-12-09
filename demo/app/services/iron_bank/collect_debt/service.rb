@@ -7,36 +7,20 @@ module IronBank
     # =========================================================================
     #
     # Features exercised:
-    #   - Response#then, chaining service calls
+    #   - Calling other services and checking each response
     #   - A failure from an inner service becoming this service's failure
-    #   - A dotted code used relatively: :"loans.defaulted"
+    #   - A full code in a nested group: :"iron_bank.loans.defaulted"
     #   - A message the catalog and I18n both supply, where I18n wins
     #
     # -------------------------------------------------------------------------
-    # Composing with `then`
+    # Composing services
     # -------------------------------------------------------------------------
     #
     # Collecting a debt is a transfer followed by a ledger entry. Both already
-    # exist as services, so this one calls them in order.
-    #
-    # `then` runs its block with the data of a success and returns the block's
-    # response. On a failure it does nothing and returns that failure. So the
-    # chain reads top to bottom, each step is given what the last produced,
-    # and the first failure falls straight through to be this service's own
-    # response: a debtor without the gold fails here with
+    # exist as services, so this one calls them in order and checks each
+    # response. A failed response is returned as it is, so it becomes this
+    # service's own: a debtor without the gold fails here with
     # treasury.insufficient_gold, the transfer's code, untouched.
-    #
-    # The alternative is a `return result if result.failure?` after every
-    # call, which is the same thing with more to read.
-    #
-    # -------------------------------------------------------------------------
-    # A relative dotted code
-    # -------------------------------------------------------------------------
-    #
-    # This service is not inside IronBank::Loans, so :defaulted alone would
-    # not be found. :"loans.defaulted" is looked up like any short code, from
-    # the namespace outwards, and matches at iron_bank.loans.defaulted. The
-    # full code would work from anywhere.
     class Service < ApplicationService
       schema(
         arguments: {
@@ -44,7 +28,7 @@ module IronBank
           required: %w[debtor_vault bank_vault_id amount],
           properties: {
             debtor_vault: { "description" => "A Vault or its id" },
-            bank_vault_id: Servus::Schema.ref("core", "$defs", "record_id"),
+            bank_vault_id: { "$ref" => "#/core/$defs/record_id" },
             amount: { "$ref" => "#/core/$defs/gold_dragons", "minimum" => 1 }
           }
         },
@@ -52,8 +36,8 @@ module IronBank
           type: "object",
           required: %w[collected entry_id],
           properties: {
-            collected: Servus::Schema.ref("core", "$defs", "gold_dragons"),
-            entry_id: Servus::Schema.ref("core", "$defs", "record_id")
+            collected: { "$ref" => "#/core/$defs/gold_dragons" },
+            entry_id: { "$ref" => "#/core/$defs/record_id" }
           }
         }
       )
@@ -67,11 +51,15 @@ module IronBank
       end
 
       def call
-        return failure(:"loans.defaulted", data: { house: debtor_vault.house.name }) if debtor_vault.gold_dragons.zero?
+        failure(:"iron_bank.loans.defaulted", data: { house: debtor_vault.house.name }) if debtor_vault.gold_dragons.zero?
 
-        take_the_gold
-          .then { |transfer| record(transfer) }
-          .then { |recorded| success(collected: @amount, entry_id: recorded.entry.id) }
+        transfer = take_the_gold
+        return transfer unless transfer.success?
+
+        recorded = record(transfer.data)
+        return recorded unless recorded.success?
+
+        success(collected: @amount, entry_id: recorded.data.entry.id)
       end
 
       private

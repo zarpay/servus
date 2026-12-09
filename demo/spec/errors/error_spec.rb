@@ -8,9 +8,9 @@ require "rails_helper"
 #
 # Features exercised:
 #   - Every reader on an error: code, kind, message, data, entry, cause, guard?
-#   - matches?, by full code, short code, group and kind
+#   - matches?, by full code, group and kind:, and what it refuses
 #   - to_h and as_json, the shape a controller renders
-#   - A failure that names only a kind
+#   - A code with no message anywhere, and a failure with no code
 #
 # -----------------------------------------------------------------------------
 # A value, not an exception
@@ -24,7 +24,7 @@ RSpec.describe Servus::Error do
   let(:house) { create(:house, name: "Bolton", attainted: true) }
   let(:vault) { create(:vault, house: house) }
 
-  # A failure made with a code and data, by `failure!` in the flagship service.
+  # A failure made with a code and data, by `failure` in the flagship service.
   subject(:error) do
     Treasury::TransferGold::Service
       .call(from_vault_id: vault.id, to_vault_id: create(:vault).id, gold_dragons: 5)
@@ -32,7 +32,7 @@ RSpec.describe Servus::Error do
   end
 
   describe "its readers" do
-    it "has the full code, whatever short form the service wrote" do
+    it "has the full code the service wrote" do
       expect(error.code).to eq(:"treasury.house_attainted")
     end
 
@@ -83,16 +83,14 @@ RSpec.describe Servus::Error do
       expect(error.matches?(:"treasury.house_attainted")).to be(true)
     end
 
-    it "matches its code without the groups" do
-      expect(error.matches?(:house_attainted)).to be(true)
-    end
-
     it "matches a group it is in" do
       expect(error.matches?(:treasury)).to be(true)
     end
 
-    it "matches its kind" do
-      expect(error.matches?(:attainted)).to be(true)
+    # A kind is asked for by keyword, never in a code's place.
+    it "matches its kind, given as kind:" do
+      expect(error.matches?(kind: :attainted)).to be(true)
+      expect(error.matches?(kind: :conflict)).to be(false)
     end
 
     it "takes a String as readily as a Symbol" do
@@ -101,13 +99,29 @@ RSpec.describe Servus::Error do
 
     it "matches nothing else" do
       expect(error.matches?(:ledger)).to be(false)
-      expect(error.matches?(:attainted_house)).to be(false)
-      expect(error.matches?(:conflict)).to be(false)
+      expect(error.matches?(:"treasury.insufficient_gold")).to be(false)
+    end
+
+    # The last segment of a code is not a name in the catalog. A name that is
+    # neither a code nor a group raises, so a typo in a controller or a spec
+    # is found the first time it runs rather than never matching.
+    it "raises for its code without the groups" do
+      expect { error.matches?(:house_attainted) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"treasury.house_attainted"/)
     end
 
     # A group matches whole segments, not prefixes of a name.
-    it "does not match part of a group's name" do
-      expect(error.matches?(:treas)).to be(false)
+    it "raises for part of a group's name" do
+      expect { error.matches?(:treas) }.to raise_error(Servus::Errors::UnknownCodeError)
+    end
+
+    it "raises for a kind in a code's place, and says to use kind:" do
+      expect { error.matches?(:attainted) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /It is a kind.*match it with kind:/)
+    end
+
+    it "raises for a kind nobody declared" do
+      expect { error.matches?(kind: :teapot) }.to raise_error(ArgumentError, /:teapot is not a kind/)
     end
   end
 
@@ -156,18 +170,26 @@ RSpec.describe Servus::Error do
     end
   end
 
-  describe "a failure that names only a kind" do
-    subject(:error) { Servus::Errors.build(kind: :conflict, message: "The gates are shut") }
+  # iron_bank.frozen has no message in the catalog or in a locale file.
+  describe "a code with no message anywhere" do
+    subject(:error) { Servus::Errors.build(:"iron_bank.frozen") }
 
-    # With no catalog entry, the kind stands in for the code.
-    it "has its kind as its code, and no entry" do
-      expect(error.code).to eq(:conflict)
-      expect(error.kind).to eq(:conflict)
-      expect(error.entry).to be_nil
+    it "has its code, its kind and its entry" do
+      expect(error.code).to eq(:"iron_bank.frozen")
+      expect(error.kind).to eq(:locked)
+      expect(error.entry).to be_present
     end
 
     it "reads as the kind in words when it is given no message" do
-      expect(Servus::Errors.build(kind: :rate_limited).message).to eq("Rate limited")
+      expect(error.message).to eq("Locked")
+    end
+  end
+
+  # Every failure names a catalog code; a kind alone is not enough.
+  describe "a failure that names only a kind" do
+    it "cannot be built" do
+      expect { Servus::Errors.build(kind: :conflict, message: "The gates are shut") }
+        .to raise_error(ArgumentError)
     end
   end
 end

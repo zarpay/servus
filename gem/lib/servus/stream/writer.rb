@@ -32,18 +32,6 @@ module Servus
         self
       end
 
-      # Ends the stream with a failure, as {Servus::Base#failure!} ends a call.
-      #
-      # @param code [Symbol, nil] a catalog code, or a kind
-      # @param options [Hash] +kind+, +message+ and +data+, as +failure+ takes them
-      # @raise [Servus::InvalidResultError] for data that breaks the catalog entry's schema
-      def fail!(code = nil, **)
-        error = Errors.build(code, from: @service_class, **)
-        Schema::Validator.validate_error!(@service_class, error)
-
-        throw FAILURE, error
-      end
-
       private
 
       def deliver(value)

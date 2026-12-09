@@ -50,39 +50,36 @@ RSpec.describe '.call_async extension', type: :job do
     )
   end
 
-  it 'respects ActiveJob options like queue and priority' do
+  it 'schedules one call with the options given to set' do
     allow(job_class).to receive(:set).and_call_original
 
-    AsyncEmailService.call_async(
-      foo: 'a',
-      bar: 'b',
-      queue: :low_priority,
-      priority: 10,
-      job_options: { some_meta: 'test' }
-    )
+    AsyncEmailService.set(queue: :low_priority, priority: 10).call_async(foo: 'a', bar: 'b')
 
-    expect(job_class).to have_received(:set).with(
-      priority: 10,
-      some_meta: 'test',
-      queue: :low_priority
-    )
+    expect(job_class).to have_received(:set).with(queue: :low_priority, priority: 10)
   end
 
-  it 'filters out ActiveJob-specific keys from service args' do
+  it 'passes every keyword of call_async to the service, scheduling-sounding ones too' do
+    allow(job_class).to receive(:set)
+    allow(job_class).to receive(:perform_later).and_call_original
+
+    AsyncEmailService.call_async(foo: 'X', queue: 'a field of the service')
+
+    expect(job_class).not_to have_received(:set)
+    expect(job_class).to have_received(:perform_later).with(foo: 'X', queue: 'a field of the service').once
+  end
+
+  it 'passes only the service arguments to the job after set' do
     allow(job_class).to receive(:set).and_return(job_class)
     allow(job_class).to receive(:perform_later).and_call_original
 
-    AsyncEmailService.call_async(
-      foo: 'X',
-      bar: 'Y',
-      wait: 5.minutes,
-      job_options: { debug: true }
-    )
+    AsyncEmailService.set(wait: 5.minutes).call_async(foo: 'X', bar: 'Y')
 
-    expect(job_class).to have_received(:perform_later).with(
-      foo: 'X',
-      bar: 'Y'
-    ).once
+    expect(job_class).to have_received(:perform_later).with(foo: 'X', bar: 'Y').once
+  end
+
+  it 'refuses an option set does not schedule by' do
+    expect { AsyncEmailService.set(job_options: { debug: true }) }
+      .to raise_error(ArgumentError, /unknown scheduling option :job_options/)
   end
 
   it 'raises JobEnqueueError if job enqueueing fails' do

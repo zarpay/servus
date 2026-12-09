@@ -351,7 +351,7 @@ RSpec.describe Servus::Support::DataObject do
         )
 
         def call
-          failure(kind: :unprocessable, message: 'Something failed', data: { reason: 'invalid_input' })
+          failure(:'records.invalid', message: 'Something failed', data: { reason: 'invalid_input' })
         end
       end
 

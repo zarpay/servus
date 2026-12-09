@@ -7,7 +7,9 @@ class Api::V1::TreasuryTransfersController < ApiController
   def create
     call_service Treasury::TransferGold::Service, transfer_params do |on|
       on.success { |data| render json: data, status: :created }
-      on.failure(:insufficient_funds) { |error| render json: { error: error.to_h }, status: :unprocessable_entity }
+      on.failure(:"treasury.insufficient_funds") do |error|
+        render json: { error: error.to_h }, status: :unprocessable_entity
+      end
     end
   end
 
@@ -57,7 +59,7 @@ end
 
 ## Failure
 
-`on.failure` names the failures a handler is for. Handlers are tried in the order they are written and the first match wins, like `rescue` clauses:
+`on.failure` names the failures a handler is for: full codes, groups, or `kind:`. Handlers are tried in the order they are written and the first match wins, like `rescue` clauses:
 
 ```ruby
 call_service Payments::Charge::Service, charge_params do |on|
@@ -65,12 +67,14 @@ call_service Payments::Charge::Service, charge_params do |on|
 
   on.failure(:"payments.card.declined") { |error| ... }  # a code
   on.failure(:"payments.card")          { |error| ... }  # a group: every code under it
-  on.failure(:payment_required)         { |error| ... }  # a kind
+  on.failure(kind: :payment_required)   { |error| ... }  # a kind
   on.failure                            { |error| ... }  # any failure
 end
 ```
 
-A name is matched with [`error.matches?`](/features/error-handling#the-error). A code can be written without its groups: `on.failure(:declined)` matches `payments.card.declined`.
+A name is matched with [`error.matches?`](/features/error-handling#the-error). `kind:` takes one kind or an array of them, and a handler with both names and `kind:` matches either. With no names and no `kind:`, the handler matches every failure.
+
+Names are checked against the catalog when the handlers are declared. A name that is neither a code nor a group raises `Servus::Errors::UnknownCodeError`, and an unknown kind raises `ArgumentError`, so a typo fails the first time the action runs.
 
 ### Failures the action does not handle
 
@@ -124,7 +128,7 @@ def create
       end
     end
 
-    on.failure(:invalid) do |error|
+    on.failure(kind: :unprocessable) do |error|
       @error = error
 
       respond_to do |format|
@@ -136,7 +140,7 @@ def create
 end
 ```
 
-When a failure handler's `respond_to` has no branch for the request's format, the failure raises as if it had no handler. Above, a JSON request that fails with `invalid` raises `Servus::Failure`.
+When a failure handler's `respond_to` has no branch for the request's format, the failure raises as if it had no handler. Above, a JSON request that fails with an `unprocessable` failure raises `Servus::Failure`.
 
 ## Several services in one action
 
@@ -145,7 +149,7 @@ Each `call_service` handles its own failures, and returns the data the next one 
 ```ruby
 def create
   reserve = call_service Treasury::ReserveFunds::Service, reserve_params do |on|
-    on.failure(:insufficient_funds) { |error| @error = error; render :new, status: :unprocessable_entity }
+    on.failure(:"treasury.insufficient_funds") { |error| @error = error; render :new, status: :unprocessable_entity }
   end
 
   receipt = call_service Ravens::DispatchReceipt::Service, transfer_id: reserve.transfer_id
@@ -155,21 +159,6 @@ end
 ```
 
 A failure in the second step does not undo the first. When steps must succeed or fail together, [compose them in a service](/core/composition) and call that one service from the controller.
-
-## A response you already have
-
-`handle_response` applies the same handlers to a `Response` the action built itself. With [`Response#then`](/core/responses#chaining-with-then), a chain of calls is handled once:
-
-```ruby
-def create
-  result = Treasury::ReserveFunds::Service.call(**reserve_params)
-    .then { |reserve| Ravens::DispatchReceipt::Service.call(transfer_id: reserve.transfer_id) }
-
-  handle_response result do |on|
-    on.success { |data| render json: data, status: :created }
-  end
-end
-```
 
 ## Streaming
 
@@ -191,10 +180,28 @@ A service called with arguments that break its [arguments schema](/features/sche
 
 ## Testing
 
-In a request spec, a failure the action does not handle is an exception:
+A request spec sees an unhandled failure the way a user does. Rails' default test environment (`config.action_dispatch.show_exceptions = :rescuable`) answers it with the status of its kind:
 
 ```ruby
-expect { post transfers_path, params: }.to raise_service_failure(:insufficient_funds)
+get account_path(id: 0)
+
+expect(response).to have_http_status(:not_found)
+```
+
+To assert on the failure itself, let the exception out of the request by setting `show_exceptions` to `:none` for the spec, then use `raise_service_failure`:
+
+```ruby
+around do |example|
+  shown = Rails.application.env_config["action_dispatch.show_exceptions"]
+  Rails.application.env_config["action_dispatch.show_exceptions"] = :none
+  example.run
+ensure
+  Rails.application.env_config["action_dispatch.show_exceptions"] = shown
+end
+
+it "raises a not_found failure" do
+  expect { get account_path(id: 0) }.to raise_service_failure(kind: :not_found)
+end
 ```
 
 See [Testing Services](/testing/services#raise-service-failure).

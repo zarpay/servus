@@ -29,12 +29,15 @@ module Ravens
       required: %w[ravens_sent issued_by recipients],
       properties: {
         ravens_sent: { "type" => "integer", "example" => 1 },
-        issued_by: Servus::Schema.ref("core", "$defs", "record_id"),
+        issued_by: { "$ref" => "#/core/$defs/record_id" },
         deliver_at: { "type" => %w[string null], "example" => nil },
-        recipients: { "type" => "array", "items" => Servus::Schema.ref("houses", "$defs", "summary") }
+        recipients: { "type" => "array", "items" => { "$ref" => "#/houses/$defs/summary" } }
       }
     }
 
-    async queue: :couriers, priority: 2
+    async do
+      queue_as :couriers
+      queue_with_priority 2
+    end
   end
 end

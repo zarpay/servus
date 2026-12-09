@@ -15,15 +15,15 @@ module Servus
   class Event
     extend Servus::Schema::Declaration
 
+    # The options +enqueue+ accepts.
+    ENQUEUE_OPTIONS = %i[queue wait wait_until priority if unless].freeze
+
     # @!method self.schema(payload: nil)
     #   Declares the JSON schema every emitted payload is validated against.
     #
     #   @param payload [Hash] JSON schema for the event payload
     #   @return [void]
     #   @raise [ArgumentError] on an unknown keyword or an explicit nil
-    #
-    # @!method self.payload_schema
-    #   @return [Hash, nil] the compiled payload schema
     declare_schemas :payload
 
     class << self
@@ -60,18 +60,18 @@ module Servus
       #
       # @param service_class [Class] a Servus::Base subclass
       # @param options [Hash] +:queue+, +:wait+, +:wait_until+, +:priority+,
-      #   +:job_options+, and the conditions +:if+ and +:unless+
+      #   and the conditions +:if+ and +:unless+
       # @yield [payload] maps the event payload to the service's keyword
       #   arguments; without a block the whole payload is passed
       # @return [void]
-      # @raise [ArgumentError] if the removed +async:+ option is passed
+      # @raise [ArgumentError] for an option it does not know
       #
       # @example
       #   enqueue SendEmail::Service, queue: :mailers do |payload|
       #     { user_id: payload[:user_id] }
       #   end
       def enqueue(service_class, options = {}, &block)
-        reject_async_option!(options)
+        verify_enqueue_options!(options)
 
         @invocations ||= []
         @invocations << {
@@ -79,17 +79,6 @@ module Servus
           options: options,
           mapper: block || ->(payload) { payload }
         }
-      end
-
-      # Explains the rename. Event classes load at boot, where a bare
-      # NoMethodError would read like a typo.
-      #
-      # @raise [NoMethodError] always
-      # @deprecated Use {#enqueue}.
-      def invoke(*_args, **_options, &)
-        raise NoMethodError,
-              '`invoke` was renamed to `enqueue` in 1.0.0 — event invocation is always ' \
-              'asynchronous. Replace `invoke` with `enqueue`, and drop `async:` if present.'
       end
 
       # @return [Array<Hash>] the declared invocations
@@ -112,7 +101,7 @@ module Servus
         payload = Servus.config.enrich_event_payload(payload, event_name: @event_name)
         Servus::Schema::Validator.validate_event_payload!(self, payload)
 
-        Servus::Events::Bus.emit(@event_name, payload)
+        Servus::Events::Bus.send(:emit, @event_name, payload)
       end
 
       # @param payload [Hash] the event payload
@@ -140,15 +129,15 @@ module Servus
 
       private
 
-      # Raised when the class is declared, so a stale +async:+ fails on deploy
-      # and not on the first emit. +async: false+ is refused too: it asks for
-      # synchronous invocation, which no longer exists.
-      def reject_async_option!(options)
-        return unless options.key?(:async)
+      # Raised when the class is declared, so a mistyped option fails on
+      # deploy and not on the first emit.
+      def verify_enqueue_options!(options)
+        unknown = options.keys - ENQUEUE_OPTIONS
+        return if unknown.empty?
 
-        raise ArgumentError,
-              '`async:` is no longer a valid option — event invocation is always ' \
-              'asynchronous. Remove it from the declaration.'
+        known = ENQUEUE_OPTIONS.map(&:inspect).join(', ')
+        raise ArgumentError, "unknown enqueue #{'option'.pluralize(unknown.size)} " \
+                             "#{unknown.map(&:inspect).join(', ')}. Known: #{known}."
       end
 
       def should_invoke?(payload, options)

@@ -72,7 +72,8 @@ RSpec.describe "Servus generators" do
 
       expect { RubyVM::InstructionSequence.compile(initializer) }.not_to raise_error
       expect(initializer.lines.grep(/^\s*config\./)).to be_empty
-      expect(initializer).to include("config.errors_path", "config.error_catalog")
+      expect(initializer).to include("config.errors_path", "config.log_filter_parameters")
+      expect(initializer).not_to include("config.error_catalog", "config.lockdown_enabled")
     end
   end
 

@@ -30,13 +30,12 @@ module IronBank
     # POST /iron_bank/loans
     #
     # One handler for two failures. A handler given several names runs for a
-    # failure that matches any of them; each name may be a code, a group or a
-    # kind, as with one.
+    # failure that matches any of them; each name is a full code or a group.
     def create
       call_service(IronBank::Loans::Request::Service, loan_params) do |on|
         on.success { |loan| render json: { loan: loan.as_json }, status: :created }
 
-        on.failure(:declined, :frozen) do |error|
+        on.failure(:"iron_bank.loans.declined", :"iron_bank.frozen") do |error|
           render json: { refused: error.message, by: "Iron Bank of Braavos" }, status: :payment_required
         end
       end

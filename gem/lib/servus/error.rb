@@ -13,7 +13,7 @@ module Servus
   #   result.error.message # => "Only 10 gold dragons available"
   #   result.error.data    # => #<DataObject available: 10>
   class Error
-    # @return [Symbol] the catalog code, or the kind for a failure that named none
+    # @return [Symbol] the full catalog code
     attr_reader :code
 
     # @return [Symbol] the broad category, such as +:not_found+ or +:unprocessable+
@@ -22,7 +22,7 @@ module Servus
     # @return [Servus::Support::DataObject, Object, nil] structured detail
     attr_reader :data
 
-    # @return [Servus::Errors::Entry, nil] the catalog entry, nil for a failure that named only a kind
+    # @return [Servus::Errors::Entry, nil] the catalog entry the code names
     attr_reader :entry
 
     # @return [Exception, nil] the exception +rescue_from+ turned into this error
@@ -63,20 +63,27 @@ module Servus
       @guard
     end
 
-    # Whether +name+ is this error's code, a group its code sits under, the
-    # last part of its code, or its kind.
+    # Whether this error has the code +name+, or sits in the group +name+;
+    # or, given +kind:+, whether it is of that kind.
     #
-    # @param name [Symbol, String]
+    # @param name [Symbol, String, nil] a full code, or a group
+    # @param kind [Symbol, String, nil]
     # @return [Boolean]
+    # @raise [Servus::Errors::UnknownCodeError] for a name that is neither a code nor a group
+    # @raise [ArgumentError] for an unknown kind, or for both or neither of +name+ and +kind:+
     #
     # @example
-    #   error.code                      # => :"payments.card.declined"
-    #   error.matches?(:"payments.card")  # => true, a group
-    #   error.matches?(:declined)         # => true, the code without its groups
-    #   error.matches?(:payment_required) # => true, the kind
-    def matches?(name)
-      name = name.to_s
-      code?(name) || under_group?(name) || short_for_code?(name) || kind?(name)
+    #   error.code                                # => :"payments.card.declined"
+    #   error.matches?(:"payments.card.declined") # => true, the code
+    #   error.matches?(:"payments.card")          # => true, a group
+    #   error.matches?(kind: :payment_required)   # => true, the kind
+    def matches?(name = nil, kind: nil)
+      raise ArgumentError, 'matches? takes a code or group, or kind:, and not both' unless name.nil? ^ kind.nil?
+
+      return self.kind == Errors.verify_kind!(kind) if kind
+
+      name = Errors.verify_name!(name)
+      code == name || code.to_s.start_with?("#{name}.")
     end
 
     # What a client is told. The catalog's description is never included.
@@ -102,22 +109,6 @@ module Servus
     end
 
     private
-
-    def code?(name)
-      code.to_s == name
-    end
-
-    def under_group?(name)
-      code.to_s.start_with?("#{name}.")
-    end
-
-    def short_for_code?(name)
-      code.to_s.end_with?(".#{name}")
-    end
-
-    def kind?(name)
-      kind.to_s == name
-    end
 
     # {#data} without its {Servus::Support::DataObject} wrapper.
     def plain_data

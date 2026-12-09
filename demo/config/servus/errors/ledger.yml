@@ -4,14 +4,14 @@
 #
 # Features exercised:
 #   - A data schema whose required key also fills the message
-#   - A short code that another group declares too: ledger.vault_sealed and
-#     citadel.vault_sealed are different codes, and each service finds the one
-#     in its own namespace
+#   - A last segment that another group uses too: ledger.vault_sealed and
+#     citadel.vault_sealed are different codes, and each service names its
+#     own in full
 
 errors:
   ledger:
     invalid_entry:
-      kind: invalid
+      kind: unprocessable
       message: "Could not record the entry: %{detail}"
       data:
         type: object

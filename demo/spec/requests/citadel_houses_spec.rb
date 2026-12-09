@@ -78,16 +78,15 @@ RSpec.describe "GET /citadel/houses/:house_id" do
 
     before { create(:vault, house: house, sealed: true) }
 
-    # raise_service_failure takes what be_service_failure takes: a code, with
-    # or without its group, a group, or a kind.
+    # raise_service_failure takes what be_service_failure takes: a full code,
+    # a group, or a kind as a keyword.
     it "raises a failure that matches its code" do
       expect { get "/citadel/houses/#{house.id}" }.to raise_service_failure(:"citadel.vault_sealed")
-      expect { get "/citadel/houses/#{house.id}" }.to raise_service_failure(:vault_sealed)
     end
 
     it "raises a failure that matches its group and its kind" do
       expect { get "/citadel/houses/#{house.id}" }.to raise_service_failure(:citadel)
-      expect { get "/citadel/houses/#{house.id}" }.to raise_service_failure(:conflict)
+      expect { get "/citadel/houses/#{house.id}" }.to raise_service_failure(kind: :conflict)
     end
 
     # With no argument it asks only that a service failure was raised.
@@ -96,7 +95,7 @@ RSpec.describe "GET /citadel/houses/:house_id" do
     end
 
     it "does not match a failure of another kind" do
-      expect { get "/citadel/houses/999999" }.not_to raise_service_failure(:conflict)
+      expect { get "/citadel/houses/999999" }.not_to raise_service_failure(kind: :conflict)
     end
 
     # Each kind has its own subclass, so `rescue` and rescue_from can name one
@@ -106,7 +105,7 @@ RSpec.describe "GET /citadel/houses/:house_id" do
         expect(failure).to be_a(Servus::Failure)
         expect(failure.status).to eq(409)
         expect(failure.error.code).to eq(:"citadel.vault_sealed")
-        expect(failure.response).to be_service_failure(:vault_sealed)
+        expect(failure.response).to be_service_failure(:"citadel.vault_sealed")
       end
     end
 

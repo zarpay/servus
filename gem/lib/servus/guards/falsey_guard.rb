@@ -7,10 +7,8 @@ module Servus
     # @example
     #   enforce_falsey!(on: user, check: [:banned, :suspended])
     class FalseyGuard < Servus::Guard
-      error :'servus.guards.falsey'
-
-      message '%<class_name>s.%<failed_attr>s must be falsey (got %<value>s)' do
-        message_data
+      error :'servus.guards.falsey' do
+        failure_data
       end
 
       # @return [Boolean] true if every attribute is falsey
@@ -20,7 +18,7 @@ module Servus
 
       private
 
-      def message_data
+      def failure_data
         object = kwargs[:on]
         failed = find_failing_attribute(object, Array(kwargs[:check]))
         {

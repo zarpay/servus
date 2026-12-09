@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - A short code found in a group inside a group
+#   - A full code in a group inside a group, matched by either group
 #   - The four sources of a message, and which wins
 #   - A message resolved in the reader's locale, when it is read
 #   - A service's `failure:` schema checked alongside the catalog's data schema
@@ -21,21 +21,28 @@ RSpec.describe IronBank::Loans::Request::Service do
     expect(result.data.lent).to eq(500)
   end
 
-  describe "a short code in a nested group" do
+  describe "a code in a nested group" do
     subject(:error) { described_class.call(house: house, amount: 20_000).error }
 
-    # The service wrote :declined. Its namespace is IronBank::Loans::Request,
-    # and the code was found at iron_bank.loans.declined.
-    it "resolves to the full code" do
+    # The service names :"iron_bank.loans.declined" in full: the path through
+    # both groups to the entry.
+    it "is named by its full code" do
       expect(error.code).to eq(:"iron_bank.loans.declined")
       expect(error.kind).to eq(:payment_required)
     end
 
-    # A code one group further out is found the same way.
-    it "reaches a code in the outer group too" do
-      house.update!(attainted: true)
+    # A group matches every code under it, however deep. iron_bank.frozen
+    # sits in the outer group only.
+    it "matches its inner group and its outer group" do
+      expect(error).to be_matches(:"iron_bank.loans")
+      expect(error).to be_matches(:iron_bank)
 
-      expect(described_class.call(house: house, amount: 5)).to be_service_failure(:"iron_bank.frozen")
+      house.update!(attainted: true)
+      frozen = described_class.call(house: house, amount: 5).error
+
+      expect(frozen.code).to eq(:"iron_bank.frozen")
+      expect(frozen).to be_matches(:iron_bank)
+      expect(frozen).not_to be_matches(:"iron_bank.loans")
     end
   end
 
@@ -117,12 +124,12 @@ RSpec.describe IronBank::Loans::Request::Service do
     it "satisfies the catalog entry and the service's failure schema" do
       result = described_class.call(house: house, amount: 20_000)
 
-      expect(result).to be_service_failure(:declined).with_data(house: "Stark", amount: 20_000)
+      expect(result).to be_service_failure(:"iron_bank.loans.declined").with_data(house: "Stark", amount: 20_000)
     end
 
     it "is refused when it breaks the catalog entry's data schema" do
       broken = stub_const("IronBank::Loans::NoAmount::Service", Class.new(described_class) do
-        def call = failure(:declined, data: { house: "Stark" })
+        def call = failure(:"iron_bank.loans.declined", data: { house: "Stark" })
       end)
 
       expect { broken.call(house: house, amount: 1) }
@@ -131,7 +138,7 @@ RSpec.describe IronBank::Loans::Request::Service do
 
     it "is refused when it breaks the service's failure schema" do
       broken = stub_const("IronBank::Loans::NoHouse::Service", Class.new(described_class) do
-        def call = failure(:declined, data: { amount: 1 })
+        def call = failure(:"iron_bank.loans.declined", data: { amount: 1 })
       end)
 
       expect { broken.call(house: house, amount: 1) }
@@ -144,11 +151,14 @@ RSpec.describe IronBank::Loans::Request::Service do
       expect(described_class.call(house: 999_999, amount: 1)).to be_service_failure(:record_not_found)
     end
 
-    # The failure schema's `example` values feed the example builder.
-    it "builds an example failure from the schema" do
-      example = servus_failure_example(described_class, {}, code: :"iron_bank.loans.declined")
+    # A spec that stubs this service builds the failure it would return. The
+    # error is built from the catalog, so its kind and message are the real ones.
+    it "is what servus_failure_response builds for a stub" do
+      stand_in = servus_failure_response(:"iron_bank.loans.declined", data: { house: "Stark", amount: 20_000 })
 
-      expect(example.error.data.house).to eq("Stark")
+      expect(stand_in).to be_service_failure(:"iron_bank.loans.declined").with_data(house: "Stark", amount: 20_000)
+      expect(stand_in.error.kind).to eq(:payment_required)
+      expect(stand_in.error.message).to eq("The Iron Bank will not lend 20000 dragons to House Stark")
     end
   end
 end

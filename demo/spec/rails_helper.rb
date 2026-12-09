@@ -14,9 +14,9 @@
 #     be_service_failure, raise_service_failure). They self-register on
 #     RSpec::Matchers, so no `config.include` is needed for them.
 #
-#   - `Servus::Testing::ExampleBuilders` DOES need including — it provides
-#     `servus_arguments_example`, `servus_result_example`, and friends, which
-#     build fixtures out of the `example:` keys in a service's own schema.
+#   - `Servus::Testing::ResponseBuilders` DOES need including — it provides
+#     `servus_success_response` and `servus_failure_response`, which build the
+#     responses a spec that stubs a service returns.
 #
 #   - `spec/support/**` carries the isolation helpers: schema registry
 #     snapshotting and the ActiveJob adapter tag.
@@ -44,7 +44,7 @@ RSpec.configure do |config|
   config.filter_rails_from_backtrace!
 
   config.include FactoryBot::Syntax::Methods
-  config.include Servus::Testing::ExampleBuilders
+  config.include Servus::Testing::ResponseBuilders
 
   # `wait:` on an enqueue declaration becomes an ActiveJob delay, and asserting
   # on a delay means controlling the clock.

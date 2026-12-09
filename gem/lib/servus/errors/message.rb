@@ -13,7 +13,7 @@ module Servus
         # @param error [Servus::Error]
         # @return [String]
         def for(error)
-          template = translated(error) || catalogued(error.entry)
+          template = translated(error) || error.entry&.message
           return kind_in_words(error) unless template
 
           I18n.interpolate(template, values_from(error.data))
@@ -23,20 +23,6 @@ module Servus
 
         def translated(error)
           I18n.t(:"servus.errors.#{error.code}", default: nil)
-        end
-
-        def catalogued(entry)
-          case entry&.message
-          when String then entry.message
-          when Hash   then for_locale(entry.message)
-          end
-        end
-
-        # The message for the current locale, else the default locale, else the first listed.
-        def for_locale(messages)
-          messages = messages.transform_keys(&:to_sym)
-
-          messages[I18n.locale] || messages[I18n.default_locale] || messages.values.first
         end
 
         def kind_in_words(error)

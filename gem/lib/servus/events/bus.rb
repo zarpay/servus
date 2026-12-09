@@ -4,9 +4,6 @@ module Servus
   module Events
     # Maps event names to Event classes and dispatches emitted events through
     # the configured routers.
-    #
-    # @example
-    #   Servus::Events::Bus.emit(:user_created, { user_id: 123 })
     class Bus
       class << self
         # Registers the Event class for an event name. A name has one class.
@@ -27,23 +24,6 @@ module Servus
         # @return [Class, nil] the Event class registered for it
         def event_for(name)
           events[name]
-        end
-
-        # Collects invocations from every router, drops duplicates by key (the
-        # first wins) and enqueues the rest, inside an
-        # ActiveSupport::Notifications event.
-        #
-        # @param event_name [Symbol] the event to emit
-        # @param payload [Hash] the event payload
-        # @return [void]
-        def emit(event_name, payload)
-          ActiveSupport::Notifications.instrument('emit.servus', { event: event_name, payload: }) do
-            ActiveSupport::Notifications.instrument(notification_name(event_name), payload) do
-              resolve_invocations(event_name, payload)
-                .uniq(&:key)
-                .each(&:enqueue)
-            end
-          end
         end
 
         # Subscribes to every Servus event emission.
@@ -89,6 +69,25 @@ module Servus
         end
 
         private
+
+        # Collects invocations from every router, drops duplicates by key (the
+        # first wins) and enqueues the rest, inside an
+        # ActiveSupport::Notifications event. Private: an event is emitted
+        # through its Event class or a service's +emits+, which enrich and
+        # validate the payload first.
+        #
+        # @param event_name [Symbol] the event to emit
+        # @param payload [Hash] the event payload
+        # @return [void]
+        def emit(event_name, payload)
+          ActiveSupport::Notifications.instrument('emit.servus', { event: event_name, payload: }) do
+            ActiveSupport::Notifications.instrument(notification_name(event_name), payload) do
+              resolve_invocations(event_name, payload)
+                .uniq(&:key)
+                .each(&:enqueue)
+            end
+          end
+        end
 
         def resolve_invocations(event_name, payload)
           Servus.config.routers.flat_map { |router| router.resolve(event_name, payload) }

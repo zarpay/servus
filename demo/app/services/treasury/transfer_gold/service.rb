@@ -9,11 +9,11 @@ module Treasury
     # Features exercised:
     #   - schema arguments: / result: with $ref into shared fragments
     #   - Built-in guards (state, falsey) and a custom guard
-    #   - failure! with a short code, checked data and a custom kind
+    #   - failure from a helper, with checked data and a custom kind
     #   - emits on all three triggers, with block and `with:` payload builders
     #   - Conditional emission via if:
     #   - Multiple events on one trigger
-    #   - The async DSL, both keyword and block forms
+    #   - The async block: the job's defaults, retries and discards
     #
     # -------------------------------------------------------------------------
     # What a service is for
@@ -46,7 +46,7 @@ module Treasury
           type: "object",
           required: %w[from_vault_id to_vault_id gold_dragons],
           properties: {
-            from_vault_id: Servus::Schema.ref("core", "$defs", "record_id"),
+            from_vault_id: { "$ref" => "#/core/$defs/record_id" },
             to_vault_id: { "$ref" => "#/core/$defs/record_id", "example" => 2 },
             # Sibling keys override the fragment they resolve to: the shared
             # definition allows zero, but a transfer of nothing is meaningless,
@@ -62,9 +62,9 @@ module Treasury
           type: "object",
           required: %w[transferred from_balance to_balance],
           properties: {
-            transferred: Servus::Schema.ref("core", "$defs", "gold_dragons"),
-            from_balance: Servus::Schema.ref("core", "$defs", "gold_dragons"),
-            to_balance: Servus::Schema.ref("core", "$defs", "gold_dragons")
+            transferred: { "$ref" => "#/core/$defs/gold_dragons" },
+            from_balance: { "$ref" => "#/core/$defs/gold_dragons" },
+            to_balance: { "$ref" => "#/core/$defs/gold_dragons" }
           }
         }
       )
@@ -84,14 +84,14 @@ module Treasury
       # A second event on the same trigger, with a payload built by a block.
       # The block is instance_exec'd, so it can read ivars as well as `result`.
       emits :vault_audited_event, on: :success do |result|
-        { vault_id: from_vault.id, balance: result.data[:from_balance] }
+        { vault_id: from_vault.id, balance: result.data.from_balance }
       end
 
       # Conditional: only fires for transfers the Iron Bank would care about.
       # When the condition fails the event is skipped entirely — no payload is
       # built and nothing reaches the bus.
       emits :large_transfer_event, on: :success,
-            if: ->(result) { result.data[:transferred] >= 500 }
+            if: ->(result) { result.data.transferred >= 500 }
 
       # The failure trigger's default payload is `result.error`, which is a
       # Servus::Error rather than a Hash, so an event with an object payload
@@ -108,13 +108,13 @@ module Treasury
       # -----------------------------------------------------------------------
       #
       # `async` configures the ActiveJob class Servus generates for this
-      # service — here, Treasury::TransferGold::ServiceJob. These are
-      # class-level defaults; options passed to `.call_async` win per call.
-      async queue: :treasury, priority: 5
-
-      # The block form is class_eval'd on the job, so the whole ActiveJob
-      # surface is available — retries, discards, callbacks.
+      # service — here, Treasury::TransferGold::ServiceJob. Its block is
+      # class_eval'd on the job, so it is ActiveJob's own surface: queue,
+      # priority, retries, discards, callbacks. These are the defaults for
+      # every call; `.set(...).call_async` changes them for one.
       async do
+        queue_as :treasury
+        queue_with_priority 5
         retry_on ActiveRecord::Deadlocked, wait: 5.seconds, attempts: 3
         discard_on ActiveJob::DeserializationError
       end
@@ -149,15 +149,13 @@ module Treasury
 
       private
 
-      # `failure!` ends the service from a helper, where `failure` would only
-      # return a value to `call`. :house_attainted is the short form of
-      # treasury.house_attainted, found from this service's namespace. Its
-      # catalog entry has a data schema, so leaving out `name` raises, and its
+      # `failure` ends the service wherever it is called, so a helper can use
+      # it as well as `call`. Its catalog entry has a data schema, so leaving out `name` raises, and its
       # kind is `attainted`, which this app's catalog answers with a 451.
       def refuse_attainted_house!
         house = from_vault.house
 
-        failure!(:house_attainted, data: { name: house.name }) if house.attainted?
+        failure(:"treasury.house_attainted", data: { name: house.name }) if house.attainted?
       end
 
       # Raises ActiveRecord::RecordNotFound for a bad id, which

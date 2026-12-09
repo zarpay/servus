@@ -44,7 +44,7 @@ RSpec.describe "The Iron Bank" do
       expect(response).to have_http_status(:created)
     end
 
-    # on.failure(:declined, :frozen): one handler, two codes.
+    # on.failure(:"iron_bank.loans.declined", :"iron_bank.frozen"): one handler, two codes.
     describe "one handler for several failures" do
       it "runs for the first name" do
         request_loan(amount: 50_000)

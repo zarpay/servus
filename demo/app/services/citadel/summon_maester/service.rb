@@ -38,7 +38,7 @@ module Citadel
           },
           witnesses: {
             "type" => "array",
-            "items" => Servus::Schema.ref("core", "$defs", "record_id"),
+            "items" => { "$ref" => "#/core/$defs/record_id" },
             "description" => "House ids, resolved as a relation",
             "example" => [1, 2]
           }

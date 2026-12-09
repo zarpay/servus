@@ -37,13 +37,18 @@ RSpec.describe Servus::Error do
     end
 
     it 'follows the locale at the time it is read, not when the failure was made' do
+      I18n.backend.store_translations(
+        :es, servus: { errors: { treasury: { insufficient_funds: 'Solo quedan %{available} dragones de oro' } } }
+      )
       error = build(:'treasury.insufficient_funds', data: { available: 10 })
 
       I18n.with_locale(:es) { expect(error.message).to eq('Solo quedan 10 dragones de oro') }
       expect(error.message).to eq('Only 10 gold dragons available')
+    ensure
+      I18n.backend.reload!
     end
 
-    it 'falls back to the default locale for a locale the entry does not cover' do
+    it 'uses the catalog message for a locale with no translation' do
       error = build(:'treasury.insufficient_funds', data: { available: 10 })
 
       I18n.with_locale(:fr) { expect(error.message).to eq('Only 10 gold dragons available') }
@@ -79,8 +84,8 @@ RSpec.describe Servus::Error do
       end
     end
 
-    it 'puts the kind in words for a failure that names only a kind' do
-      expect(build(kind: :rate_limited).message).to eq('Rate limited')
+    it 'puts the kind in words when the entry has no message' do
+      expect(build(:'ledger.unavailable').message).to eq('Unavailable')
     end
   end
 
@@ -96,20 +101,25 @@ RSpec.describe Servus::Error do
       expect(error.matches?(:payments)).to be(true)
     end
 
-    it 'matches its kind' do
-      expect(error.matches?(:payment_required)).to be(true)
+    it 'matches its kind, given as kind:' do
+      expect(error.matches?(kind: :payment_required)).to be(true)
+      expect(error.matches?(kind: :conflict)).to be(false)
     end
 
-    it 'matches the last part of its code, without the groups' do
-      expect(error.matches?(:declined)).to be(true)
-      expect(error.matches?(:'card.declined')).to be(true)
-    end
-
-    it 'does not match a sibling, a partial segment or another kind' do
+    it 'does not match a sibling or another group' do
       expect(error.matches?(:'payments.card.expired')).to be(false)
-      expect(error.matches?(:'payments.car')).to be(false)
-      expect(error.matches?(:clined)).to be(false)
-      expect(error.matches?(:conflict)).to be(false)
+      expect(error.matches?(:ledger)).to be(false)
+    end
+
+    it 'refuses the last part of a code, a partial segment and a kind given as a name' do
+      expect { error.matches?(:declined) }.to raise_error(Servus::Errors::UnknownCodeError)
+      expect { error.matches?(:'payments.car') }.to raise_error(Servus::Errors::UnknownCodeError)
+      expect { error.matches?(:payment_required) }.to raise_error(Servus::Errors::UnknownCodeError, /It is a kind/)
+    end
+
+    it 'takes a name or a kind, and not both' do
+      expect { error.matches? }.to raise_error(ArgumentError)
+      expect { error.matches?(:payments, kind: :payment_required) }.to raise_error(ArgumentError)
     end
   end
 

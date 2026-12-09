@@ -30,10 +30,17 @@ module Servus
     # @return [String]
     attr_accessor :tests_dir
 
-    # Whether the built-in guards are loaded. Defaults to +true+.
+    # Whether the built-in guards' methods (+enforce_presence!+ and the
+    # others) are defined. Defaults to +true+. Takes effect when it is set.
     #
     # @return [Boolean]
-    attr_accessor :include_default_guards
+    attr_reader :include_default_guards
+
+    # @param enabled [Boolean]
+    def include_default_guards=(enabled)
+      @include_default_guards = enabled
+      Servus::Guards.apply_defaults(enabled) if defined?(Servus::Guards::DEFAULTS)
+    end
 
     # Whether a service without an arguments schema raises
     # {Servus::SchemaRequiredError} when called. Defaults to +false+.
@@ -104,13 +111,6 @@ module Servus
     # @return [String]
     attr_accessor :errors_path
 
-    # Whether every failure must name a catalogued code. +:open+ (the default)
-    # also accepts a failure that names only a kind; +:strict+ raises
-    # {Servus::Errors::UncataloguedError} for those.
-    #
-    # @return [Symbol]
-    attr_accessor :error_catalog
-
     # Which values of a stream are checked against the service's +stream+
     # schema: only the +:first+ (the default), +:all+ of them, or none (+:off+). A service
     # can set its own with +stream_validation+.
@@ -128,12 +128,6 @@ module Servus
     def routers
       @routers || [Servus::Events::ClassRouter.new]
     end
-
-    # Whether services can only be run through {Servus::Base.call}: +.new+
-    # and the instance +#call+ are private. Defaults to +true+.
-    #
-    # @return [Boolean]
-    attr_reader :lockdown_enabled
 
     # Keys whose values are logged as +[FILTERED]+ in service arguments, in
     # any notation ActiveSupport::ParameterFilter accepts. Defaults to +[]+.
@@ -154,24 +148,14 @@ module Servus
       @parameter_filter ||= ActiveSupport::ParameterFilter.new(log_filter_parameters)
     end
 
-    # Takes effect at once, on {Servus::Base} and its subclasses.
-    #
-    # @param value [Boolean]
-    def lockdown_enabled=(value)
-      @lockdown_enabled = value
-      Servus::Base.apply_lockdown!
-    end
-
     def initialize
       set_default_directories
       @include_default_guards           = true
-      @lockdown_enabled                 = true
       @require_service_arguments_schema = false
       @require_service_result_schema    = false
       @require_event_payload_schema     = false
       @log_filter_parameters            = [].freeze
       @errors_path                      = DEFAULT_ERRORS_PATH
-      @error_catalog                    = :open
       @stream_validation                = :first
     end
 

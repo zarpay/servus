@@ -80,19 +80,38 @@ RSpec::Matchers.define :call_service do |service_class|
   end
 
   match do |block|
-    method_name = @expect_async ? :call_async : :call
-
-    expectation = expect(service_class).to receive(method_name)
-    expectation.with(@expected_args) if @expected_args
-
+    @calls = record_calls(service_class)
     block.call
-
-    true
+    @calls.any? { |args| @expected_args.nil? || values_match?(@expected_args, args) }
   end
 
   failure_message do
+    "expected #{service_class} to receive #{call_description}, but it #{received_description}"
+  end
+
+  failure_message_when_negated do
+    "expected #{service_class} not to receive #{call_description}, but it #{received_description}"
+  end
+
+  # Stubs the call, so the service does not run, and records its arguments.
+  # Both call_async and set(...).call_async enqueue through enqueue_async.
+  def record_calls(service_class)
+    calls = []
+    if @expect_async
+      allow(service_class).to receive(:enqueue_async) { |args, _options| calls << args and nil }
+    else
+      allow(service_class).to receive(:call) { |**args| calls << args and nil }
+    end
+    calls
+  end
+
+  def call_description
     method = @expect_async ? 'call_async' : 'call'
-    "expected #{service_class} to receive #{method}"
+    @expected_args ? "#{method} with #{@expected_args.inspect}" : method
+  end
+
+  def received_description
+    @calls.empty? ? 'was not called' : "was called with #{@calls.map(&:inspect).join(', ')}"
   end
 end
 
@@ -131,37 +150,42 @@ RSpec::Matchers.define :be_service_success do
   end
 end
 
-# Passes for a failure response. The optional name is matched as the error's
-# code, a group its code sits under, or its kind.
+# Passes for a failure response. A name is matched as the error's full code
+# or a group its code sits under, and +kind:+ as its kind, as
+# {Servus::Error#matches?} matches them.
 #
 # @example
-#   expect(result).to be_service_failure(:unprocessable).with_message('Too low').with_data(available: 10)
+#   expect(result).to be_service_failure(:"treasury.insufficient_funds").with_data(available: 10)
+#   expect(result).to be_service_failure(kind: :unprocessable).with_message('Too low')
 #   expect(result).to be_service_failure.from_guard
-RSpec::Matchers.define :be_service_failure do |expected_name|
+RSpec::Matchers.define :be_service_failure do |expected_name = nil, kind: nil|
   chain(:with_message) { |message| @expected_message = message }
   chain(:with_data) { |data| @expected_data = data }
   chain(:from_guard) { @from_guard = true }
 
   match do |result|
     @result = result
-    @problem = problem_with(result, expected_name)
+    @problem = problem_with(result, expected_name, kind)
     @problem.nil?
   end
 
   failure_message { @problem }
 
-  def problem_with(result, expected_name)
+  def problem_with(result, expected_name, kind)
     return "expected a Servus::Response, got #{result.class}" unless result.is_a?(Servus::Response)
     return 'expected a failure response, but got success' if result.success?
 
     error = result.error
-    identity_problem(error, expected_name) || content_problem(error)
+    identity_problem(error, expected_name, kind) || content_problem(error)
   end
 
-  def identity_problem(error, expected_name)
+  def identity_problem(error, expected_name, kind)
+    actual = "got code #{error.code.inspect} (kind #{error.kind.inspect})"
+
     if expected_name && !error.matches?(expected_name)
-      "expected a failure matching #{expected_name.inspect}, " \
-        "got code #{error.code.inspect} (kind #{error.kind.inspect})"
+      "expected a failure matching #{expected_name.inspect}, #{actual}"
+    elsif kind && !error.matches?(kind:)
+      "expected a failure of kind #{kind.inspect}, #{actual}"
     elsif @from_guard && !error.guard?
       "expected the failure to come from a guard, but #{error.code.inspect} did not"
     end
@@ -180,8 +204,9 @@ end
 # failure it has no handler for.
 #
 # @example
-#   expect { post transfers_path, params: }.to raise_service_failure(:insufficient_funds)
-RSpec::Matchers.define :raise_service_failure do |expected_name|
+#   expect { post transfers_path, params: }.to raise_service_failure(:"treasury.insufficient_funds")
+#   expect { post transfers_path, params: }.to raise_service_failure(kind: :not_found)
+RSpec::Matchers.define :raise_service_failure do |expected_name = nil, kind: nil|
   supports_block_expectations
 
   match do |block|
@@ -189,11 +214,11 @@ RSpec::Matchers.define :raise_service_failure do |expected_name|
     false
   rescue Servus::Failure => e
     @error = e.error
-    expected_name.nil? || @error.matches?(expected_name)
+    (expected_name.nil? || @error.matches?(expected_name)) && (kind.nil? || @error.matches?(kind:))
   end
 
   failure_message do
-    expected = expected_name ? " matching #{expected_name.inspect}" : ''
+    expected = [(" matching #{expected_name.inspect}" if expected_name), (" of kind #{kind.inspect}" if kind)].join
     actual = @error ? "#{@error.code.inspect} (kind #{@error.kind.inspect}) was raised" : 'nothing was raised'
 
     "expected a Servus::Failure#{expected} to be raised, but #{actual}"

@@ -10,40 +10,6 @@
 #   2. Registers the shared schema fragments that services reference by `$ref`.
 #
 # Read this first — every other file in the app assumes what is set here.
-#
-# ---------------------------------------------------------------------------
-# A trap worth knowing about
-# ---------------------------------------------------------------------------
-#
-# `config.include_default_guards` is read at *require* time, inside the gem's
-# own `guards.rb`, not when you assign it. By the time an initializer runs,
-# `require "servus"` has already happened and the built-in guards are already
-# loaded. Setting it to false here would have no effect.
-#
-# To actually disable the built-ins you would need to set it before the gem is
-# required — e.g. in `config/application.rb` before `Bundler.require`. This demo
-# leaves them on, which is the default and what almost every app wants.
-
-# ---------------------------------------------------------------------------
-# Load ActiveJob before any service class is defined
-# ---------------------------------------------------------------------------
-#
-# Servus adds `.call_async` and the `async` DSL to services through the
-# railtie's `ActiveSupport.on_load(:active_job)` hook. That hook fires when
-# `ActiveJob::Base` is first loaded — and Rails autoloads it lazily.
-#
-# In production that happens for free: eager loading loads
-# `app/jobs/application_job.rb`, which subclasses `ActiveJob::Base`. In
-# development, eager loading is off and nothing touches it, so the hook never
-# fires and a service whose class body calls `async queue: :treasury` dies with
-#
-#     undefined method 'async' for class Treasury::TransferGold::Service
-#
-# The asymmetry is nasty because it works in production and under RSpec (which
-# loads ActiveJob for its own test helpers) and fails only in `bin/rails
-# console` and `bin/rails runner`. Requiring it here makes the behaviour the
-# same everywhere.
-require "active_job/base"
 
 require Rails.root.join("config/schemas/westeros")
 
@@ -94,16 +60,11 @@ Servus.configure do |config|
   # Servus::Errors.files lists what was read, and Servus::Errors.reload! reads
   # it again.
   #
-  # `error_catalog` is :open by default: a failure may name a code from the
-  # catalog or just a kind, as Citadel::ConsultRecords does for a failure that
-  # has no code yet. :strict refuses those with UncataloguedError, so every
-  # failure a service can produce is written down in the catalog. That
-  # includes a `rescue_from ..., use:` that names a kind and a guard that
-  # declares no `error`.
+  # Every failure names the full code of an entry in the catalog, so every
+  # failure a service can produce is written down here.
   #
   # `rails g servus:install` writes a starter catalog and this initializer.
-  config.errors_path   = "config/servus/errors/*.yml"
-  config.error_catalog = :open
+  config.errors_path = "config/servus/errors/*.yml"
 
   # ---------------------------------------------------------------------------
   # Streams
@@ -113,18 +74,6 @@ Servus.configure do |config|
   # schema: :first (the default), :all or :off. A service can choose for
   # itself, as Ledger::StreamEntries does.
   config.stream_validation = :first
-
-  # ---------------------------------------------------------------------------
-  # Lockdown
-  # ---------------------------------------------------------------------------
-  #
-  # When true (the default), `.new` is private on every service and instance
-  # `#call` is privatised automatically. Callers must go through `.call`, which
-  # is what runs validation, logging, benchmarking, guards, and event emission.
-  #
-  # Bypassing it would skip all of that silently, so the gem makes it
-  # impossible rather than merely discouraged.
-  config.lockdown_enabled = true
 
   # ---------------------------------------------------------------------------
   # Log filtering

@@ -7,17 +7,17 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - `message` as a String, a String with data, a Symbol, a Hash of locales
-#     and a Proc
-#   - `error` with a full code, a short code, and not at all
-#   - The class readers: error_code, message_template, message_block
+#   - `error :code do ... end`: the code, and a block returning the data
+#   - The message, which comes from the catalog entry the code names, or from
+#     its translation under servus.errors.<code>, interpolated with the data
+#   - A guard that declares no code, failing with servus.guards.failed
+#   - The class readers: error_code, error_data
 #   - `kwargs`, and reading a kwarg as a method
 #   - Guards under a namespace, and the method names they get
 #   - A guard that forgets `test?`
 #
-# The guards here are the app's own. Two Symbol forms have no guard in the app
-# because they need locale keys this demo does not have; they are shown with a
-# guard defined in the example.
+# The guards here are the app's own. Forms the app has no guard for are shown
+# with a guard defined in the example.
 RSpec.describe "guard messages and codes" do
   let(:house) { create(:house, name: "Tully") }
   let(:vault) { create(:vault, house: house, gold_dragons: 100) }
@@ -26,138 +26,144 @@ RSpec.describe "guard messages and codes" do
     guard.new(**).error
   end
 
+  # A guard has no message of its own. It names a code, and the message is
+  # that code's, read the way any failure's is.
   describe "message" do
-    it "is used as written when it is a plain String" do
+    it "is the catalog entry's, as written, when the guard has no data" do
       expect(error_of(Citadel::RecordedSigilGuard, house: house).message)
         .to eq("The Citadel has no sigil on record for this house")
     end
 
-    it "is interpolated from the data block when it is a String with placeholders" do
+    it "is interpolated from the data block when the catalog's has placeholders" do
       expect(error_of(SufficientGoldGuard, vault: vault, amount: 500).message)
         .to eq("Vault holds 100 dragons, needs 500")
     end
 
-    it "is looked up under guards. in I18n when it is a Symbol" do
+    # disloyal_house has no message in the catalog; config/locales/en.yml
+    # holds it under servus.errors.disloyal_house.
+    it "is read from servus.errors.<code> in I18n when the catalog has none" do
       expect(error_of(LoyalHouseGuard, house: house).message)
         .to eq("House Tully is loyal; only loyal houses may move gold")
     end
 
-    it "is evaluated inside the guard when it is a Proc" do
+    it "is filled from data the block computes inside the guard" do
       expect(error_of(QuorumGuard, witnesses: [ house ], needed: 3).message)
         .to eq("Needs 3 witnesses, has 1")
     end
 
-    describe "as a Hash of locales" do
+    # A catalog message is written in the default language. Its translations
+    # live in locale files: config/locales/es.yml has this one.
+    describe "in another locale" do
       subject(:message) { error_of(SponsorCanCoverGuard, sponsor: house, amount: 500).message }
 
-      it "uses the current locale" do
+      it "uses the catalog's in the default locale" do
         expect(message).to eq("House Tully cannot cover an opening balance of 500 dragons")
       end
 
-      it "uses another locale when that is current" do
+      it "uses the locale file's translation when that locale is current" do
         expect(I18n.with_locale(:es) { message }).to start_with("La Casa Tully")
       end
     end
 
-    # A locale the Hash does not list falls back to :en.
-    it "falls back to :en for a locale the Hash does not have" do
-      resolver = Servus::Support::MessageResolver.new(template: SponsorCanCoverGuard.message_template,
-                                                      data: { sponsor: "Tully", amount: 5 })
+    # A placeholder the data block does not fill is a bug in the guard, and
+    # reading the message says so.
+    it "raises when the data does not fill the message" do
+      guard = stub_const("HalfFilledGuard", Class.new(Servus::Guard) do
+        error(:quorum_not_met) { { needed: 2 } }
 
-      allow(I18n).to receive(:locale).and_return(:fr)
+        def test? = false
+      end)
 
-      expect(resolver.resolve).to eq("House Tully cannot cover an opening balance of 5 dragons")
+      expect { error_of(guard).message }.to raise_error(I18n::MissingInterpolationArgument)
     end
 
-    # With neither the current locale nor :en, the first one listed is used.
-    it "falls back to the first locale when the Hash has no :en" do
-      resolver = Servus::Support::MessageResolver.new(template: { es: "El invierno se acerca" })
-
-      expect(resolver.resolve).to eq("El invierno se acerca")
-    end
-
-    # A placeholder the data block does not fill is a bug in the guard. The
-    # template is returned as written, with a warning, so the failure is
-    # still reported.
-    it "returns the template as written when the data does not fill it" do
-      resolver = Servus::Support::MessageResolver.new(template: "Needs %<needed>s", data: { wanted: 2 })
-
-      expect { expect(resolver.resolve).to eq("Needs %<needed>s") }
-        .to output(/interpolation failed/).to_stderr
-    end
-
-    it "is the catalog's when the guard declares none" do
+    it "is the catalog's when the guard gives no data" do
       expect(error_of(Ledger::UnsealedVaultGuard, vault: vault).message)
         .to eq("The ledger of a sealed vault cannot be read")
     end
 
-    describe "Symbols this app has no guard for" do
-      def guard_saying(template)
+    describe "codes this app has no guard for" do
+      def guard_failing_with(code)
         Class.new(Servus::Guard) do
-          message template
+          error code
 
           def test? = false
         end
       end
 
-      # A Symbol with a dot in it is a full I18n key, not one under guards.
-      it "reads a dotted Symbol as a full I18n key" do
-        guard = stub_const("FullKeyGuard", guard_saying(:"servus.errors.disloyal_house"))
+      # iron_bank.frozen has no message in the catalog or a locale file.
+      it "is the kind in words for a code with no message anywhere" do
+        guard = stub_const("FrozenGuard", guard_failing_with(:"iron_bank.frozen"))
 
-        expect(error_of(guard).message).to eq("Only loyal houses may move gold")
+        expect(error_of(guard).message).to eq("Locked")
       end
 
-      it "humanizes a Symbol with no translation" do
-        guard = stub_const("UntranslatedGuard", guard_saying(:winter_is_coming))
+      it "is servus.guards.failed's for a guard that declares no code" do
+        guard = stub_const("SilentGuard", Class.new(Servus::Guard) { def test? = false })
 
-        expect(error_of(guard).message).to eq("Winter is coming")
+        expect(error_of(guard).message).to eq("A precondition was not met")
       end
+    end
+
+    # The `message` DSL is gone: a message lives in the catalog.
+    it "cannot be declared on the guard" do
+      expect(Servus::Guard).not_to respond_to(:message)
     end
   end
 
   describe "error" do
     it "is the full code the guard declared" do
       expect(error_of(SponsorCanCoverGuard, sponsor: house, amount: 1).code)
-        .to eq(:"treasury.insufficient_gold")
+        .to eq(:"treasury.sponsor_cannot_cover")
     end
 
-    # A short code is looked up in the guard's own namespace.
-    it "finds a short code in the guard's namespace" do
+    # The code is written in full, even for a guard inside a namespace.
+    it "takes its kind from the catalog entry" do
       error = error_of(Ledger::UnsealedVaultGuard, vault: vault)
 
       expect(error.code).to eq(:"ledger.vault_sealed")
       expect(error.kind).to eq(:conflict)
     end
 
-    it "is the kind :unprocessable when the guard declares none" do
-      error = error_of(QuorumGuard, witnesses: [], needed: 2)
+    it "is servus.guards.failed, of kind :unprocessable, when the guard declares none" do
+      guard = stub_const("SilentGuard", Class.new(Servus::Guard) { def test? = false })
+      error = error_of(guard)
 
       expect(error.kind).to eq(:unprocessable)
-      expect(error.code).to eq(:unprocessable)
+      expect(error.code).to eq(:"servus.guards.failed")
+    end
+
+    # A short code is not looked up; the error is built when the guard fails.
+    it "raises for a code that is not in the catalog" do
+      guard = stub_const("Ledger::ShortGuard", Class.new(Servus::Guard) do
+        error :vault_sealed
+
+        def test? = false
+      end)
+
+      expect { error_of(guard) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /"citadel.vault_sealed", :"ledger.vault_sealed"/)
     end
 
     it "is always marked as a guard's" do
       expect(error_of(QuorumGuard, witnesses: [], needed: 2)).to be_guard
     end
+
+    it "carries the data the block returned" do
+      expect(error_of(QuorumGuard, witnesses: [], needed: 2).data.to_h).to eq(needed: 2, present: 0)
+    end
   end
 
   describe "the class readers" do
     it "reads back the code" do
-      expect(Ledger::UnsealedVaultGuard.error_code).to eq(:vault_sealed)
-      expect(QuorumGuard.error_code).to be_nil
-    end
-
-    it "reads back the message template in the form it was given" do
-      expect(Citadel::RecordedSigilGuard.message_template).to be_a(String)
-      expect(LoyalHouseGuard.message_template).to eq(:disloyal_house)
-      expect(SponsorCanCoverGuard.message_template.keys).to eq(%i[en es])
-      expect(QuorumGuard.message_template).to be_a(Proc)
-      expect(Ledger::UnsealedVaultGuard.message_template).to be_nil
+      expect(Ledger::UnsealedVaultGuard.error_code).to eq(:"ledger.vault_sealed")
+      expect(QuorumGuard.error_code).to eq(:quorum_not_met)
+      expect(Class.new(Servus::Guard).error_code).to eq(:"servus.guards.failed")
     end
 
     it "reads back the data block, when there is one" do
-      expect(SponsorCanCoverGuard.message_block).to be_a(Proc)
-      expect(Citadel::RecordedSigilGuard.message_block).to be_nil
+      expect(SponsorCanCoverGuard.error_data).to be_a(Proc)
+      expect(Citadel::RecordedSigilGuard.error_data).to be_nil
     end
   end
 

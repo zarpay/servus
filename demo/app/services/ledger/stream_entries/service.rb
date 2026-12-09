@@ -35,8 +35,8 @@ module Ledger
     # failure response and the controller answers with its status.
     #
     # Inside the block the response is already a success and values may have
-    # been read. `out.fail!` ends the stream there and leaves the failure on
-    # `stream.error`. An exception this service declares with rescue_from does
+    # been read. `failure` is the same call in both places: inside the block
+    # it ends the stream there and leaves the failure on `stream.error`. An exception this service declares with rescue_from does
     # the same, so a vault deleted mid-read ends the stream with
     # :record_not_found rather than a broken connection.
     class Service < ApplicationService
@@ -52,9 +52,9 @@ module Ledger
           type: "object",
           required: %w[id direction amount],
           properties: {
-            id: Servus::Schema.ref("core", "$defs", "record_id"),
+            id: { "$ref" => "#/core/$defs/record_id" },
             direction: { "type" => "string", "enum" => %w[debit credit] },
-            amount: Servus::Schema.ref("core", "$defs", "gold_dragons"),
+            amount: { "$ref" => "#/core/$defs/gold_dragons" },
             memo: { "type" => %w[string null] }
           }
         }
@@ -73,13 +73,12 @@ module Ledger
       end
 
       def call
-        # Short for ledger.vault_sealed. Citadel has a vault_sealed of its
-        # own; each service finds the one in its own namespace.
-        failure!(:vault_sealed) if vault.sealed?
+        # The full code: Citadel has a vault_sealed of its own.
+        failure(:"ledger.vault_sealed") if vault.sealed?
 
         stream do |out|
           vault.ledger_entries.find_each do |entry|
-            out.fail!(:vault_sealed) if vault.reload.sealed?
+            failure(:"ledger.vault_sealed") if vault.reload.sealed?
 
             out << entry.slice(:id, :direction, :amount, :memo).symbolize_keys
           end

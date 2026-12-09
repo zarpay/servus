@@ -7,10 +7,8 @@ module Servus
     # @example
     #   enforce_truthy!(on: user, check: [:active, :verified])
     class TruthyGuard < Servus::Guard
-      error :'servus.guards.truthy'
-
-      message '%<class_name>s.%<failed_attr>s must be truthy (got %<value>s)' do
-        message_data
+      error :'servus.guards.truthy' do
+        failure_data
       end
 
       # @return [Boolean] true if every attribute is truthy
@@ -20,7 +18,7 @@ module Servus
 
       private
 
-      def message_data
+      def failure_data
         object = kwargs[:on]
         check  = kwargs[:check]
         failed = find_failing_attribute(object, Array(check))

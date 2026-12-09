@@ -4,21 +4,10 @@ require 'spec_helper'
 
 # Verifies that callers cannot bypass {Servus::Base.call} by instantiating a
 # service and invoking its `#call` directly. Doing so would skip argument
-# validation, logging, benchmarking, guard handling, result validation, and
-# event emission. The spec_helper disables lockdown for the rest of the
-# suite, so we re-enable it inside this example group to exercise the
-# production-facing behavior.
+# validation, logging, guard handling, result validation, and event emission.
 RSpec.describe Servus::Support::Lockdown do
-  around do |example|
-    Servus.config.lockdown_enabled = true
-    example.run
-  ensure
-    Servus.config.lockdown_enabled = false
-  end
-
   # Named constant so the validator can resolve a schema path (anonymous
-  # classes have nil #name). Defined lazily inside the around block so
-  # PrivateCall privatizes the instance `#call` at definition time.
+  # classes have nil #name).
   let(:service_class) do
     stub_const('LockdownTestService', Class.new(Servus::Base) do
       def initialize(**); end
@@ -41,5 +30,9 @@ RSpec.describe Servus::Support::Lockdown do
   it 'still allows invocation through the class method .call' do
     result = service_class.call
     expect(result).to be_success
+  end
+
+  it 'has no setting that turns it off' do
+    expect(Servus.config).not_to respond_to(:lockdown_enabled=)
   end
 end

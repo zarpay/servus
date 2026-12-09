@@ -34,7 +34,7 @@ module Treasury
           end
         end
 
-        on.failure(:insufficient_gold) do |error|
+        on.failure(:"treasury.insufficient_gold") do |error|
           respond_to do |format|
             format.html { render :refused, status: :unprocessable_entity, locals: { error: error } }
           end

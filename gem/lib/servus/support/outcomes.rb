@@ -2,10 +2,10 @@
 
 module Servus
   module Support
-    # The two ways a service says how it ended. Every response Servus builds
-    # on a service's behalf comes from these methods.
+    # How a service says how it ended: it returns {#success}, or calls
+    # {#failure}, which ends it from wherever it is called.
     module Outcomes
-      # A successful response.
+      # A successful response, for +call+ to return.
       #
       # @param data [Object, nil] what the service produced, usually a Hash
       # @return [Servus::Response]
@@ -16,32 +16,38 @@ module Servus
         Response.new(data: data)
       end
 
-      # A failed response. It ends the service only when +call+ returns it;
-      # see {Servus::Base#failure!} to end the service from anywhere.
+      # Ends the service with a failed response, from anywhere +call+ reaches:
+      # +call+ itself, a method it calls, a +stream+ block or a +rescue_from+
+      # block. Nothing after it runs.
       #
-      # The failure is named by a code from the error catalog. A short code
-      # is looked up from the service's namespace outwards. Where the catalog
-      # is not strict, a failure may name a kind instead.
+      # It is a +throw+, not an exception: +rescue+ does not see it and
+      # +ensure+ still runs.
       #
-      # @param code [Symbol, nil] a catalog code
-      # @param kind [Symbol, nil] the kind, for a failure with no code
+      # @param code [Symbol] the full code of a catalog entry
       # @param message [String, nil] overrides the catalog's message
       # @param data [Object, nil] structured detail, checked against the entry's +data+ schema
-      # @return [Servus::Response]
-      # @raise [Servus::Errors::UnknownCodeError] for a code that is in no catalog file
+      # @return [void] never returns
+      # @raise [Servus::Errors::UnknownCodeError] for a code that is not in the catalog
       #
       # @example
-      #   return failure(:insufficient_funds, data: { available: balance })
-      #   return failure(kind: :conflict, message: 'Account is closed')
-      def failure(code = nil, **)
-        Response.new(error: Errors.build(code, **failure_context, **))
+      #   failure(:"treasury.insufficient_funds", data: { available: balance }) if balance < amount
+      #
+      # @note Leaving an ActiveRecord +transaction+ or +with_lock+ block this way
+      #   commits it, as any non-exception exit does.
+      def failure(code, message: nil, data: nil)
+        throw :service_failure, failure_response(code, message:, data:)
       end
 
       private
 
-      # Where the failure comes from: the class short codes are looked up from.
-      def failure_context
-        { from: self.class }
+      # The failed response {#failure} ends the service with.
+      def failure_response(code, **)
+        Response.new(error: Errors.build(code, **failure_attributes, **))
+      end
+
+      # What every failure built here carries besides its code, message and data.
+      def failure_attributes
+        {}
       end
     end
   end

@@ -3,14 +3,14 @@
 require "rails_helper"
 
 # =============================================================================
-# IronBank::CollectDebt::Service — Response#then
+# IronBank::CollectDebt::Service — one service calling others in turn
 # =============================================================================
 #
 # Features exercised:
-#   - Response#then running each step with the data of the one before
-#   - The first failure skipping the rest and becoming the service's response
-#   - A dotted code used relatively
-#   - Servus::Response.new(data:) and .new(error:), which `then` is built on
+#   - Each step called with the data of the one before
+#   - The first failed response returned as is, so the rest never run
+#   - A code in a nested group, named in full
+#   - Servus::Response.new(data:) and .new(error:)
 RSpec.describe IronBank::CollectDebt::Service do
   let(:debtor) { create(:vault, gold_dragons: 1_000) }
   let(:bank) { create(:vault, gold_dragons: 0) }
@@ -38,9 +38,9 @@ RSpec.describe IronBank::CollectDebt::Service do
   end
 
   describe "when a step fails" do
-    # The transfer's guard refuses. `then` skips the ledger entry and the
-    # final `success`, and the transfer's failure is what this service
-    # returns, code and all.
+    # The transfer's guard refuses. The service returns the transfer's failed
+    # response as is, code and all, before the ledger entry and the final
+    # `success`.
     it "returns that step's failure as its own" do
       result = collect(5_000)
 
@@ -52,10 +52,10 @@ RSpec.describe IronBank::CollectDebt::Service do
     end
   end
 
-  describe "a relative dotted code" do
-    # The service wrote :"loans.defaulted" from the IronBank::CollectDebt
-    # namespace. It was found at iron_bank.loans.defaulted.
-    it "is found under the service's own group" do
+  describe "a code in a nested group" do
+    # The service names :"iron_bank.loans.defaulted" in full, whatever
+    # namespace it is in.
+    it "is named in full by the service" do
       debtor.update!(gold_dragons: 0)
 
       expect(collect(10)).to be_service_failure(:"iron_bank.loans.defaulted")
@@ -64,12 +64,12 @@ RSpec.describe IronBank::CollectDebt::Service do
   end
 
   # ---------------------------------------------------------------------------
-  # What `then` is made of
+  # What a step returns
   # ---------------------------------------------------------------------------
   #
   # A Response is a success with data or a failure with an error. `success`
   # and `failure` build them inside a service; outside one, `Response.new`
-  # does.
+  # does. A caller asks `success?` and reads `data` or `error`.
   describe Servus::Response do
     let(:success) { described_class.new(data: { transferred: 5 }) }
     let(:failure) { described_class.new(error: Servus::Errors.build(:record_not_found)) }
@@ -84,17 +84,6 @@ RSpec.describe IronBank::CollectDebt::Service do
       expect(failure).to be_failure
       expect(failure.error.code).to eq(:record_not_found)
       expect(failure.data).to be_nil
-    end
-
-    it "gives a success's data to the block and returns the block's response" do
-      doubled = success.then { |data| described_class.new(data: { transferred: data.transferred * 2 }) }
-
-      expect(doubled.data.transferred).to eq(10)
-    end
-
-    it "returns a failure untouched, without running the block" do
-      expect { |block| failure.then(&block) }.not_to yield_control
-      expect(failure.then { success }).to equal(failure)
     end
   end
 end

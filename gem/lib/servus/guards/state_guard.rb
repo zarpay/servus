@@ -8,10 +8,8 @@ module Servus
     # @example
     #   enforce_state!(on: account, check: :status, is: [:active, :trial])
     class StateGuard < Servus::Guard
-      error :'servus.guards.state'
-
-      message '%<class_name>s.%<attr>s must be %<expected>s (got %<actual>s)' do
-        message_data
+      error :'servus.guards.state' do
+        failure_data
       end
 
       # @return [Boolean] true if the attribute is an expected value
@@ -21,7 +19,7 @@ module Servus
 
       private
 
-      def message_data
+      def failure_data
         object   = kwargs[:on]
         attr     = kwargs[:check]
         expected = kwargs[:is]

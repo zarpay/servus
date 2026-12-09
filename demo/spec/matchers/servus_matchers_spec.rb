@@ -13,7 +13,6 @@ require "rails_helper"
 #   - have_schema for every kind of schema
 #   - emit_event, with .with
 #   - call_service, with .with and .async
-#   - servus_arguments_example / servus_result_example / servus_failure_example
 #   - servus_success_response / servus_failure_response
 #
 # raise_service_failure is for request specs: see spec/requests.
@@ -24,7 +23,7 @@ require "rails_helper"
 #
 # `require "servus/testing"` in rails_helper loads all of them. The matchers
 # self-register on RSpec::Matchers, so they need no `config.include`. The
-# example builders DO need including — see rails_helper.
+# response builders DO need including — see rails_helper.
 RSpec.describe "Servus test helpers" do
   let(:house) { create(:house) }
   let(:from_vault) { create(:vault, house: house, gold_dragons: 1_000) }
@@ -36,7 +35,7 @@ RSpec.describe "Servus test helpers" do
     )
   end
 
-  # A service with a `failure` schema, for the helpers that read one.
+  # A service with a `failure` schema, for have_schema.
   let(:failing_service) do
     stub_const("MatcherSpec::Refuse", Class.new(Servus::Base) do
       schema(
@@ -48,7 +47,7 @@ RSpec.describe "Servus test helpers" do
         }
       )
 
-      def call = failure(:insufficient_gold, data: { available: 10 })
+      def call = failure(:"treasury.insufficient_gold", data: { balance: 10, needed: 20, available: 10 })
     end)
   end
 
@@ -96,11 +95,13 @@ RSpec.describe "Servus test helpers" do
       expect(missing_vault).not_to be_service_failure(:record_invalid)
     end
 
-    # A code can be written without its groups: :insufficient_gold matches
-    # treasury.insufficient_gold.
-    it "accepts a code without its groups" do
-      expect(transfer(99_999)).to be_service_failure(:insufficient_gold)
+    # A code is written in full. Its last segment alone is not a name in the
+    # catalog, so the matcher raises rather than quietly failing to match.
+    it "takes a code in full, not its last segment" do
       expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold")
+
+      expect { expect(transfer(99_999)).to be_service_failure(:insufficient_gold) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"treasury.insufficient_gold"/)
     end
 
     # A group matches every code beneath it. Useful when the spec cares that
@@ -111,10 +112,11 @@ RSpec.describe "Servus test helpers" do
     end
 
     # A kind is the broadest match: any failure of that category, whatever
-    # its code.
+    # its code. It is given as `kind:`, never in a code's place.
     it "narrows to a kind" do
-      expect(missing_vault).to be_service_failure(:not_found)
-      expect(transfer(99_999)).to be_service_failure(:unprocessable)
+      expect(missing_vault).to be_service_failure(kind: :not_found)
+      expect(transfer(99_999)).to be_service_failure(kind: :unprocessable)
+      expect(transfer(99_999)).not_to be_service_failure(kind: :not_found)
     end
 
     # `.with_message` is exact equality, not a substring match.
@@ -136,8 +138,8 @@ RSpec.describe "Servus test helpers" do
         from_vault_id: attainted.id, to_vault_id: to_vault.id, gold_dragons: 1
       )
 
-      expect(result).to be_service_failure(:house_attainted).with_data(name: "Reyne")
-      expect(result).to be_service_failure(:attainted).with_data(hash_including(name: a_kind_of(String)))
+      expect(result).to be_service_failure(:"treasury.house_attainted").with_data(name: "Reyne")
+      expect(result).to be_service_failure(kind: :attainted).with_data(hash_including(name: a_kind_of(String)))
       expect(result.data).to be_nil
     end
   end
@@ -149,9 +151,9 @@ RSpec.describe "Servus test helpers" do
     it "fails and says what it was given" do
       expect(nil).not_to be_service_failure
 
-      matcher = be_service_failure(:insufficient_gold)
+      matcher = be_service_failure(:"treasury.insufficient_gold")
 
-      expect(matcher.matches?(:insufficient_gold)).to be(false)
+      expect(matcher.matches?(:"treasury.insufficient_gold")).to be(false)
       expect(matcher.failure_message).to eq("expected a Servus::Response, got Symbol")
     end
   end
@@ -163,7 +165,7 @@ RSpec.describe "Servus test helpers" do
 
     # Narrowed by the code the guard declared with `error`.
     it "narrows to a guard's code" do
-      expect(transfer(99_999)).to be_service_failure(:insufficient_gold).from_guard
+      expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold").from_guard
     end
 
     it "does not match a different code" do
@@ -172,7 +174,7 @@ RSpec.describe "Servus test helpers" do
 
     it "chains an exact message" do
       expect(transfer(99_999))
-        .to be_service_failure(:insufficient_gold)
+        .to be_service_failure(:"treasury.insufficient_gold")
         .from_guard
         .with_message("Vault holds 1000 dragons, needs 99999")
     end
@@ -264,15 +266,13 @@ RSpec.describe "Servus test helpers" do
         .to call_service(Ravens::DispatchMessage::Service).async
     end
 
-    # A sharp edge worth knowing: `.with` on an async call must include the
-    # SCHEDULING options too, not just the service's arguments. The enqueue
-    # declaration adds `queue: :ravens`, and Servus passes it through to
-    # call_async — so the actual call is the payload merged with the schedule.
-    it "chains expected arguments, including the scheduling options" do
+    # `.with` names the service's arguments only. The enqueue declaration's
+    # `queue: :ravens` goes to `set`, not into the arguments.
+    it "chains expected arguments, which leave out the scheduling options" do
       expect { RavenRequestedEvent.handle(house_id: house.id, message: "x") }
         .to call_service(Ravens::DispatchMessage::Service)
         .async
-        .with(house_id: house.id, message: "x", queue: :ravens)
+        .with(house_id: house.id, message: "x")
     end
 
     # Without `.async` the matcher expects a synchronous `.call`. An Event
@@ -301,131 +301,41 @@ RSpec.describe "Servus test helpers" do
     end
   end
 
-  describe "example builders" do
-    # These read the `example:` keys out of a service's own schema, so a
-    # fixture cannot drift from the contract — change the schema and the
-    # fixture follows.
-    it "builds arguments from the schema's examples" do
-      args = servus_arguments_example(Treasury::TransferGold::Service)
-
-      expect(args).to include(from_vault_id: 1, to_vault_id: 2, gold_dragons: 50)
-    end
-
-    it "accepts overrides" do
-      args = servus_arguments_example(Treasury::TransferGold::Service, gold_dragons: 999)
-
-      expect(args[:gold_dragons]).to eq(999)
-      expect(args[:from_vault_id]).to eq(1)
-    end
-
-    # Useful for stubbing a collaborator: a Response shaped exactly like the
-    # real thing, without running it.
-    it "builds a success Response from the result schema" do
-      result = servus_result_example(Treasury::TransferGold::Service)
+  describe "response builders" do
+    # For stubbing a collaborator: a Response shaped like the real thing,
+    # without running it.
+    it "builds a success Response with the data given" do
+      result = servus_success_response(transferred: 50)
 
       expect(result).to be_service_success
       expect(result.data.transferred).to eq(50)
     end
 
-    # The example lands on `error.data`, where a failure's data lives.
-    # Without `code:` the failure is of the kind :unprocessable; with it, a
-    # short code is looked up from the service's namespace.
-    it "builds a failure Response from the failure schema" do
-      result = servus_failure_example(failing_service)
+    # `servus_failure_response` builds the error a service's `failure` would:
+    # the code is a full catalog code, and the kind and message come from its
+    # entry. The data lands on `error.data`, not `result.data`.
+    it "builds a failure Response from a catalog code" do
+      result = servus_failure_response(:"ravens.unreachable", data: { destination: "the Wall" })
 
-      expect(result).to be_service_failure(:unprocessable).with_data(available: 10)
+      expect(result)
+        .to be_service_failure(:"ravens.unreachable")
+        .with_message("No raven can reach the Wall")
+      expect(result).to be_service_failure(kind: :unavailable).with_data(destination: "the Wall")
       expect(result.data).to be_nil
     end
 
-    it "names a catalog code and takes overrides" do
-      result = servus_failure_example(failing_service, { available: 3 }, code: :"treasury.insufficient_gold")
-
-      expect(result).to be_service_failure(:insufficient_gold).with_data(available: 3)
-    end
-
-    # Overrides may be keywords too. They are merged over the positional Hash.
-    it "takes overrides as keywords" do
-      result = servus_failure_example(failing_service, { available: 3 }, code: :"treasury.insufficient_gold",
-                                                                         available: 4)
-
-      expect(result).to be_service_failure(:insufficient_gold).with_data(available: 4)
-    end
-
-    # ---------------------------------------------------------------------------
-    # Where an example can live in a schema
-    # ---------------------------------------------------------------------------
-    #
-    # Ravens::BroadcastDecree and its base class use each form.
-    describe "the forms of example they read" do
-      let(:arguments) { servus_arguments_example(Ravens::BroadcastDecree::Service) }
-      let(:result) { servus_result_example(Ravens::BroadcastDecree::Service).data }
-
-      it "reads `example`" do
-        expect(arguments[:urgent]).to be(false)
-      end
-
-      it "picks one of `examples`" do
-        expect(arguments[:message]).to eq("The king is dead").or eq("Long live the king")
-      end
-
-      it "reads an example from the fragment a $ref points to" do
-        expect(arguments).to include(house_id: 1, deliver_at: "2026-01-01T00:00:00Z")
-      end
-
-      it "keeps an example that is explicitly nil" do
-        expect(result.to_h).to include(deliver_at: nil)
-      end
-
-      it "builds one item for an array of objects, from the items' own examples" do
-        expect(result[:recipients]).to eq([{ id: 1, name: "Stark", standing: "loyal" }])
-      end
-
-      it "builds a nested object from its properties' examples" do
-        expect(servus_result_example(Ledger::RecordEntry::Service).data[:entry])
-          .to include(id: 1, direction: "debit", amount: 50)
-      end
-
-      it "leaves out a property that has no example" do
-        expect(servus_arguments_example(Ledger::RecordEntry::Service)).not_to have_key(:vault)
-      end
-
-      it "merges overrides into nested examples" do
-        args = servus_result_example(Ledger::RecordEntry::Service, entry: { amount: 75 }).data
-
-        expect(args[:entry]).to include(direction: "debit", amount: 75)
-      end
-
-      it "produces arguments the service accepts" do
-        issuer = create(:house)
-        create(:house)
-
-        expect(Ravens::BroadcastDecree::Service.call(**arguments, house_id: issuer.id)).to be_service_success
-      end
-    end
-
-    # `from:` is the class whose namespace a short code is looked up in, as a
-    # service's own `failure(:unreachable)` is.
-    it "resolves a short code from a service's namespace with from:" do
-      expect(servus_failure_response(:unreachable, data: { destination: "the Wall" },
-                                                   from: Ravens::DispatchMessage::Service))
-        .to be_service_failure(:"ravens.unreachable")
-    end
-
-    # `servus_failure_response` takes what `failure` takes: a code, or a kind
-    # with a message. A bare String raises UnknownCodeError, as it does in a
-    # service.
-    it "builds bare responses without a schema" do
-      expect(servus_success_response(id: 1)).to be_service_success
-
-      expect(servus_failure_response(:"ravens.unreachable", data: { destination: "the Wall" }))
-        .to be_service_failure(:unavailable)
-        .with_message("No raven can reach the Wall")
-
-      expect(servus_failure_response(kind: :not_found, message: "nope"))
-        .to be_service_failure(:not_found)
+    it "takes a message of its own over the catalog's" do
+      expect(servus_failure_response(:record_not_found, message: "nope"))
+        .to be_service_failure(:record_not_found)
         .with_message("nope")
+    end
 
-      expect { servus_failure_response("nope") }.to raise_error(Servus::Errors::UnknownCodeError)
+    # A code that is not in the catalog raises, as it does in a service.
+    # That includes a kind in a code's place, and a short code.
+    it "refuses a name that is not a catalog code" do
+      expect { servus_failure_response(:not_found) }.to raise_error(Servus::Errors::UnknownCodeError, /is a kind/)
+      expect { servus_failure_response(:unreachable) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"ravens.unreachable"/)
     end
   end
 end

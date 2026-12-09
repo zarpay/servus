@@ -43,7 +43,7 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     it "fails when no house is left to hear it" do
       House.where.not(id: issuer.id).destroy_all
 
-      expect(broadcast).to be_service_failure(:not_found).with_message("No house is left to hear the decree")
+      expect(broadcast).to be_service_failure(:"ravens.no_recipients").with_message("No house is left to hear the decree")
     end
   end
 
@@ -51,8 +51,8 @@ RSpec.describe Ravens::BroadcastDecree::Service do
   # call_async, option by option
   # ---------------------------------------------------------------------------
   #
-  # The scheduling options never reach Ravens::DispatchMessage. Servus takes
-  # them out of the arguments and gives them to ActiveJob.
+  # The scheduling options go to `set`, so they never reach
+  # Ravens::DispatchMessage's arguments.
   describe "enqueueing one raven per house" do
     it "passes the service's own arguments to each job" do
       expect { broadcast }
@@ -62,8 +62,8 @@ RSpec.describe Ravens::BroadcastDecree::Service do
         .with(house_id: arryn.id, message: "The king is dead")
     end
 
-    # wait: beside the arguments, priority nested under job_options:.
-    it "delays a routine decree with wait: and sets its priority through job_options:" do
+    # wait: and priority: given to set, for this one call.
+    it "delays a routine decree with wait: and sets its priority with priority:" do
       freeze_time do
         broadcast
 
@@ -143,7 +143,8 @@ RSpec.describe Ravens::BroadcastDecree::Service do
 
       expect { broadcast }
         .to emit_event(DecreeUnheardEvent)
-        .with(hash_including(code: :not_found, kind: :not_found, message: "No house is left to hear the decree"))
+        .with(hash_including(code: :"ravens.no_recipients", kind: :not_found,
+                             message: "No house is left to hear the decree"))
     end
   end
 

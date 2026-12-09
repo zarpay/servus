@@ -56,7 +56,7 @@ RSpec.describe "the exceptions Servus raises" do
       loan = stub_const("IronBank::Loans::Sloppy", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
 
-        def call = failure(:defaulted, data: { house: 7 })
+        def call = failure(:"iron_bank.loans.defaulted", data: { house: 7 })
       end)
 
       expect { loan.call }.to raise_error(Servus::InvalidResultError, /error iron_bank.loans.defaulted/)

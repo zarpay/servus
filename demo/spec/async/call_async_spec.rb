@@ -7,8 +7,8 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - .call_async, with and without scheduling options
-#   - The `async` DSL: queue, priority, and the block form
+#   - .call_async, and .set(...).call_async for one call's scheduling
+#   - The `async` block: queue, priority, retries and discards
 #   - The generated named job class
 #   - The reserved-keyword trap
 #
@@ -93,34 +93,28 @@ RSpec.describe "asynchronous execution" do
         .not_to change(Raven, :count)
     end
 
-    # Inline options layer on top of the class-level `async` defaults and win
-    # for that one enqueue.
-    it "lets an inline queue override the declared one" do
-      expect { Ravens::DispatchMessage::Service.call_async(house_id: house.id, message: "x", queue: :urgent) }
+    # `set` layers one call's options on top of the class-level `async`
+    # defaults, and they win for that one enqueue.
+    it "lets a queue given to set override the declared one" do
+      expect { Ravens::DispatchMessage::Service.set(queue: :urgent).call_async(house_id: house.id, message: "x") }
         .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).on_queue("urgent")
     end
 
     it "accepts a delay" do
       freeze_time do
-        expect { Ravens::DispatchMessage::Service.call_async(house_id: house.id, message: "x", wait: 10.minutes) }
+        expect { Ravens::DispatchMessage::Service.set(wait: 10.minutes).call_async(house_id: house.id, message: "x") }
           .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).at(10.minutes.from_now)
       end
     end
 
     # -------------------------------------------------------------------------
-    # The reserved-keyword trap
+    # Arguments and scheduling never mix
     # -------------------------------------------------------------------------
     #
-    # `call_async` pulls :wait, :wait_until, :queue, :priority, and
-    # :job_options out of the arguments and treats them as scheduling options.
-    # They are then REMOVED from what the service receives.
-    #
-    # So a service with a legitimate argument called `queue` or `priority`
-    # cannot be called asynchronously with it — the value is silently eaten and
-    # the service sees the argument as missing.
-    #
-    # The lesson is a naming one: avoid those five names for service arguments.
-    it "swallows a service argument that collides with a scheduling option" do
+    # Every keyword of `call_async` is an argument of the service, so a
+    # service may take an argument called `queue` or `wait` and be called
+    # asynchronously with it. Scheduling goes through `set`.
+    it "passes an argument named like a scheduling option to the service" do
       collider = stub_const("QueueColliderService", Class.new(ApplicationService) do
         schema arguments: { type: "object", required: %w[queue], properties: { queue: { "type" => "string" } } }
 
@@ -128,27 +122,17 @@ RSpec.describe "asynchronous execution" do
         def call = success(queue: @queue)
       end)
 
-      # Called synchronously it works exactly as written.
-      expect(collider.call(queue: "ravens")).to be_service_success
-
       # Force the job class into existence before naming it in the matcher.
       # For a class defined at load time the `inherited` hook does this eagerly,
       # but this one was anonymous when it was created and only named afterwards
       # by stub_const — so its job is generated lazily, on first use.
       job_class = collider.servus_job_class
 
-      # Called asynchronously the value is taken as the JOB's queue and removed
-      # from the arguments — so the job is enqueued on "ravens" with NO
-      # arguments at all, and the service will fail its own argument schema
-      # whenever the job eventually runs.
       expect { collider.call_async(queue: "ravens") }
-        .to have_enqueued_job(job_class).on_queue("ravens").with(no_args)
+        .to have_enqueued_job(job_class).on_queue("default").with(queue: "ravens")
     end
 
-    # The same collision, seen from the other end: run the job and the missing
-    # argument surfaces as a validation error far from the call site that
-    # caused it.
-    it "fails inside the job when the swallowed argument was required", :inline_jobs do
+    it "runs the service with that argument", :inline_jobs do
       collider = stub_const("InlineColliderService", Class.new(ApplicationService) do
         schema arguments: { type: "object", required: %w[queue], properties: { queue: { "type" => "string" } } }
 
@@ -156,8 +140,7 @@ RSpec.describe "asynchronous execution" do
         def call = success(queue: @queue)
       end)
 
-      expect { collider.call_async(queue: "ravens") }
-        .to raise_error(Servus::ValidationError, /queue/)
+      expect { collider.call_async(queue: "ravens") }.not_to raise_error
     end
   end
 

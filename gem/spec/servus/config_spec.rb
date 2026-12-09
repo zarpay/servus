@@ -89,6 +89,21 @@ RSpec.describe Servus::Config do
       expect(Servus.config.include_default_guards).to be false
     end
 
+    it 'removes the built-in guard methods when turned off after loading' do
+      Servus.config.include_default_guards = false
+
+      expect(Servus::Guards.method_defined?(:enforce_presence!)).to be false
+      expect(Servus::Guards.method_defined?(:check_state?)).to be false
+    end
+
+    it 'defines them again when turned back on' do
+      Servus.config.include_default_guards = false
+      Servus.config.include_default_guards = true
+
+      expect(Servus::Guards.method_defined?(:enforce_presence!)).to be true
+      expect(Servus::Guards.method_defined?(:check_state?)).to be true
+    end
+
     after { Servus.config.include_default_guards = default_value }
   end
 
@@ -181,24 +196,6 @@ RSpec.describe Servus::Config do
 
     it 'defaults to nil, leaving Servus to resolve one' do
       expect(Servus.config.logger).to be_nil
-    end
-  end
-
-  describe '#lockdown_enabled' do
-    after { Servus.config.lockdown_enabled = false }
-
-    it 'toggles the public/private visibility of Servus::Base.new' do
-      Servus.config.lockdown_enabled = true
-      expect(Servus::Base.singleton_class.private_method_defined?(:new)).to be true
-
-      Servus.config.lockdown_enabled = false
-      expect(Servus::Base.singleton_class.public_method_defined?(:new)).to be true
-    end
-
-    it 'can be re-enabled after being disabled' do
-      Servus.config.lockdown_enabled = false
-      Servus.config.lockdown_enabled = true
-      expect(Servus.config.lockdown_enabled).to be true
     end
   end
 end

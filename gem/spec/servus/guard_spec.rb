@@ -12,54 +12,16 @@ RSpec.describe Servus::Guard do
       expect(guard_class.error_code).to eq(:account_frozen)
     end
 
-    it 'leaves the code nil when none is declared' do
-      expect(Class.new(described_class).error_code).to be_nil
-    end
-  end
-
-  describe '.message' do
-    it 'declares a static message template' do
-      guard_class = Class.new(described_class) do
-        message 'Value must be positive'
-      end
-
-      expect(guard_class.message_template).to eq('Value must be positive')
+    it 'falls back to servus.guards.failed when none is declared' do
+      expect(Class.new(described_class).error_code).to eq(:'servus.guards.failed')
     end
 
-    it 'declares a message template with interpolation block' do
+    it 'keeps the block that builds the error data' do
       guard_class = Class.new(described_class) do
-        message 'Balance: %<amount>s' do
-          { amount: 100 }
-        end
+        error(:account_frozen) { { reason: 'frozen' } }
       end
 
-      expect(guard_class.message_template).to eq('Balance: %<amount>s')
-      expect(guard_class.message_block).to be_a(Proc)
-    end
-
-    it 'supports Symbol for I18n keys' do
-      guard_class = Class.new(described_class) do
-        message :insufficient_balance
-      end
-
-      expect(guard_class.message_template).to eq(:insufficient_balance)
-    end
-
-    it 'supports Hash for inline translations' do
-      guard_class = Class.new(described_class) do
-        message(en: 'English', es: 'Español')
-      end
-
-      expect(guard_class.message_template).to be_a(Hash)
-      expect(guard_class.message_template[:en]).to eq('English')
-    end
-
-    it 'supports Proc for dynamic templates' do
-      guard_class = Class.new(described_class) do
-        message -> { 'Dynamic message' }
-      end
-
-      expect(guard_class.message_template).to be_a(Proc)
+      expect(guard_class.error_data).to be_a(Proc)
     end
   end
 
@@ -126,127 +88,37 @@ RSpec.describe Servus::Guard do
     end
   end
 
-  describe '#message' do
-    context 'with static string template' do
-      it 'returns the static message' do
-        guard_class = Class.new(described_class) do
-          message 'Static error message'
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('Static error message')
+  describe '#error' do
+    it "takes its message from the catalog, filled from the error block's data" do
+      guard_class = Class.new(described_class) do
+        error(:'treasury.insufficient_funds') { { available: account.balance } }
       end
+
+      error = guard_class.new(account: double(balance: 7)).error
+
+      expect(error.message).to eq('Only 7 gold dragons available')
+      expect(error.data.available).to eq(7)
     end
 
-    context 'with string template and interpolation' do
-      it 'interpolates data from the message block' do
-        account_double = double(balance: 100)
+    it 'has no data when the guard declares no block' do
+      guard_class = Class.new(described_class) { error :account_frozen }
 
-        guard_class = Class.new(described_class) do
-          message 'Insufficient balance: need %<required>s, have %<available>s' do
-            {
-              required: amount,
-              available: account.balance
-            }
-          end
-
-          def test?
-            account.balance >= amount
-          end
-        end
-
-        guard = guard_class.new(account: account_double, amount: 150)
-        expect(guard.message).to eq('Insufficient balance: need 150, have 100')
-      end
-    end
-
-    context 'with Symbol template (I18n)' do
-      it 'resolves I18n key when I18n is available' do
-        skip 'I18n not available in test environment' unless defined?(I18n)
-
-        allow(I18n).to receive(:t).with('guards.insufficient_balance', any_args)
-                                  .and_return('Saldo insuficiente')
-
-        guard_class = Class.new(described_class) do
-          message :insufficient_balance
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('Saldo insuficiente')
-      end
-
-      it 'falls back to humanized key when I18n is not available' do
-        guard_class = Class.new(described_class) do
-          message :insufficient_balance
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('Insufficient balance')
-      end
-    end
-
-    context 'with Hash template (inline translations)' do
-      it 'returns the message for the current locale' do
-        skip 'I18n not available in test environment' unless defined?(I18n)
-
-        allow(I18n).to receive(:locale).and_return(:es)
-
-        guard_class = Class.new(described_class) do
-          message(en: 'English message', es: 'Mensaje en español')
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('Mensaje en español')
-      end
-
-      it 'falls back to :en when locale not found' do
-        skip 'I18n not available in test environment' unless defined?(I18n)
-
-        allow(I18n).to receive(:locale).and_return(:fr)
-
-        guard_class = Class.new(described_class) do
-          message(en: 'English message', es: 'Mensaje en español')
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('English message')
-      end
-
-      it 'returns first value when I18n is not available' do
-        guard_class = Class.new(described_class) do
-          message(en: 'English message', es: 'Mensaje en español')
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('English message')
-      end
-    end
-
-    context 'with Proc template (dynamic)' do
-      it 'evaluates the proc at runtime' do
-        guard_class = Class.new(described_class) do
-          message -> { "Dynamic: #{limit_type}" }
-
-          def test? = true
-        end
-
-        guard = guard_class.new(limit_type: 'daily')
-        guard.test?
-        expect(guard.message).to eq('Dynamic: daily')
-      end
+      expect(guard_class.new.error.data).to be_nil
     end
   end
 
   describe '#method_missing' do
     it 'provides access to kwargs as methods' do
-      guard_class = Class.new(described_class) do
-        message 'Amount: %<value>s' do
-          { value: amount }
-        end
-      end
+      guard = Class.new(described_class).new(amount: 100)
 
-      guard = guard_class.new(amount: 100)
-      expect(guard.message).to eq('Amount: 100')
+      expect(guard.amount).to eq(100)
+    end
+
+    it 'reads a kwarg that is false or nil' do
+      guard = Class.new(described_class).new(flag: false, other: nil)
+
+      expect(guard.flag).to be(false)
+      expect(guard.other).to be_nil
     end
 
     it 'raises NoMethodError for non-existent keys' do
@@ -277,7 +149,6 @@ RSpec.describe Servus::Guard do
     let(:guard_class) do
       Class.new(described_class) do
         error :account_frozen
-        message 'Amount too small'
 
         def test?
           amount > 0
@@ -296,7 +167,7 @@ RSpec.describe Servus::Guard do
       expect(thrown).to be_a(Servus::Response)
       expect(thrown.error).to be_guard
       expect(thrown.error.code).to eq(:account_frozen)
-      expect(thrown.error.message).to eq('Amount too small')
+      expect(thrown.error.message).to eq('Account is frozen')
     end
 
     it 'invokes #test? without re-passing kwargs through .execute?' do
@@ -310,13 +181,8 @@ RSpec.describe Servus::Guard do
       account_double = double(balance: 100)
 
       guard_class = Class.new(described_class) do
-        error :'treasury.account_not_found'
-
-        message 'Insufficient balance: need %<required>s, have %<available>s' do
-          {
-            required: amount,
-            available: account.balance
-          }
+        error :'treasury.insufficient_funds' do
+          { available: account.balance }
         end
 
         def test?
@@ -331,15 +197,14 @@ RSpec.describe Servus::Guard do
       # Test failing case
       guard = guard_class.new(account: account_double, amount: 150)
       expect(guard.test?).to be false
-      expect(guard.message).to eq('Insufficient balance: need 150, have 100')
 
       # Test error generation
       error = guard.error
       expect(error).to be_a(Servus::Error)
       expect(error).to be_guard
-      expect(error.code).to eq(:'treasury.account_not_found')
-      expect(error.kind).to eq(:not_found)
-      expect(error.message).to eq('Insufficient balance: need 150, have 100')
+      expect(error.code).to eq(:'treasury.insufficient_funds')
+      expect(error.kind).to eq(:unprocessable)
+      expect(error.message).to eq('Only 100 gold dragons available')
     end
   end
 end

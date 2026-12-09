@@ -61,7 +61,7 @@ RSpec.describe "POST /treasury/transfers" do
 
   describe "a failure the action handles" do
     # SufficientGoldGuard fails with treasury.insufficient_gold. The action's
-    # on.failure(:insufficient_gold) names it without its group.
+    # on.failure(:"treasury.insufficient_gold") names it by its full code.
     before { post_transfer(99_999) }
 
     it "responds with the status the handler chose" do

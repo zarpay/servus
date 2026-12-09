@@ -49,7 +49,7 @@ RSpec.describe "POST /ledger/vaults/:vault_id/postings" do
   end
 
   describe "when the optional step fails with the failure it allows" do
-    # on.failure(:vault_sealed) { nil } does not render. Its value comes back
+    # on.failure(:"citadel.vault_sealed") { nil } does not render. Its value comes back
     # from call_service and the action carries on to its own render.
     before do
       vault.update!(sealed: true)
@@ -79,8 +79,8 @@ RSpec.describe "POST /ledger/vaults/:vault_id/postings" do
 
   describe "when a handler renders" do
     # An amount of zero passes the schema and fails the model, which the
-    # service turns into ledger.invalid_entry. on.failure(:invalid) matches
-    # its kind and renders.
+    # service turns into ledger.invalid_entry. on.failure(:"ledger.invalid_entry")
+    # matches its code and renders.
     it "answers with what the handler rendered" do
       post_entry(amount: 0)
 

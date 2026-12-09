@@ -15,7 +15,9 @@ module Servus
   #   def create
   #     call_service Treasury::TransferGold::Service, transfer_params do |on|
   #       on.success { |data| render json: data, status: :created }
-  #       on.failure(:insufficient_funds) { |error| render json: { error: error.to_h }, status: :unprocessable_entity }
+  #       on.failure(:"treasury.insufficient_funds") do |error|
+  #         render json: { error: error.to_h }, status: :unprocessable_entity
+  #       end
   #     end
   #   end
   module Controller
@@ -32,19 +34,9 @@ module Servus
     # @return [Object] the data of a success, or the value of the handler that ran
     # @raise [Servus::Failure] for a failure no handler matches
     def call_service(service_class, params = {}, &)
-      handle_response(service_class.call(**params.to_h.symbolize_keys), &)
-    end
+      @result = service_class.call(**params.to_h.symbolize_keys)
 
-    # Handles a response the action already has, as {#call_service} does.
-    #
-    # @param response [Servus::Response]
-    # @yieldparam on [Servus::Controller::Handlers]
-    # @return [Object] the data of a success, or the value of the handler that ran
-    # @raise [Servus::Failure] for a failure no handler matches
-    def handle_response(response, &)
-      @result = response
-
-      Dispatch.new(self, response, Handlers.new(&)).call
+      Dispatch.new(self, @result, Handlers.new(&)).call
     end
 
     private

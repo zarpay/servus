@@ -17,7 +17,7 @@ RSpec.describe Servus::Errors::Catalog do
 
       expect(entry.kind).to eq(:unprocessable)
       expect(entry.description).to eq('The source account cannot cover the transfer amount.')
-      expect(entry.message).to include('en' => 'Only %{available} gold dragons available')
+      expect(entry.message).to eq('Only %{available} gold dragons available')
       expect(entry.data_schema['required']).to eq(['available'])
     end
 
@@ -37,36 +37,12 @@ RSpec.describe Servus::Errors::Catalog do
     end
   end
 
-  describe '#resolve' do
-    it 'looks a short code up from the namespace outwards' do
-      expect(catalog.resolve(:insufficient_funds, namespace: 'treasury.transfers.create').code)
-        .to eq(:'treasury.insufficient_funds')
-    end
-
-    it 'prefers the entry nearest the namespace' do
-      found = load(<<~YAML) { |loaded| loaded.resolve(:locked, namespace: 'treasury.vault') }
-        errors:
-          locked: { kind: conflict, message: Locked }
-          treasury:
-            locked: { kind: conflict, message: Treasury locked }
-            vault:
-              locked: { kind: conflict, message: Vault locked }
-      YAML
-
-      expect(found.code).to eq(:'treasury.vault.locked')
-    end
-
-    it 'finds a top-level code from any namespace' do
-      expect(catalog.resolve(:account_frozen, namespace: 'treasury.transfers').code).to eq(:account_frozen)
-    end
-
-    it 'looks a dotted name up the same way' do
-      expect(catalog.resolve(:'card.declined', namespace: 'payments').code).to eq(:'payments.card.declined')
-      expect(catalog.resolve(:'payments.card.declined', namespace: 'treasury').code).to eq(:'payments.card.declined')
-    end
-
-    it 'returns nil for a code that is nowhere' do
-      expect(catalog.resolve(:nope, namespace: 'treasury')).to be_nil
+  describe '#group?' do
+    it 'is true for a path that codes sit under, and false for a code or a partial segment' do
+      expect(catalog.group?(:payments)).to be(true)
+      expect(catalog.group?(:'payments.card')).to be(true)
+      expect(catalog.group?(:'payments.card.declined')).to be(false)
+      expect(catalog.group?(:'payments.ca')).to be(false)
     end
   end
 
@@ -83,6 +59,37 @@ RSpec.describe Servus::Errors::Catalog do
 
     it 'refuses an entry with an unknown kind' do
       refuse("errors:\n  odd: { kind: teapot, message: Odd }\n", /odd has unknown kind teapot. Known: bad_request/)
+    end
+
+    it 'refuses a message given per locale, pointing at the locale files' do
+      refuse("errors:\n  odd: { kind: conflict, message: { en: Odd, es: Raro } }\n",
+             /odd has a message that is not a String.*servus.errors.odd/)
+    end
+
+    it 'refuses an entry with no kind, naming the file and the code' do
+      refuse("errors:\n  ledger:\n    odd: { message: Odd }\n",
+             /\.yml: ledger\.odd has no kind:\. An entry takes kind:/)
+    end
+
+    it 'refuses an entry whose kind is misspelled' do
+      refuse("errors:\n  odd: { knd: conflict, message: Odd }\n", /odd has no kind:/)
+    end
+
+    it 'refuses an empty entry' do
+      refuse("errors:\n  odd:\n", /\.yml: odd is empty/)
+    end
+
+    it 'refuses a key an entry does not take, naming the file and the code' do
+      refuse("errors:\n  odd: { kind: conflict, status: 409 }\n",
+             /\.yml: odd has status:, which an entry does not take\. An entry takes kind:, message:/)
+    end
+
+    it 'refuses a kind that is not a name' do
+      refuse("errors:\n  odd: { kind: , message: Odd }\n", /odd has kind: nil/)
+    end
+
+    it 'refuses errors: that is not a mapping' do
+      refuse("errors:\n  - odd\n", /errors: must hold groups and entries/)
     end
 
     it 'lets a later file change the status of a kind' do

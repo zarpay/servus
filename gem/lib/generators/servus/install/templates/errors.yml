@@ -1,6 +1,6 @@
-# The ways your services can fail. A service names a code:
+# The ways your services can fail. A service names a code by its full path:
 #
-#   failure(:insufficient_funds, data: { available: 10 })
+#   failure(:"treasury.insufficient_funds", data: { available: 10 })
 #
 # and this file says what kind of failure it is and what a person reads.
 # Docs: https://zarpay.github.io/servus/features/error-catalog
@@ -12,8 +12,9 @@
 #   legal_hold: 451
 
 # An entry has a kind. Nest entries in groups to namespace their codes: the
-# one below is treasury.insufficient_funds, and a service under Treasury can
-# name it as :insufficient_funds.
+# one below is treasury.insufficient_funds. A message is written in the
+# default language; translations go in your locale files under
+# servus.errors.<code>.
 #
 # errors:
 #   treasury:

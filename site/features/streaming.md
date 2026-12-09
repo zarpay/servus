@@ -15,7 +15,7 @@ class Reports::LedgerExport::Service < Servus::Base
   end
 
   def call
-    failure!(:report_too_large) if @range.count > 366
+    failure(:"reports.too_large") if @range.count > 366
 
     stream do |out|
       Ledger.where(date: @range).find_each { |row| out << row.slice(:id, :amount, :memo) }
@@ -42,18 +42,18 @@ A failure **before** `stream` is an ordinary failure. Nothing has been sent yet,
 
 ```ruby
 def call
-  failure!(:report_too_large) if @range.count > 366   # an ordinary failure response
+  failure(:"reports.too_large") if @range.count > 366   # an ordinary failure response
 
   stream { |out| ... }
 end
 ```
 
-A failure **during** streaming happens after values have been read. `out.fail!` ends the stream there. It takes what [`failure`](/features/error-handling) takes:
+A failure **during** streaming happens after values have been read. [`failure`](/features/error-handling) inside the `stream` block ends the stream there. A failed `enforce_*!` [guard](/features/guards) in the block does the same:
 
 ```ruby
 stream do |out|
   Ledger.where(date: @range).find_each do |row|
-    out.fail!(:ledger_locked, data: { locked_at: ledger.locked_at }) if ledger.locked?
+    failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at }) if ledger.locked?
 
     out << row.slice(:id, :amount)
   end
@@ -110,7 +110,7 @@ def export
       stream_body(stream, content_type: "text/csv") { |row| CSV.generate_line(row.values) }
     end
 
-    on.failure(:report_too_large) { |error| redirect_to reports_path, alert: error.message }
+    on.failure(:"reports.too_large") { |error| redirect_to reports_path, alert: error.message }
   end
 end
 ```

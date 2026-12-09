@@ -29,7 +29,7 @@ module Ravens
         type: "object",
         required: %w[house_id message],
         properties: {
-          house_id: Servus::Schema.ref("core", "$defs", "record_id"),
+          house_id: { "$ref" => "#/core/$defs/record_id" },
           message: { "type" => "string", "example" => "Winter is coming" },
           destination: { "type" => "string", "example" => "kings_landing" }
         }
@@ -37,7 +37,7 @@ module Ravens
 
       # Ravens are cheap and numerous; give them their own queue so they cannot
       # crowd out treasury work.
-      async queue: :ravens
+      async { queue_as :ravens }
 
       def initialize(house_id:, message:, destination: "kings_landing")
         @house_id = house_id
@@ -58,7 +58,7 @@ module Ravens
         #
         # It raises Servus::Failure, which carries the failed response. The
         # catalog entry interpolates `destination` into its message.
-        error!(:unreachable, data: { destination: @destination }) if unreachable?
+        error!(:"ravens.unreachable", data: { destination: @destination }) if unreachable?
 
         raven = Raven.create!(
           house: House.find(@house_id),

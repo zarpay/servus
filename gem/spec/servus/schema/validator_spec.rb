@@ -65,7 +65,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
 
   describe '.validate_result!' do
     let(:success_result) { Servus::Response.new(data: { id: 123 }) }
-    let(:error_result) { Servus::Response.new(error: Servus::Errors.build(kind: :unprocessable)) }
+    let(:error_result) { Servus::Response.new(error: Servus::Errors.build(:'records.invalid')) }
 
     before do
       service_class.schema result: {
@@ -100,7 +100,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
 
   describe '.validate_result! with a failure schema' do
     def failed(data)
-      Servus::Response.new(error: Servus::Errors.build(kind: :unprocessable, message: 'failed', data: data))
+      Servus::Response.new(error: Servus::Errors.build(:'records.invalid', message: 'failed', data: data))
     end
 
     before do
@@ -211,7 +211,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
 
     describe 'require_service_result_schema' do
       let(:success_result) { Servus::Response.new(data: { id: 123 }) }
-      let(:failure_result) { Servus::Response.new(error: Servus::Errors.build(kind: :unprocessable)) }
+      let(:failure_result) { Servus::Response.new(error: Servus::Errors.build(:'records.invalid')) }
 
       it 'raises when enabled and a success result has no schema' do
         Servus.config.require_service_result_schema = true

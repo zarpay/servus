@@ -39,7 +39,6 @@ require_relative 'servus/schema/validator'
 require_relative 'servus/support/rescuer'
 require_relative 'servus/support/instrumentation'
 require_relative 'servus/support/lockdown'
-require_relative 'servus/support/message_resolver'
 
 # Events
 require_relative 'servus/events/errors'

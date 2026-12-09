@@ -26,6 +26,6 @@ RSpec.describe Servus::Generators::InstallGenerator do
   end
 
   it 'writes an initializer that changes nothing until it is edited' do
-    expect { load initializer_path }.not_to(change { Servus.config.error_catalog })
+    expect { load initializer_path }.not_to(change { Servus.config.errors_path })
   end
 end

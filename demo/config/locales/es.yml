@@ -1,9 +1,13 @@
 # A second locale, so a message can be shown resolving in the reader's
-# language. See config/servus/errors/citadel.yml for the other way to do it:
-# one message per locale, inside the catalog entry.
+# language. A catalog message is written in the default language; its
+# translations live here, under servus.errors.<code>.
 es:
   servus:
     errors:
+      treasury:
+        sponsor_cannot_cover: "La Casa %{sponsor} no puede cubrir un saldo inicial de %{amount} dragones"
+      citadel:
+        vault_sealed: "La bóveda está sellada; no se pueden consultar los registros"
       iron_bank:
         loans:
           declined: "El Banco de Hierro no prestará %{amount} dragones a la Casa %{house}"

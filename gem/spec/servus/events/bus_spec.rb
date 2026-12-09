@@ -33,6 +33,10 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
   end
 
   describe '.emit' do
+    it 'is private: an event is emitted through its Event class or emits' do
+      expect { described_class.emit(:test_event, {}) }.to raise_error(NoMethodError, /private method/)
+    end
+
     it 'delegates to configured routers and executes invocations' do
       Class.new(Servus::Event) do
         event_name :test_event
@@ -42,7 +46,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
         end
       end
 
-      described_class.emit(:test_event, { user_id: 42 })
+      described_class.send(:emit, :test_event, { user_id: 42 })
 
       expect(ServiceA.calls).to eq([{ user_id: 42 }])
     end
@@ -64,7 +68,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
       Servus.config.routers = [router_a.new, router_b.new]
 
-      described_class.emit(:test_event, { user_id: 1 })
+      described_class.send(:emit, :test_event, { user_id: 1 })
 
       expect(ServiceA.calls.length).to eq(1)
     end
@@ -83,7 +87,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
       Servus.config.routers = [router_a.new, router_b.new]
 
-      described_class.emit(:test_event, {})
+      described_class.send(:emit, :test_event, {})
 
       expect(ServiceA.calls).to eq([{ id: 1 }])
       expect(ServiceB.calls).to eq([{ id: 2 }])
@@ -98,8 +102,8 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
         received << { event_name: event_name, payload: payload }
       end
 
-      described_class.emit(:gold_transferred, { amount: 50 })
-      described_class.emit(:user_created, { user_id: 1 })
+      described_class.send(:emit, :gold_transferred, { amount: 50 })
+      described_class.send(:emit, :user_created, { user_id: 1 })
 
       expect(received.length).to eq(2)
       expect(received[0]).to eq(event_name: :gold_transferred, payload: { amount: 50 })
@@ -113,7 +117,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
         received = { started_at: started_at, finished_at: finished_at, id: id }
       end
 
-      described_class.emit(:test_event, { foo: 'bar' })
+      described_class.send(:emit, :test_event, { foo: 'bar' })
 
       expect(received[:started_at]).to be_a(Time)
       expect(received[:finished_at]).to be_a(Time)
@@ -124,7 +128,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
       received = false
       subscription = described_class.subscribe_all { |_event_name, _payload, **| received = true }
 
-      described_class.emit(:test_event, {})
+      described_class.send(:emit, :test_event, {})
       expect(received).to be true
 
       ActiveSupport::Notifications.unsubscribe(subscription)

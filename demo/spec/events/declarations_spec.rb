@@ -8,8 +8,8 @@ require "rails_helper"
 #
 # Features exercised:
 #   - Event names: declared, inferred, and what a second declaration does
-#   - `enqueue` options: priority:, job_options:, wait_until:, unless:
-#   - What `enqueue` and `emits` refuse: `async:`, `invoke`, an unknown trigger
+#   - `enqueue` options: priority:, queue:, wait_until:, unless:
+#   - What `enqueue` and `emits` refuse: an unknown option, an unknown trigger
 #   - Event.invocations and Event.invocations_for
 #   - Routers: the base class, Invocation options, and de-duplication
 #   - Event.emit from a job and from a rake task
@@ -71,8 +71,8 @@ RSpec.describe "event declarations" do
         .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).at_priority(10)
     end
 
-    # UrgentDecreeEvent nests its queue and priority under job_options:.
-    it "passes job_options: to the job" do
+    # UrgentDecreeEvent sets both its queue and its priority.
+    it "passes queue: and priority: to the job" do
       expect { UrgentDecreeEvent.handle(ravens_sent: 2, issued_by: house.id) }
         .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob)
         .with(house_id: house.id, message: "Your urgent decree left for 2 houses")
@@ -104,14 +104,11 @@ RSpec.describe "event declarations" do
   end
 
   describe "what a declaration refuses" do
-    it "rejects async:, because a reaction is always enqueued" do
+    # A reaction is always enqueued, so there is no `async:` to give, and a
+    # misspelt option is caught when the class loads rather than ignored.
+    it "rejects an enqueue option it does not know" do
       expect { event_named(unique_name) { enqueue Ravens::DispatchMessage::Service, async: true } }
-        .to raise_error(ArgumentError, /`async:` is no longer a valid option/)
-    end
-
-    it "rejects invoke, which enqueue replaced" do
-      expect { event_named(unique_name) { invoke Ravens::DispatchMessage::Service } }
-        .to raise_error(NoMethodError, /renamed to `enqueue`/)
+        .to raise_error(ArgumentError, /unknown enqueue option :async/)
     end
 
     it "rejects an emits trigger other than :success, :failure and :error!" do
@@ -168,9 +165,9 @@ RSpec.describe "event declarations" do
 
     # DecreeDigestRouter builds its invocation when the event is emitted, so
     # "the end of today" is today's.
-    it "can schedule a reaction with wait_until: and job_options:" do
+    it "can schedule a reaction with wait_until: and priority:" do
       freeze_time do
-        expect { Servus::Events::Bus.emit(:decree_broadcast_event, { ravens_sent: 2, issued_by: house.id }) }
+        expect { DecreeBroadcastEvent.emit(ravens_sent: 2, issued_by: house.id, emitted_by: "Citadel") }
           .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob)
           .with(house_id: house.id, message: "Today's decree left for 2 houses")
           .at(Time.current.end_of_day).at_priority(20)
@@ -186,7 +183,7 @@ RSpec.describe "event declarations" do
     it "are de-duplicated when two resolve the same invocation" do
       allow(Servus.config).to receive(:routers).and_return([DecreeDigestRouter.new, DecreeDigestRouter.new])
 
-      expect { Servus::Events::Bus.emit(:decree_broadcast_event, { ravens_sent: 2, issued_by: house.id }) }
+      expect { DecreeBroadcastEvent.emit(ravens_sent: 2, issued_by: house.id, emitted_by: "Citadel") }
         .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).exactly(:once)
     end
 

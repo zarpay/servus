@@ -114,19 +114,13 @@ RSpec.describe "event reactions" do
       expect { GoldTransferredEvent.emit(transferred: 10, from_balance: 1, to_balance: 2) }
         .not_to have_enqueued_job(Ravens::DispatchMessage::ServiceJob)
 
-      expect do
-        Servus::Events::Bus.emit(:gold_transferred_event,
-                                 { transferred: 10, from_balance: 1, to_balance: 2,
-                                   house_id: rebel.id })
-      end.to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).on_queue("ravens")
+      expect { GoldTransferredEvent.emit(transferred: 10, from_balance: 1, to_balance: 2, house_id: rebel.id) }
+        .to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).on_queue("ravens")
     end
 
     it "contributes nothing for a loyal house" do
-      expect do
-        Servus::Events::Bus.emit(:gold_transferred_event,
-                                 { transferred: 10, from_balance: 1, to_balance: 2,
-                                   house_id: house.id })
-      end.not_to have_enqueued_job(Ravens::DispatchMessage::ServiceJob)
+      expect { GoldTransferredEvent.emit(transferred: 10, from_balance: 1, to_balance: 2, house_id: house.id) }
+        .not_to have_enqueued_job(Ravens::DispatchMessage::ServiceJob)
     end
   end
 

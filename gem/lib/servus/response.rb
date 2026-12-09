@@ -32,17 +32,5 @@ module Servus
     def failure?
       !success?
     end
-
-    # Runs the next step of a chain, unless a step before it failed.
-    #
-    # @yieldparam data [Object] this response's data
-    # @return [Servus::Response] the block's response, or this failure
-    #
-    # @example
-    #   Treasury::ReserveFunds::Service.call(**params)
-    #     .then { |reserve| Ravens::DispatchReceipt::Service.call(transfer_id: reserve.transfer_id) }
-    def then
-      success? ? yield(data) : self
-    end
   end
 end

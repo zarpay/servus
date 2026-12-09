@@ -55,7 +55,7 @@ class RavenRosterRouter < Servus::Events::Router
           house_id: house.id,
           message: "House #{house.name} moved #{payload[:transferred]} dragons"
         },
-        # Scheduling options are passed straight through to `call_async`.
+        # Scheduling options go to `set(...)` before `call_async`.
         # They are NOT part of the dedup key.
         options: { queue: :ravens }
       )

@@ -225,7 +225,7 @@ RSpec.describe Servus::Base, 'Guards Integration' do
         end
       end)
 
-      instance = service_class.new
+      instance = service_class.send(:new)
       expect(instance.respond_to?(:enforce_presence!)).to be true
       expect(instance.respond_to?(:enforce_truthy!)).to be true
       expect(instance.respond_to?(:enforce_falsey!)).to be true
@@ -239,7 +239,7 @@ RSpec.describe Servus::Base, 'Guards Integration' do
         end
       end)
 
-      instance = service_class.new
+      instance = service_class.send(:new)
       expect(instance.respond_to?(:ensure_non_existent!)).to be false
     end
   end

@@ -70,8 +70,8 @@ module Integration
 
     def call
       if user.balance < order.total
-        return failure(
-          kind: :unprocessable,
+        failure(
+          :'records.invalid',
           message: 'Insufficient funds',
           data: { reason: 'insufficient_balance', balance: user.balance.to_f }
         )
@@ -146,7 +146,7 @@ RSpec.describe 'Feature integration' do
         result = Integration::ProcessPayment.call(user: bob.id, order: order.id)
 
         expect(result).to be_failure
-        expect(result).to be_service_failure(:unprocessable).with_message('Insufficient funds')
+        expect(result).to be_service_failure(kind: :unprocessable).with_message('Insufficient funds')
         expect(result.data).to be_nil
         expect(result.error.data).to be_a(Servus::Support::DataObject)
         expect(result.error.data.reason).to eq('insufficient_balance')

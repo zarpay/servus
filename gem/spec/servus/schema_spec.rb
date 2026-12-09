@@ -301,22 +301,6 @@ RSpec.describe Servus::Schema, :schema_registry do
     end
   end
 
-  describe '.ref' do
-    it 'builds a whole-fragment ref' do
-      expect(described_class.ref('core')).to eq({ '$ref' => '#/core' })
-    end
-
-    it 'builds a path ref' do
-      expect(described_class.ref('core', '$defs', 'amount'))
-        .to eq({ '$ref' => '#/core/$defs/amount' })
-    end
-
-    it 'stringifies symbol segments' do
-      expect(described_class.ref(:core, :$defs, :amount))
-        .to eq({ '$ref' => '#/core/$defs/amount' })
-    end
-  end
-
   describe '.reset!' do
     it 'clears the registry and bumps generation' do
       described_class.register('core', core_fragment)

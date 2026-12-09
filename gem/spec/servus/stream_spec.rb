@@ -5,7 +5,7 @@ RSpec.describe Servus::Stream do
   before do
     stub_const('Reports::LedgerExport', Class.new(Servus::Base) do
       schema stream: { type: 'object', required: ['id'] }
-      rescue_from ZeroDivisionError, use: :unavailable
+      rescue_from ZeroDivisionError, use: :'ledger.unavailable'
       class_attribute :ending, default: proc {}
 
       def initialize(rows:)
@@ -52,12 +52,12 @@ RSpec.describe Servus::Stream do
     it 'fails before streaming as any service does' do
       stub_const('Reports::Refused', Class.new(Servus::Base) do
         def call
-          failure!(:conflict)
+          failure(:account_frozen)
           stream { |out| out << 1 }
         end
       end)
 
-      expect(Reports::Refused.call).to be_service_failure(:conflict)
+      expect(Reports::Refused.call).to be_service_failure(:account_frozen)
     end
   end
 
@@ -80,30 +80,26 @@ RSpec.describe Servus::Stream do
   describe 'a stream that fails' do
     it 'stops where the service fails it, keeping the error' do
       stream = stream_of(rows) do |out|
-        out.fail!(:ledger_locked, kind: :conflict)
+        failure(:account_frozen)
         out << { id: 3 }
       end
 
       expect(stream.to_a).to eq(rows)
-      expect(stream.error.kind).to eq(:conflict)
+      expect(stream.error.code).to eq(:account_frozen)
     end
 
-    it 'looks the code up from the service, as failure does' do
-      stub_const('Treasury::Export', Class.new(Servus::Base) do
-        def call
-          stream { |out| out.fail!(:insufficient_funds, data: { available: 10 }) }
-        end
-      end)
+    it 'stops where a guard in the block does not pass' do
+      stream = stream_of(rows) { enforce_presence!(account: nil) }
 
-      stream = Treasury::Export.call.data.each { nil }
-
-      expect(stream.error.code).to eq(:'treasury.insufficient_funds')
+      expect(stream.to_a).to eq(rows)
+      expect(stream.error.code).to eq(:'servus.guards.presence')
+      expect(stream.error).to be_guard
     end
 
     it 'checks the failure data against the catalog entry' do
       stub_const('Treasury::Export', Class.new(Servus::Base) do
         def call
-          stream { |out| out.fail!(:insufficient_funds, data: { available: 'ten' }) }
+          stream { failure(:'treasury.insufficient_funds', data: { available: 'ten' }) }
         end
       end)
 
@@ -169,10 +165,10 @@ RSpec.describe Servus::Stream do
       payloads = []
       subscriber = ActiveSupport::Notifications.subscribe('stream.servus') { |event| payloads << event.payload }
 
-      stream_of(rows) { |out| out.fail!(:conflict) }.to_a
+      stream_of(rows) { failure(:account_frozen) }.to_a
 
       expect(payloads).to contain_exactly(
-        include(service: Reports::LedgerExport, written: 2, error: have_attributes(code: :conflict))
+        include(service: Reports::LedgerExport, written: 2, error: have_attributes(code: :account_frozen))
       )
     ensure
       ActiveSupport::Notifications.unsubscribe(subscriber)

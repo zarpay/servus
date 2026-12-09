@@ -3,11 +3,10 @@
 module Servus
   module Schema
     # The +schema+ DSL. A class extends this and calls {#declare_schemas} with
-    # the kinds it supports; each kind becomes a keyword of +schema+ and a
-    # reader such as +arguments_schema+.
+    # the kinds it supports; each kind becomes a keyword of +schema+.
     #
-    # Readers return the compiled schema, memoized against
-    # {Servus::Schema.generation}, and fall back to the nearest ancestor's.
+    # {#schema_for} reads a schema: compiled, memoized against
+    # {Servus::Schema.generation}, and falling back to the nearest ancestor's.
     module Declaration
       # @param types [Array<Symbol>] the schema kinds this class supports
       #
@@ -18,10 +17,6 @@ module Servus
       #   end
       def declare_schemas(*types)
         @schema_types = types.freeze
-
-        types.each do |type|
-          define_singleton_method(:"#{type}_schema") { compiled_schema(type) }
-        end
       end
 
       # @return [Array<Symbol>] the schema kinds this class supports

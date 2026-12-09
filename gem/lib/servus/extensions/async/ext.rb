@@ -12,6 +12,7 @@ module Servus
 
       require 'servus/extensions/async/errors'
       require 'servus/extensions/async/job'
+      require 'servus/extensions/async/configured_call'
       require 'servus/extensions/async/call'
 
       # Namespace marker for the async extension.

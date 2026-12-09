@@ -10,12 +10,17 @@ RSpec.describe Servus::Events::Invocation do
         Servus::Response.new(data: args)
       end
 
+      def self.set(**options)
+        @scheduled_with = options
+        self
+      end
+
       def self.call_async(**args)
         @async_called_with = args
       end
 
       class << self
-        attr_reader :called_with, :async_called_with
+        attr_reader :called_with, :async_called_with, :scheduled_with
       end
     end
   end
@@ -29,6 +34,7 @@ RSpec.describe Servus::Events::Invocation do
       invocation.enqueue
 
       expect(service_class.async_called_with).to eq({ user_id: 123 })
+      expect(service_class.scheduled_with).to eq({})
     end
 
     # Sync invocation is gone entirely — there is no option that brings it back.
@@ -41,36 +47,34 @@ RSpec.describe Servus::Events::Invocation do
     it 'passes the queue option through' do
       invocation(options: { queue: :mailers }).enqueue
 
-      expect(service_class.async_called_with).to eq({ user_id: 123, queue: :mailers })
+      expect(service_class.async_called_with).to eq({ user_id: 123 })
+      expect(service_class.scheduled_with).to eq({ queue: :mailers })
     end
 
     it 'passes the wait option through' do
       invocation(options: { wait: 300 }).enqueue
 
-      expect(service_class.async_called_with).to eq({ user_id: 123, wait: 300 })
+      expect(service_class.async_called_with).to eq({ user_id: 123 })
+      expect(service_class.scheduled_with).to eq({ wait: 300 })
     end
 
     it 'passes the priority option through' do
       invocation(options: { priority: 10 }).enqueue
 
-      expect(service_class.async_called_with).to eq({ user_id: 123, priority: 10 })
+      expect(service_class.async_called_with).to eq({ user_id: 123 })
+      expect(service_class.scheduled_with).to eq({ priority: 10 })
     end
 
     it 'passes multiple scheduling options through' do
       invocation(options: { queue: :critical, wait: 600, priority: 5 }).enqueue
 
-      expect(service_class.async_called_with).to eq({
-                                                      user_id: 123,
-                                                      queue: :critical,
-                                                      wait: 600,
-                                                      priority: 5
-                                                    })
+      expect(service_class.async_called_with).to eq({ user_id: 123 })
+      expect(service_class.scheduled_with).to eq({ queue: :critical, wait: 600, priority: 5 })
     end
 
-    it 'drops options that are not scheduling options' do
-      invocation(options: { nonsense: true }).enqueue
-
-      expect(service_class.async_called_with).to eq({ user_id: 123 })
+    it 'refuses an option that is not a scheduling option' do
+      expect { invocation(options: { job_options: { priority: 1 } }) }
+        .to raise_error(ArgumentError, /unknown scheduling option :job_options/)
     end
 
     context 'when the service cannot be enqueued' do

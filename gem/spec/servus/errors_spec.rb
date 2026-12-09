@@ -2,72 +2,59 @@
 
 RSpec.describe Servus::Errors do
   describe '.build' do
-    it 'resolves a short code from the namespace of the class it is given' do
-      service = stub_const('Treasury::Transfers::Create::Service', Class.new(Servus::Base))
+    it 'builds the error of the entry a full code names' do
+      error = described_class.build(:'treasury.insufficient_funds', data: { available: 1 })
 
-      expect(described_class.build(:insufficient_funds, data: { available: 1 }, from: service).code)
-        .to eq(:'treasury.insufficient_funds')
-    end
-
-    it 'takes a name that is not a code as a kind' do
-      error = described_class.build(:not_found, message: 'No such account')
-
-      expect(error.code).to eq(:not_found)
-      expect(error.kind).to eq(:not_found)
-      expect(error.entry).to be_nil
-    end
-
-    it 'accepts kind: for a failure that names no code' do
-      expect(described_class.build(kind: :conflict, message: 'Closed').kind).to eq(:conflict)
+      expect(error.code).to eq(:'treasury.insufficient_funds')
+      expect(error.kind).to eq(:unprocessable)
+      expect(error.entry).to be(described_class.catalog[:'treasury.insufficient_funds'])
     end
 
     it 'knows the kinds the catalog adds' do
-      expect(described_class.build(kind: :legal_hold).kind).to eq(:legal_hold)
+      error = with_error_catalog("kinds:\n  legal_hold: 451\nerrors:\n  held: { kind: legal_hold }\n") do
+        described_class.build(:held)
+      end
+
+      expect(error.kind).to eq(:legal_hold)
     end
 
-    it 'raises for a name that is neither a code nor a kind, suggesting what was meant' do
+    it 'raises for a code that is not in the catalog, suggesting what was meant' do
       expect { described_class.build(:acount_frozen) }
         .to raise_error(Servus::Errors::UnknownCodeError, /:acount_frozen is not a code.*mean :account_frozen\?/)
     end
 
-    it 'suggests the full code for a short code used outside its namespace' do
+    it 'refuses a short code, suggesting the full one' do
       expect { described_class.build(:insufficient_funds) }
         .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"treasury.insufficient_funds"\?/)
     end
 
-    it 'raises for an unknown kind' do
-      expect { described_class.build(kind: :teapot) }
-        .to raise_error(Servus::Errors::UnknownCodeError, /:teapot is not a code in the error catalog, nor a kind/)
+    it 'refuses a kind, saying it is one' do
+      expect { described_class.build(:conflict) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /:conflict is not a code.*It is a kind/)
     end
 
     it 'refuses a message in place of a code' do
       expect { described_class.build('Account not found') }
         .to raise_error(Servus::Errors::UnknownCodeError, /"Account not found" is not a code/)
     end
+  end
 
-    context 'with a strict catalog', :strict_catalog do
-      it 'still accepts a catalogued code' do
-        expect(described_class.build(:account_frozen).code).to eq(:account_frozen)
-      end
+  describe '.verify_name!' do
+    it 'accepts a full code and a group' do
+      expect(described_class.verify_name!(:'payments.card.declined')).to eq(:'payments.card.declined')
+      expect(described_class.verify_name!('payments.card')).to eq(:'payments.card')
+    end
 
-      it 'refuses a failure that names only a kind' do
-        expect { described_class.build(kind: :conflict) }
-          .to raise_error(Servus::Errors::UncataloguedError, /names no catalogued code/)
-        expect { described_class.build(:conflict) }.to raise_error(Servus::Errors::UncataloguedError)
-      end
+    it 'refuses the last part of a code' do
+      expect { described_class.verify_name!(:declined) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"payments.card.declined"/)
     end
   end
 
-  describe '.namespace_of' do
-    it 'is the path of the modules that enclose the class' do
-      service = stub_const('Treasury::TransferGold::Service', Class.new)
-
-      expect(described_class.namespace_of(service)).to eq('treasury.transfer_gold')
-    end
-
-    it 'is empty for a top-level class and for an anonymous one' do
-      expect(described_class.namespace_of(stub_const('TopLevelThing', Class.new))).to eq('')
-      expect(described_class.namespace_of(Class.new)).to eq('')
+  describe '.verify_kind!' do
+    it 'accepts a known kind and refuses another' do
+      expect(described_class.verify_kind!('not_found')).to eq(:not_found)
+      expect { described_class.verify_kind!(:teapot) }.to raise_error(ArgumentError, /:teapot is not a kind/)
     end
   end
 

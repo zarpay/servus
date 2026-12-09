@@ -59,13 +59,41 @@ RSpec.describe 'Servus Testing Matchers' do
     end
 
     it 'passes when async service is called' do
-      service_class = Class.new(Servus::Base) do
-        def self.call_async(**args)
-          { args: args }
-        end
-      end
+      expect { AsyncEmailService.call_async(user_id: 456) }
+        .to call_service(AsyncEmailService).with(user_id: 456).async
+    end
 
-      expect { service_class.call_async(user_id: 456) }.to call_service(service_class).with(user_id: 456).async
+    it 'passes when async service is called with scheduling options' do
+      expect { AsyncEmailService.set(queue: :low).call_async(user_id: 456) }
+        .to call_service(AsyncEmailService).with(user_id: 456).async
+    end
+
+    it 'passes negated when the service is not called' do
+      expect { nil }.not_to call_service(AsyncEmailService).async
+    end
+
+    it 'passes negated when the service is called with other arguments' do
+      expect { AsyncEmailService.call_async(user_id: 1) }
+        .not_to call_service(AsyncEmailService).with(user_id: 2).async
+    end
+
+    it 'fails negated when the service is called, naming the arguments' do
+      expect do
+        expect { AsyncEmailService.call_async(user_id: 1) }.not_to call_service(AsyncEmailService).async
+      end.to raise_error(RSpec::Expectations::ExpectationNotMetError,
+                         /not to receive call_async, but it was called with \{.*user_id.*1\}/)
+    end
+
+    it 'fails when the service is not called' do
+      expect do
+        expect { nil }.to call_service(AsyncEmailService).with(user_id: 1).async
+      end.to raise_error(RSpec::Expectations::ExpectationNotMetError,
+                         /to receive call_async with .* but it was not called/)
+    end
+
+    it 'takes argument matchers in with' do
+      expect { AsyncEmailService.call_async(user_id: 1, note: 'x') }
+        .to call_service(AsyncEmailService).with(hash_including(user_id: 1)).async
     end
   end
 
@@ -141,7 +169,7 @@ RSpec.describe 'Servus Testing Matchers' do
     end
 
     it 'fails for a failure response' do
-      result = Servus::Response.new(error: Servus::Errors.build(kind: :unprocessable, message: 'fail'))
+      result = Servus::Response.new(error: Servus::Errors.build(:'records.invalid', message: 'fail'))
 
       expect do
         expect(result).to be_service_success
@@ -167,7 +195,7 @@ RSpec.describe 'Servus Testing Matchers' do
     let(:declined) { failed(:'payments.card.declined', data: { attempts: 2, issuer: 'Iron Bank' }) }
 
     it 'passes for any failure response without arguments' do
-      expect(failed(kind: :unprocessable)).to be_service_failure
+      expect(failed(:'records.invalid')).to be_service_failure
     end
 
     it 'passes when the name is the error code' do
@@ -179,18 +207,25 @@ RSpec.describe 'Servus Testing Matchers' do
       expect(declined).to be_service_failure(:payments)
     end
 
-    it 'passes when the name is the error kind' do
-      expect(declined).to be_service_failure(:payment_required)
+    it 'passes when kind: is the error kind' do
+      expect(declined).to be_service_failure(kind: :payment_required)
     end
 
-    it 'fails when the name matches neither code, group nor kind' do
-      unmet(/expected a failure matching :not_found, got code :"payments.card.declined" \(kind :payment_required\)/) do
-        expect(declined).to be_service_failure(:not_found)
+    it 'fails when the name is another code or group' do
+      unmet(/matching :account_frozen, got code :"payments.card.declined" \(kind :payment_required\)/) do
+        expect(declined).to be_service_failure(:account_frozen)
       end
     end
 
-    it 'does not take part of a segment for a group' do
-      unmet(/expected a failure matching/) { expect(declined).to be_service_failure(:'payments.car') }
+    it 'fails when kind: is another kind' do
+      unmet(/expected a failure of kind :not_found, got code :"payments.card.declined"/) do
+        expect(declined).to be_service_failure(kind: :not_found)
+      end
+    end
+
+    it 'raises for a name that is not in the catalog' do
+      expect { expect(declined).to be_service_failure(:'payments.car') }
+        .to raise_error(Servus::Errors::UnknownCodeError)
     end
 
     it 'fails for a success response' do
@@ -232,8 +267,8 @@ RSpec.describe 'Servus Testing Matchers' do
       end
 
       it 'fails when the code does not match' do
-        unmet(/expected a failure matching :insufficient_balance/) do
-          expect(guard_failure).to be_service_failure(:insufficient_balance).from_guard
+        unmet(/expected a failure matching :"treasury.insufficient_funds"/) do
+          expect(guard_failure).to be_service_failure(:'treasury.insufficient_funds').from_guard
         end
       end
 
@@ -254,16 +289,21 @@ RSpec.describe 'Servus Testing Matchers' do
       expect { raise_failure(:account_frozen) }.to raise_service_failure
     end
 
-    it 'passes when the failure matches the code, group or kind' do
-      expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:declined)
+    it 'passes when the failure matches the code, the group or kind:' do
+      expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:'payments.card.declined')
       expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:payments)
-      expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:payment_required)
+      expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(kind: :payment_required)
     end
 
     it 'fails when another failure is raised, and says which' do
-      expect { expect { raise_failure(:account_frozen) }.to raise_service_failure(:not_found) }
+      expect { expect { raise_failure(:account_frozen) }.to raise_service_failure(:'treasury.account_not_found') }
         .to raise_error(RSpec::Expectations::ExpectationNotMetError,
-                        /matching :not_found.*:account_frozen \(kind :conflict\) was raised/)
+                        /matching :"treasury.account_not_found".*:account_frozen \(kind :conflict\) was raised/)
+    end
+
+    it 'fails when a failure of another kind is raised' do
+      expect { expect { raise_failure(:account_frozen) }.to raise_service_failure(kind: :not_found) }
+        .to raise_error(RSpec::Expectations::ExpectationNotMetError, /of kind :not_found/)
     end
 
     it 'fails when nothing is raised' do

@@ -13,12 +13,13 @@ require "tmpdir"
 #   - Kinds: a custom one, a default with its status changed, the defaults,
 #     listing them
 #   - The catalog files being watched by Rails in development
-#   - Short codes and relative dotted codes, looked up from a namespace
+#   - A code is always written in full: a short code is not looked up
 #   - Servus::Errors::UnknownCodeError and its suggestion
-#   - A String where a code belongs
+#   - A String, or a kind, where a code belongs
 #   - Servus::Errors.reload!
 #   - A catalog that will not load: DuplicateCodeError, UnknownKindError
-#   - Strict mode refusing a guard that declares no code
+#   - The catalog's own codes for guards that declare none, and the codes
+#     ApplicationService's rescue_from names
 RSpec.describe Servus::Errors do
   let(:catalog) { described_class.catalog }
 
@@ -90,7 +91,7 @@ RSpec.describe Servus::Errors do
     # Rails is told the status of each kind, through the Servus::Failure
     # subclass for it. This is why an unhandled failure gets the right status.
     it "are what Servus::Failure answers with" do
-      failure = Servus::Failure.for(Servus::Response.new(error: described_class.build(kind: :timeout)))
+      failure = Servus::Failure.for(Servus::Response.new(error: described_class.build(:upstream_timeout)))
 
       expect(failure).to be_a(Servus::Failure::Timeout)
       expect(failure.status).to eq(504)
@@ -102,47 +103,38 @@ RSpec.describe Servus::Errors do
   # Finding a code
   # ---------------------------------------------------------------------------
   #
-  # `from:` is the class that is failing. Inside a service, `failure` passes
-  # it for you. The lookup starts in that class's namespace and works
-  # outwards, like a constant lookup.
+  # A code is the full dotted path to its entry, wherever it is written: in
+  # `failure`, in a guard's `error`, in `rescue_from use:`. Nothing is looked
+  # up from the failing class's namespace.
   describe "looking up a code" do
     it "finds a full code from anywhere" do
       expect(described_class.build(:"treasury.insufficient_gold").code).to eq(:"treasury.insufficient_gold")
     end
 
-    it "finds a short code from inside its group" do
-      error = described_class.build(:insufficient_gold, from: Treasury::TransferGold::Service)
-
-      expect(error.code).to eq(:"treasury.insufficient_gold")
+    it "finds a top-level code by its name, which is its full code" do
+      expect(described_class.build(:record_not_found).code).to eq(:record_not_found)
     end
 
-    # Two groups declare vault_sealed. Each namespace finds its own.
-    it "finds the nearest of two codes with the same short name" do
-      expect(described_class.build(:vault_sealed, from: Ledger::StreamEntries::Service).code)
-        .to eq(:"ledger.vault_sealed")
-      expect(described_class.build(:vault_sealed, from: Citadel::ConsultRecords::Service).code)
-        .to eq(:"citadel.vault_sealed")
+    it "finds a code nested two groups deep by its full path" do
+      expect(described_class.build(:"iron_bank.loans.defaulted", data: { house: "Reyne" }).kind).to eq(:conflict)
     end
 
-    it "finds a top-level code from inside any namespace" do
-      expect(described_class.build(:record_not_found, from: Treasury::TransferGold::Service).code)
-        .to eq(:record_not_found)
+    # A short code is not found, even from a service inside its group.
+    it "does not find a short code, even from inside its group" do
+      short = stub_const("Treasury::Short::Service", Class.new(ApplicationService) do
+        schema arguments: { type: "object" }
+
+        def call = failure(:insufficient_gold, data: { balance: 1, needed: 2 })
+      end)
+
+      expect { short.call }
+        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"treasury.insufficient_gold"/)
     end
 
-    it "finds a dotted code relative to the namespace" do
-      expect(described_class.build(:"loans.defaulted", from: IronBank::CollectDebt::Service).code)
-        .to eq(:"iron_bank.loans.defaulted")
-    end
-
-    # A short code is only short from inside its group.
-    it "does not find a short code from outside its group" do
-      expect { described_class.build(:insufficient_gold, from: Ledger::RecordEntry::Service) }
-        .to raise_error(Servus::Errors::UnknownCodeError)
-    end
-
-    # The namespace is the enclosing modules, underscored and dotted.
-    it "derives the namespace from the class" do
-      expect(described_class.namespace_of(IronBank::Loans::Request::Service)).to eq("iron_bank.loans.request")
+    # Nor is a dotted code relative to the namespace.
+    it "does not find a dotted code relative to the namespace" do
+      expect { described_class.build(:"loans.defaulted") }
+        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"iron_bank.loans.defaulted"/)
     end
   end
 
@@ -156,12 +148,11 @@ RSpec.describe Servus::Errors do
     it "raises, and suggests the code it was probably meant to be" do
       expect { described_class.build(:insuficient_gold) }
         .to raise_error(Servus::Errors::UnknownCodeError,
-                        ':insuficient_gold is not a code in the error catalog, nor a kind. ' \
+                        ':insuficient_gold is not a code in the error catalog. ' \
                         'Did you mean :"treasury.insufficient_gold"?')
     end
 
-    # Both codes that end in vault_sealed are offered to a caller who is in
-    # neither group.
+    # Both codes that end in vault_sealed are offered.
     it "suggests every code with that short name" do
       expect { described_class.build(:vault_sealed) }
         .to raise_error(Servus::Errors::UnknownCodeError, /"citadel.vault_sealed", :"ledger.vault_sealed"/)
@@ -184,8 +175,11 @@ RSpec.describe Servus::Errors do
         .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"treasury.house_attainted"/)
     end
 
-    it "raises for an unknown kind too" do
-      expect { described_class.build(kind: :teapot) }.to raise_error(Servus::Errors::UnknownCodeError)
+    # A kind is not a code. The error says so, and points at `kind:`, which
+    # is where a kind goes when matching.
+    it "raises for a kind in the code's place, and says it is a kind" do
+      expect { described_class.build(:not_found) }
+        .to raise_error(Servus::Errors::UnknownCodeError, /:not_found is not a code .* It is a kind/)
     end
   end
 
@@ -271,49 +265,54 @@ RSpec.describe Servus::Errors do
   end
 
   # ---------------------------------------------------------------------------
-  # Strict mode
+  # Every failure has a code
   # ---------------------------------------------------------------------------
   #
-  # spec/config/servus_config_spec.rb shows strict mode refusing
-  # `failure(kind: ...)`. It reaches further than that.
-  describe "a strict catalog" do
-    around do |example|
-      Servus.config.error_catalog = :strict
-      example.run
-    ensure
-      Servus.config.error_catalog = :open
-    end
-
-    # A guard without `error` fails with the kind :unprocessable and no code.
+  # There is no failure without a catalog code. Where nothing names one,
+  # Servus's own catalog does.
+  describe "a failure with no code of its own" do
+    # A guard without `error` fails with :"servus.guards.failed".
     let(:codeless_guard) do
       Class.new(Servus::Guard) do
         def test? = false
       end
     end
 
-    it "refuses a guard that declares no code" do
-      expect { codeless_guard.new.error }
-        .to raise_error(Servus::Errors::UncataloguedError, /:unprocessable names no catalogued code/)
+    it "is servus.guards.failed for a guard that declares no code" do
+      error = codeless_guard.new.error
+
+      expect(error.code).to eq(:"servus.guards.failed")
+      expect(error.kind).to eq(:unprocessable)
+      expect(error.message).to eq("A precondition was not met")
     end
 
-    it "accepts a guard that declares one, and Servus's own" do
+    it "is the declared code for a guard that declares one, and Servus's own" do
       expect(LoyalHouseGuard.new(house: build(:house, :rebellious)).error.code).to eq(:disloyal_house)
       expect(Servus::Guards::PresenceGuard.new(name: nil).error.code).to eq(:"servus.guards.presence")
     end
 
-    # ApplicationService maps Timeout::Error with `use: :timeout`, a kind.
-    it "refuses a rescue_from that names a kind" do
+    # ApplicationService maps Timeout::Error with `use: :upstream_timeout`,
+    # a catalog code whose kind is timeout.
+    it "is the catalogued code a rescue_from names" do
       slow = stub_const("Ravens::Slow::Service", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
 
         def call = raise(Timeout::Error)
       end)
 
-      expect { slow.call }.to raise_error(Servus::Errors::UncataloguedError)
+      expect(slow.call).to be_service_failure(:upstream_timeout)
+      expect(slow.call.error.kind).to eq(:timeout)
     end
 
-    it "still accepts any catalogued code" do
-      expect(described_class.build(:record_not_found).kind).to eq(:not_found)
+    it "is refused for a rescue_from that names a kind" do
+      kindly = stub_const("Ravens::Kindly::Service", Class.new(ApplicationService) do
+        schema arguments: { type: "object" }
+        rescue_from ArgumentError, use: :unprocessable
+
+        def call = raise(ArgumentError)
+      end)
+
+      expect { kindly.call }.to raise_error(Servus::Errors::UnknownCodeError, /It is a kind/)
     end
   end
 end

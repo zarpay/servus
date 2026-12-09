@@ -66,7 +66,7 @@ run on every reload:
 
 ```ruby
 Rails.application.config.to_prepare do
-  Servus::Schema.register("core", CoreSchema::DEFS)
+  Servus::Schema.register("core", CoreSchema)
 end
 ```
 
@@ -87,13 +87,7 @@ Path segments are literal hash keys. There is no JSON Pointer escaping and no
 array indexing. `$defs` has no special meaning to Servus — it's a conventional
 place to keep definitions, and any key would work.
 
-`Servus::Schema.ref` builds these for you, which avoids typos in the prefix and
-separator:
-
-```ruby
-Servus::Schema.ref("core", "$defs", "amount")
-# => { "$ref" => "#/core/$defs/amount" }
-```
+Write a ref as a plain `{ "$ref" => "#/key/path" }` hash.
 
 In a service:
 
@@ -135,8 +129,8 @@ returning nil the way `dig` would:
 
 ```ruby
 Servus::Schema.fetch("models::trade", "$defs", "reprsentation")
-# => RefNotFoundError: "$defs/reprsentation" could not be resolved in schema
-#    fragment "models::trade": "reprsentation" is not present.
+# => raises Servus::Schema::RefNotFoundError: "$defs/reprsentation" could not be
+#    resolved in schema fragment "models::trade": "reprsentation" is not present.
 #    Available keys: "representation".
 ```
 
@@ -153,10 +147,14 @@ Servus::Schema.resolve("endpoints::trades::create", "$defs", "request")
 # in a controller concern
 def validate_request!
   schema = Servus::Schema.resolve("endpoints::trades::create", "$defs", "request")
-  errors = JSON::Validator.fully_validate(schema, params.to_unsafe_h)
+  errors = Servus::Schema::Validator.errors(schema, params.to_unsafe_h)
   render_unprocessable(errors) if errors.any?
 end
 ```
+
+`Servus::Schema::Validator.errors` checks data against a compiled schema the way
+Servus checks a service's, and returns one message per violation, such as
+``number at `/price` is less than: 0``, or an empty array.
 
 Results are memoized, so asking repeatedly for the same address is cheap.
 `Servus::Schema.compile` is also public if you need to compile a schema you
@@ -213,15 +211,18 @@ entirely, so there is no established behaviour being contradicted here.
 | `#/$defs/thing` | Local refs resolve against the enclosing document. Servus resolves against registered fragments, so there is no document to resolve against. Register the definition as a fragment instead. |
 | `https://example.com/s.json` | Remote refs would mean network access during validation. |
 | `./other.json#/thing` | There are no file refs. |
-| `#/core/items/0` | Segments are literal hash keys, not JSON Pointer tokens — no array indexing. |
 
 Each raises `Servus::Schema::InvalidRefError` naming the specific form, rather
 than failing later as a confusing lookup miss.
 
+Segments are literal hash keys, not JSON Pointer tokens, so there is no array
+indexing: `#/core/items/0` is a lookup of the key `"0"`, which raises
+`Servus::Schema::RefNotFoundError` when `items` is an array.
+
 ## Errors you will see
 
-Every error names the ref, the schema being compiled, and the chain that led
-there.
+Every error names what could not be resolved and the schema being compiled. A
+ref reached through other refs also shows the chain that led there.
 
 **A key that is not registered** — the important one. A lookup that returned
 `nil` here would leave the service running with no validation at all, so this
@@ -237,8 +238,7 @@ Servus::Schema::UnknownKeyError:
 
 ```
 Servus::Schema::RefNotFoundError:
-  "#/core/$defs/amonut" could not be resolved: "amonut" is not present in "core".
-  Available keys: "amount", "id", "timestamp".
+  "$defs/amonut" could not be resolved in schema fragment "core": "amonut" is not present. Available keys: "amount", "id", "timestamp".
   while compiling Treasury::TransferGold::Service arguments schema
 ```
 
@@ -247,13 +247,16 @@ Servus::Schema::RefNotFoundError:
 ```
 Servus::Schema::CircularReferenceError:
   circular $ref detected: #/a/node -> #/b/node -> #/a/node
+  while compiling Treasury::TransferGold::Service arguments schema
+  (resolution path: #/a/node -> #/b/node)
 ```
 
 ## How it works
 
 Compilation is lazy and memoized. A schema is compiled the first time it is
-*read* — whether that read comes from validating a call, from the test example
-builders, or from your own code asking a service for its contract. The result
+*read* — whether that read comes from validating a call, from `have_schema`, or
+from your own code asking a service for its contract with
+`schema_for(:arguments)`. The result
 is cached on the class.
 
 Resolved fragments are memoized globally, so a fragment referenced by two
@@ -281,23 +284,10 @@ ensure
 end
 ```
 
-Because `have_schema` now compiles, it also catches broken refs — a service
+Because `have_schema` compiles the schema, it also catches broken refs — a service
 whose schema references an unregistered fragment fails the matcher rather than
 passing and failing later in production:
 
 ```ruby
 it { expect(described_class).to have_schema(:arguments) }
-```
-
-Examples declared inside a fragment flow through to the example builders, so a
-shared fragment can carry its own examples and every service referencing it
-inherits them:
-
-```ruby
-Servus::Schema.register("core", {
-  "$defs" => { "amount" => { "type" => "integer", "example" => 1000 } }
-})
-
-servus_arguments_example(Treasury::TransferGold::Service)
-# => { gold_dragons: 1000, ... }
 ```

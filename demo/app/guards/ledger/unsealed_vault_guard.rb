@@ -7,17 +7,12 @@ module Ledger
   #
   # Features exercised:
   #   - A guard inside a module
-  #   - `error` with a short code, found from the guard's namespace
-  #   - A guard with no `message`, which takes its catalog entry's
   #
   # The methods a guard defines are named after the class alone, so this is
-  # `enforce_unsealed_vault!`, with no `ledger` in it.
-  #
-  # :vault_sealed is short for ledger.vault_sealed because the guard lives in
-  # Ledger. Citadel has a vault_sealed of its own, which a guard in Citadel
-  # would get instead.
+  # `enforce_unsealed_vault!`, with no `ledger` in it. The code is written in
+  # full: Citadel has a vault_sealed of its own.
   class UnsealedVaultGuard < Servus::Guard
-    error :vault_sealed
+    error :"ledger.vault_sealed"
 
     def test?
       !vault.sealed?

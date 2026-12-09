@@ -9,7 +9,7 @@ RSpec.describe Servus::Call do
       schema arguments: { type: 'object', required: ['amount'] },
              result: { type: 'object', required: ['amount'] }
 
-      rescue_from(ArgumentError) { |error| failure(kind: :internal, message: "rescued #{error.message}") }
+      rescue_from(ArgumentError) { |error| failure(:'ledger.unbalanced', message: "rescued #{error.message}") }
 
       define_method(:initialize) { |amount:, outcome: :success| (@amount = amount) && (@outcome = outcome) }
 
@@ -18,7 +18,7 @@ RSpec.describe Servus::Call do
         case @outcome
         when :success then success(amount: @amount)
         when :bad_result then success(wrong: true)
-        when :failure then failure!(kind: :unprocessable, message: 'no')
+        when :failure then failure(:'records.invalid', message: 'no')
         else raise ArgumentError, 'boom'
         end
       end
@@ -65,11 +65,11 @@ RSpec.describe Servus::Call do
     expect(log).to eq(%i[log_call validate_arguments call validate_result log_result emit_events])
   end
 
-  it 'logs an exception before rescue_from turns it into a response' do
+  it 'validates, logs and emits a response from rescue_from like any other' do
     response = service_class.call(amount: 5, outcome: :raise)
 
     expect(response.error.message).to eq('rescued boom')
-    expect(log).to eq(%i[log_call validate_arguments call log_exception])
+    expect(log).to eq(%i[log_call validate_arguments call validate_result log_result emit_events])
   end
 
   it 'reports what rescue_from returned to call.servus subscribers' do

@@ -42,7 +42,7 @@ module Treasury
     class Service < Servus::Base
       option :from_account
       option :to_account
-      option :gold_dragons, default: -> { 1 }
+      option :gold_dragons
 
       lazily :from_account, finds: Account
       lazily :to_account, finds: Account
@@ -62,7 +62,7 @@ module Treasury
 end
 ```
 
-No `initialize`, no `@instance_variables`, no manual assignment. Each `option` declares a keyword argument and creates an accessor with optional defaults. Inside `call`, you use `gold_dragons` instead of `@gold_dragons`.
+No `initialize`, no `@instance_variables`, no manual assignment. Each `option` declares a keyword argument and creates a reader for it. Inside `call`, you use `gold_dragons` instead of `@gold_dragons`.
 
 ## Installation
 
@@ -124,7 +124,7 @@ end
 
 | Feature | Example | What it does |
 | --- | --- | --- |
-| Required by default | `option :from_account` | Raises `KeyError` if not provided |
+| Required by default | `option :from_account` | Raises `KeyError` from `.call` if not provided |
 | Default value | `option :gold_dragons, default: -> { 0 }` | Uses the proc's return value when omitted |
 | Optional | `option :note, optional: true` | `nil` when omitted, no error |
 

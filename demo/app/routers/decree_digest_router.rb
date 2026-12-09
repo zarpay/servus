@@ -5,7 +5,7 @@
 # =============================================================================
 #
 # Features exercised:
-#   - Servus::Events::Invocation options: wait_until: and job_options:
+#   - Servus::Events::Invocation options: wait_until: and priority:
 #
 # -----------------------------------------------------------------------------
 # Why a router and not `enqueue`
@@ -23,7 +23,7 @@ class DecreeDigestRouter < Servus::Events::Router
       Servus::Events::Invocation.new(
         service: Ravens::DispatchMessage::Service,
         params: { house_id: payload[:issued_by], message: "Today's decree left for #{payload[:ravens_sent]} houses" },
-        options: { wait_until: Time.current.end_of_day, job_options: { priority: 20 } }
+        options: { wait_until: Time.current.end_of_day, priority: 20 }
       )
     ]
   end

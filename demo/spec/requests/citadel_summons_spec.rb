@@ -3,21 +3,21 @@
 require "rails_helper"
 
 # =============================================================================
-# POST /citadel/houses/:house_id/summons — handle_response
+# POST /citadel/houses/:house_id/summons — two services, one after the other
 # =============================================================================
 #
 # Features exercised:
-#   - Response#then, running the next service only after a success
-#   - handle_response with on.success
-#   - handle_response raising a failure it has no handler for
+#   - call_service without a block, returning the data of a success
+#   - call_service without a block, raising a failure as Servus::Failure
+#   - A second call_service, with on.success, run only after the first succeeded
 #
 # -----------------------------------------------------------------------------
-# A response the action built itself
+# One service after another
 # -----------------------------------------------------------------------------
 #
-# The action consults a house's records and then summons the maester, chained
-# with `then`. It hands the result to handle_response, which treats it exactly
-# as call_service treats the response of the service it calls.
+# The action consults a house's records and then summons the maester. The
+# first call_service has no block: it returns the data of a success, and
+# raises Servus::Failure for a failure, so the second call is never reached.
 RSpec.describe "POST /citadel/houses/:house_id/summons" do
   let(:house) { create(:house) }
 
@@ -43,13 +43,13 @@ RSpec.describe "POST /citadel/houses/:house_id/summons" do
   describe "when the first service fails" do
     before { create(:vault, house: house, sealed: true) }
 
-    # `then` passes a failure through without running its block.
+    # The first call_service raised, so the action stopped there.
     it "never runs the second" do
       expect { post "/citadel/houses/#{house.id}/summons" }.not_to change(Raven, :count)
     end
 
-    # handle_response has no handler for it, so it raises Servus::Failure and
-    # ApiController answers, as it would after call_service.
+    # call_service with no block raises Servus::Failure, and ApiController
+    # answers it as it answers any failure an action did not handle.
     it "raises the first service's failure" do
       post "/citadel/houses/#{house.id}/summons"
 

@@ -9,13 +9,13 @@ require "rails_helper"
 # Features exercised:
 #   - The generated enforce_<name>! / check_<name>? method pair
 #   - The catalog code and kind a failed guard carries out to the caller
-#   - String message templates with a data block
-#   - Symbol messages resolved through I18n
+#   - The catalog message, interpolated with the data block's data
+#   - A message the catalog leaves to I18n (servus.errors.<code>)
 #   - Servus::Guard.execute! / .execute? called directly
 #
 # Guards are tested through a service, because that is where they run: a
 # failed guard throws `:service_failure` with a failure Response, exactly as
-# `failure!` does, and `Servus::Base.call` catches it and returns it. Calling
+# `failure` does, and `Servus::Base.call` catches it and returns it. Calling
 # a guard outside that catch would be testing a mechanism no caller ever sees.
 RSpec.describe "custom guards" do
   # A minimal service whose only job is to run one guard. Real services do more,
@@ -75,8 +75,9 @@ RSpec.describe "custom guards" do
       expect(error).to be_guard
     end
 
-    # The catalog entry has no message of its own. Even if it had, the
-    # guard's `message` is passed along with the failure and wins.
+    # A guard has no message of its own. The catalog entry's message,
+    # "Vault holds %{balance} dragons, needs %{needed}", is filled from the
+    # data the guard's `error` block returns.
     it "interpolates the message template from the data block" do
       result = gold_service.call(vault: vault, amount: 500)
 
@@ -105,16 +106,14 @@ RSpec.describe "custom guards" do
       expect(result.data.plenty).to be(false)
     end
 
-    # A trap worth knowing about. Servus::Guard#method_missing returns
-    # `kwargs[name]` — but only for truthy values; a nil or false falls through
-    # to `super` and raises NameError rather than returning nil.
-    #
-    # In practice this means a guard should take the things it needs, not
-    # optional flags. Passing `vault: nil` is a caller bug, and this is how it
-    # surfaces.
+    # Servus::Guard#method_missing reads a kwarg that was given as nil or
+    # false as exactly that. So `vault: nil` reaches `test?` as nil, and the
+    # guard raises on it: a caller bug surfaces, it is not taken as a pass.
     it "raises rather than silently passing when a required kwarg is nil" do
+      expect(SufficientGoldGuard.new(vault: nil, amount: 1).vault).to be_nil
+
       expect { Servus::Guard.execute?(SufficientGoldGuard, vault: nil, amount: 1) }
-        .to raise_error(NameError, /vault/)
+        .to raise_error(NoMethodError, /gold_dragons/)
     end
   end
 
@@ -129,9 +128,9 @@ RSpec.describe "custom guards" do
       expect(result).to be_service_failure(:disloyal_house).from_guard
     end
 
-    # Proves the Symbol message went through I18n rather than being used
-    # literally — the text below lives in config/locales/en.yml, not in the
-    # guard.
+    # disloyal_house has no message in the catalog. The text below lives in
+    # config/locales/en.yml under servus.errors.disloyal_house, not in the
+    # guard or the catalog.
     it "resolves its message through I18n with interpolation" do
       house = create(:house, :rebellious, name: "Greyjoy")
       result = house_service.call(house: house)

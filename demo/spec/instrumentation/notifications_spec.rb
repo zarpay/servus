@@ -72,7 +72,7 @@ RSpec.describe "notifications" do
         expect(payloads_of("call.servus") { transfer(10) }.first[:outcome]).to eq(:success)
       end
 
-      # An attainted house is refused with failure!, not by a guard.
+      # An attainted house is refused with failure, not by a guard.
       it "is :failure for a failure" do
         house.update!(attainted: true)
 

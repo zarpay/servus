@@ -63,7 +63,7 @@ end
 
 Even at a basic level, a few conventions matter:
 
-**One module, one service.** Each service lives in its own namespaced module with a `Service` class at the root. The only public method is `.call` — this treats the service as an internal API with a standard contract for its inputs (arguments) and outputs (response).
+**One module, one service.** Each service lives in its own namespaced module with a `Service` class at the root. Callers run it only through `.call` — this treats the service as an internal API with a standard contract for its inputs (arguments) and outputs (response).
 
 **Keyword arguments only.** Always use kwargs in `initialize`, never positional arguments. Error messages become more helpful and callers gain freedom in argument ordering.
 
@@ -103,7 +103,7 @@ puts result.error             # => nil
 | Method | Returns |
 | --- | --- |
 | `result.success?` | `true` or `false` |
-| `result.data` | A `DataObject` wrapping the success payload — supports bracket and accessor syntax |
+| `result.data` | A `DataObject` wrapping the success payload, read with dot accessors |
 | `result.error` | `nil` on success, a `Servus::Error` on failure |
 
 This is Servus at its simplest — but there's much more. Schema validation, guards, events, async execution, lazy resolvers, and declarative error handling all layer onto the same interface. The core stays the same: one class, one `.call`, one response.

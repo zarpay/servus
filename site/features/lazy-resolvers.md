@@ -170,10 +170,10 @@ Use `by:` to look up by a column other than `:id`:
 lazily :account, finds: Account, by: :uuid
 
 # Resolves via Account.find_by!(uuid: "abc-def-123")
-Treasury::TransferGold::Service.call(account: "abc-def-123")
+Accounts::Audit::Service.call(account: "abc-def-123")
 
 # Passes through an Account instance directly
-Treasury::TransferGold::Service.call(account: loaded_account)
+Accounts::Audit::Service.call(account: loaded_account)
 ```
 
 ## Optional records
@@ -235,7 +235,7 @@ Couldn't find Account (from_account was nil)
 ```ruby
 class Service < Servus::Base
   lazily :from_account, finds: Account
-  rescue_from ActiveRecord::RecordNotFound, use: :not_found
+  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"
 end
 ```
 
