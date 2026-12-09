@@ -72,11 +72,9 @@ RSpec.describe Servus::Events::Invocation do
       expect(service_class.scheduled_with).to eq({ queue: :critical, wait: 600, priority: 5 })
     end
 
-    it 'drops options that are not scheduling options' do
-      invocation(options: { nonsense: true }).enqueue
-
-      expect(service_class.async_called_with).to eq({ user_id: 123 })
-      expect(service_class.scheduled_with).to eq({})
+    it 'refuses an option that is not a scheduling option' do
+      expect { invocation(options: { job_options: { priority: 1 } }) }
+        .to raise_error(ArgumentError, /unknown scheduling option :job_options/)
     end
 
     context 'when the service cannot be enqueued' do

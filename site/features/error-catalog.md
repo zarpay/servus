@@ -29,7 +29,7 @@ result.error.kind     # => :unprocessable
 result.error.message  # => "Only 10 gold dragons available"
 ```
 
-Servus reads `config/servus/errors.yml`: at boot in Rails, and otherwise when the first failure is built. `rails g servus:install` writes a starter file. A failure names the full code of an entry, so add an entry before the first `failure` that uses it.
+Servus reads `config/servus/errors.yml`: at boot in Rails, and otherwise the first time the catalog is needed, such as when the first failure is built. `rails g servus:install` writes a starter file. A failure names the full code of an entry, so add an entry before the first `failure` that uses it.
 
 ## Entries and groups
 
@@ -48,7 +48,7 @@ errors:
         kind: payment_required
 ```
 
-An entry is a leaf: it cannot hold other entries.
+An entry is a leaf: it cannot hold other entries. An entry has only the four keys below.
 
 ### Entry keys
 
@@ -126,7 +126,7 @@ A kind in the code's place raises the same error and says it is a kind:
 
 A message is one string, written in the default language. Translations go in your [locale files](#i18n). A message that is not a String, such as one string per locale, stops the catalog from loading with `Servus::Errors::InvalidCatalogError`.
 
-`%{name}` is filled from the failure's `data:`. Reading the message of a failure that did not carry the data its template names raises `I18n::MissingInterpolationArgument`, so declare that data as required in the entry's [data schema](#data-schema).
+`%{name}` is filled from the failure's `data:`. Building the message of a failure that did not carry the data its template names raises `I18n::MissingInterpolationArgument`, and a call builds it when it logs the outcome. Declare that data as required in the entry's [data schema](#data-schema), so such a failure raises `Servus::InvalidResultError` from its data schema instead.
 
 ### I18n
 
@@ -202,9 +202,9 @@ The catalog does not load when:
 
 - two entries have the same code, which raises `Servus::Errors::DuplicateCodeError`
 - an entry's kind is not defined, which raises `Servus::Errors::UnknownKindError`
-- an entry's `message` is not a String
+- an entry's `message` is not a String, which raises `Servus::Errors::InvalidCatalogError`
 
-All are `Servus::Errors::InvalidCatalogError`s and name the file and the entry. Beyond that the catalog is taken as written.
+All three are `Servus::Errors::InvalidCatalogError`s and name the file and the entry. An entry with a key other than `kind`, `message`, `description` and `data` also stops the catalog from loading, with an `ArgumentError` such as `unknown keywords: status`. Beyond that the catalog is taken as written.
 
 ## Reloading
 

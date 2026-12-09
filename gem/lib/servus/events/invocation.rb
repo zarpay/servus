@@ -15,6 +15,9 @@ module Servus
     #     options: { queue: :mailers }
     #   )
     class Invocation
+      # The options a job is scheduled by.
+      OPTIONS = %i[queue wait wait_until priority].freeze
+
       # @return [Class] the service class to enqueue
       attr_reader :service
 
@@ -28,7 +31,14 @@ module Servus
       # @param service [Class] the service class
       # @param params [Hash] keyword arguments for the service
       # @param options [Hash] scheduling options
+      # @raise [ArgumentError] for an option not in {OPTIONS}
       def initialize(service:, params:, options: {})
+        unknown = options.keys - OPTIONS
+        if unknown.any?
+          raise ArgumentError, "unknown scheduling option #{unknown.map(&:inspect).join(', ')} for #{service}. " \
+                               "Known: #{OPTIONS.map(&:inspect).join(', ')}"
+        end
+
         @service = service
         @params  = params
         @options = options
@@ -55,7 +65,7 @@ module Servus
       private
 
       def async_options
-        options.slice(:queue, :wait, :wait_until, :priority).compact
+        options.compact
       end
     end
   end

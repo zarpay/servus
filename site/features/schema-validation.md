@@ -145,17 +145,17 @@ schema(
 failure(:"payments.card.declined", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
 ```
 
-Failure validation is skipped when no failure schema is defined or when the failure has no `data:`.
+The service's failure schema is skipped when it is not defined or when the failure has no `data:`.
 
 A schema can also be attached to one error code in the [error catalog](/features/error-catalog#data-schema). That one applies to every service that fails with the code; the service's `failure:` schema applies to every failure of the service. Both are checked.
 
 ## What happens on validation failure
 
-Invalid arguments raise `ValidationError` before the service is instantiated. Invalid results raise `ValidationError` after `call` returns.
+Invalid arguments raise `Servus::InvalidArgumentsError` before the service is instantiated. Invalid results raise `Servus::InvalidResultError` after `call` returns. Both are subclasses of `Servus::ValidationError`.
 
 ```ruby
 Treasury::TransferGold::Service.call(from_account: 1, to_account: 2, gold_dragons: "fifty")
-# => raises ValidationError: value at `/gold_dragons` is not an integer
+# => raises Servus::InvalidArgumentsError: Invalid arguments for Treasury::TransferGold::Service: value at `/gold_dragons` is not an integer
 ```
 
 Both are programming errors, not business failures. The goal is never to catch or rescue a `ValidationError` — it's a signal that something upstream of the service is passing bad data, or the service itself is returning the wrong shape. An argument validation error means the caller has a bug. A result validation error means the service has a bug. Either way, the fix is in the code, not in error handling.
@@ -168,12 +168,12 @@ Schemas are validated with the [`json_schemer`](https://github.com/davishmcclurg
 schema arguments: { type: "object", properties: { code: { type: "string", pattern: "^[0-9]+$" } } }
 
 MyService.call(code: "123\nDROP")
-# => raises ValidationError: string at `/code` does not match pattern: ^[0-9]+$
+# => raises Servus::InvalidArgumentsError: Invalid arguments for MyService: string at `/code` does not match pattern: ^[0-9]+$
 ```
 
-Schemas are read as draft-06, and the `date-time`, `ipv4`, `ipv6` and `uri` formats are checked.
+Schemas are read as draft-06, and the `date-time`, `ipv4`, `ipv6` and `uri` formats are checked. A `uri` may be relative: only a value that does not parse is refused. Other formats, such as `email`, are accepted without a check.
 
-A pattern must be valid ECMAScript. Ruby-only syntax such as `\A`, `\z` or `\h` raises when the schema is used; write `^`, `$` and `[0-9a-fA-F]`.
+A pattern must be valid ECMAScript. Ruby-only syntax such as `\A`, `\z` or `\h` raises `JSONSchemer::InvalidEcmaRegexp` when the schema is used; write `^`, `$` and `[0-9a-fA-F]`.
 
 ## Enforcing schema usage
 

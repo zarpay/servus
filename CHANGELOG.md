@@ -54,7 +54,8 @@ Breaking:
   priority:).call_async(**args)`, as with ActiveJob's `set(...).perform_later`;
   `set` raises `ArgumentError` for any other option. `job_options:` is
   removed, from `call_async`, from `enqueue` and from a router's
-  `Invocation` options.
+  `Invocation` options. A router's `Invocation` raises `ArgumentError` for an
+  option it does not schedule by, where it dropped it.
 - `async` takes only a block, evaluated in the job class, for the service's
   defaults: `async do queue_as :critical; queue_with_priority 5 end`. The
   `queue:` and `priority:` keywords are removed.

@@ -68,7 +68,7 @@ def funds_available!
 end
 ```
 
-Wherever it is called, the response is logged, validated against the failure schema, and emits `on: :failure` events.
+From `call` or any method it calls, the response is validated against the catalog entry's data schema and the service's failure schema, logged, and emits `on: :failure` events.
 
 It is a `throw`, not an exception. `rescue` inside the service does not catch it, `ensure` still runs, and `rescue_from` never sees it. A `failure` in a nested service ends only that service; the outer one receives a failed `Response`.
 
@@ -126,7 +126,7 @@ error = result.error
 error.code     # => :"treasury.insufficient_funds"
 error.kind     # => :unprocessable
 error.message  # => "Only 10 gold dragons available"
-error.data     # => #<DataObject available: 10, required: 50>
+error.data     # => { available: 10, required: 50 }, read as error.data.available
 error.guard?   # => false, true when a guard produced it
 error.cause    # => nil, or the exception rescue_from converted
 error.to_h     # => { code: ..., kind: ..., message: ..., data: { available: 10, required: 50 } }

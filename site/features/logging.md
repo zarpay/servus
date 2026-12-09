@@ -4,7 +4,7 @@ Servus automatically logs every service call with its arguments, outcome, and du
 
 ## What gets logged
 
-Every call produces two log lines — one when it starts, one when it finishes:
+Every call logs a line when it starts and one when it finishes:
 
 ### Successful call
 
@@ -67,7 +67,7 @@ ERROR Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNo
 | Stream read | `info` | A stream finished, with how many values it wrote |
 | Stream failure | `warn` | A stream failed, with how many values it wrote and the error |
 | Validation error | `error` | Schema validation failed (arguments, result, or an emitted event's payload) |
-| Uncaught exception | `error` | Exception raised and not handled by `rescue_from` |
+| Uncaught exception | `error` | Exception raised out of `call`. It is logged before `rescue_from` sees it, so an exception `rescue_from` turns into a failure is logged here too, with no `failed` line |
 
 ## Logger configuration
 

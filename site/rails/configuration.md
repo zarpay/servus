@@ -18,21 +18,13 @@ Servus.configure do |config|
 
   # ── Routers ────────────────────────────────────────────────────────
   # Ordered list of routers that resolve service invocations for events.
-  # The Bus iterates in order, deduplicates by key, and executes.
-  # Defaults to [Servus::Events::ClassRouter.new] which reads enqueue
-  # declarations from Event classes.
+  # The Bus asks each router in order, drops duplicate invocations by
+  # key (the first wins), and enqueues the rest. Defaults to
+  # [Servus::Events::ClassRouter.new], which reads enqueue declarations
+  # from Event classes. A router of your own that Rails autoloads is
+  # assigned in a to_prepare block instead (see below).
 
-  config.routers = [
-    Servus::Events::ClassRouter.new,
-    # MyApp::DataDrivenRouter.new
-  ]
-
-  # ── Guards ──────────────────────────────────────────────────────────
-  # Servus includes four built-in guards: PresenceGuard, TruthyGuard,
-  # FalseyGuard, and StateGuard. Set to false if you want to disable
-  # them entirely (your custom guards still load from guards_dir).
-
-  config.include_default_guards = true  # default: true
+  config.routers = [Servus::Events::ClassRouter.new]  # default
 
   # ── Error Catalog ───────────────────────────────────────────────────
   # Where the error catalog is read from: a YAML file, or a glob of
@@ -68,5 +60,51 @@ Servus.configure do |config|
   config.require_service_arguments_schema = false  # default: false
   config.require_service_result_schema    = false  # default: false
   config.require_event_payload_schema     = false  # default: false
+
+  # ── Event Payloads ──────────────────────────────────────────────────
+  # A callable every event payload passes through before it is
+  # validated, to add what every event carries. service is the service
+  # emitting the event, or nil for SomeEvent.emit(payload).
+  # Defaults to nil: payloads are emitted as built.
+
+  config.event_payload_enricher = lambda do |payload, event_name:, service:|
+    payload.merge(meta: { actor: Current.user&.id })
+  end
+
+  # ── Logger ──────────────────────────────────────────────────────────
+  # The logger Servus writes through. Left nil (the default), Servus
+  # uses Rails.logger.
+
+  config.logger = nil  # default: nil
 end
 ```
+
+A router your application defines lives in an autoloaded directory, so Rails can reload it. Assign the routers in a `to_prepare` block, which runs again after each reload, rather than holding the class in the `configure` block:
+
+```ruby
+# config/initializers/servus.rb
+Rails.application.config.to_prepare do
+  Servus.config.routers = [
+    Servus::Events::ClassRouter.new,
+    MyApp::DataDrivenRouter.new
+  ]
+end
+```
+
+## Built-in guards
+
+Servus ships four guards: `PresenceGuard`, `TruthyGuard`, `FalseyGuard` and `StateGuard`. They are loaded when the gem is required, which in a Rails application is before any initializer runs, so `config.include_default_guards = false` in `config/initializers/servus.rb` has no effect. To leave them out, require the gem yourself and turn the setting off between loading its config and loading the rest:
+
+```ruby
+# Gemfile
+gem "servus", require: false
+
+# config/application.rb, after Bundler.require
+require "servus/config"
+Servus.config.include_default_guards = false  # default: true
+require "servus"
+```
+
+Your own guards still load from `guards_dir`.
+
+See [Logging](/features/logging#logger-configuration) and [Adding the same metadata to every event](/features/event-bus#adding-the-same-metadata-to-every-event) for the logger and the enricher.

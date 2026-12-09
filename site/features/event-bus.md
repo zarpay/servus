@@ -435,7 +435,23 @@ Servus.configure do |config|
 end
 ```
 
-Routers are processed in array order. Invocations within each router preserve declaration order. This ordering is a guarantee, not an implementation detail.
+A router subclasses `Servus::Events::Router` and implements `resolve(event_name, payload)`, returning one `Invocation` per service to enqueue. An invocation's `options` take the same scheduling options as `enqueue`: `queue:`, `wait:`, `wait_until:`, and `priority:`. Evaluate any conditions inside `resolve` — the Bus does no further filtering:
+
+```ruby
+class MyApp::DataDrivenRouter < Servus::Events::Router
+  def resolve(event_name, payload)
+    Subscription.where(event: event_name.to_s).map do |subscription|
+      Servus::Events::Invocation.new(
+        service: subscription.service_class,
+        params: { amount: payload[:transferred] },
+        options: { queue: subscription.queue }
+      )
+    end
+  end
+end
+```
+
+Routers are processed in array order. Invocations within each router preserve declaration order. This ordering is a guarantee, not an implementation detail. The deduplication key is the service and its params, not the options, so when two routers return the same service with the same params, the first router's invocation — and its scheduling — wins.
 
 ## Conventions
 

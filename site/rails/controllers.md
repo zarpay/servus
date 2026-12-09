@@ -180,10 +180,28 @@ A service called with arguments that break its [arguments schema](/features/sche
 
 ## Testing
 
-In a request spec, a failure the action does not handle is an exception:
+A request spec sees an unhandled failure the way a user does. Rails' default test environment (`config.action_dispatch.show_exceptions = :rescuable`) answers it with the status of its kind:
 
 ```ruby
-expect { post transfers_path, params: }.to raise_service_failure(:"treasury.insufficient_funds")
+get account_path(id: 0)
+
+expect(response).to have_http_status(:not_found)
+```
+
+To assert on the failure itself, let the exception out of the request by setting `show_exceptions` to `:none` for the spec, then use `raise_service_failure`:
+
+```ruby
+around do |example|
+  shown = Rails.application.env_config["action_dispatch.show_exceptions"]
+  Rails.application.env_config["action_dispatch.show_exceptions"] = :none
+  example.run
+ensure
+  Rails.application.env_config["action_dispatch.show_exceptions"] = shown
+end
+
+it "raises a not_found failure" do
+  expect { get account_path(id: 0) }.to raise_service_failure(kind: :not_found)
+end
 ```
 
 See [Testing Services](/testing/services#raise-service-failure).

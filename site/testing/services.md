@@ -50,7 +50,7 @@ end
 
 No controller setup, no request context, no job queue. The service is a function: arguments in, response out. One test proves the side effects (account balances changed), the other proves the response shape.
 
-Notice the tests only assert on expected values — they don't check types, presence of required fields, or basic validation constraints. That's all statically enforced by the schema before `call` ever runs. Your tests focus on business outcomes, not defensive checks that the schema already guarantees.
+Notice the tests only assert on expected values — they don't check types, presence of required fields, or basic validation constraints. The schema enforces all of that before `call` runs. Your tests focus on business outcomes, not defensive checks that the schema already guarantees.
 
 ### Failure path
 
@@ -99,7 +99,7 @@ Guard failures produce the same `Response` shape as any other failure — you te
 
 ### Don't test schema validation
 
-The schema is the test. If you defined `gold_dragons: { type: "integer", minimum: 1 }`, you don't need a spec that passes a string and asserts `ValidationError`. The schema already guarantees that — testing it is testing Servus, not your code.
+The schema is the test. If you defined `gold_dragons: { type: "integer", minimum: 1 }`, you don't need a spec that passes a string and asserts `Servus::InvalidArgumentsError`. The schema already guarantees that — testing it is testing Servus, not your code.
 
 ### Don't test the framework lifecycle
 
@@ -250,13 +250,16 @@ expect(result).to be_service_failure(:"treasury.ineligible_transfer").from_guard
 
 ### `raise_service_failure`
 
-In a request spec, a failure the action has no handler for is raised as `Servus::Failure`. Match any, or narrow it by a full code, a group or `kind:`:
+A failure an action has no handler for is raised as `Servus::Failure`. `raise_service_failure` matches any, or narrows it by a full code, a group or `kind:`:
 
 ```ruby
 expect { post transfers_path, params: }.to raise_service_failure
 expect { post transfers_path, params: }.to raise_service_failure(:"treasury.insufficient_funds")
+expect { post transfers_path, params: }.to raise_service_failure(:treasury)
 expect { post transfers_path, params: }.to raise_service_failure(kind: :unprocessable)
 ```
+
+Rails' default test environment answers an exception that has a status with an error page instead of raising it, so a request spec sees the exception only with `show_exceptions` set to `:none`. See [Controllers](/rails/controllers#testing).
 
 ### `have_schema`
 

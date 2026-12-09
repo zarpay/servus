@@ -49,6 +49,7 @@ Generate the guard:
 rails g servus:guard eligible_transfer
 
 => create app/guards/eligible_transfer_guard.rb
+=> create spec/guards/eligible_transfer_guard_spec.rb
 ```
 
 A guard inherits from `Servus::Guard` and defines its behavior with a small DSL:
@@ -192,7 +193,6 @@ Don't use action verbs in the class name — `EnforceSufficientBalanceGuard` wou
 ```ruby
 # config/initializers/servus.rb
 Servus.configure do |config|
-  config.include_default_guards = false  # disable built-in guards (default: true)
   config.guards_dir = 'app/guards'       # where custom guards live (default: 'app/guards')
 end
 ```
