@@ -2,10 +2,10 @@
 
 require 'rails_helper'
 
-RSpec.describe 'config.request_context', type: :request do
+RSpec.describe 'config.default_context', type: :request do
   before(:all) do
     Rails.application.routes.draw do
-      get 'request_context/run', to: 'request_context_spec#run'
+      get 'default_context/run', to: 'default_context_spec#run'
     end
   end
 
@@ -14,7 +14,7 @@ RSpec.describe 'config.request_context', type: :request do
   # Sets the acting user in a before_action, as an app sets Current, and
   # renders the context a service runs in.
   before do
-    stub_const('RequestContextSpecController', Class.new(ActionController::Base) do
+    stub_const('DefaultContextSpecController', Class.new(ActionController::Base) do
       attr_reader :acting_user
 
       before_action { @acting_user = params[:user] }
@@ -26,43 +26,43 @@ RSpec.describe 'config.request_context', type: :request do
   end
 
   around do |example|
-    original = Servus.config.request_context
+    original = Servus.config.default_context
     example.run
   ensure
-    Servus.config.request_context = original
+    Servus.config.default_context = original
   end
 
   def context_after(**params)
-    get '/request_context/run', params: params, headers: { 'X-Request-Id' => 'req-42' }
+    get '/default_context/run', params: params, headers: { 'X-Request-Id' => 'req-42' }
     JSON.parse(response.body, symbolize_names: true)
   end
 
   it 'runs the action with no context when none is configured' do
-    Servus.config.request_context = nil
+    Servus.config.default_context = nil
 
     expect(context_after(user: 'alice')).to include(actor: nil, correlation_id: nil, attributes: {})
   end
 
   it "runs the action in the context the lambda returns, using the controller's methods after before_action" do
-    Servus.config.request_context = -> { { actor: "user:#{acting_user}", tenant_id: 'acme' } }
+    Servus.config.default_context = -> { { actor: "user:#{acting_user}", tenant_id: 'acme' } }
 
     expect(context_after(user: 'alice')).to include(actor: 'user:alice', attributes: { tenant_id: 'acme' })
   end
 
   it 'uses the request id as the correlation id' do
-    Servus.config.request_context = -> { {} }
+    Servus.config.default_context = -> { {} }
 
     expect(context_after[:correlation_id]).to eq('req-42')
   end
 
   it 'keeps a correlation id the lambda names' do
-    Servus.config.request_context = -> { { correlation_id: 'trace-7' } }
+    Servus.config.default_context = -> { { correlation_id: 'trace-7' } }
 
     expect(context_after[:correlation_id]).to eq('trace-7')
   end
 
   it 'leaves the context once the action ends' do
-    Servus.config.request_context = -> { { actor: 'someone' } }
+    Servus.config.default_context = -> { { actor: 'someone' } }
 
     context_after
 

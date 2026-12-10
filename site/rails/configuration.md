@@ -63,13 +63,14 @@ Servus.configure do |config|
   config.require_event_payload_schema     = false  # default: false
 
   # ── Request Context ─────────────────────────────────────────────────
-  # A lambda that runs in each controller action, after the before_action
-  # callbacks, and returns a Hash for Servus.with_context: actor, an
-  # optional correlation_id, and any other keys as attributes. The request
-  # id is the correlation id unless the Hash names one. Defaults to nil:
-  # actions run without a context.
+  # The context work runs in when none was carried: a lambda that returns
+  # a Hash for Servus.with_context (actor, an optional correlation_id, and
+  # any other keys as attributes). It runs around each controller action,
+  # after the before_action callbacks, with the request id as correlation
+  # id, and around a Servus job enqueued outside any context, with the job
+  # id. Defaults to nil: no context is set.
 
-  config.request_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
+  config.default_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
 
   # ── Logger ──────────────────────────────────────────────────────────
   # The logger Servus writes through. Left nil (the default), Servus
@@ -101,4 +102,4 @@ end
 
 See [Logging](/features/logging#logger-configuration) for the logger and the log lines.
 
-See [Request context](/rails/controllers#request-context) for `request_context`. What it returns reaches every event's [metadata](/features/event-bus#metadata), so who acted or which tenant an event happened in is not part of its payload.
+See [The default context](/features/context#the-default-context) for `default_context`. What it returns reaches every event's [metadata](/features/event-bus#metadata), so who acted or which tenant an event happened in is not part of its payload.

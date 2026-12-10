@@ -384,11 +384,12 @@ Added:
 - A job enqueued with `call_async` or by an event carries the context, and
   runs its service in it again, with the call or event that enqueued it as its
   `causation_id`.
-- `config.request_context`, a lambda run in each controller action after the
-  `before_action` callbacks, returns the Hash for `Servus.with_context`:
-  `actor`, an optional `correlation_id`, and any other keys as attributes. The
-  request id is the correlation id unless the Hash names one. Unset by default,
-  and then actions run without a context.
+- `config.default_context`, a lambda that returns the Hash for
+  `Servus.with_context` (`actor`, an optional `correlation_id`, and any other
+  keys as attributes) for work that carried no context. It runs around each
+  controller action, after the `before_action` callbacks, with the request id
+  as the correlation id, and around a Servus job enqueued outside any context,
+  with the job id. Unset by default.
 
 ### Manifest
 

@@ -143,12 +143,12 @@ RSpec.describe Servus.config do
     end
   end
 
-  describe "request_context" do
-    # config/initializers/servus.rb sets it, so every controller action runs
-    # its services in a context. spec/requests/request_context_spec.rb shows
+  describe "default_context" do
+    # config/initializers/servus.rb sets it, so every controller action, and
+    # every job enqueued outside a context, runs its services in one. spec/requests/default_context_spec.rb shows
     # it from a request.
     it "is a lambda the initializer sets" do
-      expect(described_class.request_context).to be_a(Proc)
+      expect(described_class.default_context).to be_a(Proc)
     end
   end
 

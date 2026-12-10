@@ -136,6 +136,33 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
     end
   end
 
+  context 'with config.default_context' do
+    around do |example|
+      Servus.config.default_context = -> { { actor: "job:#{self.class.name}", source: 'scheduler' } }
+      example.run
+    ensure
+      Servus.config.default_context = nil
+    end
+
+    it 'runs a job enqueued outside any context in the default context, correlated by its job id' do
+      AsyncContext::Probe.call_async(from: 'cron')
+      job_id = adapter.enqueued_jobs.sole['job_id']
+
+      perform_enqueued_jobs
+
+      expect(probe_context).to have_attributes(actor: 'job:AsyncContext::ProbeJob', attributes: { source: 'scheduler' },
+                                               correlation_id: job_id)
+    end
+
+    it 'keeps the context a job carried, without running the lambda' do
+      Servus.with_context(actor: 'User#5') { AsyncContext::Probe.call_async(from: 'request') }
+
+      perform_enqueued_jobs
+
+      expect(probe_context).to have_attributes(actor: 'User#5', attributes: {})
+    end
+  end
+
   context 'when an event handler enqueues a job' do
     let(:metadata) { [] }
 

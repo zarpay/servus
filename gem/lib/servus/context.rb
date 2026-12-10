@@ -79,6 +79,21 @@ module Servus
              actor: data[:actor], attributes: data[:attributes] || {}, &)
       end
 
+      # Runs the block in the context {Servus::Config#default_context} returns,
+      # evaluated inside +receiver+, or as it is when none is configured.
+      #
+      # @api private
+      # @param receiver [Object] the controller or job the lambda runs in
+      # @param correlation_id [String] used unless the lambda names one
+      def with_default(receiver, correlation_id:, &)
+        default = Servus.config.default_context
+        return yield unless default
+
+        attributes = receiver.instance_exec(&default).to_h.symbolize_keys
+        attributes[:correlation_id] ||= correlation_id
+        Servus.with_context(**attributes, &)
+      end
+
       # A new id, for a call, an event or a correlation.
       #
       # @api private

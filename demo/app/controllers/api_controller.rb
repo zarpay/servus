@@ -8,7 +8,7 @@
 #   - Servus::Failure, raised by `call_service` for an unhandled failure
 #   - failure.status, the HTTP status of the error's kind
 #   - error.to_h
-#   - Current.house, which config.request_context turns into the actor
+#   - Current.house, which config.default_context turns into the actor
 #
 # `call_service` and the streaming helpers are mixed into every controller by
 # the railtie. Nothing needs including.
@@ -23,7 +23,7 @@
 # page rather than JSON.
 #
 # The acting house comes from the X-House-Id header. It is set in a
-# before_action, and config.request_context runs after the before_action
+# before_action, and config.default_context runs after the before_action
 # callbacks, so it sees it.
 class ApiController < ActionController::API
   before_action { Current.house = House.find_by(id: request.headers["X-House-Id"]) }

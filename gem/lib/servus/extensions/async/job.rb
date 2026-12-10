@@ -40,7 +40,19 @@ module Servus
         # @param args [Hash] keyword arguments for the service
         # @return [Servus::Response] the service's result
         def perform(**args)
-          Servus::Context.restore(servus_context) { self.class.servus_service.call(**args) }
+          run_in_context { self.class.servus_service.call(**args) }
+        end
+
+        private
+
+        # The context the job was enqueued in, or, for a job enqueued outside
+        # any, the configured default context.
+        def run_in_context(&)
+          if servus_context&.fetch('correlation_id', nil)
+            Servus::Context.restore(servus_context, &)
+          else
+            Servus::Context.with_default(self, correlation_id: job_id, &)
+          end
         end
       end
     end

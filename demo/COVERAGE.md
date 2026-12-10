@@ -186,7 +186,7 @@ a setting the app keeps at one value), the cell says why.
 | `require_service_result_schema` | true | none: the app keeps it off | same › "refuses a service with no result schema when turned on" |
 | `require_event_payload_schema` | true | `config/initializers/servus.rb` | same › "refuses an event with no Event class" |
 | `require_event_payload_schema` | false | none: the app keeps it on | same › "lets the same event through when turned off" |
-| `request_context` | a lambda reading `Current` | `config/initializers/servus.rb`, `app/controllers/api_controller.rb`, `app/models/current.rb` | `spec/requests/request_context_spec.rb` › "puts the acting house and the request id in the events' metadata", "has no actor when no house is acting", "gives every call the request id as its correlation id"; `spec/config/servus_config_spec.rb` › "is a lambda the initializer sets" |
+| `default_context` | a lambda reading `Current`, run around actions and around jobs enqueued outside a context | `config/initializers/servus.rb`, `app/controllers/api_controller.rb`, `app/models/current.rb` | `spec/requests/default_context_spec.rb` › "puts the acting house and the request id in the events' metadata", "has no actor when no house is acting", "gives every call the request id as its correlation id", "runs in the default context, with the job id as its correlation id", "is told apart from a request by the lambda", "keeps a request's context when the request enqueued it"; `spec/config/servus_config_spec.rb` › "is a lambda the initializer sets" |
 | `logging` | on | `config/initializers/servus.rb` | same › "is on by default" |
 | `logging` | off: no lines, notifications still sent | none: the app logs | same › "stops Servus's log lines when off, and keeps the notifications" |
 | `logger` | unset → `Rails.logger` | `config/initializers/servus.rb` (documented, unset) | same › "is unset, so Servus.logger is Rails.logger" |
@@ -228,7 +228,7 @@ a setting the app keeps at one value), the cell says why.
 | Feature | Option / form | Used in | Proven by |
 | --- | --- | --- | --- |
 | Metadata | `service` and `subject` | app/events/decree_broadcast_event.rb (`subject :issued_by`) | spec/services/ravens/broadcast_decree_spec.rb — "names the service that emitted the event, and its subject" |
-| Metadata | actor and attributes from `Servus.with_context` | none by nature outside requests: see `request_context` | spec/services/ravens/broadcast_decree_spec.rb — "carries the actor and attributes set by Servus.with_context" |
+| Metadata | actor and attributes from `Servus.with_context` | none by nature outside requests: see `default_context` | spec/services/ravens/broadcast_decree_spec.rb — "carries the actor and attributes set by Servus.with_context" |
 | Metadata | one correlation id for the call and its events | every service call | spec/services/ravens/broadcast_decree_spec.rb — "shares one correlation id between the call and the events it emits" |
 | Metadata | `Event.emit`: no service | app/jobs/audit_vaults_job.rb | spec/services/ravens/broadcast_decree_spec.rb — "is absent from an Event.emit payload too, which stays as built" |
 | Default failure payload | the error's `to_h` | app/services/ravens/broadcast_decree/service.rb (`emits :decree_unheard_event, on: :failure`) | spec/services/ravens/broadcast_decree_spec.rb — "is the error's code, kind, message and data" |

@@ -62,18 +62,35 @@ Servus.context.attributes         # => { tenant: "acme" }
 
 `with_context` returns what its block returns, and the context around the block is back once it ends, also when it raises. A nested `with_context` keeps the outer correlation unless it is given one, and keeps the outer actor unless it is given one.
 
-## In a controller
+## The default context
 
-In Rails, set `config.request_context` and every controller action runs in the context it returns, with the request id as its correlation id:
+`config.default_context` is the context work runs in when none was carried. It is off until you set it:
 
 ```ruby
 # config/initializers/servus.rb
 Servus.configure do |config|
-  config.request_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
+  config.default_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
 end
 ```
 
-The lambda runs in the controller, after the `before_action` callbacks. Services called from a callback run outside it. See [Request context](/rails/controllers#request-context).
+The lambda takes no arguments and returns a Hash for `with_context`: `actor:`, an optional `correlation_id:`, and any other keys as attributes. Servus runs it at the two places work starts:
+
+| Where | When | Correlation id |
+| --- | --- | --- |
+| Around a controller action | every action, after the `before_action` callbacks | the request id |
+| Around a Servus job's `perform` | only for a job enqueued outside any context: by a scheduler, a console or a rake task | the job id |
+
+A job enqueued inside a context, such as during a request, carries that context and the lambda does not run for it. A Hash that names a `correlation_id` wins over the request or job id.
+
+The lambda runs inside the controller or the job, so it can use that object's methods as well as `Current`. A lambda used for both should read `Current`, or tell them apart:
+
+```ruby
+config.default_context = lambda do
+  { actor: Current.user&.to_global_id&.to_s, via: is_a?(ActionController::Metal) ? "api" : "job" }
+end
+```
+
+A service called from a `before_action` or `after_action` callback runs outside it. Code that starts work anywhere else, a script for example, uses `with_context` itself. See [Controllers](/rails/controllers#default-context) for the controller side.
 
 ## Values are plain data
 

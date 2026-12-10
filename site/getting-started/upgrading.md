@@ -510,7 +510,7 @@ See [Async Execution](/features/async-execution).
 
 ### Move the enricher to the context
 
-`config.event_payload_enricher` is removed. What it added to every payload is now each event's [metadata](/features/event-bus#metadata), kept beside the payload: who acted, when, and the chain of calls it came from. Set the actor and your own attributes for every request with [`config.request_context`](/rails/controllers#request-context), or with [`Servus.with_context`](/features/context) elsewhere, and read them from the metadata in a subscriber.
+`config.event_payload_enricher` is removed. What it added to every payload is now each event's [metadata](/features/event-bus#metadata), kept beside the payload: who acted, when, and the chain of calls it came from. Set the actor and your own attributes for every request, and for jobs enqueued outside a request, with [`config.default_context`](/features/context#the-default-context), or with [`Servus.with_context`](/features/context) elsewhere, and read them from the metadata in a subscriber.
 
 ```ruby
 # 1.x
@@ -522,7 +522,7 @@ end
 
 # 2.0
 Servus.configure do |config|
-  config.request_context = -> { { actor: Current.user&.id } }
+  config.default_context = -> { { actor: Current.user&.id } }
 end
 
 Servus::Events::Bus.subscribe_all do |event_name, payload, metadata|
@@ -657,6 +657,6 @@ Nothing here needs a change on upgrade.
 - Messages from [I18n](/features/error-catalog#i18n), resolved in the reader's locale.
 - `call_service` returns the data and sets `@result`, so one action can [call several services](/rails/controllers#several-services-in-one-action).
 - [Instrumentation](/features/instrumentation): `call.servus`, `enqueue.servus` and `emit.servus` notifications. `call.servus` carries each call's id, the id of the call it was made in, its correlation id, outcome, failure code and duration.
-- [Context](/features/context): `Servus.with_context` sets who is acting for every service, event and job a block leads to, and one correlation id ties them together. `config.request_context` sets it for every controller action, with the request id as the correlation id.
+- [Context](/features/context): `Servus.with_context` sets who is acting for every service, event and job a block leads to, and one correlation id ties them together. `config.default_context` sets it for every controller action, with the request id as the correlation id, and for jobs enqueued outside any context.
 - Each event's [subject](/features/event-bus#the-subject), named on its Event class.
 - The [manifest](/reference/manifest): `Servus.manifest`, `rails servus:manifest` and `rails "servus:describe[Name]"`.

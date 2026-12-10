@@ -87,18 +87,27 @@ Servus.configure do |config|
   config.log_filter_parameters = Rails.application.config.filter_parameters
 
   # ---------------------------------------------------------------------------
-  # Request context
+  # Default context
   # ---------------------------------------------------------------------------
   #
-  # Every controller action runs its services in the context this lambda
-  # returns. It runs inside the controller, after the before_action
-  # callbacks, so it can read Current, which ApiController sets. Each key
-  # other than `actor` and `correlation_id` becomes an attribute. The request
-  # id is the correlation id, so a request's log lines, calls and events can
-  # be found by it.
+  # The context work runs in when none was carried. Servus runs this lambda
+  # in two places:
   #
-  # The actor is plain data, a string, so jobs and events can carry it.
-  config.request_context = -> { { actor: Current.house&.to_global_id&.to_s, via: "api" } }
+  #   - around every controller action, after the before_action callbacks,
+  #     so it can read Current, which ApiController sets. The request id is
+  #     the correlation id.
+  #   - around a Servus job that was enqueued outside any context, such as
+  #     one a scheduler or the console enqueued. The job id is the
+  #     correlation id. Current is empty there, so the actor is nil.
+  #
+  # The lambda runs inside the controller or the job, so `is_a?` tells them
+  # apart. A job enqueued during a request carries that request's context,
+  # and the lambda does not run for it. Each key other than `actor` and
+  # `correlation_id` becomes an attribute. The actor is plain data, a
+  # string, so jobs and events can carry it.
+  config.default_context = lambda do
+    { actor: Current.house&.to_global_id&.to_s, via: is_a?(ActionController::Metal) ? "api" : "job" }
+  end
 
   # ---------------------------------------------------------------------------
   # Logging
