@@ -116,7 +116,7 @@ Treasury::TransferGold::Service succeeded in 0.013s
 On failure, the line carries the error's code and message:
 
 ```
-Treasury::TransferGold::Service failed in 0.008s with error: treasury.insufficient_funds: Insufficient funds
+Treasury::TransferGold::Service failed in 0.008s with error: treasury.insufficient_funds: Only 50 gold dragons available
 ```
 
 A failed guard is logged the same way, with its code and message.

@@ -87,7 +87,7 @@ result.data                     # => nil
 A failure is named by the full code of an entry your team declares in the [error catalog](/features/error-catalog). The entry gives it its kind:
 
 ```ruby
-failure(:"accounts.not_found")
+failure(:"treasury.account_not_found")
 ```
 
 Kinds are the broad categories Servus ships, plus any you add. See [Error Handling](/features/error-handling#kinds) for the list.
@@ -98,7 +98,7 @@ Kinds are the broad categories Servus ships, plus any you add. See [Error Handli
 
 ```ruby
 # failure ends the service with a Response — the caller branches on it
-failure(:"treasury.insufficient_funds")
+failure(:"treasury.insufficient_funds", data: { available: from_account.balance })
 
 # error! raises Servus::Failure — execution stops
 error!(:"treasury.ledger_unbalanced")

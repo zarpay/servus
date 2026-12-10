@@ -66,7 +66,7 @@ The reader finds the error on the stream once reading stops:
 stream = result.data
 rows = stream.to_a
 
-stream.error  # => #<Servus::Error treasury.ledger_locked (conflict) ...>
+stream.error  # => #<Servus::Error treasury.ledger_locked (locked) ...>
 ```
 
 An exception the service declares with [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) fails the stream the same way. Any other exception is raised to whoever is reading.
@@ -130,12 +130,12 @@ A raw body cannot say that it failed. When a stream fails part-way, the body end
 `stream_sse` sends each value as a [server-sent event](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events). The controller must include `ActionController::Live`:
 
 ```ruby
-class AssistantController < ApplicationController
+class LedgerExportsController < ApplicationController
   include ActionController::Live
 
-  def reply
-    call_service Assistant::Reply::Service, prompt: params[:prompt] do |on|
-      on.success { |stream| stream_sse stream, event: "token" }
+  def show
+    call_service Reports::LedgerExport::Service, report_params do |on|
+      on.success { |stream| stream_sse stream, event: "row" }
     end
   end
 end
@@ -144,11 +144,11 @@ end
 Each value is one event, named by `event:` and carrying the value as JSON. When a stream fails part-way, the client gets one last event named `error`, carrying the error:
 
 ```
-event: token
-data: {"text":"Winter"}
+event: row
+data: {"id":1,"amount":50}
 
 event: error
-data: {"code":"assistant.overloaded","kind":"unavailable","message":"Try again shortly","data":null}
+data: {"code":"treasury.ledger_locked","kind":"locked","message":"The ledger is locked","data":{"locked_at":"2026-12-10T09:00:00Z"}}
 ```
 
 ## What is reported

@@ -41,8 +41,8 @@ The bracketed value is the notification id, for correlating the line with other 
 A [stream](/features/streaming) logs once more when it has been read:
 
 ```
-INFO  Ledger::Rows::Service streamed 2 values
-WARN  Ledger::Rows::Service stream failed after 1 values with error: ledger.unavailable: Unavailable
+INFO  Reports::LedgerExport::Service streamed 2 values
+WARN  Reports::LedgerExport::Service stream failed after 1 values with error: treasury.ledger_unavailable: The ledger is unavailable. Try again shortly
 ```
 
 ### Uncaught exception

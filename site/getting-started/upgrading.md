@@ -20,21 +20,28 @@ return failure("Account not found", type: NotFoundError)
 return failure("Insufficient funds", data: { available: 10 })
 
 # 2.0
-failure(:"accounts.not_found")
+failure(:"treasury.account_not_found")
 failure(:"treasury.insufficient_funds", data: { available: 10 })
 ```
 
 ```yaml
 # config/servus/errors.yml
 errors:
-  accounts:
-    not_found:
+  treasury:
+    account_not_found:
       kind: not_found
       message: "Account not found"
-  treasury:
+
     insufficient_funds:
       kind: unprocessable
+      description: The source account cannot cover the transfer.
       message: "Only %{available} gold dragons available"
+      data:
+        type: object
+        required: [available]
+        properties:
+          available: { type: integer }
+          required: { type: integer }
 ```
 
 Anything but a full code raises `Servus::Errors::UnknownCodeError`: a String, a kind such as `:not_found`, or a code without its groups. Every call site you have not changed fails loudly the first time it runs, and the message names the code you probably meant (`Did you mean :"treasury.insufficient_funds"?`).
@@ -81,7 +88,7 @@ failure!("Account closed") unless account.open?
 
 # 2.0
 failure(:"treasury.insufficient_funds", data: { available: balance }) if balance < amount
-failure(:"accounts.closed") unless account.open?
+failure(:"treasury.account_closed", data: { number: account.number }) unless account.open?
 ```
 
 Drop the `return` in front of each `failure`, and rename each `failure!`. Code that built a failure without returning it, to keep it in a variable or return it later, now ends the service at that line.
@@ -144,7 +151,7 @@ rescue Servus::Support::Errors::NotFoundError => e
   # ...
 
 # 2.0
-error!(:"accounts.not_found")
+error!(:"treasury.account_not_found")
 
 rescue Servus::Failure => e
   e.error.matches?(kind: :not_found)
@@ -196,11 +203,18 @@ errors:
   treasury:
     insufficient_funds:
       kind: unprocessable
-      message: "Insufficient balance: need %{required}, have %{available}"
+      description: The source account cannot cover the transfer.
+      message: "Only %{available} gold dragons available"
+      data:
+        type: object
+        required: [available]
+        properties:
+          available: { type: integer }
+          required: { type: integer }
 ```
 
 - The DSL is removed: `http_status`, `error_code`, `message` (with its String, Symbol, Hash and Proc forms and the `%<name>s` syntax), the `kwargs` hash and the readers for each argument, and the instance methods `test`, `message` and `error`. A guard still using any of them raises `NoMethodError` when its class loads.
-- Move the message to the catalog entry, with `%{name}` placeholders. Translations a Symbol message found under `guards.<name>` move to `servus.errors.<code>` in your locale files.
+- Move the message to the catalog entry, with `%{name}` placeholders. Each placeholder needs its key in the failure's `data:`, and the data can carry keys the message does not use, such as `required` here. Declare them in the entry's `data` schema. Translations a Symbol message found under `guards.<name>` move to `servus.errors.<code>` in your locale files.
 - `verify` may call `failure` from a private method, and may fail with a different code for each way the guard can fail.
 - An argument the guard does not take, or one it is not given, raises `ArgumentError`, as `initialize` does for any class.
 
@@ -231,38 +245,54 @@ Search for `enforce_` and `check_` to find them. A call left as it was raises `N
 ```ruby
 # 1.x
 enforce_presence!(sponsor: sponsor)
-enforce_truthy!(on: account, check: :active?)
+enforce_truthy!(on: account, check: :open?)
 enforce_falsey!(on: account, check: :suspended?)
-enforce_state!(on: order, check: :status, is: %w[open pending])
+enforce_state!(on: ledger, check: :status, is: %w[open reconciling])
 
 # 2.0
-failure(:"treasury.sponsor_unknown") unless sponsor.present?
-failure(:"accounts.inactive", data: { number: account.number }) unless account.active?
-failure(:"accounts.suspended", data: { number: account.number }) if account.suspended?
-failure(:"orders.closed", data: { status: order.status }) unless %w[open pending].include?(order.status)
+failure(:"treasury.account_not_found") unless sponsor.present?
+failure(:"treasury.account_closed", data: { number: account.number }) unless account.open?
+failure(:"treasury.account_suspended", data: { number: account.number }) if account.suspended?
+failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at }) unless %w[open reconciling].include?(ledger.status)
 ```
 
 ```yaml
 # config/servus/errors.yml
 errors:
   treasury:
-    sponsor_unknown:
+    account_not_found:
       kind: not_found
-      message: "No sponsor was given"
-  accounts:
-    inactive:
-      kind: unprocessable
-      message: "Account %{number} is not active"
-    suspended:
+      message: "Account not found"
+
+    account_closed:
       kind: conflict
+      message: "Account %{number} is closed"
+      data:
+        type: object
+        required: [number]
+        properties:
+          number: { type: string }
+
+    account_suspended:
+      kind: forbidden
       message: "Account %{number} is suspended"
-  orders:
-    closed:
-      kind: conflict
-      message: "The order is %{status}"
+      data:
+        type: object
+        required: [number]
+        properties:
+          number: { type: string }
+
+    ledger_locked:
+      kind: locked
+      message: "The ledger is locked"
+      data:
+        type: object
+        required: [locked_at]
+        properties:
+          locked_at: { type: string }
 ```
 
-A `check_presence?`, `check_truthy?`, `check_falsey?` or `check_state?` becomes the Ruby condition it tested, such as `order.status.in?(%w[open pending])`. A check that several services make is worth a guard of its own.
+A `check_presence?`, `check_truthy?`, `check_falsey?` or `check_state?` becomes the Ruby condition it tested, such as `ledger.status.in?(%w[open reconciling])`. A check that several services make is worth a guard of its own.
 
 The built-in guards failed with the codes `must_be_present`, `must_be_truthy`, `must_be_falsey` and `invalid_state`, and a guard with no `error_code` with `validation_failed`. A client or spec that matches on those codes needs the codes you give their replacements.
 
@@ -337,7 +367,7 @@ Servus::Support::Response.new(true, { id: 1 }, nil)
 
 # 2.0
 Servus::Response.new(data: { id: 1 })
-Servus::Response.new(error: Servus::Errors.build(:"accounts.not_found"))
+Servus::Response.new(error: Servus::Errors.build(:"treasury.account_not_found"))
 ```
 
 `Servus::Base.before_call`, `.after_call` and `.benchmark` are removed, as are `Validator.load_schema`, `.cache` and `.clear_cache!`.
@@ -452,7 +482,7 @@ Lockdown is always on and `config.lockdown_enabled` is removed. It was on by def
 | `config.include Servus::Testing::ExampleBuilders` | `config.include Servus::Testing::ResponseBuilders` |
 | `be_service_failure(Servus::Support::Errors::NotFoundError)` | `be_service_failure(kind: :not_found)` |
 | `be_guard_failure("insufficient_balance")` | `be_service_failure(:"treasury.insufficient_funds")` |
-| `servus_failure_response("message", type: Servus::Support::Errors::NotFoundError)` | `servus_failure_response(:"accounts.not_found", message: "message")` |
+| `servus_failure_response("message", type: Servus::Support::Errors::NotFoundError)` | `servus_failure_response(:"treasury.account_not_found", message: "message")` |
 | `SufficientBalanceGuard.new(account:, amount:).test` | `SufficientBalanceGuard.check?(account:, amount:)` |
 | `expect(guard.error.code).to eq("insufficient_balance")` | `expect { SufficientBalanceGuard.enforce!(account:, amount:) }.to raise_service_failure(:"treasury.insufficient_funds")` |
 | `call_service(Payments::Charge::Service).with(order_id: 456, queue: :low_priority).async` | `call_service(Payments::Charge::Service).with(order_id: 456).async` |

@@ -44,12 +44,14 @@ errors:
   treasury:
     insufficient_funds:
       kind: unprocessable
+      description: The source account cannot cover the transfer.
       message: "Only %{available} gold dragons available"
       data:
         type: object
         required: [available]
         properties:
           available: { type: integer }
+          required: { type: integer }
 ```
 
 Translations of the message go in your locale files under `servus.errors.treasury.insufficient_funds`, as for [any code](/features/error-catalog#i18n). A code that is not in the catalog raises `Servus::Errors::UnknownCodeError` when the guard fails.

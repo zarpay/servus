@@ -35,9 +35,17 @@ errors:
     same_account:
       kind: unprocessable
       message: "Cannot transfer to the same account"
+
     insufficient_funds:
       kind: unprocessable
+      description: The source account cannot cover the transfer.
       message: "Only %{available} gold dragons available"
+      data:
+        type: object
+        required: [available]
+        properties:
+          available: { type: integer }
+          required: { type: integer }
 ```
 
 Every failure has an entry. A code that is not in the catalog raises `Servus::Errors::UnknownCodeError`. The message suggests the full code when one ends the same way (`Did you mean :"treasury.insufficient_funds"?`), and says so when the name is a kind. Text goes in `message:`, never in the code's place.
@@ -100,7 +108,7 @@ Add your own, or change a status, in the catalog's [`kinds:` section](/features/
 `message:` replaces the catalog's message for one failure:
 
 ```ruby
-failure(:"treasury.insufficient_funds", message: "The Iron Bank will not cover this")
+failure(:"treasury.insufficient_funds", data: { available: 10 }, message: "The Iron Bank will not cover this")
 ```
 
 ### Failure with structured data

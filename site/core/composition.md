@@ -50,19 +50,25 @@ a reader having to know that some other construct decided it for them.
 ## Handling a failure instead
 
 When the outer service has something to add — a fallback, a retry, an error
-specific to its own domain — branch on the result. `failure` ends the outer
-service where it is called:
+specific to its own domain — branch on the result. Here an expired card gets one
+more try, with the backup card on file:
 
 ```ruby
 def call
-  result = Payments::ChargeCard::Service.call(**params)
+  result = Payments::ChargeCard::Service.call(card: @card, amount: @gold_dragons)
+
+  if result.failure? && result.error.matches?(:"payments.card.expired") && @backup_card
+    result = Payments::ChargeCard::Service.call(card: @backup_card, amount: @gold_dragons)
+  end
   return success(charge_id: result.data.id) if result.success?
-  failure(:"checkout.card_declined") if result.error.matches?(:"payments.card")
 
   # Let other failures pass through untouched
   result
 end
 ```
+
+To fail with an error of its own instead, the outer service calls `failure`,
+which ends it where it is called.
 
 Pass-through and handling share a shape, so moving between them is a one-line
 change rather than a switch between two different calling conventions.
