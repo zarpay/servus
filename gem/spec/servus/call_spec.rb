@@ -25,11 +25,23 @@ RSpec.describe Servus::Call do
     end)
   end
 
+  # Records where call.servus starts and finishes among the steps, and how it ended.
+  let(:notification_subscriber) do
+    steps = log
+    Class.new do
+      define_method(:start) { |*| steps << :notify_start }
+      define_method(:finish) { |_name, _id, payload| steps << :"notify_#{payload[:outcome]}" }
+    end.new
+  end
+
+  around do |example|
+    subscription = ActiveSupport::Notifications.subscribe('call.servus', notification_subscriber)
+    example.run
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscription)
+  end
+
   before do
-    allow(Servus::Support::Logger).to receive(:log_call) { log << :log_call }
-    allow(Servus::Support::Logger).to receive(:log_result) { log << :log_result }
-    allow(Servus::Support::Logger).to receive(:log_exception) { log << :log_exception }
-    allow(Servus::Support::Logger).to receive(:log_validation_error) { log << :log_validation_error }
     allow(Servus::Schema::Validator).to receive(:validate_arguments!).and_wrap_original do |original, *args|
       log << :validate_arguments
       original.call(*args)
@@ -45,31 +57,31 @@ RSpec.describe Servus::Call do
     response = service_class.call(amount: 5)
 
     expect(response).to be_success
-    expect(log).to eq(%i[log_call validate_arguments call validate_result log_result emit_events])
+    expect(log).to eq(%i[notify_start validate_arguments call validate_result emit_events notify_success])
   end
 
   it 'never reaches #call when the arguments are invalid' do
     expect { service_class.call(wrong: 1) }.to raise_error(Servus::InvalidArgumentsError)
-    expect(log).to eq(%i[log_call validate_arguments log_validation_error])
+    expect(log).to eq(%i[notify_start validate_arguments notify_exception])
   end
 
   it 'emits no events for a response that breaks its schema' do
     expect { service_class.call(amount: 5, outcome: :bad_result) }.to raise_error(Servus::InvalidResultError)
-    expect(log).to eq(%i[log_call validate_arguments call validate_result log_validation_error])
+    expect(log).to eq(%i[notify_start validate_arguments call validate_result notify_exception])
   end
 
   it 'treats a response thrown by failure! as it treats one that was returned' do
     response = service_class.call(amount: 5, outcome: :failure)
 
     expect(response).to be_failure
-    expect(log).to eq(%i[log_call validate_arguments call validate_result log_result emit_events])
+    expect(log).to eq(%i[notify_start validate_arguments call validate_result emit_events notify_failure])
   end
 
-  it 'validates, logs and emits a response from rescue_from like any other' do
+  it 'validates, reports and emits a response from rescue_from like any other' do
     response = service_class.call(amount: 5, outcome: :raise)
 
     expect(response.error.message).to eq('rescued boom')
-    expect(log).to eq(%i[log_call validate_arguments call validate_result log_result emit_events])
+    expect(log).to eq(%i[notify_start validate_arguments call validate_result emit_events notify_failure])
   end
 
   it 'reports what rescue_from returned to call.servus subscribers' do

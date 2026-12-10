@@ -58,12 +58,12 @@ RSpec.describe Servus::Base, '#failure ending the service' do
   end
 
   it 'is logged as a failed result' do
-    allow(Servus::Support::Logger).to receive(:log_result)
+    logger = instance_spy(Logger)
+    service_class.logger = logger
 
     service_class.call
 
-    expect(Servus::Support::Logger).to have_received(:log_result)
-      .with(service_class, having_attributes(success?: false), kind_of(Numeric))
+    expect(logger).to have_received(:warn).with(/failed in [\d.]+ms with error: account_frozen: Account is closed/)
   end
 
   it 'emits the events declared on failure' do
@@ -76,7 +76,8 @@ RSpec.describe Servus::Base, '#failure ending the service' do
 
     klass.call
 
-    expect(Servus::Events::Bus).to have_received(:emit).with(:account_refused, anything)
+    expect(Servus::Events::Bus).to have_received(:emit)
+      .with(:account_refused, hash_including(code: :'records.invalid', message: 'refused'), service: klass)
   end
 
   it 'validates its data against the failure schema' do

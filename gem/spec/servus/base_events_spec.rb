@@ -193,9 +193,12 @@ RSpec.describe Servus::Base, 'event emission' do
   end
 
   describe 'event emission logging' do
-    before { Servus::Events::Bus.enable_logging! }
+    let(:logger) { instance_spy(Logger) }
 
-    it 'logs when an event is emitted with event_id and duration' do
+    before { Servus.config.logger = logger }
+    after { Servus.config.logger = nil }
+
+    it 'logs the emitted event with its id and payload' do
       service_class = stub_const('LoggedEventService', Class.new(Servus::Base) do
         emits :logged_event, on: :success
 
@@ -204,12 +207,10 @@ RSpec.describe Servus::Base, 'event emission' do
         end
       end)
 
-      allow(Servus::Support::Logger).to receive(:log_event)
-
       service_class.call
 
-      expect(Servus::Support::Logger).to have_received(:log_event)
-        .with(:logged_event, hash_including(:user_id), event_id: a_kind_of(String), duration_ms: a_kind_of(Float))
+      expect(logger).to have_received(:info)
+        .with(/\A\[[0-9a-f-]{36}\] Event :logged_event #{Regexp.escape({ user_id: 123 }.inspect)}\z/)
     end
   end
 

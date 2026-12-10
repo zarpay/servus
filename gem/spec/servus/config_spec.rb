@@ -116,20 +116,21 @@ RSpec.describe Servus::Config do
     after { Servus.config.require_event_payload_schema = false }
   end
 
-  describe '#event_payload_enricher' do
-    after { Servus.config.event_payload_enricher = nil }
+  describe '#logging' do
+    after { Servus.config.logging = true }
 
-    it 'defaults to nil, leaving payloads as built' do
-      expect(Servus.config.enrich_event_payload({ id: 1 }, event_name: :thing_happened)).to eq({ id: 1 })
+    it 'defaults to true' do
+      expect(Servus.config.logging).to be true
     end
 
-    it 'gives the enricher the payload, the event and the service' do
-      Servus.config.event_payload_enricher = lambda do |payload, event_name:, service:|
-        payload.merge(meta: { event: event_name, service: service })
-      end
+    it 'can be turned off' do
+      Servus.config.logging = false
+      expect(Servus.config.logging).to be false
+    end
 
-      expect(Servus.config.enrich_event_payload({ id: 1 }, event_name: :thing_happened, service: :svc))
-        .to eq({ id: 1, meta: { event: :thing_happened, service: :svc } })
+    it 'no longer offers an event payload enricher' do
+      expect(Servus.config).not_to respond_to(:event_payload_enricher=)
+      expect(Servus.config).not_to respond_to(:enrich_event_payload)
     end
   end
 

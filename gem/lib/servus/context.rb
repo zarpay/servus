@@ -2,6 +2,7 @@
 
 require 'securerandom'
 
+# Servus's context: {Servus.with_context} and {Servus.context}.
 module Servus
   # What the current chain of calls shares: one correlation id, the call or
   # event that led here, who is acting, and the application's own attributes.

@@ -57,54 +57,40 @@ RSpec.describe Servus::Base do
       TestServiceV2.call(should_succeed: true, data: custom_data)
     end
 
-    it 'calls log_call on Logger with correct arguments' do
-      data = { should_succeed: true, data: custom_data }
+    context 'with a logger on the service' do
+      let(:logger) { instance_spy(Logger) }
 
-      allow(Servus::Support::Logger).to receive(:log_call)
-        .with(TestServiceV2, data).exactly(1).times
+      before { TestServiceV2.logger = logger }
+      after { TestServiceV2.logger = nil }
 
-      TestServiceV2.call(should_succeed: true, data: custom_data)
+      it 'logs the call with its arguments' do
+        TestServiceV2.call(should_succeed: true, data: custom_data)
 
-      expect(Servus::Support::Logger).to have_received(:log_call)
-        .with(TestServiceV2, data).exactly(1).times
-    end
+        expect(logger).to have_received(:info)
+          .with("Calling TestServiceV2 with args: #{{ should_succeed: true, data: custom_data }.inspect}").once
+      end
 
-    it 'calls log_result on Logger with correct arguments' do
-      allow(Servus::Support::Logger).to receive(:log_result)
-        .with(TestServiceV2, an_instance_of(Servus::Response), an_instance_of(Float))
-        .exactly(1).times
+      it 'logs a success with its duration' do
+        TestServiceV2.call(should_succeed: true, data: custom_data)
 
-      TestServiceV2.call(should_succeed: true, data: custom_data)
+        expect(logger).to have_received(:info).with(/\ATestServiceV2 succeeded in [\d.]+ms\z/).once
+      end
 
-      expect(Servus::Support::Logger).to have_received(:log_result)
-        .with(TestServiceV2, an_instance_of(Servus::Response), an_instance_of(Float))
-        .exactly(1).times
-    end
+      it 'logs a failure with its duration and error' do
+        TestServiceV2.call(should_succeed: false)
 
-    it 'calls log_failure on Logger with correct arguments' do
-      allowed_instance = an_instance_of(Servus::Error)
+        expect(logger).to have_received(:warn)
+          .with(/\ATestServiceV2 failed in [\d.]+ms with error: records.invalid: error message\z/).once
+      end
 
-      allow(Servus::Support::Logger).to receive(:log_failure)
-        .with(TestServiceV2, allowed_instance, an_instance_of(Float)).exactly(1).times
+      it 'logs an uncaught exception' do
+        allow(Servus::Schema::Validator).to receive(:validate_arguments!).and_raise(StandardError, 'kaboom')
 
-      TestServiceV2.call(should_succeed: false)
+        expect { TestServiceV2.call(should_succeed: true, data: custom_data) }.to raise_error(StandardError)
 
-      expect(Servus::Support::Logger).to have_received(:log_failure)
-        .with(TestServiceV2, allowed_instance, an_instance_of(Float)).exactly(1).times
-    end
-
-    it 'calls log_exception on Logger with correct arguments' do
-      allow(Servus::Support::Logger).to receive(:log_exception)
-        .with(TestServiceV2, an_instance_of(StandardError)).exactly(1).times
-
-      # Raise an exception to test the error handling
-      allow(Servus::Schema::Validator).to receive(:validate_arguments!).and_raise(StandardError)
-
-      # Call the service and expect it to raise an exception
-      expect { TestServiceV2.call(should_succeed: true, data: custom_data) }.to raise_error(StandardError)
-
-      expect(Servus::Support::Logger).to have_received(:log_exception)
-        .with(TestServiceV2, an_instance_of(StandardError)).exactly(1).times
+        expect(logger).to have_received(:error)
+          .with('TestServiceV2 uncaught exception: StandardError - kaboom').once
+      end
     end
   end
 

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+# Servus's manifest: {Servus.manifest}.
 module Servus
   # A description of everything Servus knows about an application: its
   # services, events, guards and error catalog, as plain JSON-ready data.
@@ -65,7 +66,8 @@ module Servus
     end
 
     def rescue_entry(declaration)
-      { exceptions: declaration.exceptions.map(&:name), code: declaration.use, handled_by: declaration.use ? :code : :block }
+      { exceptions: declaration.exceptions.map(&:name), code: declaration.use,
+        handled_by: declaration.use ? :code : :block }
     end
 
     def emissions_of(service)

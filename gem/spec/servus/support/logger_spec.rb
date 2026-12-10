@@ -3,8 +3,6 @@
 require 'spec_helper'
 
 RSpec.describe Servus::Support::Logger do
-  let(:service) { stub_const('LoggedService', Class.new(Servus::Base)) }
-
   describe '.logger' do
     after { Servus.config.logger = nil }
 
@@ -37,40 +35,40 @@ RSpec.describe Servus::Support::Logger do
     end
   end
 
-  describe 'lines about a service' do
-    let(:service_logger) { instance_spy(Logger) }
-
-    before { service.logger = service_logger }
-
-    it 'writes through the service class logger' do
-      described_class.log_success(service, 0.0125)
-
-      expect(service_logger).to have_received(:info).with('LoggedService succeeded in 0.013s')
-    end
-
-    it 'keeps the configured logger for lines that name no service' do
+  describe '.log_schema_override' do
+    it 'writes through the configured logger' do
       configured = instance_spy(Logger)
       Servus.config.logger = configured
 
       described_class.log_schema_override('core')
 
       expect(configured).to have_received(:warn).with(a_string_including('"core"'))
-      expect(service_logger).not_to have_received(:warn)
     ensure
       Servus.config.logger = nil
     end
   end
 
-  describe '.log_call' do
-    let(:messages) { [] }
+  describe 'removed call logging' do
+    it 'no longer offers the per-call logging methods; LogSubscriber writes those lines' do
+      %i[log_call log_result log_success log_failure log_event log_validation_error log_stream log_exception]
+        .each { |method| expect(described_class).not_to respond_to(method) }
+    end
+  end
 
-    before { allow(described_class.logger).to receive(:info) { |msg| messages << msg } }
+  describe '.log_parameters' do
+    it 'returns arguments verbatim by default' do
+      expect(described_class.log_parameters({ token: 'ps_supersecret', name: 'ok' }))
+        .to eq({ token: 'ps_supersecret', name: 'ok' })
+    end
 
-    it 'logs arguments verbatim by default' do
-      described_class.log_call(service, { token: 'ps_supersecret', name: 'ok' })
+    it 'renders value objects before filtering' do
+      point = Data.define(:x, :token)
+      Servus.config.log_filter_parameters = %i[token]
 
-      expect(messages.last).to include('ps_supersecret')
-      expect(messages.last).not_to include('[FILTERED]')
+      expect(described_class.log_parameters({ at: point.new(x: 1, token: 'hide') }))
+        .to eq({ at: { x: 1, token: '[FILTERED]' } })
+    ensure
+      Servus.config.log_filter_parameters = []
     end
 
     context 'with log_filter_parameters configured' do
@@ -78,57 +76,28 @@ RSpec.describe Servus::Support::Logger do
       after { Servus.config.log_filter_parameters = [] }
 
       it 'filters matching argument values' do
-        described_class.log_call(service, { token: 'ps_supersecret', name: 'ok' })
-
-        expect(messages.last).to include('[FILTERED]')
-        expect(messages.last).to include('"ok"')
-        expect(messages.last).not_to include('ps_supersecret')
+        expect(described_class.log_parameters({ token: 'ps_supersecret', name: 'ok' }))
+          .to eq({ token: '[FILTERED]', name: 'ok' })
       end
 
       it 'filters partial-match keys like raw_token and password' do
-        described_class.log_call(service, { raw_token: 'abc', password: 'hunter2' })
-
-        expect(messages.last).not_to include('abc')
-        expect(messages.last).not_to include('hunter2')
+        expect(described_class.log_parameters({ raw_token: 'abc', password: 'hunter2' }))
+          .to eq({ raw_token: '[FILTERED]', password: '[FILTERED]' })
       end
 
       it 'filters auth-prefixed keys wholesale, including nested values' do
-        described_class.log_call(service, { auth_hash: { credentials: { token: 'ya29.secret' } } })
+        rendered = described_class.log_parameters({ auth_hash: { credentials: { token: 'ya29.secret' } } }).inspect
 
-        expect(messages.last).to include('[FILTERED]')
-        expect(messages.last).not_to include('ya29.secret')
-      end
-
-      it 'leaves non-matching keys visible' do
-        described_class.log_call(service, { wand: 'elder', token: 'hidden' })
-
-        expect(messages.last).to include('elder')
-        expect(messages.last).not_to include('hidden')
+        expect(rendered).to include('[FILTERED]')
+        expect(rendered).not_to include('ya29.secret')
       end
 
       it 'applies a reassigned filter list on the next call' do
-        described_class.log_call(service, { wand: 'elder' })
-        expect(messages.last).to include('elder')
+        expect(described_class.log_parameters({ wand: 'elder' })).to eq({ wand: 'elder' })
 
         Servus.config.log_filter_parameters = %i[wand]
-        described_class.log_call(service, { wand: 'elder' })
 
-        expect(messages.last).not_to include('elder')
-      end
-    end
-
-    context 'with arbitrary custom keys configured' do
-      before { Servus.config.log_filter_parameters = %i[wand sigil] }
-      after { Servus.config.log_filter_parameters = [] }
-
-      it 'masks their values as [FILTERED] while keeping the key names visible' do
-        described_class.log_call(service, { wand: 'elder', sigil: 'dark-mark', house: 'gryffindor' })
-
-        expect(messages.last).to match(/wand.*?\[FILTERED\]/)
-        expect(messages.last).to match(/sigil.*?\[FILTERED\]/)
-        expect(messages.last).not_to include('elder')
-        expect(messages.last).not_to include('dark-mark')
-        expect(messages.last).to include('gryffindor')
+        expect(described_class.log_parameters({ wand: 'elder' })).to eq({ wand: '[FILTERED]' })
       end
     end
   end

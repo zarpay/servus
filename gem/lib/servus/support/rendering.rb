@@ -13,8 +13,7 @@ module Servus
         case value
         when Hash then value.transform_values { |item| render(item) }
         when Array then value.map { |item| render(item) }
-        when DataObject then render(value.to_h)
-        when Data, Struct then render(value.to_h)
+        when DataObject, Data, Struct then render(value.to_h)
         else render_object(value)
         end
       end

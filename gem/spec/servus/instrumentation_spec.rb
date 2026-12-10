@@ -216,15 +216,6 @@ RSpec.describe 'Servus notifications' do
     end
   end
 
-  describe 'without a subscriber' do
-    it 'does not send call.servus' do
-      allow(ActiveSupport::Notifications).to receive(:instrument).and_call_original
-      service('Unwatched') { def call = success({}) }.call
-
-      expect(ActiveSupport::Notifications).not_to have_received(:instrument).with('call.servus', anything)
-    end
-  end
-
   describe 'enqueue.servus' do
     before { Servus::Base.extend(Servus::Extensions::Async::Call) }
 
@@ -257,7 +248,9 @@ RSpec.describe 'Servus notifications' do
     it 'reports the event and the payload' do
       event = notifications('emit.servus') { Servus::Events::Bus.send(:emit, :direct, { id: 1 }) }.sole
 
-      expect(event.payload).to eq(event: :direct, payload: { id: 1 })
+      expect(event.payload.keys).to eq(%i[payload metadata])
+      expect(event.payload[:payload]).to eq({ id: 1 })
+      expect(event.payload[:metadata]).to be_a(Servus::Events::Metadata).and(have_attributes(name: :direct))
     end
 
     it 'is sent inside the call.servus of the emitting service' do
