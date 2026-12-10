@@ -35,11 +35,9 @@ module Servus
       end
 
       # @param response [Servus::Response]
-      # @return [Symbol] :success, :failure or :guard
+      # @return [Symbol] :success or :failure
       def self.outcome_for(response)
-        return :success if response.success?
-
-        response.error.guard? ? :guard : :failure
+        response.success? ? :success : :failure
       end
     end
   end

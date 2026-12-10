@@ -14,8 +14,8 @@ class House < ApplicationRecord
 
   validates :name, presence: true, uniqueness: true
 
-  # Standing is checked by Servus's built-in StateGuard rather than by an
-  # ActiveRecord validation, because it is a precondition of *acting*, not a
+  # Standing is checked by LoyalHouseGuard and by the services that move gold
+  # rather than by an ActiveRecord validation, because it is a precondition of *acting*, not a
   # rule about whether the record may be saved.
   STANDINGS = %w[loyal neutral rebellious].freeze
 

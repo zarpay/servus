@@ -9,10 +9,11 @@ require "rails_helper"
 # Features exercised:
 #   - `success` with no data
 #   - `lazily` with an array, looked up by a column other than id
-#   - enforce_truthy! with one attribute, enforce_state! with one value
+#   - Guard.enforce!, four times in `call`, each ending the service
 #   - Namespaced guards that name their full catalog code
 #   - A guard whose message is its catalog entry's, as written
-#   - A guard whose `error` block gives the data its catalog message is filled with
+#   - A guard whose data fills its catalog message
+#   - LoyalHouseGuard, enforced here and only checked by Citadel::AssessStanding
 RSpec.describe Ledger::SealVault::Service do
   let(:house) { create(:house, name: "Lannister", sigil: "lion") }
   let(:vault) { create(:vault, house: house) }
@@ -37,10 +38,10 @@ RSpec.describe Ledger::SealVault::Service do
   describe "Ledger::UnsealedVaultGuard" do
     subject(:result) { described_class.call(vault: create(:vault, :sealed, house: house), witnesses: witnesses) }
 
-    # `error :"ledger.vault_sealed"` names the full code. Being under Ledger::
-    # has no bearing on it.
-    it "fails with the full code it declares" do
-      expect(result).to be_service_failure(:"ledger.vault_sealed").from_guard
+    # `failure(:"ledger.vault_sealed")` names the full code. Being under
+    # Ledger:: has no bearing on it.
+    it "fails with the full code it gives failure" do
+      expect(result).to be_service_failure(:"ledger.vault_sealed")
       expect(result.error.kind).to eq(:conflict)
     end
 
@@ -50,12 +51,16 @@ RSpec.describe Ledger::SealVault::Service do
     end
   end
 
-  describe "enforce_state! with a single value" do
-    it "halts for a house that is not loyal" do
-      result = described_class.call(vault: create(:vault, house: create(:house, :neutral)), witnesses: witnesses)
+  describe "LoyalHouseGuard" do
+    # Only a loyal house may seal: a neutral one is refused, as a rebellious
+    # one is.
+    it "ends the service for a house that is not loyal" do
+      house = create(:house, :neutral, name: "Frey")
+      result = described_class.call(vault: create(:vault, house: house), witnesses: witnesses)
 
-      expect(result).to be_service_failure(:"servus.guards.state").from_guard
-      expect(result.error.message).to include("neutral")
+      expect(result).to be_service_failure(:disloyal_house, kind: :forbidden)
+        .with_data(name: "Frey", standing: "neutral")
+      expect(result.error.message).to eq("House Frey is neutral; only loyal houses may move gold")
     end
   end
 
@@ -64,10 +69,10 @@ RSpec.describe Ledger::SealVault::Service do
       described_class.call(vault: create(:vault, house: create(:house, :unmarked)), witnesses: witnesses)
     end
 
-    # `error :"citadel.sigil_unrecorded"`, with no block: the failure carries
-    # no data, and the entry gives its kind.
+    # `failure(:"citadel.sigil_unrecorded")`, with no data: the failure
+    # carries none, and the entry gives its kind.
     it "fails with citadel.sigil_unrecorded, of the unprocessable kind" do
-      expect(result).to be_service_failure(:"citadel.sigil_unrecorded").from_guard
+      expect(result).to be_service_failure(:"citadel.sigil_unrecorded")
       expect(result.error.kind).to eq(:unprocessable)
       expect(result.error.data).to be_nil
     end
@@ -83,14 +88,14 @@ RSpec.describe Ledger::SealVault::Service do
     # names belongs to a house.
     subject(:result) { described_class.call(vault: vault, witnesses: %w[Tyrell Nobody]) }
 
-    it "halts short of two witnesses" do
-      expect(result).to be_service_failure(:quorum_not_met).from_guard
+    it "ends the service short of two witnesses" do
+      expect(result).to be_service_failure(:quorum_not_met)
       expect(vault.reload).not_to be_sealed
     end
 
-    # The `error` block runs inside the guard, so it reads the guard's
-    # arguments. What it returns is the data the catalog message is filled with.
-    it "fills the catalog message with the data its error block returns" do
+    # `verify` counts the witnesses it was given, and passes the count to
+    # `failure` as data, which fills the catalog message.
+    it "fills the catalog message with the data the guard computes" do
       expect(result.error.message).to eq("Needs 2 witnesses, has 1")
     end
   end

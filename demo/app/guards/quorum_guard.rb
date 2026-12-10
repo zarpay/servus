@@ -6,14 +6,17 @@
 #
 # Features exercised:
 #   - A top-level catalog code whose message names two values of the data
-#
-# The block runs in the guard, so it reads the guard's arguments.
+#   - A guard with more than one argument
 class QuorumGuard < Servus::Guard
-  error :quorum_not_met do
-    { needed: needed, present: witnesses.count }
+  def initialize(witnesses:, needed:)
+    @witnesses = witnesses
+    @needed = needed
   end
 
-  def test?
-    witnesses.count >= needed
+  def verify
+    present = @witnesses.count
+    return if present >= @needed
+
+    failure(:quorum_not_met, data: { needed: @needed, present: present })
   end
 end

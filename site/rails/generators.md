@@ -65,25 +65,25 @@ The generated class inherits from `Servus::Event` with a payload schema placehol
 Generates a guard class and spec.
 
 ```bash
-rails g servus:guard eligible_transfer
+rails g servus:guard sufficient_balance
 
-=> create  app/guards/eligible_transfer_guard.rb
-=> create  spec/guards/eligible_transfer_guard_spec.rb
+=> create  app/guards/sufficient_balance_guard.rb
+=> create  spec/guards/sufficient_balance_guard_spec.rb
 ```
 
 | Argument | Description |
 | --- | --- |
-| `name` | **Required.** The guard name in snake_case, optionally namespaced (e.g., `eligible_transfer`, `treasury/eligible_transfer`) |
+| `name` | **Required.** The guard name in snake_case, optionally namespaced (e.g., `sufficient_balance`, `treasury/sufficient_balance`) |
 
 | Option | Description |
 | --- | --- |
 | `--no-docs` | Leave out the documentation comments and commented examples in generated files |
 
-The generated guard includes a commented-out `error` code to declare in your [error catalog](/features/error-catalog), with a block that returns the error's data, and a placeholder `test?` method. Until it names a code, it fails with `servus.guards.failed`. Loading it defines `enforce_eligible_transfer!` and `check_eligible_transfer?` on all services.
+The generated class inherits from `Servus::Guard` with an empty `verify`, and comments showing the `initialize` to write and the `failure` to call with a code from your [error catalog](/features/error-catalog). Services call it by name, as `SufficientBalanceGuard.enforce!(...)` or `SufficientBalanceGuard.passes?(...)`, and Rails autoloads it. See [Guards](/features/guards).
 
 ## Configuration
 
-All generators respect the directory settings in `Servus.configure`. If you've changed `events_dir`, `guards_dir`, `services_dir`, or `tests_dir`, the generated file paths follow those settings. Specs mirror the source directory under `tests_dir`, without the leading `app/`. With the settings below, `rails g servus:guard eligible_transfer` writes `app/rules/eligible_transfer_guard.rb` and `test/rules/eligible_transfer_guard_spec.rb`:
+All generators respect the directory settings in `Servus.configure`. If you've changed `events_dir`, `guards_dir`, `services_dir`, or `tests_dir`, the generated file paths follow those settings. Specs mirror the source directory under `tests_dir`, without the leading `app/`. With the settings below, `rails g servus:guard sufficient_balance` writes `app/rules/sufficient_balance_guard.rb` and `test/rules/sufficient_balance_guard_spec.rb`:
 
 ```ruby
 # config/initializers/servus.rb

@@ -8,7 +8,7 @@ module Treasury
     #
     # Features exercised:
     #   - schema arguments: / result: with $ref into shared fragments
-    #   - Built-in guards (state, falsey) and a custom guard
+    #   - A custom guard beside `failure` in `call` and in private methods
     #   - failure from a helper, with checked data and a custom kind
     #   - emits on all three triggers, with block and `with:` payload builders
     #   - Conditional emission via if:
@@ -126,12 +126,12 @@ module Treasury
       end
 
       def call
-        # Guards run first and read like preconditions, because that is what
-        # they are. Each ends the service with a failure if it does not pass;
-        # none of them needs an `if` or a `return`.
-        enforce_state!(on: from_vault.house, check: :standing, is: %w[loyal neutral])
-        enforce_falsey!(on: from_vault, check: :sealed)
-        enforce_sufficient_gold!(vault: from_vault, amount: @gold_dragons)
+        # Preconditions first. Each ends the service with a failure if it does
+        # not hold, whether it is a guard, a `failure` here or a `failure` in
+        # a private method; none of them needs a `return`.
+        refuse_rebellious_house!
+        failure(:"treasury.vault_sealed") if from_vault.sealed?
+        SufficientGoldGuard.enforce!(vault: from_vault, amount: @gold_dragons)
         refuse_attainted_house!
 
         # Business logic only, from here down.
@@ -150,8 +150,16 @@ module Treasury
       private
 
       # `failure` ends the service wherever it is called, so a helper can use
-      # it as well as `call`. Its catalog entry has a data schema, so leaving out `name` raises, and its
-      # kind is `attainted`, which this app's catalog answers with a 451.
+      # it as well as `call`, and `call` need not check what it returns.
+      def refuse_rebellious_house!
+        house = from_vault.house
+        return if %w[loyal neutral].include?(house.standing)
+
+        failure(:"treasury.house_rebellious", data: { name: house.name })
+      end
+
+      # Its catalog entry has a data schema, so leaving out `name` raises, and
+      # its kind is `attainted`, which this app's catalog answers with a 451.
       def refuse_attainted_house!
         house = from_vault.house
 

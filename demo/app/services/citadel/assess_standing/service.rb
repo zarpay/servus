@@ -7,19 +7,20 @@ module Citadel
     # =========================================================================
     #
     # Features exercised:
-    #   - Every `check_*?` predicate: presence, truthy, falsey, state and two
-    #     custom guards
-    #   - StateGuard with a single expected value
+    #   - `passes?` on three guards, each also enforced by another service
     #   - A result schema that replaces the inherited one
     #   - `logger`, the service's own logger, inside `call`
     #
     # -------------------------------------------------------------------------
-    # enforce_*! and check_*?
+    # enforce! and passes?
     # -------------------------------------------------------------------------
     #
-    # Every guard defines two methods. `enforce_x!` ends the service with a
-    # failure when the guard does not pass. `check_x?` runs the same test and
-    # answers true or false, and the service carries on either way.
+    # Every guard has two class methods. `enforce!` ends the service with the
+    # guard's failure when it does not pass. `passes?` runs the same `verify`
+    # and answers true or false, and the service carries on either way.
+    #
+    # The questions no guard asks are plain Ruby: a guard is worth writing
+    # for a rule that has a failure of its own.
     #
     # An assessment is a report, not a gate: a rebellious house is a finding,
     # not a reason to fail. So this service asks every question and returns
@@ -47,24 +48,23 @@ module Citadel
 
         success(
           house: house.name,
-          loyal: check_loyal_house?(house: house),
-          neutral: check_state?(on: house, check: :standing, is: "neutral"),
-          attainted: check_truthy?(on: house, check: :attainted),
-          sigil_recorded: check_presence?(sigil: house.sigil),
+          loyal: LoyalHouseGuard.passes?(house: house),
+          neutral: house.standing == "neutral",
+          attainted: house.attainted?,
+          sigil_recorded: Citadel::RecordedSigilGuard.passes?(house: house),
           solvent: solvent?
         )
       end
 
       private
 
-      # A house with no vault has nothing to be solvent with. `check_falsey?`
-      # asks whether the vault is unsealed; `check_sufficient_gold?` whether
-      # it holds a single dragon.
+      # A house with no vault has nothing to be solvent with. The two guards
+      # ask whether the vault is unsealed and whether it holds a single dragon.
       def solvent?
         vault = house.vault
         return false unless vault
 
-        check_falsey?(on: vault, check: :sealed) && check_sufficient_gold?(vault: vault, amount: 1)
+        Ledger::UnsealedVaultGuard.passes?(vault: vault) && SufficientGoldGuard.passes?(vault: vault, amount: 1)
       end
     end
   end

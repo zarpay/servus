@@ -77,36 +77,6 @@ RSpec.describe Servus::Config do
     after { Servus.config.tests_dir = default_dir }
   end
 
-  describe '#include_default_guards' do
-    let(:default_value) { true }
-
-    it 'defaults to true' do
-      expect(Servus.config.include_default_guards).to be(default_value)
-    end
-
-    it 'can be disabled' do
-      Servus.config.include_default_guards = false
-      expect(Servus.config.include_default_guards).to be false
-    end
-
-    it 'removes the built-in guard methods when turned off after loading' do
-      Servus.config.include_default_guards = false
-
-      expect(Servus::Guards.method_defined?(:enforce_presence!)).to be false
-      expect(Servus::Guards.method_defined?(:check_state?)).to be false
-    end
-
-    it 'defines them again when turned back on' do
-      Servus.config.include_default_guards = false
-      Servus.config.include_default_guards = true
-
-      expect(Servus::Guards.method_defined?(:enforce_presence!)).to be true
-      expect(Servus::Guards.method_defined?(:check_state?)).to be true
-    end
-
-    after { Servus.config.include_default_guards = default_value }
-  end
-
   describe '#require_service_arguments_schema' do
     it 'defaults to false' do
       expect(Servus.config.require_service_arguments_schema).to be false

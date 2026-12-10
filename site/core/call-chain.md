@@ -61,7 +61,7 @@ The framework calls `new(**args)`, which runs your `initialize`. Instance variab
 Your `call` method runs inside two wrappers:
 
 - **A timer** that records how long execution takes.
-- **A catch block** — a failed `enforce_*!` guard, or a `failure`, throws a failure `Response` to it, which ends the service there.
+- **A catch block** — a `failure`, or a [guard's](/features/guards) `enforce!` that fails, throws a failure `Response` to it, which ends the service there.
 
 This is the only step you write. Everything else is handled by the framework.
 
@@ -116,14 +116,10 @@ Treasury::TransferGold::Service succeeded in 0.013s
 On failure, the line carries the error's code and message:
 
 ```
-Treasury::TransferGold::Service failed in 0.008s with error: treasury.insufficient_funds: Insufficient funds
+Treasury::TransferGold::Service failed in 0.008s with error: treasury.insufficient_funds: Only 50 gold dragons available
 ```
 
-A failed guard is logged with its message alone:
-
-```
-Treasury::TransferGold::Service guard failed: Insufficient funds
-```
+A failed guard is logged the same way, with its code and message.
 
 ### 7. Emit events
 

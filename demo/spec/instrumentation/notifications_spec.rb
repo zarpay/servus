@@ -79,10 +79,9 @@ RSpec.describe "notifications" do
         expect(payloads_of("call.servus") { transfer(10) }.first[:outcome]).to eq(:failure)
       end
 
-      # A guard's failure is told apart, so refused preconditions can be
-      # counted separately from failures in the work itself.
-      it "is :guard when a guard refused" do
-        expect(payloads_of("call.servus") { transfer(99_999) }.first[:outcome]).to eq(:guard)
+      # A guard's failure is an ordinary failure, and reported as one.
+      it "is :failure when a guard refused" do
+        expect(payloads_of("call.servus") { transfer(99_999) }.first[:outcome]).to eq(:failure)
       end
 
       # A rescue_from failure is a failure like any other.

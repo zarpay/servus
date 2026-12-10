@@ -35,3 +35,38 @@ errors:
         required: [name]
         properties:
           name: { type: string }
+
+    house_rebellious:
+      kind: forbidden
+      message: "House %{name} is in rebellion and may not move gold"
+      data:
+        type: object
+        required: [name]
+        properties:
+          name: { type: string }
+
+    vault_sealed:
+      kind: conflict
+      message: "A sealed vault moves no gold"
+
+    vault_exists:
+      kind: conflict
+      message: "House %{name} already has a vault"
+      data:
+        type: object
+        required: [name]
+        properties:
+          name: { type: string }
+
+    sponsor_unknown:
+      kind: not_found
+      message: "No house of that name can sponsor the opening balance"
+
+    sponsor_without_vault:
+      kind: unprocessable
+      message: "House %{sponsor} has no vault to cover an opening balance"
+      data:
+        type: object
+        required: [sponsor]
+        properties:
+          sponsor: { type: string }

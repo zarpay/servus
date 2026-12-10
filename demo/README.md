@@ -55,24 +55,24 @@ step builds on the last.
 
 | File | What it teaches |
 |---|---|
-| `app/guards/sufficient_gold_guard.rb` | The full DSL: `error`, `test?`, a message template with a data block |
-| `app/guards/loyal_house_guard.rb` | A message from I18n |
-| `app/guards/sponsor_can_cover_guard.rb` | A message per locale |
-| `app/guards/quorum_guard.rb` | No code, and a message built by a Proc |
-| `app/guards/ledger/unsealed_vault_guard.rb` | A namespaced guard with nothing but a short code |
+| `app/guards/sufficient_gold_guard.rb` | The whole API: `initialize`, `verify`, `failure` with a code and data, `enforce!` and `passes?` |
+| `app/guards/loyal_house_guard.rb` | A message from I18n; one guard enforced by one service and checked by another |
+| `app/guards/sponsor_can_cover_guard.rb` | A message per locale; enforced from a private method |
+| `app/guards/quorum_guard.rb` | Two arguments, and data computed in `verify` |
+| `app/guards/ledger/unsealed_vault_guard.rb` | A namespaced guard, named in full, with a full code and no data |
 | `app/guards/citadel/recorded_sigil_guard.rb` | A plain message |
 
 **Services**
 
 | File | What it teaches |
 |---|---|
-| `app/services/treasury/transfer_gold/service.rb` | The flagship. Schemas with `$ref`, sibling override, three guards, `failure!`, every emission trigger and condition, the `async` DSL |
-| `app/services/treasury/open_vault/service.rb` | The built-in guards, enforced, with one attribute and several |
+| `app/services/treasury/transfer_gold/service.rb` | The flagship. Schemas with `$ref`, sibling override, a guard and `failure` from private methods, every emission trigger and condition, the `async` DSL |
+| `app/services/treasury/open_vault/service.rb` | Guards and plain `failure`s side by side, from `call` and from a private method |
 | `app/services/ledger/record_entry/service.rb` | `lazily`, nested result data, a failure whose data the catalog validates |
 | `app/services/ledger/seal_vault/service.rb` | More shapes of guard and resolver; a bare `success` |
 | `app/services/ledger/stream_entries/service.rb` | `stream`, a `stream` schema, failing before and during a stream |
 | `app/services/citadel/archive_service.rb` | An abstract base that shares a schema; its two subclasses override and inherit it |
-| `app/services/citadel/assess_standing/service.rb` | Guards as questions: every `check_*?` |
+| `app/services/citadel/assess_standing/service.rb` | Guards as questions: `passes?` |
 | `app/services/citadel/count_ravens/service.rb` | A service that declares nothing |
 | `app/services/citadel/summon_maester/service.rb` | `lazily` by a natural key and with an Array; `success(nil)` |
 | `app/services/citadel/consult_records/service.rb` | No result schema and what that costs; a failure that names only a kind |
@@ -161,7 +161,6 @@ Things that cost real time to work out, each explained where it bites:
 | `ensure_registered!` does not strip the `Event` suffix: `GoldTransferredEvent` infers `:gold_transferred_event`. | `app/events/gold_transferred_event.rb` |
 | A generated `ServiceJob` constant is not a file — it only exists once its service has loaded. | `spec/async/call_async_spec.rb` |
 | `call_async` silently eats a service argument named `queue`, `wait`, `wait_until`, `priority`, or `job_options`. | `spec/async/call_async_spec.rb` |
-| `Guard#method_missing` falls through to `super` for falsey kwargs, so a nil argument raises `NameError`. | `app/guards/sufficient_gold_guard.rb` |
 | A service returning nil instead of a `Response` fails inside `Servus::Call` with `undefined method 'failure?' for nil`, not in your service. | `spec/matchers/servus_matchers_spec.rb` |
 | A failure with no catalog entry has its kind as its code, not `nil`. | `spec/requests/citadel_records_spec.rb` |
 | `stream_sse` needs `ActionController::Live` included in the controller. | `app/controllers/ledger/entries_controller.rb` |

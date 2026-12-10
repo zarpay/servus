@@ -33,8 +33,8 @@ module IronBank
       # the data names the `house`. A failure's data is checked against both,
       # and breaking either raises Servus::InvalidResultError.
       #
-      # Failures that carry no data, such as a guard's or a rescue_from's, are
-      # not held to the service's failure schema.
+      # A failure that carries no data, such as a rescue_from's, is not held to
+      # the service's failure schema.
       class Service < ApplicationService
         LIMIT = 10_000
 

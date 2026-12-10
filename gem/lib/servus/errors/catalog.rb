@@ -20,13 +20,13 @@ module Servus
       # @return [Servus::Errors::Kinds]
       attr_reader :kinds
 
-      # Reads every file +paths+ names, on top of the errors Servus ships.
+      # Reads every file +paths+ names.
       #
       # @param paths [Array<String>] YAML files
       # @return [Catalog]
       # @raise [InvalidCatalogError] when two entries share a code or an entry's kind is unknown
       def self.load(paths)
-        Loader.new([BUILT_IN, *paths]).catalog
+        Loader.new(paths).catalog
       end
 
       # @param entries [Array<Entry>]

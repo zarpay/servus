@@ -20,13 +20,12 @@ Servus.configure do |config|
   #
   # These do two different jobs, which is easy to miss:
   #
-  #   - `events_dir` and `guards_dir` are eager-required by the railtie on every
-  #     boot and reload. Event classes must live under `events_dir` matching
-  #     `*_event.rb` or they never register with the Bus; guards must live under
-  #     `guards_dir` matching `*_guard.rb` or their `enforce_*!` methods are
-  #     never defined.
-  #   - `services_dir` and `tests_dir` are used only by the generators. Services
-  #     are autoloaded by Rails like any other class.
+  #   - `events_dir` is eager-required by the railtie on every boot and
+  #     reload. Event classes must live under it, matching `*_event.rb`, or
+  #     they never register with the Bus.
+  #   - `services_dir`, `guards_dir` and `tests_dir` are used only by the
+  #     generators. Services and guards are named where they are used, so
+  #     Rails autoloads them like any other class.
   config.services_dir = "app/services"
   config.events_dir   = "app/events"
   config.guards_dir   = "app/guards"

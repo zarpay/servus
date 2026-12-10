@@ -40,7 +40,7 @@ module Servus
     # Services declare `async do ... end` in their class body, so the async
     # extension has to be installed before the first service loads.
     # ActiveJob::Base loads lazily, and in development nothing else may load
-    # it before an event or a guard pulls a service in; loading it here runs
+    # it before an event pulls a service in; loading it here runs
     # the hook above. Apps without ActiveJob are left alone.
     initializer 'servus.load_active_job', after: :load_config_initializers do
       require 'active_job/base' if defined?(ActiveJob)
@@ -57,19 +57,11 @@ module Servus
       Servus::Events::Bus.enable_logging!
     end
 
-    # Load guards and event classes, clear caches on reload
+    # Load event classes, clear caches on reload
     config.to_prepare do
       # Read the error catalog at boot, and again whenever one of its files changes.
       Servus::Errors.reload!
       Servus::Railtie.register_statuses
-
-      # Load custom guards from guards_dir
-      guards_path = Rails.root.join(Servus.config.guards_dir)
-      if Dir.exist?(guards_path)
-        Dir[File.join(guards_path, '**/*_guard.rb')].each do |file|
-          require_dependency file
-        end
-      end
 
       Servus::Events::Bus.clear if Rails.env.development?
 

@@ -88,21 +88,42 @@ RSpec.describe "POST /treasury/transfers" do
     end
   end
 
-  describe "a failure the action does not handle" do
-    # StateGuard is one of Servus's own, and fails with servus.guards.state.
-    # The action has no handler for it, so call_service raises Servus::Failure
-    # and ApiController renders it.
+  describe "a failure the group's handler answers" do
+    # TransferGold fails with treasury.house_rebellious, of kind forbidden,
+    # for a rebellious house. The action has no handler for that code, but it
+    # is in the `treasury` group, so on.failure(:treasury) answers it, with
+    # the status the catalog gives its kind.
     before do
       from_house.update!(standing: "rebellious")
       post_transfer(10)
     end
 
-    it "is answered by ApiController with the status of its kind" do
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body.dig("error", "code")).to eq("servus.guards.state")
+    it "responds with the status of the failure's kind" do
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body["error"]).to include("code" => "treasury.house_rebellious", "kind" => "forbidden")
     end
 
-    # servus.guards.state is not in the `treasury` group either.
+    it "adds what the group's handler adds" do
+      expect(response.parsed_body).to include("appeal_to" => "Master of Coin")
+      expect(response.parsed_body).not_to have_key("lender")
+    end
+  end
+
+  describe "a failure the action does not handle" do
+    # record_not_found is not in the `treasury` group, and the action has no
+    # handler for it, so call_service raises Servus::Failure and ApiController
+    # renders it.
+    before do
+      post "/treasury/transfers",
+           params: { from_vault_id: from_vault.id, to_vault_id: 999_999, gold_dragons: 10 },
+           as: :json
+    end
+
+    it "is answered by ApiController with the status of its kind" do
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body.dig("error", "code")).to eq("record_not_found")
+    end
+
     it "has none of the handlers' additions" do
       expect(response.parsed_body).not_to include("lender", "appeal_to")
     end

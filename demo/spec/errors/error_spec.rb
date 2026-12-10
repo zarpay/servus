@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - Every reader on an error: code, kind, message, data, entry, cause, guard?
+#   - Every reader on an error: code, kind, message, data, entry and cause
 #   - matches?, by full code, group and kind:, and what it refuses
 #   - to_h and as_json, the shape a controller renders
 #   - A code with no message anywhere, and a failure with no code
@@ -55,8 +55,7 @@ RSpec.describe Servus::Error do
       expect(error.entry.source).to end_with("config/servus/errors/treasury.yml")
     end
 
-    it "is not a guard's failure, and has no cause" do
-      expect(error).not_to be_guard
+    it "has no cause" do
       expect(error.cause).to be_nil
     end
 
@@ -153,9 +152,12 @@ RSpec.describe Servus::Error do
         .error
     end
 
-    it "says so" do
-      expect(error).to be_guard
+    # Nothing marks it: it is an error like any other, with the code and data
+    # the guard gave `failure`.
+    it "is an ordinary error, with the code and data the guard gave failure" do
+      expect(error).to be_an_instance_of(Servus::Error)
       expect(error.code).to eq(:"treasury.insufficient_gold")
+      expect(error.data.to_h).to eq(balance: 1, needed: 5)
     end
   end
 

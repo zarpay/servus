@@ -100,6 +100,7 @@ export default defineConfig({
         text: 'Reference',
         items: [
           { text: 'Generators', link: '/reference/generators' },
+          { text: 'Example Error Catalog', link: '/reference/example-catalog' },
           { text: 'Dry Initializer', link: '/reference/dry-initializer' },
         ],
       },

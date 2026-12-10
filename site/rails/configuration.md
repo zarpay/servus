@@ -7,9 +7,10 @@ Servus works without any configuration. All settings have sensible defaults. Whe
 Servus.configure do |config|
 
   # ── Directory Settings ──────────────────────────────────────────────
-  # Controls where Servus looks for Event classes, guards, and services.
-  # These paths are relative to Rails.root. Generators also use these
-  # paths when creating new files.
+  # Relative to Rails.root. The Railtie loads every *_event.rb under
+  # events_dir. The generators write services, events and guards to
+  # these directories, and their specs under tests_dir. Services and
+  # guards are autoloaded by Rails like any other class.
 
   config.services_dir = "app/services"  # default: "app/services"
   config.events_dir   = "app/events"    # default: "app/events"
@@ -90,19 +91,5 @@ Rails.application.config.to_prepare do
   ]
 end
 ```
-
-## Built-in guards
-
-Servus ships four guards: `PresenceGuard`, `TruthyGuard`, `FalseyGuard` and `StateGuard`, whose methods are `enforce_presence!`, `check_presence?` and so on. To leave those methods out, turn the setting off:
-
-```ruby
-Servus.configure do |config|
-  config.include_default_guards = false  # default: true
-end
-```
-
-It takes effect when it is set, so the initializer is the place for it.
-
-Your own guards still load from `guards_dir`.
 
 See [Logging](/features/logging#logger-configuration) and [Adding the same metadata to every event](/features/event-bus#adding-the-same-metadata-to-every-event) for the logger and the enricher.

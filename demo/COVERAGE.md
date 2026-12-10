@@ -27,7 +27,7 @@ a setting the app keeps at one value), the cell says why.
 | `failure` | ends the service where it is called, with no `return` | `app/services/citadel/consult_records/service.rb` (`citadel.stacks_forbidden`) | `spec/services/citadel/consult_records_spec.rb` › "fails with citadel.stacks_forbidden for the forbidden stacks" |
 | `failure` | no data: the catalog message as written | `app/services/ravens/broadcast_decree/service.rb` (`ravens.no_recipients`) | `spec/services/ravens/broadcast_decree_spec.rb` › "fails when no house is left to hear it" |
 | `failure` | code + `message:` | `app/services/iron_bank/loans/request/service.rb` | `spec/services/iron_bank/loans/request_spec.rb` › "is the one given to failure, when there is one" |
-| `failure` | ends the service from a private method | `app/services/treasury/transfer_gold/service.rb` (`refuse_attainted_house!`), `app/services/iron_bank/loans/request/service.rb` (`decline`) | `spec/services/treasury/transfer_gold_spec.rb` › "fails with the catalog code, and is not a guard failure"; `spec/services/iron_bank/loans/request_spec.rb` › "is the one given to failure, when there is one" |
+| `failure` | ends the service from a private method | `app/services/treasury/transfer_gold/service.rb` (`refuse_attainted_house!`), `app/services/iron_bank/loans/request/service.rb` (`decline`) | `spec/services/treasury/transfer_gold_spec.rb` › "fails with the catalog code"; `spec/services/iron_bank/loans/request_spec.rb` › "is the one given to failure, when there is one" |
 | `error!` | raises `Servus::Failure` | `app/services/ravens/dispatch_message/service.rb` | `spec/services/ravens/dispatch_message_spec.rb` › "raises Servus::Failure", "carries the failed response and its error" |
 | `stream` | block writing values | `app/services/ledger/stream_entries/service.rb` | `spec/services/ledger/stream_entries_spec.rb` › "yields each value the service wrote" |
 | `stream_validation` | per-service mode (`:all`) | `app/services/ledger/stream_entries/service.rb` | `spec/config/servus_config_spec.rb` › "is overridden per service with stream_validation" |
@@ -82,60 +82,54 @@ a setting the app keeps at one value), the cell says why.
 | `rescuable_configs` | reader | `app/services/application_service.rb` | `spec/errors/rescue_from_spec.rb` › "lets a service add its own" |
 | `error.cause` | the rescued exception | `app/services/application_service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "keeps the exception as the error's cause" |
 
-### Built-in guards
+### Guards
 
 | Feature | Option / form | Used in | Proven by |
 | --- | --- | --- | --- |
-| `enforce_presence!` | several values | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "halts for a house with no sigil" |
-| `enforce_presence!` | one value (a record or nil) | `app/services/treasury/open_vault/service.rb` | same › "halts an opening balance with no sponsor to vouch for it" |
-| PresenceGuard | nil, empty string, empty collection | `app/services/treasury/open_vault/service.rb` (nil); the others are value shapes | `spec/guards/builtin_guards_spec.rb` › "fails on nil", "fails on an empty string, not just nil", "fails on an empty collection" |
-| `check_presence?` | predicate | `app/services/citadel/assess_standing/service.rb` | `spec/services/citadel/archive_services_spec.rb` › "sees a missing sigil with check_presence?" |
-| `enforce_truthy!` | `check:` one attribute | `app/services/ledger/seal_vault/service.rb` | `spec/guards/builtin_guards_spec.rb` › "fails when it is not"; `spec/services/ledger/seal_vault_spec.rb` › "seals the vault" |
-| `enforce_truthy!` | `check:` an Array | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "halts for a sponsor with no vault of its own" |
-| `check_truthy?` | predicate | `app/services/citadel/assess_standing/service.rb` | `spec/services/citadel/archive_services_spec.rb` › "sees an attainted house with check_truthy?" |
-| `enforce_falsey!` | `check:` one attribute | `app/services/treasury/transfer_gold/service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "refuses to move gold out of a sealed vault" |
-| `enforce_falsey!` | `check:` an Array | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "halts for an attainted house", "halts for a house that already has a vault" |
-| `check_falsey?` | predicate | `app/services/citadel/assess_standing/service.rb` | `spec/services/citadel/archive_services_spec.rb` › "sees a sealed vault with check_falsey?" |
-| `enforce_state!` | `is:` one value | `app/services/ledger/seal_vault/service.rb` | `spec/services/ledger/seal_vault_spec.rb` › "halts for a house that is not loyal" |
-| `enforce_state!` | `is:` an Array | `app/services/treasury/transfer_gold/service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "refuses to move gold for a rebellious house" |
-| `check_state?` | predicate | `app/services/citadel/assess_standing/service.rb` | `spec/services/citadel/archive_services_spec.rb` › "sees a neutral house with check_state?" |
-| Built-in codes | `servus.guards.presence/truthy/falsey/state`, kind `:unprocessable` | services above | `spec/guards/builtin_guards_spec.rb` › "fails with the kind :unprocessable, which the catalog answers with a 422", "matches by its group as well as its full code" |
-
-### Custom guards
-
-| Feature | Option / form | Used in | Proven by |
-| --- | --- | --- | --- |
-| `enforce_<name>!` | custom guard halting a service | `app/services/treasury/transfer_gold/service.rb` (`enforce_sufficient_gold!`) | `spec/guards/custom_guards_spec.rb` › "halts the service when it does not" |
-| `enforce_loyal_house!` | used in a service | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "halts for a rebellious house" |
-| `check_<name>?` | custom predicate in a service | `app/services/citadel/assess_standing/service.rb` (`check_loyal_house?`, `check_sufficient_gold?`) | `spec/services/citadel/archive_services_spec.rb` › "answers every question for a loyal house with gold", "sees an empty vault with check_sufficient_gold?" |
-| Method names | namespace dropped (`Ledger::UnsealedVaultGuard` → `enforce_unsealed_vault!`) | `app/guards/ledger/unsealed_vault_guard.rb`, `app/guards/citadel/recorded_sigil_guard.rb` | `spec/guards/guard_messages_spec.rb` › "drops the namespace" |
-| Method names | both forms defined for every guard | `app/guards/*.rb` | same › "gives every guard both forms" |
-| `error` | full dotted code + data block | `app/guards/sufficient_gold_guard.rb`, `app/guards/sponsor_can_cover_guard.rb` (`treasury.sponsor_cannot_cover`) | `spec/guards/guard_messages_spec.rb` › "is the full code the guard declared", "carries the data the block returned" |
-| `error` | full code, written in full inside a namespace | `app/guards/ledger/unsealed_vault_guard.rb` (`ledger.vault_sealed`) | `spec/guards/guard_messages_spec.rb` › "takes its kind from the catalog entry"; `spec/services/ledger/seal_vault_spec.rb` › "fails with the full code it declares" |
-| `error` | code, no data block | `app/guards/citadel/recorded_sigil_guard.rb` (`citadel.sigil_unrecorded`) | `spec/services/ledger/seal_vault_spec.rb` › "fails with citadel.sigil_unrecorded, of the unprocessable kind" |
-| `error` | short code refused | none: it is a mistake | `spec/guards/guard_messages_spec.rb` › "raises for a code that is not in the catalog" |
-| `error` | top-level code with another kind (`disloyal_house`, `:forbidden`) | `app/guards/loyal_house_guard.rb`, `app/guards/quorum_guard.rb` (`quorum_not_met`) | `spec/guards/custom_guards_spec.rb` › "is forbidden rather than the default unprocessable"; `spec/services/ledger/seal_vault_spec.rb` › "halts short of two witnesses" |
-| `error` | not declared → built-in `servus.guards.failed`, `:unprocessable` | none: every guard in the app declares a code | `spec/guards/guard_messages_spec.rb` › "is servus.guards.failed, of kind :unprocessable, when the guard declares none" |
-| `error.guard?` | always true for a guard | all guards | same › "is always marked as a guard's" |
-| Message | catalog String, no data block | `app/guards/citadel/recorded_sigil_guard.rb` | `spec/guards/guard_messages_spec.rb` › "is the catalog entry's, as written, when the guard has no data"; `spec/services/ledger/seal_vault_spec.rb` › "says what the catalog entry says" |
-| Message | catalog String with `%{}`, filled from the data block | `app/guards/sufficient_gold_guard.rb` | `spec/guards/custom_guards_spec.rb` › "interpolates the message template from the data block"; `spec/guards/guard_messages_spec.rb` › "is interpolated from the data block when the catalog's has placeholders" |
+| `Servus::Guard` | subclassed, in `app/guards`, autoloaded by Rails | `app/guards/sufficient_gold_guard.rb`, `app/guards/loyal_house_guard.rb`, `app/guards/quorum_guard.rb`, `app/guards/sponsor_can_cover_guard.rb` | `spec/guards/custom_guards_spec.rb` › "lets the service proceed when the vault holds enough" |
+| `Servus::Guard` | inside a module, named in full where it is used | `app/guards/ledger/unsealed_vault_guard.rb`, `app/guards/citadel/recorded_sigil_guard.rb` | `spec/services/ledger/seal_vault_spec.rb` › "fails with the full code it gives failure", "fails with citadel.sigil_unrecorded, of the unprocessable kind" |
+| `initialize` | the guard's arguments, as keywords | every guard, e.g. `app/guards/sufficient_gold_guard.rb` | `spec/guards/custom_guards_spec.rb` › "takes its arguments in initialize, and a missing one raises" |
+| `initialize` | more than one argument | `app/guards/quorum_guard.rb`, `app/guards/sponsor_can_cover_guard.rb` | `spec/services/ledger/seal_vault_spec.rb` › "ends the service short of two witnesses" |
+| `initialize` | a nil argument raises where the guard reads it | none: passing nil is a caller bug | `spec/guards/custom_guards_spec.rb` › "raises rather than silently passing when an argument is nil" |
+| `verify` | returns when the guard passes | every guard | `spec/guards/custom_guards_spec.rb` › "passes for a loyal house"; `spec/services/ledger/seal_vault_spec.rb` › "seals the vault" |
+| `verify` | calls `failure` when it does not | every guard | `spec/guards/custom_guards_spec.rb` › "fails for a rebellious one", "ends the service when it does not" |
+| `verify` | not defined → `NotImplementedError` | none: every guard defines it | `spec/guards/guard_messages_spec.rb` › "raises NotImplementedError when it runs" |
+| `failure` | full dotted code + `data:` | `app/guards/sufficient_gold_guard.rb`, `app/guards/sponsor_can_cover_guard.rb` (`treasury.sponsor_cannot_cover`) | `spec/guards/guard_messages_spec.rb` › "is the full code the guard gave failure", "carries the data the guard gave failure" |
+| `failure` | full code, written in full inside a namespace | `app/guards/ledger/unsealed_vault_guard.rb` (`ledger.vault_sealed`) | `spec/guards/guard_messages_spec.rb` › "takes its kind from the catalog entry"; `spec/services/ledger/seal_vault_spec.rb` › "fails with the full code it gives failure" |
+| `failure` | a code alone, no data | `app/guards/citadel/recorded_sigil_guard.rb` (`citadel.sigil_unrecorded`) | `spec/services/ledger/seal_vault_spec.rb` › "fails with citadel.sigil_unrecorded, of the unprocessable kind" |
+| `failure` | top-level code with another kind (`disloyal_house`, `:forbidden`) | `app/guards/loyal_house_guard.rb`, `app/guards/quorum_guard.rb` (`quorum_not_met`) | `spec/guards/custom_guards_spec.rb` › "is forbidden, a kind the catalog gives its code"; `spec/services/ledger/seal_vault_spec.rb` › "ends the service for a house that is not loyal" |
+| `failure` | `message:` | none: every guard here takes its message from the catalog | `spec/guards/guard_messages_spec.rb` › "is the one given to failure, when there is one" |
+| `failure` | short code refused | none: it is a mistake | `spec/guards/guard_messages_spec.rb` › "raises for a code that is not in the catalog" |
+| `failure` | private to the guard | every guard | `spec/guards/custom_guards_spec.rb` › "keeps failure private" |
+| `failure` | data checked against the catalog entry's data schema | none: every guard's data fits its entry | `spec/guards/guard_messages_spec.rb` › "has its data checked against the catalog entry's data schema" |
+| `Guard.enforce!` | from `call`, ending the service | `app/services/treasury/transfer_gold/service.rb` (`SufficientGoldGuard`), `app/services/ledger/seal_vault/service.rb`, `app/services/treasury/open_vault/service.rb` | `spec/guards/custom_guards_spec.rb` › "ends the service when it does not"; `spec/services/treasury/transfer_gold_spec.rb` › "refuses to move more gold than the vault holds"; `spec/services/treasury/open_vault_spec.rb` › "ends the service for a rebellious house" |
+| `Guard.enforce!` | from a private method, ending the service | `app/services/treasury/open_vault/service.rb` (`vouch_for_balance!`, `SponsorCanCoverGuard`) | `spec/services/treasury/open_vault_spec.rb` › "ends the service with the code the guard gives failure"; `spec/guards/custom_guards_spec.rb` › "ends the service, which goes no further" |
+| `Guard.enforce!` | several in a row, the first failure ends the service | `app/services/ledger/seal_vault/service.rb` | `spec/services/ledger/seal_vault_spec.rb` › "ends the service short of two witnesses" |
+| `Guard.enforce!` | returns nil when the guard passes | every service that enforces one | `spec/guards/custom_guards_spec.rb` › "returns nil when the guard passes", "lets the service carry on when the guard passes" |
+| `Guard.enforce!` | outside a service: raises `Servus::Failure` of the error's kind | none in app code: every guard here runs in a service | `spec/guards/custom_guards_spec.rb` › "raises Servus::Failure with the guard's error", "raises the Failure subclass of the error's kind, with its status" |
+| `Guard.passes?` | true / false | `app/services/citadel/assess_standing/service.rb` (`LoyalHouseGuard`, `Citadel::RecordedSigilGuard`, `Ledger::UnsealedVaultGuard`, `SufficientGoldGuard`) | `spec/guards/custom_guards_spec.rb` › "is true when the guard passes, and false when it does not"; `spec/services/citadel/archive_services_spec.rb` › "answers every question for a loyal house with gold", "sees an empty vault with SufficientGoldGuard.passes?" |
+| `Guard.passes?` | ends nothing: the service carries on | `app/services/citadel/assess_standing/service.rb` | `spec/guards/custom_guards_spec.rb` › "lets the service carry on either way"; `spec/services/citadel/archive_services_spec.rb` › "sees a neutral house, which LoyalHouseGuard.passes? does not pass", "sees a missing sigil with Citadel::RecordedSigilGuard.passes?", "sees a sealed vault with Ledger::UnsealedVaultGuard.passes?" |
+| One guard, two services | enforced by one, checked by another | `app/guards/loyal_house_guard.rb` (`Ledger::SealVault`, `Citadel::AssessStanding`) | `spec/services/ledger/seal_vault_spec.rb` › "ends the service for a house that is not loyal"; `spec/services/citadel/archive_services_spec.rb` › "sees a neutral house, which LoyalHouseGuard.passes? does not pass" |
+| A guard's failure | an ordinary failure, no different from the service's own | `app/services/treasury/transfer_gold/service.rb` | `spec/guards/custom_guards_spec.rb` › "is an ordinary failure, the same as one the service returns itself"; `E/error_spec.rb` — "is an ordinary error, with the code and data the guard gave failure" |
+| Message | catalog String, no data | `app/guards/citadel/recorded_sigil_guard.rb` | `spec/guards/guard_messages_spec.rb` › "is the catalog entry's, as written, when the guard has no data"; `spec/services/ledger/seal_vault_spec.rb` › "says what the catalog entry says" |
+| Message | catalog String with `%{}`, filled from the data | `app/guards/sufficient_gold_guard.rb` | `spec/guards/custom_guards_spec.rb` › "fills the catalog message with the guard's data"; `spec/guards/guard_messages_spec.rb` › "is interpolated from the data when the catalog's has placeholders" |
 | Message | I18n `servus.errors.<code>` when the catalog has none | `app/guards/loyal_house_guard.rb`, `config/locales/en.yml` | `spec/guards/custom_guards_spec.rb` › "resolves its message through I18n with interpolation"; `spec/guards/guard_messages_spec.rb` › "is read from servus.errors.<code> in I18n when the catalog has none" |
-| Message | no message anywhere → the kind in words | none: every code a guard here declares has a message | `spec/guards/guard_messages_spec.rb` › "is the kind in words for a code with no message anywhere" |
+| Message | no message anywhere → the kind in words | none: every code a guard here fails with has a message | `spec/guards/guard_messages_spec.rb` › "is the kind in words for a code with no message anywhere" |
 | Message | translated in a locale file | `app/guards/sponsor_can_cover_guard.rb`, `config/locales/es.yml` | `spec/guards/guard_messages_spec.rb` › "uses the catalog's in the default locale", "uses the locale file's translation when that locale is current"; `spec/services/treasury/open_vault_spec.rb` › "speaks Spanish when asked" |
-| Message | data computed inside the guard | `app/guards/quorum_guard.rb` (`witnesses.count`) | `spec/guards/guard_messages_spec.rb` › "is filled from data the block computes inside the guard"; `spec/services/ledger/seal_vault_spec.rb` › "fills the catalog message with the data its error block returns" |
-| Message | no data block → the catalog's, as written | `app/guards/ledger/unsealed_vault_guard.rb` | `spec/guards/guard_messages_spec.rb` › "is the catalog's when the guard gives no data"; `spec/services/ledger/seal_vault_spec.rb` › "takes its message from the catalog" |
-| Message | guard with no code → `servus.guards.failed`'s | none: every guard in the app declares a code | `spec/guards/guard_messages_spec.rb` › "is servus.guards.failed's for a guard that declares no code" |
+| Message | data computed in `verify` | `app/guards/quorum_guard.rb` (`@witnesses.count`) | `spec/guards/guard_messages_spec.rb` › "is filled from data the guard computes in verify"; `spec/services/ledger/seal_vault_spec.rb` › "fills the catalog message with the data the guard computes" |
+| Message | no data → the catalog's, as written | `app/guards/ledger/unsealed_vault_guard.rb` | `spec/guards/guard_messages_spec.rb` › "is the catalog's when the guard gives no data"; `spec/services/ledger/seal_vault_spec.rb` › "takes its message from the catalog" |
 | Message | data that does not fill the template raises | none: it is a bug in a guard | `spec/guards/guard_messages_spec.rb` › "raises when the data does not fill the message" |
-| `message` DSL | removed: a guard has no message of its own | none | same › "cannot be declared on the guard" |
-| `error_code` | class reader; `servus.guards.failed` when undeclared | `app/guards/*.rb` | same › "reads back the code" |
-| `error_data` | class reader | `app/guards/*.rb` | same › "reads back the data block, when there is one" |
-| `kwargs` | read in a data block | `app/guards/sponsor_can_cover_guard.rb` (`kwargs[:amount]`) | same › "holds what the guard was called with" |
-| kwarg as a method | `method_missing` / `respond_to?` | every guard's `test?` | same › "reads each as a method" |
-| kwarg as a method | nil or false raises `NameError` | none: passing nil is a caller bug | `spec/guards/custom_guards_spec.rb` › "raises rather than silently passing when a required kwarg is nil" |
-| `test?` | defined by the guard | every guard | `spec/guards/custom_guards_spec.rb` › "passes for a loyal house", "fails for a rebellious one" |
-| `test?` | not defined → `NotImplementedError` | none: every guard defines it | `spec/guards/guard_messages_spec.rb` › "raises NotImplementedError when it runs" |
-| `Guard.execute!` / `execute?` | run a guard directly | none in app code: services use the generated methods, which call these | `spec/guards/custom_guards_spec.rb` › "throws :service_failure with a failure Response from execute!", "answers with a boolean from execute?" |
-| `Guard#error` | build the error without running | same | `spec/guards/custom_guards_spec.rb` › "builds its error on request" |
+
+### Preconditions without a guard (`failure` with the treasury codes)
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `treasury.house_rebellious` | `forbidden` (403), data `name`; from a private method | `app/services/treasury/transfer_gold/service.rb` (`refuse_rebellious_house!`), `config/servus/errors/treasury.yml` | `spec/services/treasury/transfer_gold_spec.rb` › "refuses to move gold for a rebellious house", "moves gold for a neutral house"; `R/treasury_transfers_spec.rb` — "responds with the status of the failure's kind"; `spec/integration/treasury_transfer_spec.rb` › "reports the failure's code, with the status of its kind" |
+| `treasury.vault_sealed` | `conflict`, no data; from `call` | `app/services/treasury/transfer_gold/service.rb`, `config/servus/errors/treasury.yml` | `spec/services/treasury/transfer_gold_spec.rb` › "refuses to move gold out of a sealed vault" |
+| `treasury.house_attainted` | custom kind `attainted`, data `name`; from `call` | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "ends the service for an attainted house" |
+| `treasury.vault_exists` | `conflict`, data `name`; from `call` | `app/services/treasury/open_vault/service.rb`, `config/servus/errors/treasury.yml` | `spec/services/treasury/open_vault_spec.rb` › "ends the service for a house that already has a vault, with treasury.vault_exists" |
+| `treasury.sponsor_unknown` | `not_found`, no data; from a private method | `app/services/treasury/open_vault/service.rb` (`vouch_for_balance!`), `config/servus/errors/treasury.yml` | `spec/services/treasury/open_vault_spec.rb` › "ends the service for an opening balance with no sponsor, with treasury.sponsor_unknown", "is treasury.sponsor_unknown for a sponsor name no house bears" |
+| `treasury.sponsor_without_vault` | `unprocessable`, data `sponsor`; from a private method | `app/services/treasury/open_vault/service.rb` (`vouch_for_balance!`), `config/servus/errors/treasury.yml` | `spec/services/treasury/open_vault_spec.rb` › "ends the service for a sponsor with no vault of its own, with treasury.sponsor_without_vault" |
 
 ### Lazy resolvers (`lazily`)
 
@@ -164,7 +158,7 @@ a setting the app keeps at one value), the cell says why.
 | Call line | "Calling X with args: …" | every service call | `spec/logging/service_logging_spec.rb` › "logs the call with its arguments" |
 | Success line | "X succeeded in Ns" | every service call | same › "logs the outcome with a duration" |
 | Failure line | "X failed in Ns with error: code: message" | `app/services/citadel/consult_records/service.rb` | same › "logs the failure with a duration, as a warning" |
-| Guard failure line | "X guard failed: message" | `app/services/treasury/transfer_gold/service.rb` | same › "logs the guard's message" |
+| Failure line | a guard's failure: the same line, with the guard's code and message | `app/services/treasury/transfer_gold/service.rb` (`SufficientGoldGuard`) | same › "logs the failure line, with the guard's code and message" |
 | Validation line | "X validation error: …" | `app/services/citadel/consult_records/service.rb` | same › "logs the validation error before raising it" |
 | Exception line | "X uncaught exception: Class - message" | `app/services/ledger/seal_vault/service.rb` | same › "logs its class and message before raising it" |
 | Stream lines | streamed N values / stream failed | `app/services/ledger/stream_entries/service.rb` | same › "logs how many values were streamed", "logs a stream that failed, and why", "logs nothing for a stream that is never read" |
@@ -181,8 +175,8 @@ a setting the app keeps at one value), the cell says why.
 | Feature | Option / form | Used in | Proven by |
 | --- | --- | --- | --- |
 | `Servus.configure` / `Servus.config` | block yields the config | `config/initializers/servus.rb` | `spec/config/servus_config_spec.rb` › "is what Servus.configure yields" |
-| `events_dir`, `guards_dir` | read by the railtie | `config/initializers/servus.rb` | same › "points the railtie at where events and guards live", "registered every Event class at boot", "defined every guard's methods at boot" |
-| `services_dir`, `tests_dir` | read by the generators | `config/initializers/servus.rb` | same › "points the generators at where services and specs go"; "can be pointed elsewhere" |
+| `events_dir` | read by the railtie | `config/initializers/servus.rb` | same › "points the railtie at where events live", "registered every Event class at boot" |
+| `services_dir`, `guards_dir`, `tests_dir` | read by the generators | `config/initializers/servus.rb` | same › "points the generators at where services, guards and specs go"; "can be pointed elsewhere" |
 | `root` | set by the railtie | none in app code: the railtie assigns `Rails.root` | same › "takes relative paths from the application root" |
 | `errors_path` | glob under root | `config/initializers/servus.rb` | same › "is read from every file under config/servus/errors", "loaded this app's codes and kinds at boot" |
 | Error catalog | no mode: every failure names a catalogued code | none: there is no `error_catalog` setting | same › "has no mode: every failure names a catalogued code", "refuses a failure that names a kind instead of a code" |
@@ -205,7 +199,6 @@ a setting the app keeps at one value), the cell says why.
 | `log_filter_parameters` | empty: nothing filtered | none: the app has a list | same › "filters nothing when the list is empty" |
 | `stream_validation` | default `:first` | `config/initializers/servus.rb` | same › "checks the first value of a stream by default" |
 | `routers` | list, in order | `config/initializers/servus.rb` | same › "runs the class router before the custom one" |
-| `include_default_guards` | true | none in the initializer: it is read when the gem is required, before any initializer runs, so assigning it there does nothing. Turning it off needs `Servus.config.include_default_guards = false` before `require "servus"`, and cannot be toggled in a booted app | same › "is on, so the built-in guards are available" |
 
 
 ## Events, async, shared schemas and testing helpers
@@ -374,7 +367,7 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | `be_service_success` | not a Response | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "fails for anything that is not a Response" |
 | `be_service_failure` | any, full code, group, `kind:`; last segment refused | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — the `be_service_failure` examples |
 | `be_service_failure` | `.with_message`, `.with_data` | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "chains an exact message", "chains the failure's data" |
-| `be_service_failure` | `.from_guard` | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — the `.from_guard` examples |
+| `be_service_failure` | a guard's failure, by its code | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "matches it by the code the guard gave failure", "chains an exact message and data" |
 | `be_service_failure` | not a Response | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — "fails and says what it was given" |
 | `raise_service_failure` | any, code, group, `kind:`, negated | none by nature (matcher) | spec/requests/citadel_houses_spec.rb — the "failures, as exceptions" examples; spec/async/scheduling_and_errors_spec.rb — "re-raises a Servus::Failure from error!" |
 | `have_schema` | each kind, payload, undeclared | none by nature (matcher) | spec/matchers/servus_matchers_spec.rb — the `have_schema` examples |
@@ -405,9 +398,9 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | `Error#data` | method and key access | `app/services/treasury/transfer_gold/service.rb` (`data: { name: }`), rendered through `error.to_h` | `E/error_spec.rb` — "has its data" |
 | `Error#entry` | entry of a catalogued code (`code`, `kind`, `source`) | No app use by nature: introspection for tooling, the app renders `to_h` | `E/error_spec.rb` — "has the catalog entry it was made from" |
 | `Error#entry` | present for a code with no message | `config/servus/errors/iron_bank.yml` (`frozen`) | `E/error_spec.rb` — "has its code, its kind and its entry" |
-| `Error#cause` | nil without an exception | `app/services/application_service.rb` (header) | `E/error_spec.rb` — "is not a guard's failure, and has no cause" |
+| `Error#cause` | nil without an exception | `app/services/application_service.rb` (header) | `E/error_spec.rb` — "has no cause" |
 | `Error#cause` | the rescued exception | `app/services/application_service.rb` (`rescue_from`) | `E/error_spec.rb` — "keeps the exception as its cause" |
-| `Error#guard?` | false / true | `app/services/treasury/transfer_gold/service.rb` (guards) | `E/error_spec.rb` — "is not a guard's failure, and has no cause"; "a guard's failure says so" |
+| `Servus::Error` | a guard's: the same class, with the guard's code and data | `app/services/treasury/transfer_gold/service.rb` (`SufficientGoldGuard`) | `E/error_spec.rb` — "is an ordinary error, with the code and data the guard gave failure" |
 | `Error#matches?` | full code | `app/controllers/treasury/transfers_controller.rb` (`on.failure(:"treasury.insufficient_gold")`) | `E/error_spec.rb` — "matches its full code" |
 | `Error#matches?` | code without its groups raises | No app use by nature (it is a mistake) | `E/error_spec.rb` — "raises for its code without the groups" |
 | `Error#matches?` | group | `app/controllers/treasury/transfers_controller.rb` (`on.failure(:treasury)`) | `E/error_spec.rb` — "matches a group it is in"; "raises for part of a group's name" |
@@ -428,11 +421,11 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | `config.errors_path` | a glob over several files | `config/initializers/servus.rb`, `config/servus/errors/*.yml` | `E/catalog_spec.rb` — "are every match of the glob in config.errors_path" |
 | `config.root` | set by the railtie | `config/initializers/servus.rb` (relative path) | `E/catalog_spec.rb` — "are found from config.root" |
 | `Servus::Errors.files` | list of files read | `config/initializers/servus.rb` (comment); no call by nature, it is introspection | `E/catalog_spec.rb` — "are every match of the glob in config.errors_path" |
-| `Servus::Errors.catalog` / `#codes` | one catalog, built-ins included | `app/controllers/citadel/records_controller.rb` (`Servus::Errors.catalog`) | `E/catalog_spec.rb` — "are read into one catalog, with the codes Servus's own guards use" |
+| `Servus::Errors.catalog` / `#codes` | one catalog, of the app's files only | `app/controllers/citadel/records_controller.rb` (`Servus::Errors.catalog`) | `E/catalog_spec.rb` — "are read into one catalog, the codes the app's guards use among them" |
 | `Catalog#[]`, `Entry#source` | entry by full code, its file | No app use by nature: introspection | `E/catalog_spec.rb` — "remember which file each entry came from" |
 | Railtie: watchable files | catalog reloaded in development | `config/servus/errors/*.yml` (the files watched) | `E/catalog_spec.rb` — "are watched by Rails for changes" |
 | `Servus::Errors.reload!` | reads the files as they are now | No app call by nature: the railtie calls it on reload | `E/catalog_spec.rb` — "picks up what the files say now" |
-| `Servus::Errors.reload!` | no file matches | No app use by nature (a misconfiguration) | `E/catalog_spec.rb` — "is only Servus's own codes when no file matches" |
+| `Servus::Errors.reload!` | no file matches: an empty catalog | No app use by nature (a misconfiguration) | `E/catalog_spec.rb` — "is empty when no file matches" |
 | `Servus::Errors.catalog=` | restore a catalog | No app use by nature: test seam | `E/catalog_spec.rb` — "keeps the last good catalog when a reload fails" (restored in `around`) |
 | Entry key `kind` | required | every entry in `config/servus/errors/*.yml` | `E/error_spec.rb` — "has the kind of its catalog entry" |
 | Entry key `message` | a String with `%{}` | `config/servus/errors/treasury.yml` | `R/treasury_transfers_spec.rb` — "interpolates the failure's data into the message" |
@@ -494,8 +487,6 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | `UnknownKindError` | entry with an undefined kind | No app use by nature | `E/catalog_spec.rb` — "refuses an entry whose kind is not defined, and lists the kinds that are" |
 | `InvalidCatalogError` | parent of both | No app use by nature | `E/catalog_spec.rb` — "raises both as InvalidCatalogError" |
 | Failed reload | last good catalog kept | No app use by nature | `E/catalog_spec.rb` — "keeps the last good catalog when a reload fails" |
-| Guard with no `error` | fails with the built-in `servus.guards.failed` | No app use: every guard in `app/guards` declares a code | `E/catalog_spec.rb` — "is servus.guards.failed for a guard that declares no code" |
-| Guard with `error`, and built-in guards | fail with their own codes | `app/guards/**` | `E/catalog_spec.rb` — "is the declared code for a guard that declares one, and Servus's own" |
 | `rescue_from use:` | a catalogued code | `app/services/application_service.rb` (`upstream_timeout`) | `E/catalog_spec.rb` — "is the catalogued code a rescue_from names" |
 | `rescue_from use:` | a kind refused | No app use by nature | `E/catalog_spec.rb` — "is refused for a rescue_from that names a kind" |
 
@@ -604,7 +595,7 @@ The app subscribes to none of these by nature: they are for tracers and metrics.
 | `call.servus` | payload `service`, `args`, `response` | same | `spec/instrumentation/notifications_spec.rb` — "carries the service, its arguments and the response" |
 | `call.servus` | `outcome: :success` | same | `spec/instrumentation/notifications_spec.rb` — "is :success for a success" |
 | `call.servus` | `outcome: :failure` | same (`failure`) | `spec/instrumentation/notifications_spec.rb` — "is :failure for a failure" |
-| `call.servus` | `outcome: :guard` | same (guards) | `spec/instrumentation/notifications_spec.rb` — "is :guard when a guard refused" |
+| `call.servus` | `outcome: :failure` for a guard's failure | same (`SufficientGoldGuard`) | `spec/instrumentation/notifications_spec.rb` — "is :failure when a guard refused" |
 | `call.servus` | `outcome: :failure` from `rescue_from` | `app/services/application_service.rb` | `spec/instrumentation/notifications_spec.rb` — "is :failure for an exception rescue_from turned into one" |
 | `call.servus` | `outcome: :exception`, no response | `app/services/treasury/transfer_gold/service.rb` (schema) | `spec/instrumentation/notifications_spec.rb` — "is :exception when the call raised" |
 | `call.servus` | arguments filtered | `config/initializers/servus.rb` (`log_filter_parameters`) | `spec/instrumentation/notifications_spec.rb` — "filters sensitive arguments" |
@@ -632,7 +623,7 @@ Generators write into a new app, so the demo has no app-side "use" by nature; th
 | `servus:event` | name already ending in `Event` | `app/events/**` | `spec/generators/servus_generators_spec.rb` — "servus:event does not repeat a suffix the name already has" |
 | `servus:guard` | namespaced | `app/guards/**` | `spec/generators/servus_generators_spec.rb` — "servus:guard keeps the namespace in the path and nests the class in it" |
 | `servus:guard` | name already ending in `Guard` | `app/guards/**` | `spec/generators/servus_generators_spec.rb` — "servus:guard does not repeat a suffix the name already has" |
-| `servus:guard` | the generated guard works | `app/guards/**` | `spec/generators/servus_generators_spec.rb` — "generates a guard that works" |
+| `servus:guard` | the generated guard works: `verify`, `passes?`, `enforce!` | `app/guards/**` | `spec/generators/servus_generators_spec.rb` — "generates a guard that works" |
 | `servus:event`, `servus:guard` | `config.events_dir`, `config.guards_dir` | `config/initializers/servus.rb` | `spec/generators/servus_generators_spec.rb` — "follows config.events_dir and config.guards_dir" |
 | `--no-docs` | service | No app use by nature: the demo is the documented form | `spec/generators/servus_generators_spec.rb` — "leaves the comments out of a service, and keeps its schema" |
 | `--no-docs` | guard and event | No app use by nature | `spec/generators/servus_generators_spec.rb` — "leaves the comments out of a guard and an event" |

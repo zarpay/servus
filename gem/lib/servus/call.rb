@@ -8,7 +8,7 @@ module Servus
   #     log exceptions              those that escape the call
   #       log the call
   #       validate the arguments
-  #       run #call                 a guard or failure ends it early, and
+  #       run #call                 failure or a guard's enforce! ends it early, and
   #                                 rescue_from turns a declared exception
   #                                 into a response
   #       validate the response     so a response that is logged is one that is valid
@@ -64,7 +64,7 @@ module Servus
       response
     end
 
-    # Runs the service's own +call+. Guards and +failure+ throw their
+    # Runs the service's own +call+. +failure+ and a guard's +enforce!+ throw their
     # response to here, and +rescue_from+ answers the exceptions it declares.
     def execute(instance)
       started = now
@@ -81,11 +81,7 @@ module Servus
     end
 
     def log_outcome(response, duration)
-      if response.failure? && response.error.guard?
-        Logger.log_guard_failure(service_class, response.error)
-      else
-        Logger.log_result(service_class, response, duration)
-      end
+      Logger.log_result(service_class, response, duration)
     end
 
     def now

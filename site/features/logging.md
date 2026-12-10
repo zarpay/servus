@@ -20,16 +20,12 @@ INFO  Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_
 WARN  Treasury::TransferGold::Service failed in 0.008s with error: treasury.same_account: Cannot transfer to the same account
 ```
 
+A failed [guard](/features/guards) is logged the same way, with the guard's code and message.
+
 ### Validation error
 
 ```
 ERROR Treasury::TransferGold::Service validation error: Invalid arguments for Treasury::TransferGold::Service: value at `/gold_dragons` is not an integer
-```
-
-### Guard failure
-
-```
-WARN  Treasury::TransferGold::Service guard failed: Account must not be frozen
 ```
 
 ### Event emission
@@ -45,8 +41,8 @@ The bracketed value is the notification id, for correlating the line with other 
 A [stream](/features/streaming) logs once more when it has been read:
 
 ```
-INFO  Ledger::Rows::Service streamed 2 values
-WARN  Ledger::Rows::Service stream failed after 1 values with error: ledger.unavailable: Unavailable
+INFO  Reports::LedgerExport::Service streamed 2 values
+WARN  Reports::LedgerExport::Service stream failed after 1 values with error: treasury.ledger_unavailable: The ledger is unavailable. Try again shortly
 ```
 
 ### Uncaught exception
@@ -63,8 +59,7 @@ An exception that `rescue_from` turns into a response is not logged here: its re
 | --- | --- | --- |
 | Call started | `info` | Every call, with arguments |
 | Success | `info` | Call completed successfully, with duration |
-| Business failure | `warn` | `failure(...)` called, with the error's code, message and duration |
-| Guard failure | `warn` | A guard failed, with its error message |
+| Business failure | `warn` | `failure(...)` called or a guard's `enforce!` failed, with the error's code, message and duration |
 | Event emission | `info` | Event emitted via `emits` or an Event class's `emit`, with payload and duration |
 | Stream read | `info` | A stream finished, with how many values it wrote |
 | Stream failure | `warn` | A stream failed, with how many values it wrote and the error |

@@ -2,13 +2,11 @@
 
 The error catalog is one YAML file that lists every way your services can fail: the code, the kind of failure it is, and the message a person reads. Services name a code; the catalog supplies the rest. Every failure a service can produce has an entry.
 
+The examples in these docs use the codes in the [Example Error Catalog](/reference/example-catalog).
+
 ```yaml
 # config/servus/errors.yml
 errors:
-  account_frozen:
-    kind: conflict
-    message: "This account is frozen"
-
   treasury:
     insufficient_funds:
       kind: unprocessable
@@ -19,6 +17,7 @@ errors:
         required: [available]
         properties:
           available: { type: integer }
+          required: { type: integer }
 ```
 
 ```ruby
@@ -38,14 +37,20 @@ Under `errors:`, a hash with a `kind` key is an **entry**. Any other hash is a *
 ```yaml
 errors:
   account_frozen:           # code: account_frozen
-    kind: conflict
+    kind: legal_hold        # a kind the catalog adds, see Kinds below
+    description: A court order has frozen the account. Nothing moves in or out until it is lifted.
+    message: "This account is frozen by court order"
+
+  treasury:
+    same_account:           # code: treasury.same_account
+      kind: unprocessable
+      message: "Cannot transfer to the same account"
 
   payments:
     card:
-      declined:             # code: payments.card.declined
-        kind: payment_required
       expired:              # code: payments.card.expired
         kind: payment_required
+        message: "Card expired"
 ```
 
 An entry is a leaf: it cannot hold other entries. An entry has only the four keys below.
@@ -91,12 +96,15 @@ The top-level `kinds:` section adds a kind or changes a default's status:
 ```yaml
 kinds:
   legal_hold: 451
-  rate_limited: 420
 
 errors:
   account_frozen:
     kind: legal_hold
+    description: A court order has frozen the account. Nothing moves in or out until it is lifted.
+    message: "This account is frozen by court order"
 ```
+
+Giving a kind Servus ships a status, such as `rate_limited: 420`, changes the status of every entry of that kind.
 
 An entry whose kind is not defined stops the catalog from loading.
 
@@ -105,16 +113,16 @@ An entry whose kind is not defined stops the catalog from loading.
 A service, a guard and `rescue_from` name an entry by its full code, the whole dotted path, from anywhere:
 
 ```ruby
-failure(:"payments.card.declined")
+failure(:"payments.card.expired")
 ```
 
-The catalog is always strict. A code that is not in it raises `Servus::Errors::UnknownCodeError`, with the full code when one ends the same way:
+The catalog is always strict. A code that is not in it raises `Servus::Errors::UnknownCodeError`, with the full code when one ends the same way. Here `:insufficient_funds` is missing its group, so it is not a code:
 
 ```
 :insufficient_funds is not a code in the error catalog. Did you mean :"treasury.insufficient_funds"?
 ```
 
-A kind in the code's place raises the same error and says it is a kind:
+A kind in the code's place, such as `:not_found`, raises the same error and says it is a kind:
 
 ```
 :not_found is not a code in the error catalog. It is a kind: name a catalog code whose kind is :not_found, or match it with kind:.
@@ -179,22 +187,6 @@ end
 With a glob, every matching file is read into one catalog. Each file may hold `kinds:` and `errors:`. Two files that declare the same code stop the catalog from loading. When two files give one kind a status, the later file wins.
 
 Outside Rails, relative paths are taken from `config.root`, which defaults to the working directory.
-
-## Built-in codes
-
-Servus's own guards fail with codes under the `servus` group. Their details are on `error.data`, and their messages interpolate them:
-
-| Code | Kind | Message |
-| --- | --- | --- |
-| `servus.guards.failed` | `unprocessable` | `A precondition was not met`, for a guard that declares no `error` |
-| `servus.guards.presence` | `unprocessable` | `%{key} must be present (got %{value})` |
-| `servus.guards.truthy` | `unprocessable` | `%{class_name}.%{failed_attr} must be truthy (got %{value})` |
-| `servus.guards.falsey` | `unprocessable` | `%{class_name}.%{failed_attr} must be falsey (got %{value})` |
-| `servus.guards.state` | `unprocessable` | `%{class_name}.%{attr} must be %{expected} (got %{actual})` |
-
-Translate them like any other code, under `servus.errors.servus.guards.<name>`.
-
-Leave the `servus` group to Servus.
 
 ## Validation
 

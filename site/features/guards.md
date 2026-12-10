@@ -1,162 +1,158 @@
 # Guards
 
-Guards are reusable precondition checks that halt service execution when a condition isn't met. Instead of scattering the same validation logic across many services, you give the check a name, an error contract, and a single place to maintain it.
-
-## The problem guards solve
-
-Without guards, preconditions accumulate as checks at the top of every service that needs them:
+A guard is a rule that several services share, written once as a small class. It says whether something holds, and fails with a code from the [error catalog](/features/error-catalog) when it does not. A service calls it by name:
 
 ```ruby
 def call
-  failure(:"treasury.sender_closed")      unless @from_account.open?
-  failure(:"treasury.receiver_closed")    unless @to_account.open?
-  failure(:"treasury.sender_frozen")      if @from_account.frozen?
-  failure(:"treasury.receiver_frozen")    if @to_account.frozen?
-  failure(:"treasury.insufficient_funds") unless @from_account.balance >= @gold_dragons
-
-  # finally, the actual business logic...
-end
-```
-
-With a guard, all five checks collapse into one statement:
-
-```ruby
-def call
-  enforce_eligible_transfer!(
-    from: from_account,
-    to: to_account,
-    amount: @gold_dragons
-  )
+  OpenAccountGuard.enforce!(account: from_account)
+  SufficientBalanceGuard.enforce!(account: from_account, amount: @gold_dragons)
 
   from_account.withdraw!(@gold_dragons)
   to_account.deposit!(@gold_dragons)
 
-  success(
-    transferred: @gold_dragons,
-    from_balance: from_account.balance,
-    to_balance: to_account.balance
-  )
+  success(from_balance: from_account.balance, to_balance: to_account.balance)
 end
 ```
 
-The guard reads as a single precondition in domain language. When it fails, it ends the service with a failure `Response` with an error code, a kind, and a human-readable message — no manual wiring needed.
+`enforce!` ends the service with the guard's failure when the rule does not hold. The service needs no `if` and no `return`.
 
-## Creating a guard
+## Writing a guard
 
-Generate the guard:
-
-```bash
-rails g servus:guard eligible_transfer
-
-=> create app/guards/eligible_transfer_guard.rb
-=> create spec/guards/eligible_transfer_guard_spec.rb
-```
-
-A guard inherits from `Servus::Guard` and defines its behavior with a small DSL:
-
-| Method | Purpose |
-| --- | --- |
-| `test?` | **Required.** Zero-argument method that must return `true` (guard passes) or `false` (guard fails). Reads call arguments off the instance — they're stored as `@kwargs` and exposed as methods via `method_missing` |
-| `error` | The full [catalog](/features/error-catalog) code the guard fails with, and a block that returns the error's data. Without it, the guard fails with `servus.guards.failed` |
-
-A guard's message comes from the catalog, like every other failure's. The `error` block returns the error's **data**, which the catalog message interpolates with `%{name}` placeholders. The block is evaluated in the guard instance's context, where all kwargs are accessible directly as methods (e.g., `amount` instead of `kwargs[:amount]`).
+A guard inherits from `Servus::Guard`, takes its arguments in `initialize`, like any Ruby class, and implements `verify`. `verify` returns when the guard passes, and calls `failure` when it does not:
 
 ```ruby
-# app/guards/eligible_transfer_guard.rb
-class EligibleTransferGuard < Servus::Guard
-  error :"treasury.ineligible_transfer" do
-    { reason: find_reason }
+# app/guards/sufficient_balance_guard.rb
+class SufficientBalanceGuard < Servus::Guard
+  def initialize(account:, amount:)
+    @account = account
+    @amount = amount
   end
 
-  def test?
-    from.open? &&
-    to.open? &&
-    !from.frozen? &&
-    !to.frozen? &&
-    from.balance >= amount
-  end
+  def verify
+    return if @account.balance >= @amount
 
-  private
-
-  def find_reason
-    return "Sender account must be open" unless from.open?
-    return "Receiver account must be open" unless to.open?
-    return "Sender account is frozen" if from.frozen?
-    return "Receiver account is frozen" if to.frozen?
-    return "Insufficient funds: need #{amount}, have #{from.balance}" unless from.balance >= amount
+    failure(:"treasury.insufficient_funds", data: { available: @account.balance })
   end
 end
 ```
 
-The code is declared in the error catalog, which gives the failure its kind:
+`failure` takes what a service's [`failure`](/features/error-handling) takes: the full code of a catalog entry, and optionally `data:` and `message:`. The entry gives the failure its kind and message, and its data schema checks the data:
 
 ```yaml
 # config/servus/errors.yml
 errors:
   treasury:
-    ineligible_transfer:
+    insufficient_funds:
       kind: unprocessable
-      message: "Transfer ineligible: %{reason}"
+      description: The source account cannot cover the transfer.
+      message: "Only %{available} gold dragons available"
       data:
         type: object
-        required: [reason]
+        required: [available]
+        properties:
+          available: { type: integer }
+          required: { type: integer }
 ```
 
-The guard names the full code wherever it is defined. Translations of the message go in your locale files under `servus.errors.treasury.ineligible_transfer`, as for [any code](/features/error-catalog#i18n).
+Translations of the message go in your locale files under `servus.errors.treasury.insufficient_funds`, as for [any code](/features/error-catalog#i18n). A code that is not in the catalog raises `Servus::Errors::UnknownCodeError` when the guard fails.
 
-This gives you a single, testable, and reusable guard that can be applied in any service that transfers gold — not just `Treasury::TransferGold`. The guard asserts itself the same way whether the service is called synchronously from an API request or asynchronously from a background job. Write the rule once, test it once, and enforce it everywhere.
-
-## Built-in guards
-
-Servus ships with four basic guards — `PresenceGuard`, `TruthyGuard`, `FalseyGuard`, and `StateGuard`. They're useful as reference implementations for how to build guards, but the real value of the guard system comes from domain-specific guards like `EligibleTransferGuard` above.
-
-| Guard | Method | What it checks | Fails with |
-| --- | --- | --- | --- |
-| `PresenceGuard` | `enforce_presence!(user: user)` | Values are not nil or empty | `servus.guards.presence` |
-| `TruthyGuard` | `enforce_truthy!(on: user, check: :active?)` | Attribute is truthy | `servus.guards.truthy` |
-| `FalseyGuard` | `enforce_falsey!(on: user, check: :banned?)` | Attribute is falsey | `servus.guards.falsey` |
-| `StateGuard` | `enforce_state!(on: order, check: :status, is: :open)` | Attribute matches a value | `servus.guards.state` |
-
-All four are of kind `:unprocessable`. Their details are on `error.data` and their messages are in Servus's [built-in catalog](/features/error-catalog#built-in-codes). A service that calls `enforce_presence!(user: nil)` fails with:
+`failure` ends `verify` wherever it is called, so `verify` can hand the work to private methods, and one guard can fail with more than one code:
 
 ```ruby
-result.error.code     # => :"servus.guards.presence"
-result.error.message  # => "user must be present (got nil)"
-```
+class OpenAccountGuard < Servus::Guard
+  def initialize(account:)
+    @account = account
+  end
 
-## Bang vs predicate
-
-Each guard provides two methods:
-
-```ruby
-# Bang (!) — on failure, ends the service with a failure Response
-enforce_eligible_transfer!(
-  from: from_account,
-  to: to_account,
-  amount: @gold_dragons
-)
-
-# Predicate (?) — returns a boolean, execution continues
-eligible = check_eligible_transfer?(
-  from: from_account,
-  to: to_account,
-  amount: @gold_dragons
-)
-
-if eligible
-  perform_standard_transfer
-else
-  perform_manual_review_transfer
+  def verify
+    failure(:"treasury.account_closed", data: { number: @account.number }) if @account.closed?
+    failure(:"treasury.account_suspended", data: { number: @account.number }) if @account.suspended?
+  end
 end
 ```
 
-Use bang methods for preconditions that must pass. Use predicate methods for conditional logic where both paths are valid.
+`failure` is private to the guard. Callers use the class methods.
 
-## How guards fail
+## `enforce!` and `passes?`
 
-Guards use Ruby's `throw`/`catch` mechanism rather than `raise`/`rescue`. This is a deliberate choice — `throw`/`catch` is roughly 3-4x faster because `raise` has to generate a full stack trace on every exception. Ruby allocates the backtrace array, walks the call stack, and formats each frame into a string. For a precondition check that fires on every service call, that overhead adds up. `throw` skips all of it — it simply unwinds the stack to the nearest `catch` block with no backtrace generation.
+Every guard has two class methods, which take the guard's arguments as keywords and pass them to `initialize`:
 
-When a bang guard fails, it throws a failure `Response`, the same way `failure` does. The framework catches this in the [call chain](/core/call-chain#_4-run-your-call-method) and the service ends with it:
+| Method | When the guard passes | When it does not |
+| --- | --- | --- |
+| `enforce!` | Returns `nil` | Ends the running service with the guard's failure |
+| `passes?` | Returns `true` | Returns `false`, and ends nothing |
+
+`passes?` runs the same `verify`, for a question where both answers are fine:
+
+```ruby
+def call
+  if SufficientBalanceGuard.passes?(account: from_account, amount: @gold_dragons)
+    transfer_now
+  else
+    queue_for_review
+  end
+end
+```
+
+An argument the guard does not take, or one it needs and is not given, raises `ArgumentError`, as any Ruby method call does.
+
+### Where `enforce!` can be called
+
+`enforce!` ends the service wherever the service is when it is called:
+
+- in `call`
+- in a private method of the service, or in any code `call` reaches
+- inside a [`stream`](/features/streaming) block, where it ends the stream with the failure
+- inside a [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) block, where the failure becomes the service's response
+
+```ruby
+def call
+  vouch_for_balance! if @opening_balance.positive?
+
+  account = Account.create!(owner: @owner, balance: @opening_balance)
+  success(account_id: account.id)
+end
+
+private
+
+# Nothing checks what this returns: a failed guard ends the service from here.
+def vouch_for_balance!
+  SufficientBalanceGuard.enforce!(account: @sponsor_account, amount: @opening_balance)
+end
+```
+
+Outside a service there is nothing to end, so `enforce!` raises `Servus::Failure` instead, as [`error!`](/features/error-handling) does. In a controller, that is a failure like any other: an action that does not rescue it answers with the status of the failure's kind, and a `rescue_from Servus::Failure` in a base controller renders it as it renders every [unhandled failure](/rails/controllers):
+
+```ruby
+class WithdrawalsController < ApplicationController
+  def create
+    account = current_user.accounts.find(params[:account_id])
+    SufficientBalanceGuard.enforce!(account: account, amount: params[:amount].to_i)
+
+    # ...
+  end
+end
+```
+
+### One guard, one rule
+
+A guard never calls another guard. Each guard is one rule with its own failure, and the service is where rules are combined: it enforces each guard it needs, in order. A rule that needs another guard's answer belongs in the service, not inside `verify`.
+
+## A guard or a `failure`?
+
+A check that only one service makes is clearer as a `failure` in that service, where the reader sees the rule and its code together:
+
+```ruby
+failure(:"treasury.same_account") if from_account == to_account
+```
+
+A guard is for a rule several services share. Its name says what must hold, and the rule, its code and its data are written once, so every service that enforces it fails the same way. Name a guard after the condition it checks, not after an action: `SufficientBalanceGuard`, `OpenAccountGuard`, `ActiveMembershipGuard`.
+
+A guard is named where it is used, so `grep SufficientBalanceGuard` finds every service that enforces it, and two guards with the same name in different modules, such as `Ledger::UnsealedVaultGuard` and `Citadel::UnsealedVaultGuard`, never collide.
+
+## A failed guard is an ordinary failure
+
+The service's caller gets the same `Response` it gets from `failure`:
 
 ```ruby
 result = Treasury::TransferGold::Service.call(
@@ -165,36 +161,30 @@ result = Treasury::TransferGold::Service.call(
   gold_dragons: 1000
 )
 
-result.success?        # => false
-result.error.code      # => :"treasury.ineligible_transfer"
-result.error.kind      # => :unprocessable
-result.error.message   # => "Transfer ineligible: Insufficient funds: need 1000, have 50"
-result.error.guard?    # => true
+result.success?       # => false
+result.error.code     # => :"treasury.insufficient_funds"
+result.error.kind     # => :unprocessable
+result.error.message  # => "Only 50 gold dragons available"
+result.error.data     # => { available: 50 }
 ```
 
-The caller never sees the guard mechanism — they get the same `Response` shape as any other failure. `error.guard?` tells a guard failure apart when that matters, for example in logs and [instrumentation](/features/instrumentation).
+Everything downstream treats it the same way too: it is [logged](/features/logging) as a `failed` line, its [`call.servus`](/features/instrumentation) outcome is `:failure`, the service's `on: :failure` [events](/features/event-bus) fire, a controller's `on.failure(:"treasury.insufficient_funds")` handles it, and specs match it with `be_service_failure(:"treasury.insufficient_funds")`.
 
-Guards can be used in any method of the service — `call` or private methods. The `throw` always unwinds to the `catch` block in the call chain regardless of how deep in the call stack the guard fires.
+## How it works
 
-## Naming convention
+`enforce!` and `failure` use Ruby's `throw`, not `raise`. A failure ends the service by unwinding to the `catch` in the [call chain](/core/call-chain#_4-run-your-call-method), however deep in the stack it was thrown, without building a backtrace. `rescue` does not see it and `ensure` runs; leaving an ActiveRecord `transaction` or `with_lock` block this way commits the transaction.
 
-Guard class names describe the **condition being checked**, not the action. The framework adds `enforce_` and `check_` prefixes automatically:
+## Where guards live
 
-| Class name | Bang method | Predicate method |
-| --- | --- | --- |
-| `SufficientBalanceGuard` | `enforce_sufficient_balance!` | `check_sufficient_balance?` |
-| `OpenAccountGuard` | `enforce_open_account!` | `check_open_account?` |
-| `ActiveMembershipGuard` | `enforce_active_membership!` | `check_active_membership?` |
+Guards live in `app/guards` by convention. They are named where they are used, so Rails autoloads them like any other class: no file needs requiring, and a guard can live anywhere the autoloader looks.
 
-Don't use action verbs in the class name — `EnforceSufficientBalanceGuard` would generate `enforce_enforce_sufficient_balance!`.
+[`rails g servus:guard`](/rails/generators#servus-guard) writes a guard and its spec, to `config.guards_dir` (default `app/guards`):
 
-## Configuration
+```bash
+rails g servus:guard sufficient_balance
 
-```ruby
-# config/initializers/servus.rb
-Servus.configure do |config|
-  config.guards_dir = 'app/guards'       # where custom guards live (default: 'app/guards')
-end
+=> create app/guards/sufficient_balance_guard.rb
+=> create spec/guards/sufficient_balance_guard_spec.rb
 ```
 
-Custom guards in `app/guards/` are automatically loaded by the Railtie. Files must follow the `*_guard.rb` naming convention.
+See [Testing Guards](/testing/guards) for the spec.

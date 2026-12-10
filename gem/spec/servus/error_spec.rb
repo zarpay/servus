@@ -16,8 +16,7 @@ RSpec.describe Servus::Error do
       expect(error.data.available).to eq(10)
     end
 
-    it 'is not from a guard, and has no cause, unless told so' do
-      expect(error).not_to be_guard
+    it 'has no cause unless told so' do
       expect(error.cause).to be_nil
     end
   end

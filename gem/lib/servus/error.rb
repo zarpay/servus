@@ -34,16 +34,14 @@ module Servus
     # @param data [Object, nil]
     # @param entry [Servus::Errors::Entry, nil]
     # @param cause [Exception, nil]
-    # @param guard [Boolean] whether a guard produced it
     # rubocop:disable-next Metrics/ParameterLists
-    def initialize(code:, kind:, message: nil, data: nil, entry: nil, cause: nil, guard: false)
+    def initialize(code:, kind:, message: nil, data: nil, entry: nil, cause: nil)
       @code = code.to_sym
       @kind = kind.to_sym
       @message = message
       @data = Support::DataObject.wrap(data)
       @entry = entry
       @cause = cause
-      @guard = guard
     end
 
     # The message, resolved when read so it follows the reader's locale.
@@ -56,11 +54,6 @@ module Servus
     # @return [String]
     def message
       @message || Errors::Message.for(self)
-    end
-
-    # @return [Boolean] whether a guard produced this error
-    def guard?
-      @guard
     end
 
     # Whether this error has the code +name+, or sits in the group +name+;
@@ -106,6 +99,15 @@ module Servus
     # @return [String]
     def inspect
       "#<#{self.class} #{code} (#{kind}) #{message.inspect}>"
+    end
+
+    # A copy of this error with +cause+ as its cause.
+    #
+    # @api private
+    # @param cause [Exception]
+    # @return [Servus::Error]
+    def with_cause(cause)
+      self.class.new(code: code, kind: kind, message: @message, data: plain_data, entry: entry, cause: cause)
     end
 
     private

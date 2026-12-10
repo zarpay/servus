@@ -17,9 +17,6 @@ module Servus
   #
   # @see Servus::Errors::Catalog
   module Errors
-    # The catalog of errors Servus itself fails with.
-    BUILT_IN = File.expand_path('errors/built_in.yml', __dir__)
-
     class << self
       # Replaces the catalog, mainly for tests.
       attr_writer :catalog
@@ -49,7 +46,7 @@ module Servus
       # Builds the error for a failure, from the full code of a catalog entry.
       #
       # @param code [Symbol, String] a full catalog code, such as +:"treasury.insufficient_funds"+
-      # @param attributes [Hash] +message+, +data+, +cause+ and +guard+, as {Servus::Error#initialize} takes them
+      # @param attributes [Hash] +message+, +data+ and +cause+, as {Servus::Error#initialize} takes them
       # @return [Servus::Error]
       # @raise [UnknownCodeError] for a code that is not in the catalog
       def build(code, **attributes)

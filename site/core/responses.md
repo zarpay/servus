@@ -65,7 +65,6 @@ result.error.message   # => "Cannot transfer to the same account"
 | `message` | Text for a person, resolved in the current locale when read. |
 | `data` | Structured detail, wrapped in a `DataObject`. `nil` when the failure carried none. |
 | `matches?(name)`, `matches?(kind:)` | Whether `name` is the code or a group the code sits under; or, with `kind:`, whether the error is of that kind. |
-| `guard?` | Whether a [guard](/features/guards) produced it. |
 | `cause` | The exception [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) converted, if any. |
 | `to_h` | `{ code:, kind:, message:, data: }`, ready to serialize. |
 
@@ -88,7 +87,7 @@ result.data                     # => nil
 A failure is named by the full code of an entry your team declares in the [error catalog](/features/error-catalog). The entry gives it its kind:
 
 ```ruby
-failure(:"accounts.not_found")
+failure(:"treasury.account_not_found")
 ```
 
 Kinds are the broad categories Servus ships, plus any you add. See [Error Handling](/features/error-handling#kinds) for the list.
@@ -99,7 +98,7 @@ Kinds are the broad categories Servus ships, plus any you add. See [Error Handli
 
 ```ruby
 # failure ends the service with a Response — the caller branches on it
-failure(:"treasury.insufficient_funds")
+failure(:"treasury.insufficient_funds", data: { available: from_account.balance })
 
 # error! raises Servus::Failure — execution stops
 error!(:"treasury.ledger_unbalanced")

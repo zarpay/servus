@@ -53,12 +53,10 @@ module Servus
         class_path.map(&:camelize)
       end
 
-      def enforce_method_name
-        "enforce_#{file_name}!"
-      end
-
-      def check_method_name
-        "check_#{file_name}?"
+      # A placeholder catalog code, grouped by the guard's namespace:
+      # +treasury/sufficient_balance+ suggests +treasury.sufficient_balance+.
+      def example_code
+        [*class_path, file_name].join('.')
       end
     end
   end

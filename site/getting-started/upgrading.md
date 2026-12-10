@@ -20,21 +20,28 @@ return failure("Account not found", type: NotFoundError)
 return failure("Insufficient funds", data: { available: 10 })
 
 # 2.0
-failure(:"accounts.not_found")
+failure(:"treasury.account_not_found")
 failure(:"treasury.insufficient_funds", data: { available: 10 })
 ```
 
 ```yaml
 # config/servus/errors.yml
 errors:
-  accounts:
-    not_found:
+  treasury:
+    account_not_found:
       kind: not_found
       message: "Account not found"
-  treasury:
+
     insufficient_funds:
       kind: unprocessable
+      description: The source account cannot cover the transfer.
       message: "Only %{available} gold dragons available"
+      data:
+        type: object
+        required: [available]
+        properties:
+          available: { type: integer }
+          required: { type: integer }
 ```
 
 Anything but a full code raises `Servus::Errors::UnknownCodeError`: a String, a kind such as `:not_found`, or a code without its groups. Every call site you have not changed fails loudly the first time it runs, and the message names the code you probably meant (`Did you mean :"treasury.insufficient_funds"?`).
@@ -81,7 +88,7 @@ failure!("Account closed") unless account.open?
 
 # 2.0
 failure(:"treasury.insufficient_funds", data: { available: balance }) if balance < amount
-failure(:"accounts.closed") unless account.open?
+failure(:"treasury.account_closed", data: { number: account.number }) unless account.open?
 ```
 
 Drop the `return` in front of each `failure`, and rename each `failure!`. Code that built a failure without returning it, to keep it in a variable or return it later, now ends the service at that line.
@@ -144,7 +151,7 @@ rescue Servus::Support::Errors::NotFoundError => e
   # ...
 
 # 2.0
-error!(:"accounts.not_found")
+error!(:"treasury.account_not_found")
 
 rescue Servus::Failure => e
   e.error.matches?(kind: :not_found)
@@ -154,7 +161,11 @@ The exception raised is the `Servus::Failure` subclass for the kind, such as `Se
 
 ## 5. Guards
 
-A guard defines `test?` and declares the catalog code it fails with. Its message comes from the catalog, like every other failure's. The `error` block returns the error's data, which the catalog message interpolates.
+A guard is a class with an `initialize` and a `verify`, called by name: `SufficientBalanceGuard.enforce!(...)` where 1.x generated `enforce_sufficient_balance!`. Its failure is an ordinary failure, with a code from the catalog.
+
+### Convert each guard
+
+The arguments move from `kwargs` and its readers to `initialize`, and `test` becomes `verify`, which returns when the guard passes and calls `failure` with a catalog code when it does not. `http_status`, `error_code` and `message` become the catalog entry, and the `message` block's hash becomes the failure's `data:`.
 
 ```ruby
 # 1.x
@@ -173,12 +184,15 @@ end
 
 # 2.0
 class SufficientBalanceGuard < Servus::Guard
-  error :"treasury.insufficient_funds" do
-    { required: amount, available: account.balance }
+  def initialize(account:, amount:)
+    @account = account
+    @amount = amount
   end
 
-  def test?
-    account.balance >= amount
+  def verify
+    return if @account.balance >= @amount
+
+    failure(:"treasury.insufficient_funds", data: { required: @amount, available: @account.balance })
   end
 end
 ```
@@ -189,15 +203,112 @@ errors:
   treasury:
     insufficient_funds:
       kind: unprocessable
-      message: "Insufficient balance: need %{required}, have %{available}"
+      description: The source account cannot cover the transfer.
+      message: "Only %{available} gold dragons available"
+      data:
+        type: object
+        required: [available]
+        properties:
+          available: { type: integer }
+          required: { type: integer }
 ```
 
-- `message` is removed, with its String, Symbol, Hash and Proc forms and the `%<name>s` syntax. Move the text to the catalog entry, with `%{name}` placeholders. Translations a Symbol message found under `guards.<name>` move to `servus.errors.<code>` in your locale files.
-- A guard with no `error` fails with `servus.guards.failed`, where 1.x used the code `validation_failed`.
-- The built-in guards fail with `servus.guards.presence`, `.truthy`, `.falsey` and `.state`, where 1.x used `must_be_present`, `must_be_truthy`, `must_be_falsey` and `invalid_state`. Their messages read as before, and their details are on `error.data`.
-- A failed guard is an ordinary failure response. `GuardError` and the `:guard_failure` throw are gone; ask `error.guard?`.
-- A guard argument that is `false` or `nil` reads as that value. 1.x raised `NameError` for it.
-- `config.include_default_guards = false` takes effect when it is set. 1.x ignored it in an initializer, so an app that set it there kept `enforce_presence!` and the other built-in methods, and loses them in 2.0. Remove the setting if your services call them.
+- The DSL is removed: `http_status`, `error_code`, `message` (with its String, Symbol, Hash and Proc forms and the `%<name>s` syntax), the `kwargs` hash and the readers for each argument, and the instance methods `test`, `message` and `error`. A guard still using any of them raises `NoMethodError` when its class loads.
+- Move the message to the catalog entry, with `%{name}` placeholders. Each placeholder needs its key in the failure's `data:`, and the data can carry keys the message does not use, such as `required` here. Declare them in the entry's `data` schema. Translations a Symbol message found under `guards.<name>` move to `servus.errors.<code>` in your locale files.
+- `verify` may call `failure` from a private method, and may fail with a different code for each way the guard can fail.
+- An argument the guard does not take, or one it is not given, raises `ArgumentError`, as `initialize` does for any class.
+
+### Change the call sites
+
+The generated `enforce_x!` and `check_x?` methods are removed, with the `Servus::Guards` module that held them. Call the guard's class methods instead, naming the guard in full:
+
+```ruby
+# 1.x
+enforce_sufficient_balance!(account: from_account, amount: @gold_dragons)
+enforce_unsealed_vault!(vault: vault)  # Ledger::UnsealedVaultGuard
+return queue_for_review unless check_sufficient_balance?(account: from_account, amount: @gold_dragons)
+
+# 2.0
+SufficientBalanceGuard.enforce!(account: from_account, amount: @gold_dragons)
+Ledger::UnsealedVaultGuard.enforce!(vault: vault)
+return queue_for_review unless SufficientBalanceGuard.passes?(account: from_account, amount: @gold_dragons)
+```
+
+Search for `enforce_` and `check_` to find them. A call left as it was raises `NoMethodError` when it runs.
+
+`enforce!` ends the service from `call`, from any method it calls, from a `stream` block and from a `rescue_from` block. Outside a service, where 1.x had no guard methods at all, it raises `Servus::Failure`. `passes?` works anywhere.
+
+### Replace the built-in guards
+
+`PresenceGuard`, `TruthyGuard`, `FalseyGuard` and `StateGuard` are removed, with `enforce_presence!`, `enforce_truthy!`, `enforce_falsey!`, `enforce_state!`, their `check_` versions and the codes they failed with. Write each check as a `failure` with a code of your own:
+
+```ruby
+# 1.x
+enforce_presence!(sponsor: sponsor)
+enforce_truthy!(on: account, check: :open?)
+enforce_falsey!(on: account, check: :suspended?)
+enforce_state!(on: ledger, check: :status, is: %w[open reconciling])
+
+# 2.0
+failure(:"treasury.account_not_found") unless sponsor.present?
+failure(:"treasury.account_closed", data: { number: account.number }) unless account.open?
+failure(:"treasury.account_suspended", data: { number: account.number }) if account.suspended?
+failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at }) unless %w[open reconciling].include?(ledger.status)
+```
+
+```yaml
+# config/servus/errors.yml
+errors:
+  treasury:
+    account_not_found:
+      kind: not_found
+      message: "Account not found"
+
+    account_closed:
+      kind: conflict
+      message: "Account %{number} is closed"
+      data:
+        type: object
+        required: [number]
+        properties:
+          number: { type: string }
+
+    account_suspended:
+      kind: forbidden
+      message: "Account %{number} is suspended"
+      data:
+        type: object
+        required: [number]
+        properties:
+          number: { type: string }
+
+    ledger_locked:
+      kind: locked
+      message: "The ledger is locked"
+      data:
+        type: object
+        required: [locked_at]
+        properties:
+          locked_at: { type: string }
+```
+
+A `check_presence?`, `check_truthy?`, `check_falsey?` or `check_state?` becomes the Ruby condition it tested, such as `ledger.status.in?(%w[open reconciling])`. A check that several services make is worth a guard of its own.
+
+The built-in guards failed with the codes `must_be_present`, `must_be_truthy`, `must_be_falsey` and `invalid_state`, and a guard with no `error_code` with `validation_failed`. A client or spec that matches on those codes needs the codes you give their replacements.
+
+### Settings and loading
+
+- `config.include_default_guards` is removed. Delete it from your initializer, where it raises `NoMethodError`.
+- The Railtie no longer requires every `*_guard.rb` under `config.guards_dir`. Guards are named where they are used, so Rails autoloads them like any other class. `config.guards_dir` is now only where `rails g servus:guard` writes them; a guard outside `app/` needs its directory in `config.autoload_paths`.
+
+### Failures, logs and specs
+
+A failed guard is an ordinary failure response, and nothing marks it as a guard's. `GuardError` and the `:guard_failure` throw are gone, so `result.error.is_a?(Servus::Support::Errors::GuardError)` has no replacement: match the code instead, with `result.error.matches?(:"treasury.insufficient_funds")`.
+
+- The `guard failed: <message>` log line is gone. A failed guard is logged as any failure is: `failed in 0.008s with error: treasury.insufficient_funds: <message>`.
+- The [`call.servus`](/features/instrumentation) outcome of a failed guard is `:failure`.
+- `be_guard_failure` is removed; match the code with `be_service_failure`. See [step 12](#_12-specs).
+- A guard's spec calls `passes?` and `enforce!`, in place of `guard.test` and `guard.error`. See [Testing Guards](/testing/guards).
 
 ## 6. Controllers
 
@@ -256,7 +367,7 @@ Servus::Support::Response.new(true, { id: 1 }, nil)
 
 # 2.0
 Servus::Response.new(data: { id: 1 })
-Servus::Response.new(error: Servus::Errors.build(:"accounts.not_found"))
+Servus::Response.new(error: Servus::Errors.build(:"treasury.account_not_found"))
 ```
 
 `Servus::Base.before_call`, `.after_call` and `.benchmark` are removed, as are `Validator.load_schema`, `.cache` and `.clear_cache!`.
@@ -370,9 +481,10 @@ Lockdown is always on and `config.lockdown_enabled` is removed. It was on by def
 | --- | --- |
 | `config.include Servus::Testing::ExampleBuilders` | `config.include Servus::Testing::ResponseBuilders` |
 | `be_service_failure(Servus::Support::Errors::NotFoundError)` | `be_service_failure(kind: :not_found)` |
-| `be_guard_failure("insufficient_balance")` | `be_service_failure(:"treasury.insufficient_funds").from_guard` |
-| `servus_failure_response("message", type: Servus::Support::Errors::NotFoundError)` | `servus_failure_response(:"accounts.not_found", message: "message")` |
-| `guard.test` | `guard.test?` |
+| `be_guard_failure("insufficient_balance")` | `be_service_failure(:"treasury.insufficient_funds")` |
+| `servus_failure_response("message", type: Servus::Support::Errors::NotFoundError)` | `servus_failure_response(:"treasury.account_not_found", message: "message")` |
+| `SufficientBalanceGuard.new(account:, amount:).test` | `SufficientBalanceGuard.passes?(account:, amount:)` |
+| `expect(guard.error.code).to eq("insufficient_balance")` | `expect { SufficientBalanceGuard.enforce!(account:, amount:) }.to raise_service_failure(:"treasury.insufficient_funds")` |
 | `call_service(Payments::Charge::Service).with(order_id: 456, queue: :low_priority).async` | `call_service(Payments::Charge::Service).with(order_id: 456).async` |
 
 `be_service_failure` and `raise_service_failure` take a full code or a group, or `kind:`, as `matches?` does. Request specs get `raise_service_failure`. See [Testing Services](/testing/services).
@@ -385,6 +497,7 @@ The schema example fixtures are removed: `servus_arguments_example`, `servus_res
 
 - `servus:event` and `servus:guard` write specs to `spec/events` and `spec/guards`. 1.x wrote them to `spec/app/events` and `spec/app/guards`. Existing specs keep working where they are.
 - Namespaced events and guards keep the namespace in the path: `app/events/treasury/gold_transferred_event.rb`.
+- `servus:guard` writes a guard with an empty `verify`, and a spec that calls `passes?`.
 
 ## Smaller changes
 

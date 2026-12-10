@@ -35,9 +35,17 @@ errors:
     same_account:
       kind: unprocessable
       message: "Cannot transfer to the same account"
+
     insufficient_funds:
       kind: unprocessable
+      description: The source account cannot cover the transfer.
       message: "Only %{available} gold dragons available"
+      data:
+        type: object
+        required: [available]
+        properties:
+          available: { type: integer }
+          required: { type: integer }
 ```
 
 Every failure has an entry. A code that is not in the catalog raises `Servus::Errors::UnknownCodeError`. The message suggests the full code when one ends the same way (`Did you mean :"treasury.insufficient_funds"?`), and says so when the name is a kind. Text goes in `message:`, never in the code's place.
@@ -67,6 +75,8 @@ def funds_available!
   failure(:"treasury.insufficient_funds", data: { available: from_account.balance }) if from_account.balance < @gold_dragons
 end
 ```
+
+A [guard's](/features/guards) `enforce!` ends the service the same way, from anywhere `failure` can.
 
 From `call` or any method it calls, the response is validated against the catalog entry's data schema and the service's failure schema, logged, and emits `on: :failure` events.
 
@@ -98,7 +108,7 @@ Add your own, or change a status, in the catalog's [`kinds:` section](/features/
 `message:` replaces the catalog's message for one failure:
 
 ```ruby
-failure(:"treasury.insufficient_funds", message: "The Iron Bank will not cover this")
+failure(:"treasury.insufficient_funds", data: { available: 10 }, message: "The Iron Bank will not cover this")
 ```
 
 ### Failure with structured data
@@ -127,7 +137,6 @@ error.code     # => :"treasury.insufficient_funds"
 error.kind     # => :unprocessable
 error.message  # => "Only 10 gold dragons available"
 error.data     # => { available: 10, required: 50 }, read as error.data.available
-error.guard?   # => false, true when a guard produced it
 error.cause    # => nil, or the exception rescue_from converted
 error.to_h     # => { code: ..., kind: ..., message: ..., data: { available: 10, required: 50 } }
 ```
@@ -232,6 +241,7 @@ A block that neither returns a `success` nor calls `failure` leaves the exceptio
 | Situation | Use | Why |
 | --- | --- | --- |
 | Business rule prevents the action | `failure(...)` | Caller can handle it — it's an expected outcome |
+| A rule several services share | A [guard](/features/guards) | Written once, enforced by name with `SomeGuard.enforce!(...)`, which fails like `failure` |
 | Input violates the schema | Schema validation | Caught before `call` runs — see [Schema Validation](/features/schema-validation) |
 | External dependency times out | `rescue_from` | Converts infrastructure exceptions into caller-friendly failures |
 | System invariant is broken | `error!()` or let it raise | The application is in a bad state — don't normalize it |

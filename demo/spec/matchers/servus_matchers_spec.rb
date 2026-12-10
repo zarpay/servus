@@ -9,7 +9,8 @@ require "rails_helper"
 # Features exercised:
 #   - be_service_success
 #   - be_service_failure, by code, group and kind
-#   - its chains: .with_message, .with_data and .from_guard
+#   - its chains: .with_message and .with_data
+#   - a guard's failure, matched like any other
 #   - have_schema for every kind of schema
 #   - emit_event, with .with
 #   - call_service, with .with and .async
@@ -144,9 +145,6 @@ RSpec.describe "Servus test helpers" do
     end
   end
 
-  # There is no separate matcher for guards. A failed guard is an ordinary
-  # failure whose error answers true to `guard?`, and `.from_guard` asserts
-  # that.
   describe "be_service_failure with something that is not a Response" do
     it "fails and says what it was given" do
       expect(nil).not_to be_service_failure
@@ -158,35 +156,22 @@ RSpec.describe "Servus test helpers" do
     end
   end
 
-  describe "be_service_failure.from_guard" do
-    it "passes for any guard failure" do
-      expect(transfer(99_999)).to be_service_failure.from_guard
-    end
-
-    # Narrowed by the code the guard declared with `error`.
-    it "narrows to a guard's code" do
-      expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold").from_guard
+  # There is no separate matcher for guards. A failed guard is an ordinary
+  # failure, so be_service_failure and its chains match it by its code.
+  describe "be_service_failure for a guard's failure" do
+    it "matches it by the code the guard gave failure" do
+      expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold")
     end
 
     it "does not match a different code" do
-      expect(transfer(99_999)).not_to be_service_failure(:"servus.guards.state").from_guard
+      expect(transfer(99_999)).not_to be_service_failure(:"treasury.house_rebellious")
     end
 
-    it "chains an exact message" do
+    it "chains an exact message and data" do
       expect(transfer(99_999))
         .to be_service_failure(:"treasury.insufficient_gold")
-        .from_guard
         .with_message("Vault holds 1000 dragons, needs 99999")
-    end
-
-    # A guard failure IS a service failure, but the reverse is not true.
-    it "does not pass for a failure that came from somewhere else" do
-      not_found = Treasury::TransferGold::Service.call(
-        from_vault_id: 999_999, to_vault_id: to_vault.id, gold_dragons: 1
-      )
-
-      expect(not_found).to be_service_failure
-      expect(not_found).not_to be_service_failure.from_guard
+        .with_data(balance: 1000, needed: 99_999)
     end
   end
 

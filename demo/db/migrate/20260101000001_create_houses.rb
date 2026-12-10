@@ -6,12 +6,13 @@
 # mainly to give the `lazily` resolver something to resolve, and to give guards
 # a record whose attributes they can inspect.
 #
-# `standing` drives Servus's built-in StateGuard:
+# `standing` drives LoyalHouseGuard, which passes only a loyal house, and
+# Treasury::TransferGold, which refuses only a rebellious one:
 #
-#   enforce_state!(on: house, check: :standing, is: %w[loyal neutral])
+#   LoyalHouseGuard.enforce!(house: house)
 #
-# so it deliberately has more than two values — a boolean would only exercise
-# the Truthy/Falsey guards, and we want a genuine state check too.
+# so it deliberately has more than two values: a neutral house passes one
+# check and fails the other.
 class CreateHouses < ActiveRecord::Migration[8.1]
   def change
     create_table :houses do |t|

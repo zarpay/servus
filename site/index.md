@@ -60,12 +60,8 @@ module Treasury
         # Business failure — ends the service with a Response the caller can handle
         failure(:"treasury.same_account") if transferring_to_self?
 
-        # Guard — halts with a structured error if the precondition fails
-        enforce_eligible_transfer!(
-          from: from_account,
-          to: to_account,
-          amount: @gold_dragons
-        )
+        # Guard — a rule other services share; ends the service with its failure
+        SufficientBalanceGuard.enforce!(account: from_account, amount: @gold_dragons)
 
         from_account.withdraw!(@gold_dragons)
         to_account.deposit!(@gold_dragons)
@@ -98,7 +94,7 @@ There's a lot on that page — here's what each piece does, with links to the re
 | `lazily :from_account, finds: Account` | The argument accepts an `Account` instance or an id; the service resolves whichever is passed. | [Lazy Resolvers](/features/lazy-resolvers) |
 | `schema(arguments:, result:)` | Optional JSON Schema validation for arguments (before `call`) and results (after). Here it rejects decimals and amounts below 1. | [Schema Validation](/features/schema-validation) |
 | `emits :gold_transferred_event, on: :success` | Fires an event on successful completion for Event classes to pick up. | [Event Bus](/features/event-bus) |
-| `enforce_eligible_transfer!(...)` | A guard. Halts execution and returns a structured failure if the precondition isn't met. | [Guards](/features/guards) |
+| `SufficientBalanceGuard.enforce!(...)` | A guard: a precondition several services share, written once as a class. Ends the service with the guard's failure if it doesn't hold. | [Guards](/features/guards) |
 | `failure(...)` and `success(...)` | The two ways a service ends. `call` returns `success`; `failure` ends the service where it is called, with a code from the [error catalog](/features/error-catalog). Both produce a `Response` the caller can branch on. | [Responses](/core/responses) |
 
 Callers get a single, predictable shape:

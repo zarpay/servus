@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - The call / success / failure / guard-failure log lines
+#   - The call / success / failure log lines, a guard's failure included
 #   - The lines for invalid arguments and for an uncaught exception
 #   - A service writing through its own `logger`
 #   - Servus.logger, config.logger, and a logger assigned to one class
@@ -69,10 +69,13 @@ RSpec.describe "logging" do
       end
     end
 
-    # Guard failures get their own line, at warn rather than info, naming the
-    # guard's message.
-    it "logs the guard's message" do
-      expect(log).to include("guard failed: Vault holds 1000 dragons, needs 99999")
+    # A guard's failure is an ordinary failure, and gets the failure line, at
+    # warn, naming the code and the guard's message.
+    it "logs the failure line, with the guard's code and message" do
+      expect(log).to match(
+        /Treasury::TransferGold::Service failed in [\d.]+s with error: treasury\.insufficient_gold: Vault holds 1000 dragons, needs 99999/
+      )
+      expect(log).not_to include("guard failed")
     end
   end
 

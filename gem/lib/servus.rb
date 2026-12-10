@@ -51,9 +51,8 @@ require_relative 'servus/events/router'
 require_relative 'servus/events/invocation'
 require_relative 'servus/events/class_router'
 
-# Guards (guards.rb loads defaults based on config)
+# Guards
 require_relative 'servus/guard'
-require_relative 'servus/guards'
 
 # The errors of the extensions, which load later with ActiveJob and
 # ActiveRecord. A service can name them in rescue_from before then.

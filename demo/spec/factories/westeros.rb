@@ -18,22 +18,24 @@ FactoryBot.define do
     standing { "loyal" }
     attainted { false }
 
-    # StateGuard rejects this standing.
+    # LoyalHouseGuard and Treasury::TransferGold reject this standing.
     trait :rebellious do
       standing { "rebellious" }
     end
 
-    # Neither loyal nor rebellious: `check_state?(is: "neutral")` is true.
+    # Neither loyal nor rebellious: LoyalHouseGuard rejects it, and
+    # Treasury::TransferGold lets it move gold.
     trait :neutral do
       standing { "neutral" }
     end
 
-    # PresenceGuard rejects a house with no sigil.
+    # Citadel::RecordedSigilGuard rejects a house with no sigil.
     trait :unmarked do
       sigil { nil }
     end
 
-    # TruthyGuard rejects a house in this state.
+    # Treasury::OpenVault and Treasury::TransferGold refuse a house in this
+    # state, with treasury.house_attainted.
     trait :attainted do
       attainted { true }
     end
@@ -48,7 +50,8 @@ FactoryBot.define do
     gold_dragons { 1_000 }
     sealed { false }
 
-    # FalseyGuard rejects a sealed vault.
+    # Ledger::UnsealedVaultGuard rejects a sealed vault, and
+    # Treasury::TransferGold refuses it with treasury.vault_sealed.
     trait :sealed do
       sealed { true }
     end

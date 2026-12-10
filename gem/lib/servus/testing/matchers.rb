@@ -157,11 +157,9 @@ end
 # @example
 #   expect(result).to be_service_failure(:"treasury.insufficient_funds").with_data(available: 10)
 #   expect(result).to be_service_failure(kind: :unprocessable).with_message('Too low')
-#   expect(result).to be_service_failure.from_guard
 RSpec::Matchers.define :be_service_failure do |expected_name = nil, kind: nil|
   chain(:with_message) { |message| @expected_message = message }
   chain(:with_data) { |data| @expected_data = data }
-  chain(:from_guard) { @from_guard = true }
 
   match do |result|
     @result = result
@@ -186,8 +184,6 @@ RSpec::Matchers.define :be_service_failure do |expected_name = nil, kind: nil|
       "expected a failure matching #{expected_name.inspect}, #{actual}"
     elsif kind && !error.matches?(kind:)
       "expected a failure of kind #{kind.inspect}, #{actual}"
-    elsif @from_guard && !error.guard?
-      "expected the failure to come from a guard, but #{error.code.inspect} did not"
     end
   end
 

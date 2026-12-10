@@ -168,7 +168,7 @@ end
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
-  emits :transfer_failed_event, on: :failure, unless: :suppressed_account?
+  emits :transfer_failed_event, on: :failure, unless: :suspended_account?
 
   def call
     # ...
@@ -176,8 +176,8 @@ class Treasury::TransferGold::Service < Servus::Base
 
   private
 
-  def suppressed_account?(result)
-    result.error.matches?(:"treasury.account_suppressed")
+  def suspended_account?(result)
+    result.error.matches?(:"treasury.account_suspended")
   end
 end
 ```

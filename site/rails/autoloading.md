@@ -1,6 +1,6 @@
 # Autoloading
 
-Servus relies on Rails autoloading for services and uses its Railtie to eager-load guards and Event classes. No manual `require` statements needed.
+Servus relies on Rails autoloading for services and guards, and uses its Railtie to eager-load Event classes. No manual `require` statements needed.
 
 ## Services
 
@@ -19,14 +19,14 @@ app/services/treasury/transfer_gold/support/balance_snapshot.rb  →  Treasury::
 
 ## Guards
 
-The Railtie requires every `*_guard.rb` file under the configured `guards_dir` (default: `app/guards`) at boot, and again after each code reload in development:
+Guards autoload like services. Rails treats `app/guards` as an autoload root, as it does every directory under `app/`, so the file path maps to the constant:
 
 ```
-app/guards/eligible_transfer_guard.rb  →  EligibleTransferGuard
-app/guards/sufficient_balance_guard.rb →  SufficientBalanceGuard
+app/guards/sufficient_balance_guard.rb   →  SufficientBalanceGuard
+app/guards/treasury/open_account_guard.rb →  Treasury::OpenAccountGuard
 ```
 
-Guards must follow the `*_guard.rb` naming convention to be discovered. Loading a guard is what defines its `enforce_*!` and `check_*?` methods.
+A service names the guard it uses, as `SufficientBalanceGuard.enforce!(...)`, and that reference loads it. Nothing needs to load guards up front. `config.guards_dir` is only where [`rails g servus:guard`](/rails/generators#servus-guard) writes them; a `guards_dir` outside `app/` needs adding to `config.autoload_paths`, as any directory of your own does.
 
 ## Event classes
 
