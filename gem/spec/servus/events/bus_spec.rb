@@ -106,7 +106,8 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
     it 'rejects an object, naming where it sits' do
       expect { emit.call({ user: { record: Object.new } }) }
-        .to raise_error(Servus::Events::Errors::InvalidPayloadError, %r{:checked_event payload .*/user/record is Object})
+        .to raise_error(Servus::Events::Errors::InvalidPayloadError,
+                        %r{:checked_event payload .*/user/record is Object})
     end
 
     it 'rejects an object inside an array, naming its index' do

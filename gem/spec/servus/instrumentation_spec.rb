@@ -216,6 +216,102 @@ RSpec.describe 'Servus notifications' do
     end
   end
 
+  describe 'call.servus context and timing' do
+    let(:uuid) { /\A[0-9a-f-]{36}\z/ }
+
+    let(:inner) { service('InnerCall') { def call = success({}) } }
+    let(:outer) do
+      called = inner
+      service('OuterCall') do
+        define_method(:call) do
+          called.call
+          success({})
+        end
+      end
+    end
+
+    it 'carries the call id and correlation id the service runs with' do
+      seen = nil
+      probe = service('Probe') do
+        define_method(:call) do
+          seen = Servus.context
+          success({})
+        end
+      end
+
+      payload = notifications('call.servus') { probe.call }.sole.payload
+
+      expect(payload).to include(call_id: seen.call_id, correlation_id: seen.correlation_id, parent_call_id: nil)
+      expect(payload[:call_id]).to match(uuid)
+    end
+
+    it 'names the call a nested call was made in, sharing its correlation' do
+      inner_event, outer_event = notifications('call.servus') { outer.call }
+
+      expect(inner_event.payload[:parent_call_id]).to eq(outer_event.payload[:call_id])
+      expect(inner_event.payload[:correlation_id]).to eq(outer_event.payload[:correlation_id])
+      expect(inner_event.payload[:call_id]).not_to eq(outer_event.payload[:call_id])
+    end
+
+    it 'gives separate top-level calls separate correlations' do
+      events = notifications('call.servus') { 2.times { inner.call } }
+
+      expect(events.map { |event| event.payload[:correlation_id] }.uniq.size).to eq(2)
+    end
+
+    it 'carries the code and kind of a failure' do
+      failing = service('KindFailing') { def call = failure(:account_frozen) }
+
+      payload = notifications('call.servus') { failing.call }.sole.payload
+
+      expect(payload).to include(outcome: :failure, code: :account_frozen, kind: :conflict)
+    end
+
+    it 'has no code or kind for a success' do
+      payload = notifications('call.servus') { inner.call }.sole.payload
+
+      expect(payload).to include(code: nil, kind: nil)
+    end
+
+    it 'reports the duration in milliseconds' do
+      slow = service('Slow') do
+        def call
+          sleep 0.02
+          success({})
+        end
+      end
+
+      payload = notifications('call.servus') { slow.call }.sole.payload
+
+      expect(payload[:duration_ms]).to be_a(Float).and(be >= 20)
+    end
+
+    it 'reports the duration of a call that raised' do
+      raising = service('RaisingTimed') { def call = raise(ArgumentError) }
+
+      expect(notifications('call.servus') { raising.call }.sole.payload[:duration_ms]).to be_a(Float)
+    end
+
+    it 'renders value objects in args as hashes' do
+      point = Data.define(:x, :y)
+      taking = service('TakesPoint') do
+        def initialize(at:) = @at = at
+        def call = success({})
+      end
+
+      expect(notifications('call.servus') { taking.call(at: point.new(x: 1, y: 2)) }.sole.payload[:args])
+        .to eq({ at: { x: 1, y: 2 } })
+    end
+
+    it 'is published even with logging turned off' do
+      Servus.config.logging = false
+
+      expect(notifications('call.servus') { inner.call }.size).to eq(1)
+    ensure
+      Servus.config.logging = true
+    end
+  end
+
   describe 'enqueue.servus' do
     before { Servus::Base.extend(Servus::Extensions::Async::Call) }
 

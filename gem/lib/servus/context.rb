@@ -117,15 +117,21 @@ module Servus
     # service it calls, every event they emit and every job they enqueue.
     # Values given here replace the ones around it; attributes are merged.
     #
+    # Everything in the block shares one correlation id: +correlation_id+ when
+    # given (a request id, say), else the one around it, else a new one.
+    #
     # @param actor [Object] who is acting, as plain JSON data (an id, a GlobalID string)
+    # @param correlation_id [String, nil]
     # @param attributes [Hash] the application's own values, as plain JSON data
     # @return [Object] what the block returns
     # @raise [ArgumentError] for a value that is not plain JSON data
-    def with_context(actor: Context.current.actor, **attributes, &)
+    def with_context(actor: Context.current.actor, correlation_id: nil, **attributes, &)
       raise ArgumentError, 'with_context takes a block' unless block_given?
 
       verify_plain!(actor: actor, attributes: attributes)
-      Context.with(actor: actor, attributes: Context.current.attributes.merge(attributes), &)
+      current = Context.current
+      Context.with(actor: actor, attributes: current.attributes.merge(attributes),
+                   correlation_id: correlation_id || current.correlation_id || Context.new_id, &)
     end
 
     # @return [Servus::Context] the context code runs in now

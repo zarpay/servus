@@ -38,6 +38,21 @@ class StandaloneTransfer < Servus::Base
   end
 end
 
+class StandaloneTransferred < Servus::Event
+  event_name :standalone_transferred
+  subject :amount
+
+  schema payload: { type: 'object', required: ['transferred'] }
+end
+
+class StandaloneEmittingTransfer < Servus::Base
+  emits :standalone_transferred, on: :success, with: ->(result) { { transferred: result.data.transferred, amount: 5 } }
+
+  def call
+    success(transferred: 5)
+  end
+end
+
 RSpec.describe 'Servus without Rails' do
   it 'loads no Rails component beyond ActiveSupport' do
     expect([defined?(Rails), defined?(ActionController), defined?(ActiveJob), defined?(ActiveRecord)]).to all(be_nil)
@@ -74,6 +89,23 @@ RSpec.describe 'Servus without Rails' do
 
     expect(error.kind).to eq(:unavailable)
     expect(error.cause).to be_a(ZeroDivisionError)
+  end
+
+  it 'emits an event with its metadata, dispatching at once with no ActiveRecord loaded' do
+    received = []
+    subscription = Servus::Events::Bus.subscribe_all { |*args| received << args }
+
+    Servus.with_context(actor: 'User#1', tenant: 'acme') { StandaloneEmittingTransfer.call }
+
+    expect(received.size).to eq(1)
+    name, payload, metadata = received.first
+    expect(name).to eq(:standalone_transferred)
+    expect(payload).to eq({ transferred: 5, amount: 5 })
+    expect(metadata).to have_attributes(name: :standalone_transferred, subject: 5, actor: 'User#1',
+                                        attributes: { tenant: 'acme' }, service: 'StandaloneEmittingTransfer',
+                                        correlation_id: a_kind_of(String), causation_id: a_kind_of(String))
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscription)
   end
 
   it 'defines the extension error classes, so rescue_from can name them' do

@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require 'active_record'
+require 'spec_support/memory_database'
 require 'servus/extensions/lazily/ext'
 
 # ── Database Setup ───────────────────────────────────────────────────────────
 
-ActiveRecord::Base.establish_connection(adapter: 'sqlite3', database: ':memory:')
+MemoryDatabase.connect!
 
 ActiveRecord::Schema.define do
   create_table :users, force: true do |t|

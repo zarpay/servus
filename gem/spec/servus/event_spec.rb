@@ -17,11 +17,11 @@ RSpec.describe Servus::Event, :inline_jobs do
   describe '.event_name' do
     it 'declares the event name and subscribes to the Bus' do
       event_class = Class.new(described_class) do
-        event_name :user_created
+        event_name :account_created
       end
 
-      expect(event_class.event_name).to eq(:user_created)
-      expect(Servus::Events::Bus.event_for(:user_created)).to eq(event_class)
+      expect(event_class.event_name).to eq(:account_created)
+      expect(Servus::Events::Bus.event_for(:account_created)).to eq(event_class)
     end
 
     it 'raises if called twice' do
@@ -451,6 +451,38 @@ RSpec.describe Servus::Event, :inline_jobs do
     end
   end
 
+  describe '.subject' do
+    it 'is nil until declared' do
+      expect(Class.new(described_class) { event_name :no_subject_event }.subject).to be_nil
+    end
+
+    it 'returns the declared payload key as a Symbol' do
+      event_class = Class.new(described_class) do
+        event_name :subject_event
+        subject 'from_vault_id'
+      end
+
+      expect(event_class.subject).to eq(:from_vault_id)
+    end
+
+    it "makes that key's value the metadata subject" do
+      event_class = Class.new(described_class) do
+        event_name :subject_emit_event
+        subject :from_vault_id
+      end
+
+      expect { event_class.emit({ from_vault_id: 12, amount: 5 }) }
+        .to emit_event(:subject_emit_event).with(hash_including(amount: 5))
+
+      metadata = nil
+      subscription = Servus::Events::Bus.subscribe_all { |*, meta| metadata = meta }
+      event_class.emit({ from_vault_id: 12, amount: 5 })
+      expect(metadata.subject).to eq(12)
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscription) if subscription
+    end
+  end
+
   describe '.emit' do
     it 'emits the event via the Bus' do
       event_class = Class.new(described_class) do
@@ -460,6 +492,13 @@ RSpec.describe Servus::Event, :inline_jobs do
       expect { event_class.emit({ user_id: 123 }) }
         .to emit_event(:emit_test_event)
         .with(hash_including(user_id: 123))
+    end
+
+    it 'refuses a payload that is not plain data' do
+      event_class = Class.new(described_class) { event_name :unplain_emit_event }
+
+      expect { event_class.emit({ at: Time.now }) }
+        .to raise_error(Servus::Events::Errors::InvalidPayloadError, %r{:unplain_emit_event payload .*/at is Time})
     end
 
     it 'raises if no event name configured' do

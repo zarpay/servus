@@ -73,25 +73,64 @@ RSpec.describe Servus::Context do
 
     it 'accepts plain JSON data' do
       expect do
-        Servus.with_context(actor: { 'type' => 'User', id: 1 }, tags: ['a', :b], score: 1.5, ok: true, none: nil) {}
+        Servus.with_context(actor: { 'type' => 'User', id: 1 }, tags: ['a', :b], score: 1.5, ok: true, none: nil) { :ran }
       end.not_to raise_error
     end
 
     it 'rejects an actor that is not plain data' do
-      expect { Servus.with_context(actor: Object.new) {} }
+      expect { Servus.with_context(actor: Object.new) { :ran } }
         .to raise_error(ArgumentError, %r{plain JSON data; /actor is Object})
     end
 
     it 'rejects an attribute that is not plain data, naming where it sits' do
-      expect { Servus.with_context(request: { at: Time.now }) {} }
+      expect { Servus.with_context(request: { at: Time.now }) { :ran } }
         .to raise_error(ArgumentError, %r{/attributes/request/at is Time})
     end
 
     it 'leaves the context untouched when it rejects a value' do
       Servus.with_context(actor: 'User#1') do
-        expect { Servus.with_context(actor: Object.new) {} }.to raise_error(ArgumentError)
+        expect { Servus.with_context(actor: Object.new) { :ran } }.to raise_error(ArgumentError)
         expect(Servus.context.actor).to eq('User#1')
       end
+    end
+
+    it 'starts a correlation for its block' do
+      Servus.with_context(actor: 'a') do
+        expect(Servus.context.correlation_id).to match(uuid)
+      end
+      expect(Servus.context.correlation_id).to be_nil
+    end
+
+    it 'uses a correlation_id given to it as given' do
+      Servus.with_context(correlation_id: 'req-1') do
+        expect(Servus.context.correlation_id).to eq('req-1')
+        expect(Servus.context.attributes).not_to have_key(:correlation_id)
+      end
+    end
+
+    it 'keeps the surrounding correlation when nested' do
+      Servus.with_context(correlation_id: 'req-1') do
+        Servus.with_context(actor: 'User#2', tenant: 'acme') do
+          expect(Servus.context.correlation_id).to eq('req-1')
+        end
+      end
+    end
+
+    it 'gives every service called in one block the same correlation' do
+      service = probe('Probe')
+      Servus.with_context(actor: 'User#1') do
+        service.call
+        service.call
+      end
+
+      expect(contexts.map(&:correlation_id).uniq.size).to eq(1)
+      expect(contexts.map(&:call_id).uniq.size).to eq(2)
+    end
+
+    it 'gives calls in a block with correlation_id: that id' do
+      Servus.with_context(correlation_id: 'req-1') { probe('Probe').call }
+
+      expect(contexts.sole.correlation_id).to eq('req-1')
     end
 
     it 'requires a block' do
