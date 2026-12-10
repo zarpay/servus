@@ -255,7 +255,25 @@ Fixed:
 Breaking:
 
 - `Servus::Events::Bus.emit` is private. Emit through `emits` on a service or
-  `SomeEvent.emit(payload)`, which enrich and validate the payload.
+  `SomeEvent.emit(payload)`, which validate the payload.
+- `config.event_payload_enricher` is removed. What it added to every payload
+  is the event's metadata, kept beside the payload; set the actor and your own
+  attributes with `Servus.with_context`.
+- `Bus.subscribe_all` yields `|event_name, payload, metadata|`. The
+  `started_at:`, `finished_at:` and `id:` keywords are removed; read
+  `metadata.occurred_at` and `metadata.id`.
+- The `servus.events.<name>` notification carries `{ payload:, metadata: }`,
+  where it carried the payload alone.
+- A payload must be plain data: strings, numbers, booleans, `nil`, symbols,
+  and arrays and hashes of them. Anything else, a record or a `Time` included,
+  raises `Servus::Events::Errors::InvalidPayloadError` when the event is
+  emitted.
+- An event emitted inside an ActiveRecord transaction is dispatched once the
+  outermost transaction commits, and never if it rolls back. Its payload is
+  validated and its metadata taken when it is emitted.
+- The default `on: :failure` and `on: :error!` payload is
+  `result.error.to_h`, `{ code:, kind:, message:, data: }`, in place of the
+  error object.
 - `enqueue` raises `ArgumentError`, when the Event class loads, for any option
   other than `queue:`, `wait:`, `wait_until:`, `priority:`, `if:` and
   `unless:`.
@@ -264,6 +282,21 @@ Breaking:
   dropped it.
 - The 1.0 shims are removed: `Event.invoke`, and the explanatory error for
   `enqueue(async:)`.
+
+Added:
+
+- Event metadata, `Servus::Events::Metadata`, beside every payload: `id`,
+  `name`, `occurred_at`, `correlation_id`, `causation_id`, `actor`,
+  `attributes`, `subject` and `service`. Subscribers get it; the payload schema
+  and `enqueue` blocks do not.
+- `subject :key` on an Event class names the payload key the event is about.
+  Its value is `metadata.subject`.
+
+Changed:
+
+- A `subscribe_all` subscriber that raises no longer reaches the code that
+  emitted the event. Its error is reported through ActiveSupport's error
+  reporter (`Rails.error`), and the other subscribers still run.
 
 ### Testing
 
@@ -285,6 +318,8 @@ Breaking:
 Added:
 
 - `be_service_failure(...).with_data(...)`.
+- `emit_event(...).with_metadata(...)` matches the event's metadata as a hash.
+  With `.with`, one emitted event must match both.
 - The `raise_service_failure` matcher, for request specs.
 - `Servus::Testing::StreamHelpers`: `sse_events`.
 
@@ -328,21 +363,58 @@ Fixed:
   named the event without its `_event` suffix.
 - `--no-docs` leaves out the comments in a generated guard.
 
+### Context
+
+Added:
+
+- `Servus.with_context(actor:, correlation_id:, **attributes) { ... }` sets who
+  is acting, and your own attributes, for every service the block calls, every
+  event they emit and every job they enqueue. The values must be plain data,
+  or it raises `ArgumentError`. Everything in the block shares one correlation
+  id: the one given, the one around it, or a new one.
+- `Servus.context` returns the current `Servus::Context`: `correlation_id`,
+  `call_id`, `causation_id`, `actor` and `attributes`. Every service call has
+  its own `call_id`; a call made outside any context starts a new correlation.
+- A job enqueued with `call_async` or by an event carries the context, and
+  runs its service in it again, with the call or event that enqueued it as its
+  `causation_id`.
+
+### Manifest
+
+Added:
+
+- `Servus.manifest` describes the loaded services, events, guards and error
+  catalog as plain data: a service's schemas, `rescue_from`, `emits`, lazy
+  resolvers and job; an event's schema, subject, `enqueue` declarations and
+  the services that emit it; every catalog code with its kind and status.
+- `rails servus:manifest` prints it as JSON, and
+  `rails "servus:describe[Name]"` prints one service, event, guard or code as
+  YAML. Both eager load the application first.
+
 ### Instrumentation and logging
+
+Breaking:
+
+- `Servus::Events::Bus.enable_logging!` is removed. The event log line is
+  always written, unless `config.logging` is off.
+- The bracketed id in an event log line is the event's id, `metadata.id`,
+  where it was the notification id.
 
 Added:
 
 - Servus sends ActiveSupport notifications, so a subscriber can trace, log or
-  measure services. `call.servus` and `enqueue.servus` do no work until
-  something subscribes to them.
-  - `call.servus` around every service call. Its payload carries the
-    `service`, the filtered `args`, the `response` and an `outcome`:
-    `:success`, `:failure` or `:exception`.
+  measure services. `enqueue.servus` does no work until something subscribes
+  to it.
+  - `call.servus` around every service call, always sent. Its payload carries
+    the `service`, the filtered `args`, `call_id`, `parent_call_id` (the call
+    it was made in), `correlation_id`, an `outcome` (`:success`, `:failure`
+    or `:exception`), the `response`, the failure's `code` and `kind`, and
+    `duration_ms`.
   - `enqueue.servus` around every `call_async`, with the `service`, the
     filtered `args` and the `job`.
-  - `emit.servus` around every event emitted, with the `event` and the
-    `payload`. An emit from a service is sent inside that service's
-    `call.servus`.
+  - `emit.servus` around every event dispatched, with the `payload` and its
+    `metadata`. An event dispatched during a service call is sent inside that
+    call's `call.servus`.
 
   ```ruby
   ActiveSupport::Notifications.subscribe('call.servus') do |event|
@@ -351,9 +423,17 @@ Added:
   ```
 
   See [Instrumentation](https://zarpay.github.io/servus/features/instrumentation).
+- `config.logging = false` turns off Servus's log lines, for an application
+  that logs from the notifications itself. The notifications are still sent.
 
 Changed:
 
+- Servus's log lines are written by a subscriber to `call.servus`,
+  `stream.servus` and `emit.servus`.
+- A record in a service's arguments is shown as its class and id
+  (`"Account#1"`), in log lines and in notifications, where 1.x logged its
+  `inspect`. A relation is shown as `"Account(relation)"`, and a `Data` or
+  `Struct` as its hash.
 - The failure log line reads `<code>: <message>`.
 - Service durations are measured on the monotonic clock.
 

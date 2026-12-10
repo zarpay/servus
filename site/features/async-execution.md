@@ -145,6 +145,8 @@ Treasury::TransferGold::Service.call(**args)
 Treasury::TransferGold::Service.call_async(**args)
 ```
 
+The job also carries the [context](/features/context#jobs-carry-the-context) it was enqueued in: the service runs on the worker with the same correlation id, actor and attributes, and its `causation_id` names the call that enqueued it.
+
 ::: warning Workers must eager-load
 Because a job is serialized by its class name, the worker process has to be able to resolve that name. Servus defines each service's job when the service class loads, and backfills any service that loaded before ActiveJob did, so under Rails' production eager-loading (the default) every job exists at boot. If you run workers with eager-loading off, make sure the service gets referenced before its jobs run.
 :::

@@ -74,6 +74,7 @@ export default defineConfig({
           { text: 'Async Execution', link: '/features/async-execution' },
           { text: 'Logging', link: '/features/logging' },
           { text: 'Instrumentation', link: '/features/instrumentation' },
+          { text: 'Context', link: '/features/context' },
           { text: 'Events', link: '/features/event-bus' },
           { text: 'Guards', link: '/features/guards' },
           { text: 'Lazy Resolvers', link: '/features/lazy-resolvers' },
@@ -101,6 +102,7 @@ export default defineConfig({
         items: [
           { text: 'Generators', link: '/reference/generators' },
           { text: 'Example Error Catalog', link: '/reference/example-catalog' },
+          { text: 'Manifest', link: '/reference/manifest' },
           { text: 'Dry Initializer', link: '/reference/dry-initializer' },
         ],
       },

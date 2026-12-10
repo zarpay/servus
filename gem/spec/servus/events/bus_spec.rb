@@ -215,6 +215,15 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
                 handled: true, source: 'servus.events')
       end
 
+      it 'logs the error, so it is seen even when no error tracker is subscribed' do
+        logger = instance_double(Logger, error: nil, info: nil)
+        allow(Servus::Support::Logger).to receive(:logger).and_return(logger)
+
+        described_class.send(:emit, :test_event, {})
+
+        expect(logger).to have_received(:error).with('Servus event subscriber raised ArgumentError: subscriber broke')
+      end
+
       it 'still runs the other subscribers' do
         received = []
         other = described_class.subscribe_all { |event_name, *| received << event_name }

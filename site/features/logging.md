@@ -2,6 +2,8 @@
 
 Servus automatically logs every service call with its arguments, outcome, and duration. No instrumentation code needed in your services.
 
+The lines come from a log subscriber to Servus's [notifications](/features/instrumentation): `call.servus`, `stream.servus` and `emit.servus`. Turn them off with `config.logging = false` when your application logs or traces from those notifications itself (see [Turning the lines off](#turning-the-lines-off)).
+
 ## What gets logged
 
 Every call logs a line when it starts and one when it finishes:
@@ -31,10 +33,10 @@ ERROR Treasury::TransferGold::Service validation error: Invalid arguments for Tr
 ### Event emission
 
 ```
-INFO  [78dee7db91107346d32f] Event :gold_transferred_event (0.4ms) {:transferred=>50, :from_balance=>950, :to_balance=>550}
+INFO  [0870c262-e622-4256-bc18-b17d57915365] Event :gold_transferred_event (0.4ms) {:transferred=>50, :from_balance=>950, :to_balance=>550}
 ```
 
-The bracketed value is the notification id, for correlating the line with other subscribers (see [Instrumentation](/features/event-bus#instrumentation)). The Railtie turns this line on at boot; outside Rails, call `Servus::Events::Bus.enable_logging!` once.
+The bracketed value is the event's id, `metadata.id`, for finding the event in other subscribers (see [Metadata](/features/event-bus#metadata)). The duration is how long the event took to dispatch. Inside a database transaction the line is written when the event is dispatched, once the transaction [commits](/features/event-bus#events-wait-for-the-commit).
 
 ### Stream
 
@@ -44,6 +46,16 @@ A [stream](/features/streaming) logs once more when it has been read:
 INFO  Reports::LedgerExport::Service streamed 2 values
 WARN  Reports::LedgerExport::Service stream failed after 1 values with error: treasury.ledger_unavailable: The ledger is unavailable. Try again shortly
 ```
+
+### Records in arguments
+
+A record in the arguments is logged as its class and id, never every column it holds:
+
+```
+INFO  Calling Treasury::TransferGold::Service with args: {:from_account=>"Account#1", :to_account=>"Account#2", :gold_dragons=>50}
+```
+
+A record not yet saved shows as `"Account#new"`, and a relation as `"Account(relation)"`. The [`call.servus`](/features/instrumentation#records-in-arguments) arguments are shown the same way.
 
 ### Uncaught exception
 
@@ -83,6 +95,17 @@ Control the log level through Rails configuration:
 # config/environments/production.rb
 config.log_level = :warn  # Hides info-level call and success logs
 ```
+
+## Turning the lines off
+
+```ruby
+# config/initializers/servus.rb
+Servus.configure do |config|
+  config.logging = false # default: true
+end
+```
+
+With `logging` off, Servus writes none of the lines on this page. The notifications are still sent, so a subscriber of your own can write the lines you want, in the shape your logs use. See [A call tree](/features/instrumentation#a-call-tree) for one. Lines a service writes itself with `logger` are not affected.
 
 ## Per-service loggers
 
@@ -156,4 +179,4 @@ Rails loads initializers alphabetically, so `config/initializers/filter_paramete
 Other options for production:
 
 1. Set the log level to `:warn` to suppress argument logging entirely
-2. Pass IDs instead of full objects: `Service.call(user_id: 1)` not `Service.call(user: user_object)`
+2. Pass IDs instead of full objects: `Service.call(user_id: 1)` not `Service.call(user: user_object)`. A record is logged as its class and id, but any other object is logged with `inspect`.

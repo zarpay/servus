@@ -62,21 +62,19 @@ Servus.configure do |config|
   config.require_service_result_schema    = false  # default: false
   config.require_event_payload_schema     = false  # default: false
 
-  # ── Event Payloads ──────────────────────────────────────────────────
-  # A callable every event payload passes through before it is
-  # validated, to add what every event carries. service is the service
-  # emitting the event, or nil for SomeEvent.emit(payload).
-  # Defaults to nil: payloads are emitted as built.
-
-  config.event_payload_enricher = lambda do |payload, event_name:, service:|
-    payload.merge(meta: { actor: Current.user&.id })
-  end
-
   # ── Logger ──────────────────────────────────────────────────────────
   # The logger Servus writes through. Left nil (the default), Servus
   # uses Rails.logger.
 
   config.logger = nil  # default: nil
+
+  # ── Log Lines ───────────────────────────────────────────────────────
+  # Whether Servus writes its log lines: one as a call starts, one as it
+  # ends, and one for each stream and event. Turn it off when the
+  # application logs or traces from the call.servus, stream.servus and
+  # emit.servus notifications itself. The notifications are sent either way.
+
+  config.logging = true  # default: true
 end
 ```
 
@@ -92,4 +90,6 @@ Rails.application.config.to_prepare do
 end
 ```
 
-See [Logging](/features/logging#logger-configuration) and [Adding the same metadata to every event](/features/event-bus#adding-the-same-metadata-to-every-event) for the logger and the enricher.
+See [Logging](/features/logging#logger-configuration) for the logger and the log lines.
+
+What every event should say about who acted or which tenant it happened in is not a setting: set it with [`Servus.with_context`](/features/context), and it reaches every event's [metadata](/features/event-bus#metadata).

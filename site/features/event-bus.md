@@ -235,7 +235,7 @@ class GoldTransferredEvent < Servus::Event
   # event name inferred as :gold_transferred_event from class name
 
   enqueue Ledger::RecordEntry::Service do |payload|
-    { transfer: payload[:transfer] }
+    { transfer_id: payload[:transfer_id] }
   end
 
   enqueue Ravens::SendReceipt::Service do |payload|
@@ -363,10 +363,10 @@ Each emission has a `Servus::Events::Metadata`:
 
 Subscribers get the metadata as a third argument (see [Subscribing](#subscribing)). It is taken when the event is emitted, in the emitter's context. The payload schema never sees it, and `enqueue` blocks are given the payload alone.
 
-To say who is acting, set it once, around the request or job, rather than in each payload:
+To say who is acting, set it once with [`Servus.with_context`](/features/context) rather than in each payload:
 
 ```ruby
-Servus.with_context(actor: current_user.to_global_id.to_s, tenant: current_tenant.slug) do
+Servus.with_context(actor: "gid://treasury/User/7", tenant: "acme") do
   Treasury::TransferGold::Service.call(**transfer_params)
 end
 # Every event the transfer emits has metadata.actor "gid://treasury/User/7"
@@ -531,7 +531,7 @@ Servus::Events::Bus.subscribe_all do |event_name, payload, metadata|
 end
 ```
 
-A subscriber that raises does not reach the code that emitted the event. Its error is reported through ActiveSupport's error reporter (`Rails.error`), with the source `"servus.events"`, and the other subscribers still run. Subscribe an error tracker to `Rails.error` to see those errors; nothing logs them otherwise.
+A subscriber that raises does not reach the code that emitted the event. Its error is logged as `Servus event subscriber raised ArgumentError: …` and reported through ActiveSupport's error reporter (`Rails.error`) with the source `"servus.events"`, so an error tracker subscribed there sees it. The other subscribers still run.
 
 `subscribe_all` returns the subscription, for unsubscribing:
 

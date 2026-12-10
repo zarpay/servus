@@ -98,12 +98,11 @@ module Servus
           ActiveRecord.after_all_transactions_commit(&)
         end
 
+        # Logs the error, and reports it to Rails' error reporter so an error
+        # tracker subscribed there sees it too.
         def report_subscriber_error(error)
-          if ActiveSupport.respond_to?(:error_reporter) && ActiveSupport.error_reporter
-            ActiveSupport.error_reporter.report(error, handled: true, source: 'servus.events')
-          else
-            Servus::Support::Logger.logger.error("Servus event subscriber raised #{error.class}: #{error.message}")
-          end
+          Servus::Support::Logger.logger.error("Servus event subscriber raised #{error.class}: #{error.message}")
+          ActiveSupport.error_reporter&.report(error, handled: true, source: 'servus.events')
         end
 
         def resolve_invocations(event_name, payload)
