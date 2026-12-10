@@ -40,7 +40,12 @@ Rails.application.routes.draw do
 
   # The controller layer, proven through real routes: config/routes/proving_http.rb.
   draw(:proving_http)
+  # Proving::Services: a composed service behind a controller.
   post "proving/services/tithes", to: "proving/services/tithes#create"
+
+  # Proving::Async: a request whose work goes on in jobs.
+  post "proving/async/musters", to: "proving/async/musters#create"
+  post "proving/async/heralds", to: "proving/async/musters#herald"
 
   get "up" => "rails/health#show", as: :rails_health_check
 end
