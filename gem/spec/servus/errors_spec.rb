@@ -5,9 +5,11 @@ RSpec.describe Servus::Errors do
     it 'builds the error of the entry a full code names' do
       error = described_class.build(:'treasury.insufficient_funds', data: { available: 1 })
 
-      expect(error.code).to eq(:'treasury.insufficient_funds')
-      expect(error.kind).to eq(:unprocessable)
-      expect(error.entry).to be(described_class.catalog[:'treasury.insufficient_funds'])
+      expect(error).to have_attributes(
+        code: :'treasury.insufficient_funds',
+        kind: :unprocessable,
+        entry: be(described_class.catalog[:'treasury.insufficient_funds'])
+      )
     end
 
     it 'knows the kinds the catalog adds' do
@@ -40,8 +42,11 @@ RSpec.describe Servus::Errors do
   end
 
   describe '.verify_name!' do
-    it 'accepts a full code and a group' do
+    it 'accepts a full code' do
       expect(described_class.verify_name!(:'payments.card.declined')).to eq(:'payments.card.declined')
+    end
+
+    it 'accepts a group, as a symbol' do
       expect(described_class.verify_name!('payments.card')).to eq(:'payments.card')
     end
 
@@ -52,8 +57,11 @@ RSpec.describe Servus::Errors do
   end
 
   describe '.verify_kind!' do
-    it 'accepts a known kind and refuses another' do
+    it 'accepts a known kind, as a symbol' do
       expect(described_class.verify_kind!('not_found')).to eq(:not_found)
+    end
+
+    it 'refuses an unknown kind' do
       expect { described_class.verify_kind!(:teapot) }.to raise_error(ArgumentError, /:teapot is not a kind/)
     end
   end

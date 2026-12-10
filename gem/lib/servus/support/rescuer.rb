@@ -45,7 +45,7 @@ module Servus
 
         def initialize(service_class, exception)
           @service_class = service_class
-          @exception = exception
+          @exception     = exception
         end
 
         # @param declaration [Declaration]
@@ -53,7 +53,7 @@ module Servus
         def respond_to(declaration)
           return failure_response(declaration.use) unless declaration.handler
 
-          ended = true
+          ended  = true
           result = catch(:service_failure) do
             value = instance_exec(@exception, &declaration.handler)
             ended = false

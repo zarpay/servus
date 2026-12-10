@@ -7,23 +7,28 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
     it 'stores a declared schema with indifferent access' do
       service_class.schema arguments: { type: 'object', required: ['name'] }
 
-      expect(service_class.schema_for(:arguments)[:type]).to eq('object')
-      expect(service_class.schema_for(:arguments)['type']).to eq('object')
+      expect(service_class.schema_for(:arguments).values_at(:type, 'type')).to eq(%w[object object])
     end
 
     it 'leaves other kinds untouched' do
       service_class.schema arguments: { type: 'object' }
 
-      expect(service_class.schema_for(:result)).to be_nil
-      expect(service_class.schema_for(:failure)).to be_nil
+      expect(%i[result failure].map { |kind| service_class.schema_for(kind) }).to eq([nil, nil])
     end
 
-    it 'preserves an earlier declaration when a keyword is omitted' do
-      service_class.schema arguments: { type: 'object' }
-      service_class.schema result: { type: 'array' }
+    context 'when a later declaration names another kind' do
+      before do
+        service_class.schema arguments: { type: 'object' }
+        service_class.schema result: { type: 'array' }
+      end
 
-      expect(service_class.schema_for(:arguments)['type']).to eq('object')
-      expect(service_class.schema_for(:result)['type']).to eq('array')
+      it 'preserves the earlier declaration of the omitted kind' do
+        expect(service_class.schema_for(:arguments)['type']).to eq('object')
+      end
+
+      it 'stores the kind the later declaration names' do
+        expect(service_class.schema_for(:result)['type']).to eq('array')
+      end
     end
 
     it 'replaces an earlier declaration of the same kind' do
@@ -107,11 +112,16 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
       expect(child.schema_for(:arguments)['required']).to eq(['name'])
     end
 
-    it 'lets a child override without affecting the parent' do
-      child.schema arguments: { type: 'object', required: ['email'] }
+    context 'when a child overrides the schema' do
+      before { child.schema arguments: { type: 'object', required: ['email'] } }
 
-      expect(child.schema_for(:arguments)['required']).to eq(['email'])
-      expect(parent.schema_for(:arguments)['required']).to eq(['name'])
+      it "uses the child's schema for the child" do
+        expect(child.schema_for(:arguments)['required']).to eq(['email'])
+      end
+
+      it 'leaves the parent schema unaffected' do
+        expect(parent.schema_for(:arguments)['required']).to eq(['name'])
+      end
     end
 
     it 'returns nil when no ancestor declares one' do
@@ -124,11 +134,16 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
       expect(service_class.schema_for(:arguments)).to be_nil
     end
 
-    it 'returns the compiled schema, for a symbol or a string' do
-      service_class.schema arguments: { type: 'object', required: ['name'] }
+    context 'when a schema is declared' do
+      before { service_class.schema arguments: { type: 'object', required: ['name'] } }
 
-      expect(service_class.schema_for(:arguments)['required']).to eq(['name'])
-      expect(service_class.schema_for('arguments')).to equal(service_class.schema_for(:arguments))
+      it 'returns the compiled schema for a symbol' do
+        expect(service_class.schema_for(:arguments)['required']).to eq(['name'])
+      end
+
+      it 'returns the same compiled schema for a string' do
+        expect(service_class.schema_for('arguments')).to equal(service_class.schema_for(:arguments))
+      end
     end
 
     it 'raises rather than returning nothing when a $ref cannot be resolved' do

@@ -7,7 +7,7 @@ RSpec.describe Servus::Support::Logger do
     after { Servus.config.logger = nil }
 
     it 'is the configured logger' do
-      configured = Logger.new(File::NULL)
+      configured           = Logger.new(File::NULL)
       Servus.config.logger = configured
 
       expect(described_class.logger).to be(configured)
@@ -37,7 +37,7 @@ RSpec.describe Servus::Support::Logger do
 
   describe '.log_schema_override' do
     it 'writes through the configured logger' do
-      configured = instance_spy(Logger)
+      configured           = instance_spy(Logger)
       Servus.config.logger = configured
 
       described_class.log_schema_override('core')
@@ -75,15 +75,26 @@ RSpec.describe Servus::Support::Logger do
           .to eq({ raw_token: '[FILTERED]', password: '[FILTERED]' })
       end
 
-      it 'filters auth-prefixed keys wholesale, including nested values' do
-        rendered = described_class.log_parameters({ auth_hash: { credentials: { token: 'ya29.secret' } } }).inspect
+      context 'with an auth-prefixed key holding nested values' do
+        let(:rendered) do
+          described_class.log_parameters({ auth_hash: { credentials: { token: 'ya29.secret' } } }).inspect
+        end
 
-        expect(rendered).to include('[FILTERED]')
-        expect(rendered).not_to include('ya29.secret')
+        it 'filters the key wholesale' do
+          expect(rendered).to include('[FILTERED]')
+        end
+
+        it 'leaves none of the nested values in the output' do
+          expect(rendered).not_to include('ya29.secret')
+        end
+      end
+
+      it 'leaves a key that matches no filter alone' do
+        expect(described_class.log_parameters({ wand: 'elder' })).to eq({ wand: 'elder' })
       end
 
       it 'applies a reassigned filter list on the next call' do
-        expect(described_class.log_parameters({ wand: 'elder' })).to eq({ wand: 'elder' })
+        described_class.log_parameters({ wand: 'elder' })
 
         Servus.config.log_filter_parameters = %i[wand]
 

@@ -7,7 +7,7 @@ RSpec.describe Servus::Events::Metadata do
   let(:received) { [] }
 
   around do |example|
-    seen = received
+    seen         = received
     subscription = Servus::Events::Bus.subscribe_all { |_name, payload, metadata| seen << [payload, metadata] }
     example.run
   ensure
@@ -21,21 +21,27 @@ RSpec.describe Servus::Events::Metadata do
 
   let(:emitting_service) do
     contexts = call_contexts
-    stub_const('OpenVault', Class.new(Servus::Base) do
-      emits :vault_opened, on: :success
+    stub_const(
+      'OpenVault',
+      Class.new(Servus::Base) do
+        emits :vault_opened, on: :success
 
-      define_method(:initialize) { |vault_id:| @vault_id = vault_id }
-      define_method(:call) do
-        contexts << Servus.context
-        success({ vault_id: @vault_id, owner_id: 3 })
+        define_method(:initialize) { |vault_id:| @vault_id = vault_id }
+        define_method(:call) do
+          contexts << Servus.context
+          success({ vault_id: @vault_id, owner_id: 3 })
+        end
       end
-    end)
+    )
   end
 
   before do
-    stub_const('VaultOpened', Class.new(Servus::Event) do
-      event_name :vault_opened
-    end)
+    stub_const(
+      'VaultOpened',
+      Class.new(Servus::Event) do
+        event_name :vault_opened
+      end
+    )
   end
 
   it 'is a Data with the documented members' do
@@ -53,8 +59,7 @@ RSpec.describe Servus::Events::Metadata do
     end
 
     it 'records when it occurred, in UTC' do
-      expect(metadata.occurred_at).to be_within(5).of(Time.now.utc)
-      expect(metadata.occurred_at).to be_utc
+      expect(metadata.occurred_at).to be_within(5).of(Time.now.utc).and(be_utc)
     end
 
     it 'shares the correlation of the emitting call' do
@@ -83,6 +88,9 @@ RSpec.describe Servus::Events::Metadata do
 
     it 'starts a correlation of its own and has no cause or service' do
       expect(metadata).to have_attributes(correlation_id: a_string_matching(uuid), causation_id: nil, service: nil)
+    end
+
+    it 'uses a correlation id other than its own id' do
       expect(metadata.correlation_id).not_to eq(metadata.id)
     end
 

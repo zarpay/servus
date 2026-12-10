@@ -5,16 +5,16 @@ module Servus
     # A failure, a handler or a matcher named a code that is not in the
     # error catalog.
     class UnknownCodeError < StandardError
-      MESSAGE = '%<name>s is not a code in the error catalog.'
+      MESSAGE    = '%<name>s is not a code in the error catalog.'
       SUGGESTION = ' Did you mean %<suggestions>s?'
-      KIND = ' It is a kind: name a catalog code whose kind is %<name>s, or match it with kind:.'
+      KIND       = ' It is a kind: name a catalog code whose kind is %<name>s, or match it with kind:.'
 
       # @param name [Object] what was named
       # @param catalog [Catalog]
       # @return [UnknownCodeError]
       def self.for(name, catalog)
         suggestions = catalog.suggestions(name)
-        message = format(MESSAGE, name: name.inspect)
+        message     = format(MESSAGE, name: name.inspect)
         message += format(SUGGESTION, suggestions: suggestions.map(&:inspect).join(', ')) if suggestions.any?
         message += format(KIND, name: name.inspect) if catalog.kinds.known?(name)
 

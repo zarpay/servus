@@ -1,9 +1,17 @@
+require:
+  - ./rubocop/cop/servus/aligned_assignments
+  - ./rubocop/cop/servus/methods_in_own_file
+  - ./rubocop/cop/servus/mirrored_spec_path
+  - ./rubocop/cop/servus/one_assertion_per_example
+  - ./rubocop/cop/servus/one_describe_per_file
+
 AllCops:
   NewCops: enable
   TargetRubyVersion: 3.3
   Include:
     - 'lib/**/*.rb'
     - 'spec/**/*.rb'
+    - 'rubocop/**/*.rb'
   Exclude:
     - 'vendor/bundle/**/*'
 
@@ -37,7 +45,66 @@ Metrics/MethodLength:
 Metrics/ClassLength:
   CountAsOne: ['array', 'hash', 'heredoc', 'method_call']
 
+Metrics/ModuleLength:
+  CountAsOne: ['array', 'hash', 'heredoc', 'method_call']
+
 # Context and Event Metadata subclass Data.define so their members read one
 # per line and their constants and docs stay inside the class.
 Style/DataInheritance:
   Enabled: false
+
+# A multiline hash, array, call or method definition puts each element on its
+# own line, starting on the line after the opening bracket.
+Layout/FirstHashElementLineBreak:
+  Enabled: true
+
+Layout/MultilineHashKeyLineBreaks:
+  Enabled: true
+
+Layout/FirstArrayElementLineBreak:
+  Enabled: true
+
+Layout/MultilineArrayLineBreaks:
+  Enabled: true
+
+Layout/FirstMethodArgumentLineBreak:
+  Enabled: true
+
+Layout/MultilineMethodArgumentLineBreaks:
+  Enabled: true
+
+Layout/MultilineMethodParameterLineBreaks:
+  Enabled: true
+
+# Consecutive assignments line up their operators (rubocop/cop/servus/).
+Servus/AlignedAssignments:
+  Enabled: true
+
+# A module gets its methods only in the file named after it.
+Servus/MethodsInOwnFile:
+  Enabled: true
+  Include:
+    - 'lib/**/*.rb'
+
+# Each example makes exactly one assertion.
+Servus/OneAssertionPerExample:
+  Enabled: true
+  Include:
+    - 'spec/**/*_spec.rb'
+
+# One top-level describe per spec file, and no top-level classes or modules.
+Servus/OneDescribePerFile:
+  Enabled: true
+  Include:
+    - 'spec/**/*_spec.rb'
+
+# A spec mirrors the file it tests, and describes that file's constant.
+Servus/MirroredSpecPath:
+  Enabled: true
+  Include:
+    - 'spec/**/*_spec.rb'
+  # These folders test behaviour across files, not one file.
+  Exclude:
+    - 'spec/requests/**/*'
+    - 'spec/servus/integration/**/*'
+    - 'spec/standalone/**/*'

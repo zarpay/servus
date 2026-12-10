@@ -23,7 +23,7 @@ module Servus
     # @yieldparam out [Servus::Stream::Writer]
     def initialize(service_class, &producer)
       @service_class = service_class
-      @producer = producer
+      @producer      = producer
     end
 
     # Runs the service's block, yielding each value it writes.

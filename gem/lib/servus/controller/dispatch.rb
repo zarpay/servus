@@ -11,8 +11,8 @@ module Servus
       # @param handlers [Handlers]
       def initialize(controller, response, handlers)
         @controller = controller
-        @response = response
-        @handlers = handlers
+        @response   = response
+        @handlers   = handlers
       end
 
       # @return [Object] the data of a success, or the value of the handler that ran

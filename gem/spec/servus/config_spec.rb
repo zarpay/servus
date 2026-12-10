@@ -129,8 +129,7 @@ RSpec.describe Servus::Config do
     end
 
     it 'no longer offers an event payload enricher' do
-      expect(Servus.config).not_to respond_to(:event_payload_enricher=)
-      expect(Servus.config).not_to respond_to(:enrich_event_payload)
+      expect(Servus.config).not_to respond_to(:event_payload_enricher=, :enrich_event_payload)
     end
   end
 
@@ -151,14 +150,21 @@ RSpec.describe Servus::Config do
       expect { Servus.config.log_filter_parameters << :wand }.to raise_error(FrozenError)
     end
 
-    it 'rebuilds the memoized parameter filter on reassignment' do
-      Servus.config.log_filter_parameters = %i[token]
-      stale_filter = Servus.config.parameter_filter
+    context 'when reassigned after the parameter filter was built' do
+      let!(:stale_filter) do
+        Servus.config.log_filter_parameters = %i[token]
+        Servus.config.parameter_filter
+      end
 
-      Servus.config.log_filter_parameters = %i[wand]
+      before { Servus.config.log_filter_parameters = %i[wand] }
 
-      expect(Servus.config.parameter_filter).not_to be(stale_filter)
-      expect(Servus.config.parameter_filter.filter({ wand: 'elder' })).to eq({ wand: '[FILTERED]' })
+      it 'rebuilds the memoized parameter filter' do
+        expect(Servus.config.parameter_filter).not_to be(stale_filter)
+      end
+
+      it 'filters with the reassigned list' do
+        expect(Servus.config.parameter_filter.filter({ wand: 'elder' })).to eq({ wand: '[FILTERED]' })
+      end
     end
   end
 

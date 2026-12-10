@@ -16,37 +16,50 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
   after(:all) { Rails.application.reload_routes! }
 
   before do
-    stub_const('Reports::LedgerExport', Class.new(Servus::Base) do
-      def initialize(locked: false)
-        @locked = locked
-      end
+    stub_const(
+      'Reports::LedgerExport',
+      Class.new(Servus::Base) do
+        def initialize(locked: false)
+          @locked = locked
+        end
 
-      def call
-        stream do |out|
-          out << { id: 1, memo: 'Tax, harvest' }
-          out << { id: 2, memo: 'Tolls' }
-          failure(:account_frozen, message: 'Ledger locked') if @locked
+        def call
+          stream do |out|
+            out << { id: 1, memo: 'Tax, harvest' }
+            out << { id: 2, memo: 'Tolls' }
+            failure(:account_frozen, message: 'Ledger locked') if @locked
+          end
         end
       end
-    end)
+    )
 
-    stub_const('StreamingSpecLedgerController', Class.new(ActionController::Base) do
-      def body
-        call_service Reports::LedgerExport do |on|
-          on.success { |stream| stream_body(stream, content_type: 'application/x-ndjson') { |row| "#{row.to_json}\n" } }
+    stub_const(
+      'StreamingSpecLedgerController',
+      Class.new(ActionController::Base) do
+        def body
+          call_service Reports::LedgerExport do |on|
+            on.success do |stream|
+              stream_body(stream, content_type: 'application/x-ndjson') do |row|
+                "#{row.to_json}\n"
+              end
+            end
+          end
         end
       end
-    end)
+    )
 
-    stub_const('StreamingSpecEventsController', Class.new(ActionController::Base) do
-      include ActionController::Live
+    stub_const(
+      'StreamingSpecEventsController',
+      Class.new(ActionController::Base) do
+        include ActionController::Live
 
-      def events
-        call_service Reports::LedgerExport, locked: params[:locked].present? do |on|
-          on.success { |stream| stream_sse stream, event: 'row' }
+        def events
+          call_service Reports::LedgerExport, locked: params[:locked].present? do |on|
+            on.success { |stream| stream_sse stream, event: 'row' }
+          end
         end
       end
-    end)
+    )
   end
 
   describe 'stream_body' do
@@ -64,24 +77,36 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
   end
 
   describe 'stream_sse' do
-    it 'sends each value as an event' do
-      get '/ledger/events'
+    context 'with a stream that succeeds' do
+      before { get '/ledger/events' }
 
-      expect(response.media_type).to eq('text/event-stream')
-      expect(sse_events(response)).to eq(
-        [
-          described_event('row', 'id' => 1, 'memo' => 'Tax, harvest'),
-          described_event('row', 'id' => 2, 'memo' => 'Tolls')
-        ]
-      )
+      it 'sends the event-stream content type' do
+        expect(response.media_type).to eq('text/event-stream')
+      end
+
+      it 'sends each value as an event' do
+        expect(sse_events(response)).to eq(
+          [
+            described_event('row', 'id' => 1, 'memo' => 'Tax, harvest'),
+            described_event('row', 'id' => 2, 'memo' => 'Tolls')
+          ]
+        )
+      end
     end
 
     it 'ends a stream that fails with an error event carrying the error' do
       get '/ledger/events', params: { locked: true }
 
       expect(sse_events(response).last).to eq(
-        described_event('error', { 'code' => 'account_frozen', 'kind' => 'conflict', 'message' => 'Ledger locked',
-                                   'data' => nil })
+        described_event(
+          'error',
+          {
+            'code' => 'account_frozen',
+            'kind' => 'conflict',
+            'message' => 'Ledger locked',
+            'data' => nil
+          }
+        )
       )
     end
 

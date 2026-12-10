@@ -8,10 +8,15 @@ RSpec.describe Servus::Support::DataObject do
     attr_reader :id, :email, :name
 
     def initialize(id:, email:, name:)
-      @id = id
+      @id    = id
       @email = email
-      @name = name
+      @name  = name
     end
+  end
+
+  # Matches a DataObject whose accessors return the given values.
+  def wrapped(**attributes)
+    a_kind_of(described_class).and(an_object_having_attributes(**attributes))
   end
 
   describe '.wrap' do
@@ -33,11 +38,8 @@ RSpec.describe Servus::Support::DataObject do
     end
 
     it 'returns an Array with Hash elements wrapped' do
-      arr = [{ name: 'Alice' }, 'plain']
-      result = described_class.wrap(arr)
-      expect(result).to be_a(Array)
-      expect(result.first).to be_a(described_class)
-      expect(result.last).to eq('plain')
+      result = described_class.wrap([{ name: 'Alice' }, 'plain'])
+      expect(result).to match([wrapped(name: 'Alice'), 'plain'])
     end
 
     it 'returns a simple Array unchanged' do
@@ -86,51 +88,57 @@ RSpec.describe Servus::Support::DataObject do
     it 'wraps two levels deep' do
       data = described_class.wrap({ user: { email: 'a@b.com', name: 'Alice' } })
 
-      expect(data.user).to be_a(described_class)
-      expect(data.user.email).to eq('a@b.com')
-      expect(data.user.name).to eq('Alice')
+      expect(data.user).to wrapped(email: 'a@b.com', name: 'Alice')
     end
 
     it 'wraps three levels deep' do
-      data = described_class.wrap({
-                                    user: {
-                                      address: {
-                                        city: 'Berlin'
-                                      }
-                                    }
-                                  })
+      data = described_class.wrap(
+        {
+          user: {
+            address: {
+              city: 'Berlin'
+            }
+          }
+        }
+      )
 
       expect(data.user.address.city).to eq('Berlin')
     end
 
     it 'wraps four levels deep' do
-      data = described_class.wrap({
-                                    settings: {
-                                      notifications: {
-                                        channels: {
-                                          email_enabled: true
-                                        }
-                                      }
-                                    }
-                                  })
+      data = described_class.wrap(
+        {
+          settings: {
+            notifications: {
+              channels: {
+                email_enabled: true
+              }
+            }
+          }
+        }
+      )
 
       expect(data.settings.notifications.channels.email_enabled).to be true
     end
 
     it 'wraps Hashes inside Arrays' do
-      data = described_class.wrap({
-                                    order: {
-                                      line_items: [
-                                        { sku: 'A1', qty: 2 },
-                                        { sku: 'B2', qty: 1 }
-                                      ]
-                                    }
-                                  })
+      data = described_class.wrap(
+        {
+          order: {
+            line_items: [
+              { sku: 'A1', qty: 2 },
+              { sku: 'B2', qty: 1 }
+            ]
+          }
+        }
+      )
 
-      expect(data.order.line_items).to be_a(Array)
-      expect(data.order.line_items.first).to be_a(described_class)
-      expect(data.order.line_items.first.sku).to eq('A1')
-      expect(data.order.line_items.last.qty).to eq(1)
+      expect(data.order.line_items).to match(
+        [
+          wrapped(sku: 'A1', qty: 2),
+          wrapped(sku: 'B2', qty: 1)
+        ]
+      )
     end
   end
 
@@ -138,11 +146,7 @@ RSpec.describe Servus::Support::DataObject do
     it 'wraps Hash elements inside Arrays as DataObjects' do
       data = described_class.wrap({ users: [{ name: 'Alice' }, { name: 'Bob' }] })
 
-      expect(data.users).to be_a(Array)
-      expect(data.users.length).to eq(2)
-      expect(data.users.first).to be_a(described_class)
-      expect(data.users.first.name).to eq('Alice')
-      expect(data.users.last.name).to eq('Bob')
+      expect(data.users).to match([wrapped(name: 'Alice'), wrapped(name: 'Bob')])
     end
 
     it 'leaves non-Hash Array elements unchanged' do
@@ -158,15 +162,13 @@ RSpec.describe Servus::Support::DataObject do
     it 'returns model instances directly without wrapping' do
       data = described_class.wrap({ user: user })
 
-      expect(data.user).to equal(user)
-      expect(data.user).to be_a(FakeUser)
+      expect(data.user).to equal(user).and be_a(FakeUser)
     end
 
     it 'allows chaining through model methods' do
       data = described_class.wrap({ user: user })
 
-      expect(data.user.email).to eq('alice@example.com')
-      expect(data.user.name).to eq('Alice')
+      expect(data.user).to have_attributes(email: 'alice@example.com', name: 'Alice')
     end
 
     it 'returns an Array of model instances' do
@@ -176,21 +178,31 @@ RSpec.describe Servus::Support::DataObject do
       ]
       data = described_class.wrap({ users: users })
 
-      expect(data.users).to be_a(Array)
-      expect(data.users.first).to be_a(FakeUser)
-      expect(data.users.first.email).to eq('a@b.com')
+      expect(data.users).to match(
+        [
+          a_kind_of(FakeUser).and(an_object_having_attributes(email: 'a@b.com')),
+          a_kind_of(FakeUser).and(an_object_having_attributes(email: 'b@c.com'))
+        ]
+      )
     end
 
-    it 'handles mixed Hash and model values' do
-      data = described_class.wrap({
-                                    user: user,
-                                    metadata: { source: 'api', version: 2 }
-                                  })
+    context 'with mixed Hash and model values' do
+      let(:data) do
+        described_class.wrap(
+          {
+            user: user,
+            metadata: { source: 'api', version: 2 }
+          }
+        )
+      end
 
-      expect(data.user).to be_a(FakeUser)
-      expect(data.user.email).to eq('alice@example.com')
-      expect(data.metadata).to be_a(described_class)
-      expect(data.metadata.source).to eq('api')
+      it 'returns the model value unwrapped' do
+        expect(data.user).to be_a(FakeUser).and have_attributes(email: 'alice@example.com')
+      end
+
+      it 'wraps the Hash value as a DataObject' do
+        expect(data.metadata).to wrapped(source: 'api', version: 2)
+      end
     end
   end
 
@@ -198,23 +210,25 @@ RSpec.describe Servus::Support::DataObject do
     let(:user) { FakeUser.new(id: 1, email: 'alice@example.com', name: 'Alice') }
     let(:now) { Time.now }
     let(:data) do
-      described_class.wrap({
-                             user: user,
-                             order: {
-                               id: 'ORD-123',
-                               total: 99.99,
-                               items: [
-                                 { sku: 'A1', qty: 2 },
-                                 { sku: 'B2', qty: 1 }
-                               ],
-                               shipping: {
-                                 address: { city: 'Berlin', zip: '10115' },
-                                 method: 'express'
-                               }
-                             },
-                             tags: %w[vip eu],
-                             processed_at: now
-                           })
+      described_class.wrap(
+        {
+          user: user,
+          order: {
+            id: 'ORD-123',
+            total: 99.99,
+            items: [
+              { sku: 'A1', qty: 2 },
+              { sku: 'B2', qty: 1 }
+            ],
+            shipping: {
+              address: { city: 'Berlin', zip: '10115' },
+              method: 'express'
+            }
+          },
+          tags: %w[vip eu],
+          processed_at: now
+        }
+      )
     end
 
     it 'returns model instance for user' do
@@ -226,19 +240,15 @@ RSpec.describe Servus::Support::DataObject do
     end
 
     it 'accesses nested hash values' do
-      expect(data.order.id).to eq('ORD-123')
-      expect(data.order.total).to eq(99.99)
+      expect(data.order).to have_attributes(id: 'ORD-123', total: 99.99)
     end
 
     it 'wraps Hash elements inside Array items' do
-      expect(data.order.items).to be_a(Array)
-      expect(data.order.items.first).to be_a(described_class)
-      expect(data.order.items.first.sku).to eq('A1')
+      expect(data.order.items).to match([wrapped(sku: 'A1', qty: 2), wrapped(sku: 'B2', qty: 1)])
     end
 
     it 'accesses deeply nested hash values' do
-      expect(data.order.shipping.address.city).to eq('Berlin')
-      expect(data.order.shipping.address.zip).to eq('10115')
+      expect(data.order.shipping.address).to have_attributes(city: 'Berlin', zip: '10115')
     end
 
     it 'returns plain Array for tags' do
@@ -249,8 +259,11 @@ RSpec.describe Servus::Support::DataObject do
       expect(data.processed_at).to equal(now)
     end
 
-    it 'supports bracket access alongside accessor access' do
+    it 'returns the model instance through bracket access' do
       expect(data[:user]).to equal(user)
+    end
+
+    it 'returns nested Hashes through chained bracket access' do
       expect(data[:order][:shipping]).to be_a(Hash)
     end
   end
@@ -275,20 +288,24 @@ RSpec.describe Servus::Support::DataObject do
       expect(data.any?).to be true
     end
 
-    it 'delegates empty?' do
+    it 'delegates empty? as false for a populated hash' do
       expect(data.empty?).to be false
+    end
+
+    it 'delegates empty? as true for an empty hash' do
       expect(described_class.wrap({}).empty?).to be true
     end
 
-    it 'delegates size and length' do
+    it 'delegates size' do
       expect(data.size).to eq(3)
+    end
+
+    it 'delegates length' do
       expect(data.length).to eq(3)
     end
 
-    it 'delegates as_json' do
-      result = data.as_json
-      expect(result).to be_a(Hash)
-      expect(result).to eq({ 'a' => 1, 'b' => 2, 'c' => 3 })
+    it 'delegates as_json, returning a Hash with string keys' do
+      expect(data.as_json).to be_a(Hash).and eq({ 'a' => 1, 'b' => 2, 'c' => 3 })
     end
 
     it 'delegates to_json' do
@@ -301,9 +318,7 @@ RSpec.describe Servus::Support::DataObject do
     end
 
     it 'delegates merge and returns a plain Hash' do
-      result = data.merge(d: 4)
-      expect(result).to be_a(Hash)
-      expect(result).not_to be_a(described_class)
+      expect(data.merge(d: 4)).to be_an_instance_of(Hash)
     end
   end
 
@@ -331,7 +346,7 @@ RSpec.describe Servus::Support::DataObject do
 
         def initialize(name:, age:)
           @name = name
-          @age = age
+          @age  = age
         end
 
         def call
@@ -419,18 +434,16 @@ RSpec.describe Servus::Support::DataObject do
     it 'validates DataObject-wrapped result data against schema' do
       result = DataObjectTest::ValidResultService.call(name: 'Alice', age: 30)
 
-      expect(result).to be_success
-      expect(result.data).to be_a(described_class)
-      expect(result.data.name).to eq('Alice')
+      expect(result).to be_success.and have_attributes(data: wrapped(name: 'Alice'))
     end
 
     it 'validates DataObject-wrapped failure data against failure schema' do
       result = DataObjectTest::ValidFailureService.call
 
-      expect(result).to be_failure
-      expect(result.data).to be_nil
-      expect(result.error.data).to be_a(described_class)
-      expect(result.error.data.reason).to eq('invalid_input')
+      expect(result).to be_failure.and have_attributes(
+        data: nil,
+        error: an_object_having_attributes(data: wrapped(reason: 'invalid_input'))
+      )
     end
 
     it 'raises ValidationError for invalid DataObject-wrapped data' do
@@ -450,9 +463,9 @@ RSpec.describe Servus::Support::DataObject do
     it 'passes validation and supports accessor access on validated result' do
       result = DataObjectTest::OrderService.call
 
-      expect(result).to be_success
-      expect(result.data.order.id).to eq('ORD-1')
-      expect(result.data.order.total).to eq(49.99)
+      expect(result).to be_success.and have_attributes(
+        data: an_object_having_attributes(order: wrapped(id: 'ORD-1', total: 49.99))
+      )
     end
   end
 end

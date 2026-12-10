@@ -64,7 +64,7 @@ module Servus
         # @param service [Class, nil] the service emitting it, if one is
         # @return [void]
         def emit(event_name, payload, service: nil)
-          metadata = Metadata.build(event_name, service:)
+          metadata     = Metadata.build(event_name, service:)
           notification = { payload:, metadata: }
 
           ActiveSupport::Notifications.instrument('emit.servus', notification) do

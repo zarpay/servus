@@ -93,7 +93,7 @@ module Servus
       end
 
       def emission_condition_met?(emission, result)
-        if_condition = emission[:if_condition]
+        if_condition     = emission[:if_condition]
         unless_condition = emission[:unless_condition]
 
         return false if if_condition && !evaluate_emission_condition(if_condition, result)

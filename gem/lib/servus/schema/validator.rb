@@ -14,8 +14,21 @@ module Servus
       # Formats that are accepted without being checked.
       # Formats accepted without a check. The ones draft-07 added are here
       # too, as draft-06, which Servus read schemas as before, ignored them.
-      UNCHECKED_FORMATS = %w[email hostname uri-reference uri-template json-pointer date time idn-email
-                             idn-hostname iri iri-reference relative-json-pointer regex].freeze
+      UNCHECKED_FORMATS = %w[
+        email
+        hostname
+        uri-reference
+        uri-template
+        json-pointer
+        date
+        time
+        idn-email
+        idn-hostname
+        iri
+        iri-reference
+        relative-json-pointer
+        regex
+      ].freeze
 
       # +contentEncoding+ and +contentMediaType+ stay annotations, as in
       # draft-06: every encoding and media type is accepted, unchecked.

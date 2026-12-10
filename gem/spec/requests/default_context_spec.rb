@@ -14,15 +14,18 @@ RSpec.describe 'config.default_context', type: :request do
   # Sets the acting user in a before_action, as an app sets Current, and
   # renders the context a service runs in.
   before do
-    stub_const('DefaultContextSpecController', Class.new(ActionController::Base) do
-      attr_reader :acting_user
+    stub_const(
+      'DefaultContextSpecController',
+      Class.new(ActionController::Base) do
+        attr_reader :acting_user
 
-      before_action { @acting_user = params[:user] }
+        before_action { @acting_user = params[:user] }
 
-      def run
-        render json: Servus.context.to_h
+        def run
+          render json: Servus.context.to_h
+        end
       end
-    end)
+    )
   end
 
   around do |example|

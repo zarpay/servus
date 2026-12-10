@@ -9,7 +9,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
   let(:service_class) do
     Class.new(described_class) do
       def initialize(open: false, steps: [])
-        @open = open
+        @open  = open
         @steps = steps
       end
 
@@ -29,20 +29,21 @@ RSpec.describe Servus::Base, '#failure ending the service' do
     end
   end
 
-  it 'ends the service from a method called by call' do
+  it 'ends the service from a method called by call, skipping the rest of call' do
     steps = []
-    result = service_class.call(steps:)
+    service_class.call(steps:)
 
     expect(steps).to be_empty
-    expect(result).not_to be_success
   end
 
   it 'answers a failed response' do
-    result = service_class.call
+    expect(service_class.call).not_to be_success
+  end
 
-    expect(result).to be_service_failure(:account_frozen).with_message('Account is closed')
-    expect(result.error.kind).to eq(:conflict)
-    expect(result.error.data.reason).to eq('closed')
+  it "answers the failure's code, kind, message and data" do
+    expect(service_class.call).to be_service_failure(:account_frozen, kind: :conflict)
+      .with_message('Account is closed')
+      .with_data(reason: 'closed')
   end
 
   it 'leaves a passing check to continue' do
@@ -58,7 +59,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
   end
 
   it 'is logged as a failed result' do
-    logger = instance_spy(Logger)
+    logger               = instance_spy(Logger)
     service_class.logger = logger
 
     service_class.call
@@ -108,20 +109,30 @@ RSpec.describe Servus::Base, '#failure ending the service' do
       .to raise_error(Servus::InvalidResultError, /Invalid data for error treasury.insufficient_funds/)
   end
 
-  it 'is not rescued as an exception, and runs ensure' do
-    ran = []
-    klass = Class.new(described_class) do
-      define_method(:call) do
-        failure(:'records.invalid', message: 'refused')
-      rescue StandardError
-        success({ rescued: true })
-      ensure
-        ran << :ensure
+  context 'when call has rescue and ensure clauses' do
+    let(:ran) { [] }
+    let(:klass) do
+      ran = self.ran
+      Class.new(described_class) do
+        define_method(:call) do
+          failure(:'records.invalid', message: 'refused')
+        rescue StandardError
+          success({ rescued: true })
+        ensure
+          ran << :ensure
+        end
       end
     end
 
-    expect(klass.call).not_to be_success
-    expect(ran).to eq([:ensure])
+    it 'is not rescued as an exception' do
+      expect(klass.call).not_to be_success
+    end
+
+    it 'runs ensure' do
+      klass.call
+
+      expect(ran).to eq([:ensure])
+    end
   end
 
   it 'ends only the service that called it' do
@@ -135,10 +146,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
       end
     end
 
-    result = outer.call
-
-    expect(result).to be_success
-    expect(result.data.inner_failed).to be true
+    expect(outer.call).to be_service_success.and(have_attributes(data: have_attributes(inner_failed: true)))
   end
 
   it 'passes through rescue_from untouched' do

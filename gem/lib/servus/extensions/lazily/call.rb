@@ -43,8 +43,13 @@ module Servus
             @_lazily_resolved ||= {}
             return instance_variable_get(:"@#{name}") if @_lazily_resolved[name]
 
-            resolved = Resolver.call(instance_variable_get(:"@#{name}"), klass: klass, by: by, name: name,
-                                                                         optional: optional)
+            resolved = Resolver.call(
+              instance_variable_get(:"@#{name}"),
+              klass: klass,
+              by: by,
+              name: name,
+              optional: optional
+            )
             @_lazily_resolved[name] = true
             instance_variable_set(:"@#{name}", resolved)
           end

@@ -33,8 +33,8 @@ module Servus
       # @yieldreturn [Servus::Response]
       # @return [Servus::Response]
       def instrument_call(service_class, args, &)
-        parent = Context.current
-        id = Context.new_id
+        parent         = Context.current
+        id             = Context.new_id
         correlation_id = parent.correlation_id || Context.new_id
 
         payload = {
@@ -57,7 +57,7 @@ module Servus
       private
 
       def publish_call(payload)
-        started_at = now
+        started_at     = now
         queries_before = database_counters
 
         ActiveSupport::Notifications.instrument('call.servus', payload) do

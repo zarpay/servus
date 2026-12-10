@@ -19,7 +19,7 @@ module Servus
     # @param data [Object, nil]
     # @param error [Servus::Error, nil]
     def initialize(data: nil, error: nil)
-      @data = Support::DataObject.wrap(data)
+      @data  = Support::DataObject.wrap(data)
       @error = error
     end
 

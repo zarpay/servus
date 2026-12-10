@@ -10,18 +10,29 @@ RSpec.describe Servus::Event, :inline_jobs do
     stub_const(name, Class.new(Servus::Base, &body))
   end
 
+  # Start and end with an empty Bus, so a fixture event registered at load
+  # never clashes with one an example defines, in any order.
+  before { Servus::Events::Bus.clear }
+
   after do
     Servus::Events::Bus.clear
   end
 
   describe '.event_name' do
-    it 'declares the event name and subscribes to the Bus' do
-      event_class = Class.new(described_class) do
-        event_name :account_created
+    context 'when declared' do
+      let!(:event_class) do
+        Class.new(described_class) do
+          event_name :account_created
+        end
       end
 
-      expect(event_class.event_name).to eq(:account_created)
-      expect(Servus::Events::Bus.event_for(:account_created)).to eq(event_class)
+      it 'declares the event name' do
+        expect(event_class.event_name).to eq(:account_created)
+      end
+
+      it 'subscribes the event to the Bus' do
+        expect(Servus::Events::Bus.event_for(:account_created)).to eq(event_class)
+      end
     end
 
     it 'raises if called twice' do
@@ -76,10 +87,9 @@ RSpec.describe Servus::Event, :inline_jobs do
         end
       end
 
-      invocations = event_class.invocations
-      expect(invocations.size).to eq(1)
-      expect(invocations.first[:service_class]).to eq(dummy_service)
-      expect(invocations.first[:mapper]).to be_a(Proc)
+      expect(event_class.invocations).to contain_exactly(
+        include(service_class: dummy_service, mapper: a_kind_of(Proc))
+      )
     end
 
     it 'passes the full payload when no block is given' do
@@ -288,10 +298,12 @@ RSpec.describe Servus::Event, :inline_jobs do
 
       event_class.handle({ user_id: 123 })
 
-      expect(calls).to eq([
-                            [:service1, { id: 123 }],
-                            [:service2, { user: 123 }]
-                          ])
+      expect(calls).to eq(
+        [
+          [:service1, { id: 123 }],
+          [:service2, { user: 123 }]
+        ]
+      )
     end
 
     it 'enqueues the service' do
@@ -323,64 +335,61 @@ RSpec.describe Servus::Event, :inline_jobs do
       expect(dummy_service.async_called_with).to eq({ user_id: 456 })
     end
 
-    it 'schedules the call with the queue option' do
-      dummy_service = named_service do
-        def self.set(**options)
-          @scheduled_with = options
-          self
-        end
+    context 'with scheduling options' do
+      # A service that records what it was scheduled with and called with.
+      let(:dummy_service) do
+        named_service do
+          def self.set(**options)
+            @scheduled_with = options
+            self
+          end
 
-        def self.call_async(**args)
-          @async_called_with = args
-        end
+          def self.call_async(**args)
+            @async_called_with = args
+          end
 
-        class << self
-          attr_reader :async_called_with, :scheduled_with
-        end
-      end
-
-      event_class = Class.new(described_class) do
-        event_name :user_created
-
-        enqueue dummy_service, queue: :mailers do |payload|
-          { user_id: payload[:user_id] }
+          class << self
+            attr_reader :async_called_with, :scheduled_with
+          end
         end
       end
 
-      event_class.handle({ user_id: 789 })
+      # Handles a payload with an event that enqueues the service with +options+.
+      def handle_enqueueing_with(options, payload)
+        service = dummy_service
 
-      expect(dummy_service.async_called_with).to eq({ user_id: 789 })
-      expect(dummy_service.scheduled_with).to eq({ queue: :mailers })
-    end
+        Class.new(described_class) do
+          event_name :user_created
 
-    it 'schedules the call with several options' do
-      dummy_service = named_service do
-        def self.set(**options)
-          @scheduled_with = options
-          self
+          enqueue service, **options do |data|
+            { user_id: data[:user_id] }
+          end
+        end.handle(payload)
+      end
+
+      context 'when given the queue option' do
+        before { handle_enqueueing_with({ queue: :mailers }, { user_id: 789 }) }
+
+        it 'enqueues the service with the mapped payload' do
+          expect(dummy_service.async_called_with).to eq({ user_id: 789 })
         end
 
-        def self.call_async(**args)
-          @async_called_with = args
-        end
-
-        class << self
-          attr_reader :async_called_with, :scheduled_with
+        it 'schedules the call with the queue option' do
+          expect(dummy_service.scheduled_with).to eq({ queue: :mailers })
         end
       end
 
-      event_class = Class.new(described_class) do
-        event_name :user_created
+      context 'when given several options' do
+        before { handle_enqueueing_with({ queue: :critical, wait: 10.minutes, priority: 5 }, { user_id: 123 }) }
 
-        enqueue dummy_service, queue: :critical, wait: 10.minutes, priority: 5 do |payload|
-          { user_id: payload[:user_id] }
+        it 'enqueues the service with the mapped payload' do
+          expect(dummy_service.async_called_with).to eq({ user_id: 123 })
+        end
+
+        it 'schedules the call with every option' do
+          expect(dummy_service.scheduled_with).to eq({ queue: :critical, wait: 10.minutes, priority: 5 })
         end
       end
-
-      event_class.handle({ user_id: 123 })
-
-      expect(dummy_service.async_called_with).to eq({ user_id: 123 })
-      expect(dummy_service.scheduled_with).to eq({ queue: :critical, wait: 10.minutes, priority: 5 })
     end
   end
 
@@ -396,27 +405,31 @@ RSpec.describe Servus::Event, :inline_jobs do
         end
       end
 
-      invocations = event_class.invocations_for({ user_id: 42 })
-
-      expect(invocations.length).to eq(1)
-      expect(invocations.first).to be_a(Servus::Events::Invocation)
-      expect(invocations.first.service).to eq(dummy_service)
-      expect(invocations.first.params).to eq({ user_id: 42 })
+      expect(event_class.invocations_for({ user_id: 42 })).to contain_exactly(
+        a_kind_of(Servus::Events::Invocation).and(have_attributes(service: dummy_service, params: { user_id: 42 }))
+      )
     end
 
-    it 'filters out invocations that fail the if condition' do
-      dummy_service = named_service
+    context 'with an if condition' do
+      let(:event_class) do
+        dummy_service = named_service
 
-      event_class = Class.new(described_class) do
-        event_name :user_created
+        Class.new(described_class) do
+          event_name :user_created
 
-        enqueue dummy_service, if: ->(p) { p[:premium] } do |payload|
-          { user_id: payload[:user_id] }
+          enqueue dummy_service, if: ->(p) { p[:premium] } do |payload|
+            { user_id: payload[:user_id] }
+          end
         end
       end
 
-      expect(event_class.invocations_for({ user_id: 1, premium: false })).to be_empty
-      expect(event_class.invocations_for({ user_id: 1, premium: true }).length).to eq(1)
+      it 'filters out invocations that fail it' do
+        expect(event_class.invocations_for({ user_id: 1, premium: false })).to be_empty
+      end
+
+      it 'keeps invocations that pass it' do
+        expect(event_class.invocations_for({ user_id: 1, premium: true }).length).to eq(1)
+      end
     end
 
     it 'passes scheduling options through to the Invocation' do
@@ -446,8 +459,7 @@ RSpec.describe Servus::Event, :inline_jobs do
       end
 
       invocation = event_class.invocations_for({ user_id: 1 }).first
-      expect(invocation.options).not_to have_key(:if)
-      expect(invocation.options).not_to have_key(:unless)
+      expect(invocation.options.keys).not_to include(:if, :unless)
     end
   end
 
@@ -484,8 +496,7 @@ RSpec.describe Servus::Event, :inline_jobs do
         }
       end
 
-      expect(event_class.schema_for(:payload)).to include('type' => 'object')
-      expect(event_class.schema_for(:payload)['required']).to eq(['user_id'])
+      expect(event_class.schema_for(:payload)).to include('type' => 'object', 'required' => ['user_id'])
     end
 
     it 'validates payload when emitting' do

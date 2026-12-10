@@ -33,13 +33,12 @@ RSpec.describe Servus::Events::Errors do
     end
 
     it 'says what to do about it' do
-      expect(error.message).to include('assigned')
-      expect(error.message).to include('constant')
+      expect(error.message).to include('assigned', 'constant')
     end
   end
 
   it 'gives both errors a common ancestor' do
-    expect(described_class::AsyncBackendMissingError.ancestors).to include(described_class::Error)
-    expect(described_class::AnonymousServiceError.ancestors).to include(described_class::Error)
+    expect([described_class::AsyncBackendMissingError, described_class::AnonymousServiceError])
+      .to all(be < described_class::Error)
   end
 end

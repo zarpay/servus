@@ -4,7 +4,7 @@ require 'spec_helper'
 
 require 'servus/extensions/async'
 
-RSpec.describe '.async DSL', type: :job do
+RSpec.describe Servus::Extensions::Async::Call, '.async', type: :job do
   before { Servus::Base.extend(Servus::Extensions::Async::Call) }
 
   it 'routes the job to the queue the block names' do
@@ -97,7 +97,7 @@ RSpec.describe '.async DSL', type: :job do
 
   describe 'the default queue' do
     around do |example|
-      default = ActiveJob::Base.default_queue_name
+      default                            = ActiveJob::Base.default_queue_name
       ActiveJob::Base.default_queue_name = 'configured_default'
       example.run
     ensure

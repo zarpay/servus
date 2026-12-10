@@ -46,8 +46,10 @@ module Servus
     # @return [Hash] the catalog's +kinds+ and +codes+
     def errors
       catalog = Servus::Errors.catalog
-      { kinds: catalog.kinds.to_h,
-        codes: catalog.codes.map { |code| code_entry(catalog[code], catalog.kinds) } }
+      {
+        kinds: catalog.kinds.to_h,
+        codes: catalog.codes.map { |code| code_entry(catalog[code], catalog.kinds) }
+      }
     end
 
     private
@@ -90,15 +92,21 @@ module Servus
     end
 
     def rescue_entry(declaration)
-      { exceptions: declaration.exceptions.map(&:name), code: declaration.use,
-        handled_by: declaration.use ? :code : :block }
+      {
+        exceptions: declaration.exceptions.map(&:name),
+        code: declaration.use,
+        handled_by: declaration.use ? :code : :block
+      }
     end
 
     def emissions_of(service)
       service.event_emissions.flat_map do |trigger, emissions|
         emissions.map do |emission|
-          { event: emission[:event_name], on: trigger,
-            conditional: !(emission[:if_condition].nil? && emission[:unless_condition].nil?) }
+          {
+            event: emission[:event_name],
+            on: trigger,
+            conditional: !(emission[:if_condition].nil? && emission[:unless_condition].nil?)
+          }
         end
       end
     end
@@ -136,9 +144,11 @@ module Servus
 
     def invocation_entry(invocation)
       options = invocation[:options]
-      { service: invocation[:service_class].name,
+      {
+        service: invocation[:service_class].name,
         conditional: options.key?(:if) || options.key?(:unless),
-        **options.except(:if, :unless) }
+        **options.except(:if, :unless)
+      }
     end
 
     def emitters_by_event
@@ -150,8 +160,14 @@ module Servus
     end
 
     def code_entry(entry, kinds)
-      { code: entry.code, kind: entry.kind, status: kinds.status(entry.kind),
-        description: entry.description, message: entry.message, data: entry.data_schema }
+      {
+        code: entry.code,
+        kind: entry.kind,
+        status: kinds.status(entry.kind),
+        description: entry.description,
+        message: entry.message,
+        data: entry.data_schema
+      }
     end
   end
 end

@@ -2,30 +2,36 @@
 
 require 'spec_helper'
 
-RSpec.describe 'Servus Testing Matchers' do
+RSpec.describe Servus::Testing::Matchers do
   after do
     Servus::Events::Bus.clear
   end
 
   describe 'emit_event matcher' do
     it 'passes when event is emitted with matching payload' do
-      service_class = stub_const('TestService', Class.new(Servus::Base) do
-        emits :user_created, on: :success
+      service_class = stub_const(
+        'TestService',
+        Class.new(Servus::Base) do
+          emits :user_created, on: :success
 
-        def call
-          success({ user_id: 123, email: 'test@example.com' })
+          def call
+            success({ user_id: 123, email: 'test@example.com' })
+          end
         end
-      end)
+      )
 
       expect { service_class.call }.to emit_event(:user_created).with(hash_including(user_id: 123))
     end
 
     it 'fails when event is not emitted' do
-      service_class = stub_const('TestService', Class.new(Servus::Base) do
-        def call
-          success({})
+      service_class = stub_const(
+        'TestService',
+        Class.new(Servus::Base) do
+          def call
+            success({})
+          end
         end
-      end)
+      )
 
       expect do
         expect { service_class.call }.to emit_event(:user_created)
@@ -33,13 +39,16 @@ RSpec.describe 'Servus Testing Matchers' do
     end
 
     it 'fails when payload does not match' do
-      service_class = stub_const('TestService', Class.new(Servus::Base) do
-        emits :user_created, on: :success
+      service_class = stub_const(
+        'TestService',
+        Class.new(Servus::Base) do
+          emits :user_created, on: :success
 
-        def call
-          success({ user_id: 999 })
+          def call
+            success({ user_id: 999 })
+          end
         end
-      end)
+      )
 
       expect do
         expect { service_class.call }.to emit_event(:user_created).with(hash_including(user_id: 123))
@@ -48,21 +57,27 @@ RSpec.describe 'Servus Testing Matchers' do
 
     describe '.with_metadata' do
       let(:service_class) do
-        stub_const('TestService', Class.new(Servus::Base) do
-          emits :user_created, on: :success
+        stub_const(
+          'TestService',
+          Class.new(Servus::Base) do
+            emits :user_created, on: :success
 
-          def call
-            success({ user_id: 123 })
+            def call
+              success({ user_id: 123 })
+            end
           end
-        end)
+        )
       end
 
       it 'passes when the metadata matches' do
         expect { Servus.with_context(actor: 'gid://app/User/1', tenant: 'acme') { service_class.call } }
           .to emit_event(:user_created)
           .with(hash_including(user_id: 123))
-          .with_metadata(hash_including(actor: 'gid://app/User/1', service: 'TestService',
-                                        attributes: { tenant: 'acme' }))
+          .with_metadata(hash_including(
+                           actor: 'gid://app/User/1',
+                           service: 'TestService',
+                           attributes: { tenant: 'acme' }
+                         ))
       end
 
       it 'fails, showing the metadata, when it does not match' do
@@ -73,9 +88,12 @@ RSpec.describe 'Servus Testing Matchers' do
     end
 
     it 'passes when any one of several events of that name matches' do
-      event = stub_const('UserCreatedEvent', Class.new(Servus::Event) do
-        event_name :user_created
-      end)
+      event = stub_const(
+        'UserCreatedEvent',
+        Class.new(Servus::Event) do
+          event_name :user_created
+        end
+      )
 
       expect do
         event.emit({ user_id: 1 })
@@ -117,15 +135,19 @@ RSpec.describe 'Servus Testing Matchers' do
     it 'fails negated when the service is called, naming the arguments' do
       expect do
         expect { AsyncEmailService.call_async(user_id: 1) }.not_to call_service(AsyncEmailService).async
-      end.to raise_error(RSpec::Expectations::ExpectationNotMetError,
-                         /not to receive call_async, but it was called with \{.*user_id.*1\}/)
+      end.to raise_error(
+        RSpec::Expectations::ExpectationNotMetError,
+        /not to receive call_async, but it was called with \{.*user_id.*1\}/
+      )
     end
 
     it 'fails when the service is not called' do
       expect do
         expect { nil }.to call_service(AsyncEmailService).with(user_id: 1).async
-      end.to raise_error(RSpec::Expectations::ExpectationNotMetError,
-                         /to receive call_async with .* but it was not called/)
+      end.to raise_error(
+        RSpec::Expectations::ExpectationNotMetError,
+        /to receive call_async with .* but it was not called/
+      )
     end
 
     it 'takes argument matchers in with' do
@@ -136,35 +158,51 @@ RSpec.describe 'Servus Testing Matchers' do
 
   describe 'have_schema matcher' do
     it 'passes when arguments schema is defined' do
-      service_class = stub_const('SchemaTestService', Class.new(Servus::Base) do
-        schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
+      service_class = stub_const(
+        'SchemaTestService',
+        Class.new(Servus::Base) do
+          schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
 
-        def initialize(id:); end
-        def call = success({})
-      end)
+          def initialize(id:); end
+          def call = success({})
+        end
+      )
 
       expect(service_class).to have_schema(:arguments)
     end
 
     it 'fails when no arguments schema is defined' do
-      service_class = stub_const('NoSchemaTestService', Class.new(Servus::Base) do
-        def initialize(id:); end
-        def call = success({})
-      end)
+      service_class = stub_const(
+        'NoSchemaTestService',
+        Class.new(Servus::Base) do
+          def initialize(id:); end
+          def call = success({})
+        end
+      )
 
       expect(service_class).not_to have_schema(:arguments)
     end
 
-    it 'works with result schemas' do
-      service_class = stub_const('ResultSchemaTestService', Class.new(Servus::Base) do
-        schema result: { type: 'object', properties: { id: { type: 'integer' } } }
+    context 'with only a result schema' do
+      let(:service_class) do
+        stub_const(
+          'ResultSchemaTestService',
+          Class.new(Servus::Base) do
+            schema result: { type: 'object', properties: { id: { type: 'integer' } } }
 
-        def initialize(id:); end
-        def call = success({})
-      end)
+            def initialize(id:); end
+            def call = success({})
+          end
+        )
+      end
 
-      expect(service_class).to have_schema(:result)
-      expect(service_class).not_to have_schema(:arguments)
+      it 'passes for the result schema' do
+        expect(service_class).to have_schema(:result)
+      end
+
+      it 'fails for the absent arguments schema' do
+        expect(service_class).not_to have_schema(:arguments)
+      end
     end
 
     it 'works with payload schemas on event handlers' do
@@ -189,9 +227,12 @@ RSpec.describe 'Servus Testing Matchers' do
     end
 
     it 'fails loudly when a schema references an unregistered fragment' do
-      service_class = stub_const('BrokenRefService', Class.new(Servus::Base) do
-        schema arguments: { '$ref' => '#/nope/$defs/thing' }
-      end)
+      service_class = stub_const(
+        'BrokenRefService',
+        Class.new(Servus::Base) do
+          schema arguments: { '$ref' => '#/nope/$defs/thing' }
+        end
+      )
 
       expect { expect(service_class).to have_schema(:arguments) }
         .to raise_error(Servus::Schema::UnknownKeyError)
@@ -239,8 +280,11 @@ RSpec.describe 'Servus Testing Matchers' do
       expect(declined).to be_service_failure(:'payments.card.declined')
     end
 
-    it 'passes when the name is a group the code sits under' do
+    it 'passes when the name is the group directly above the code' do
       expect(declined).to be_service_failure(:'payments.card')
+    end
+
+    it 'passes when the name is a top-level group above the code' do
       expect(declined).to be_service_failure(:payments)
     end
 
@@ -283,8 +327,11 @@ RSpec.describe 'Servus Testing Matchers' do
       end
     end
 
-    it 'supports with_data chain, including matchers' do
+    it 'supports with_data chain with an exact hash' do
       expect(declined).to be_service_failure.with_data(attempts: 2, issuer: 'Iron Bank')
+    end
+
+    it 'supports with_data chain with a matcher' do
       expect(declined).to be_service_failure.with_data(a_hash_including(attempts: 2))
     end
 
@@ -302,16 +349,24 @@ RSpec.describe 'Servus Testing Matchers' do
       expect { raise_failure(:account_frozen) }.to raise_service_failure
     end
 
-    it 'passes when the failure matches the code, the group or kind:' do
+    it 'passes when the failure matches the code' do
       expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:'payments.card.declined')
+    end
+
+    it 'passes when the failure matches a group above the code' do
       expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:payments)
+    end
+
+    it 'passes when the failure matches kind:' do
       expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(kind: :payment_required)
     end
 
     it 'fails when another failure is raised, and says which' do
       expect { expect { raise_failure(:account_frozen) }.to raise_service_failure(:'treasury.account_not_found') }
-        .to raise_error(RSpec::Expectations::ExpectationNotMetError,
-                        /matching :"treasury.account_not_found".*:account_frozen \(kind :conflict\) was raised/)
+        .to raise_error(
+          RSpec::Expectations::ExpectationNotMetError,
+          /matching :"treasury.account_not_found".*:account_frozen \(kind :conflict\) was raised/
+        )
     end
 
     it 'fails when a failure of another kind is raised' do

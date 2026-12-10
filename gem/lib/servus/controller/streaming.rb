@@ -23,7 +23,7 @@ module Servus
       # @yieldreturn [String] the text to send for it
       # @return [void]
       def stream_body(stream, content_type:, &serializer)
-        response.content_type = content_type
+        response.content_type             = content_type
         response.headers['Last-Modified'] = Time.now.httpdate # stops Rack::ETag buffering the body
 
         self.response_body = stream.lazy.map(&serializer)
@@ -40,7 +40,7 @@ module Servus
       # @return [void]
       def stream_sse(stream, event: nil)
         response.headers['Content-Type'] = 'text/event-stream'
-        sse = ActionController::Live::SSE.new(response.stream, event: event)
+        sse                              = ActionController::Live::SSE.new(response.stream, event: event)
 
         stream.each { |value| sse.write(value) }
         sse.write(stream.error.to_h, event: 'error') if stream.error

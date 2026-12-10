@@ -9,13 +9,16 @@ RSpec.describe Servus::Support::Lockdown do
   # Named constant so the validator can resolve a schema path (anonymous
   # classes have nil #name).
   let(:service_class) do
-    stub_const('LockdownTestService', Class.new(Servus::Base) do
-      def initialize(**); end
+    stub_const(
+      'LockdownTestService',
+      Class.new(Servus::Base) do
+        def initialize(**); end
 
-      def call
-        success(nil)
+        def call
+          success(nil)
+        end
       end
-    end)
+    )
   end
 
   it 'raises when calling .new directly on a service subclass' do

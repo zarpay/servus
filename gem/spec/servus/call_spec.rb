@@ -5,24 +5,27 @@ RSpec.describe Servus::Call do
 
   let(:service_class) do
     steps = log
-    stub_const('CallOrderTest::Service', Class.new(Servus::Base) do
-      schema arguments: { type: 'object', required: ['amount'] },
-             result: { type: 'object', required: ['amount'] }
+    stub_const(
+      'CallOrderTest::Service',
+      Class.new(Servus::Base) do
+        schema arguments: { type: 'object', required: ['amount'] },
+               result: { type: 'object', required: ['amount'] }
 
-      rescue_from(ArgumentError) { |error| failure(:'ledger.unbalanced', message: "rescued #{error.message}") }
+        rescue_from(ArgumentError) { |error| failure(:'ledger.unbalanced', message: "rescued #{error.message}") }
 
-      define_method(:initialize) { |amount:, outcome: :success| (@amount = amount) && (@outcome = outcome) }
+        define_method(:initialize) { |amount:, outcome: :success| (@amount = amount) && (@outcome = outcome) }
 
-      define_method(:call) do
-        steps << :call
-        case @outcome
-        when :success then success(amount: @amount)
-        when :bad_result then success(wrong: true)
-        when :failure then failure(:'records.invalid', message: 'no')
-        else raise ArgumentError, 'boom'
+        define_method(:call) do
+          steps << :call
+          case @outcome
+          when :success then success(amount: @amount)
+          when :bad_result then success(wrong: true)
+          when :failure then failure(:'records.invalid', message: 'no')
+          else raise ArgumentError, 'boom'
+          end
         end
       end
-    end)
+    )
   end
 
   # Records where call.servus starts and finishes among the steps, and how it ended.
@@ -53,39 +56,72 @@ RSpec.describe Servus::Call do
     allow(Servus::Events::Emitter).to receive(:emit_result_events!) { log << :emit_events }
   end
 
-  it 'runs its steps in order' do
-    response = service_class.call(amount: 5)
-
-    expect(response).to be_success
-    expect(log).to eq(%i[notify_start validate_arguments call validate_result emit_events notify_success])
+  # Calls the service and returns the steps it took, letting it raise a schema error.
+  def steps_of(**args)
+    begin
+      service_class.call(**args)
+    rescue Servus::InvalidArgumentsError, Servus::InvalidResultError
+      nil
+    end
+    log
   end
 
-  it 'never reaches #call when the arguments are invalid' do
-    expect { service_class.call(wrong: 1) }.to raise_error(Servus::InvalidArgumentsError)
-    expect(log).to eq(%i[notify_start validate_arguments notify_exception])
+  context 'when the call succeeds' do
+    it 'returns a success' do
+      expect(service_class.call(amount: 5)).to be_success
+    end
+
+    it 'runs its steps in order' do
+      expect(steps_of(amount: 5))
+        .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_success])
+    end
   end
 
-  it 'emits no events for a response that breaks its schema' do
-    expect { service_class.call(amount: 5, outcome: :bad_result) }.to raise_error(Servus::InvalidResultError)
-    expect(log).to eq(%i[notify_start validate_arguments call validate_result notify_exception])
+  context 'when the arguments are invalid' do
+    it 'raises InvalidArgumentsError' do
+      expect { service_class.call(wrong: 1) }.to raise_error(Servus::InvalidArgumentsError)
+    end
+
+    it 'never reaches #call' do
+      expect(steps_of(wrong: 1)).to eq(%i[notify_start validate_arguments notify_exception])
+    end
   end
 
-  it 'treats a response thrown by failure! as it treats one that was returned' do
-    response = service_class.call(amount: 5, outcome: :failure)
+  context 'when the response breaks its schema' do
+    it 'raises InvalidResultError' do
+      expect { service_class.call(amount: 5, outcome: :bad_result) }.to raise_error(Servus::InvalidResultError)
+    end
 
-    expect(response).to be_failure
-    expect(log).to eq(%i[notify_start validate_arguments call validate_result emit_events notify_failure])
+    it 'emits no events' do
+      expect(steps_of(amount: 5, outcome: :bad_result))
+        .to eq(%i[notify_start validate_arguments call validate_result notify_exception])
+    end
   end
 
-  it 'validates, reports and emits a response from rescue_from like any other' do
-    response = service_class.call(amount: 5, outcome: :raise)
+  context 'when the service fails' do
+    it 'returns the failure' do
+      expect(service_class.call(amount: 5, outcome: :failure)).to be_failure
+    end
 
-    expect(response.error.message).to eq('rescued boom')
-    expect(log).to eq(%i[notify_start validate_arguments call validate_result emit_events notify_failure])
+    it 'treats a response thrown by failure! as it treats one that was returned' do
+      expect(steps_of(amount: 5, outcome: :failure))
+        .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_failure])
+    end
+  end
+
+  context 'when rescue_from handles an exception' do
+    it 'returns the failure rescue_from chose' do
+      expect(service_class.call(amount: 5, outcome: :raise).error.message).to eq('rescued boom')
+    end
+
+    it 'validates, reports and emits the response like any other' do
+      expect(steps_of(amount: 5, outcome: :raise))
+        .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_failure])
+    end
   end
 
   it 'reports what rescue_from returned to call.servus subscribers' do
-    outcomes = []
+    outcomes   = []
     subscriber = ActiveSupport::Notifications.subscribe('call.servus') { |event| outcomes << event.payload[:outcome] }
 
     service_class.call(amount: 5, outcome: :raise)

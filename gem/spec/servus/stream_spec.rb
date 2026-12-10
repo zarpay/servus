@@ -3,22 +3,25 @@
 RSpec.describe Servus::Stream do
   # A service that streams the rows it is given, then ends as the example tells it to.
   before do
-    stub_const('Reports::LedgerExport', Class.new(Servus::Base) do
-      schema stream: { type: 'object', required: ['id'] }
-      rescue_from ZeroDivisionError, use: :'ledger.unavailable'
-      class_attribute :ending, default: proc {}
+    stub_const(
+      'Reports::LedgerExport',
+      Class.new(Servus::Base) do
+        schema stream: { type: 'object', required: ['id'] }
+        rescue_from ZeroDivisionError, use: :'ledger.unavailable'
+        class_attribute :ending, default: proc {}
 
-      def initialize(rows:)
-        @rows = rows
-      end
+        def initialize(rows:)
+          @rows = rows
+        end
 
-      def call
-        stream do |out|
-          @rows.each { |row| out << row }
-          instance_exec(out, &self.class.ending)
+        def call
+          stream do |out|
+            @rows.each { |row| out << row }
+            instance_exec(out, &self.class.ending)
+          end
         end
       end
-    end)
+    )
   end
 
   def service(stream_validation: nil, &ending)
@@ -36,26 +39,26 @@ RSpec.describe Servus::Stream do
 
   describe 'a service that streams' do
     it 'returns a success whose data is a stream' do
-      response = service.call(rows: rows)
-
-      expect(response).to be_success
-      expect(response.data).to be_a(described_class)
+      expect(service.call(rows: rows)).to have_attributes(success?: true, data: be_a(described_class))
     end
 
     it 'does not run the block until the stream is read' do
       produced = []
-      stream = stream_of(rows) { produced << :ran }
+      stream   = stream_of(rows) { produced << :ran }
 
       expect { stream.to_a }.to change { produced }.from([]).to([:ran])
     end
 
     it 'fails before streaming as any service does' do
-      stub_const('Reports::Refused', Class.new(Servus::Base) do
-        def call
-          failure(:account_frozen)
-          stream { |out| out << 1 }
+      stub_const(
+        'Reports::Refused',
+        Class.new(Servus::Base) do
+          def call
+            failure(:account_frozen)
+            stream { |out| out << 1 }
+          end
         end
-      end)
+      )
 
       expect(Reports::Refused.call).to be_service_failure(:account_frozen)
     end
@@ -78,58 +81,99 @@ RSpec.describe Servus::Stream do
   end
 
   describe 'a stream that fails' do
-    it 'stops where the service fails it, keeping the error' do
-      stream = stream_of(rows) do |out|
-        failure(:account_frozen)
-        out << { id: 3 }
-      end
-
-      expect(stream.to_a).to eq(rows)
-      expect(stream.error.code).to eq(:account_frozen)
+    # Reads the stream to its end and returns it, so its error can be checked.
+    def read(stream)
+      stream.tap(&:to_a)
     end
 
-    it 'stops where a guard in the block does not pass' do
-      guard = Class.new(Servus::Guard) { def verify = failure(:account_frozen) }
-      stream = stream_of(rows) { guard.enforce! }
+    context 'when the service fails it' do
+      subject(:stream) do
+        stream_of(rows) do |out|
+          failure(:account_frozen)
+          out << { id: 3 }
+        end
+      end
 
-      expect(stream.to_a).to eq(rows)
-      expect(stream.error.code).to eq(:account_frozen)
+      it 'stops where the service fails it' do
+        expect(stream.to_a).to eq(rows)
+      end
+
+      it 'keeps the error' do
+        expect(read(stream).error.code).to eq(:account_frozen)
+      end
+    end
+
+    context 'when a guard in the block does not pass' do
+      subject(:stream) do
+        guard = Class.new(Servus::Guard) { def verify = failure(:account_frozen) }
+        stream_of(rows) { guard.enforce! }
+      end
+
+      it 'stops where the guard does not pass' do
+        expect(stream.to_a).to eq(rows)
+      end
+
+      it "keeps the guard's error" do
+        expect(read(stream).error.code).to eq(:account_frozen)
+      end
     end
 
     it 'checks the failure data against the catalog entry' do
-      stub_const('Treasury::Export', Class.new(Servus::Base) do
-        def call
-          stream { failure(:'treasury.insufficient_funds', data: { available: 'ten' }) }
+      stub_const(
+        'Treasury::Export',
+        Class.new(Servus::Base) do
+          def call
+            stream { failure(:'treasury.insufficient_funds', data: { available: 'ten' }) }
+          end
         end
-      end)
+      )
 
       expect { Treasury::Export.call.data.to_a }.to raise_error(Servus::InvalidResultError, %r{`/available`})
     end
 
-    it 'fails with what rescue_from declares for an exception' do
-      stream = stream_of(rows) { 1 / 0 }
+    context 'when the block raises an exception rescue_from declares' do
+      subject(:stream) { stream_of(rows) { 1 / 0 } }
 
-      expect(stream.to_a).to eq(rows)
-      expect(stream.error).to have_attributes(kind: :unavailable, cause: an_instance_of(ZeroDivisionError))
+      it 'stops where the exception is raised' do
+        expect(stream.to_a).to eq(rows)
+      end
+
+      it 'fails with what rescue_from declares' do
+        expect(read(stream).error).to have_attributes(kind: :unavailable, cause: an_instance_of(ZeroDivisionError))
+      end
     end
 
     it 'raises an exception the service declares nothing for' do
       expect { stream_of(rows) { raise ArgumentError, 'boom' }.to_a }.to raise_error(ArgumentError, 'boom')
     end
 
-    it "raises the reader's own exception, even one rescue_from declares" do
-      stream = stream_of(rows)
+    context "when the reader's own block raises" do
+      subject(:stream) { stream_of(rows) }
 
-      expect { stream.each { 1 / 0 } }.to raise_error(ZeroDivisionError)
-      expect(stream.error).to be_nil
+      def read_dividing_by_zero(stream)
+        stream.each { 1 / 0 }
+      rescue ZeroDivisionError
+        stream
+      end
+
+      it "raises the reader's own exception, even one rescue_from declares" do
+        expect { stream.each { 1 / 0 } }.to raise_error(ZeroDivisionError)
+      end
+
+      it 'leaves the stream without an error' do
+        expect(read_dividing_by_zero(stream).error).to be_nil
+      end
     end
   end
 
   describe 'stream validation' do
     let(:rows) { [{ id: 1 }, { name: 'no id' }] }
 
-    it 'checks only the first value by default' do
+    it 'does not check values after the first by default' do
       expect(stream_of(rows).to_a).to eq(rows)
+    end
+
+    it 'checks the first value by default' do
       expect { stream_of(rows.reverse).to_a }
         .to raise_error(Servus::InvalidStreamError, /Invalid stream value from Reports::LedgerExport/)
     end
@@ -153,7 +197,7 @@ RSpec.describe Servus::Stream do
 
   describe 'what is reported when a read ends' do
     it 'logs how many values were written' do
-      logger = instance_spy(Logger)
+      logger         = instance_spy(Logger)
       service.logger = logger
 
       service.call(rows: rows).data.to_a
@@ -162,7 +206,7 @@ RSpec.describe Servus::Stream do
     end
 
     it 'sends a stream.servus notification with the value count and the error' do
-      payloads = []
+      payloads   = []
       subscriber = ActiveSupport::Notifications.subscribe('stream.servus') { |event| payloads << event.payload }
 
       stream_of(rows) { failure(:account_frozen) }.to_a

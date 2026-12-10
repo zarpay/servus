@@ -57,7 +57,7 @@ module Servus
 
       # @param value [String] a ref already known to be well formed
       def initialize(value)
-        @value = value
+        @value           = value
         @key, *@segments = value.delete_prefix('#/').split('/')
       end
     end

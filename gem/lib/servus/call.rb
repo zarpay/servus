@@ -18,14 +18,14 @@ module Servus
   #
   # @api private
   class Call
-    Logger = Support::Logger
+    Logger    = Support::Logger
     Validator = Schema::Validator
 
     # @param service_class [Class] a {Servus::Base} subclass
     # @param args [Hash] the keyword arguments the service was called with
     def initialize(service_class, args)
       @service_class = service_class
-      @args = args
+      @args          = args
     end
 
     # @return [Servus::Response]

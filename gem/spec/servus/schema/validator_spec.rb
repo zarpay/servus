@@ -11,7 +11,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
       Class.new(Servus::Base) do
         def initialize(name:, age:)
           @name = name
-          @age = age
+          @age  = age
         end
 
         def call
@@ -151,8 +151,10 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
 
     it 'raises when the data does not match, naming the code and the service' do
       expect { described_class.validate_result!(service_class, failed({ available: 'ten' })) }
-        .to raise_error(Servus::InvalidResultError,
-                        /Invalid data for error treasury.insufficient_funds from SchemaValidationTest::Service/)
+        .to raise_error(
+          Servus::InvalidResultError,
+          /Invalid data for error treasury.insufficient_funds from SchemaValidationTest::Service/
+        )
     end
 
     it 'raises when the entry requires data and the failure carries none' do
@@ -180,8 +182,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     it 'validates arguments before the call and the result after it' do
       result = service_class.call(name: 'John', age: 25)
 
-      expect(result).to be_success
-      expect(result.data[:id]).to eq(123)
+      expect(result).to be_service_success.and(have_attributes(data: have_attributes(id: 123)))
     end
 
     it 'raises before the call for invalid arguments' do
@@ -193,7 +194,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
   describe 'schema enforcement' do
     after do
       Servus.config.require_service_arguments_schema = false
-      Servus.config.require_service_result_schema = false
+      Servus.config.require_service_result_schema    = false
     end
 
     describe 'require_service_arguments_schema' do
@@ -298,25 +299,38 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
 
     # Schemas are read as draft-07. What draft-07 added over draft-06 that
     # could refuse a value draft-06 accepted is left unchecked.
-    it 'applies if and then' do
-      schema = { kind: { type: 'string' }, reason: { type: 'string' } }
-      service_class.schema arguments: { type: 'object', properties: schema,
-                                        if: { properties: { kind: { const: 'refund' } } },
-                                        then: { required: %w[reason] } }
+    context 'with if and then' do
+      before do
+        schema = { kind: { type: 'string' }, reason: { type: 'string' } }
+        service_class.schema arguments: {
+          type: 'object',
+          properties: schema,
+          if: { properties: { kind: { const: 'refund' } } },
+          then: { required: %w[reason] }
+        }
+      end
 
-      expect { described_class.validate_arguments!(service_class, { kind: 'refund' }) }
-        .to raise_error(Servus::ValidationError, /reason/)
-      expect(described_class.validate_arguments!(service_class, { kind: 'sale' })).to be(true)
+      it 'applies then when if matches' do
+        expect { described_class.validate_arguments!(service_class, { kind: 'refund' }) }
+          .to raise_error(Servus::ValidationError, /reason/)
+      end
+
+      it 'skips then when if does not match' do
+        expect(described_class.validate_arguments!(service_class, { kind: 'sale' })).to be(true)
+      end
     end
 
     it 'leaves the formats draft-07 added unchecked' do
       expect(validate({ on: { type: 'string', format: 'date' } }, { on: 'someday' })).to be(true)
     end
 
-    it 'keeps contentEncoding and contentMediaType as annotations' do
+    it 'keeps contentEncoding base64 and contentMediaType as annotations' do
       blob = { type: 'string', contentEncoding: 'base64', contentMediaType: 'application/json' }
 
       expect(validate({ blob: blob }, { blob: 'not base64 !!' })).to be(true)
+    end
+
+    it 'keeps another contentEncoding as an annotation' do
       expect(validate({ blob: { type: 'string', contentEncoding: 'quoted-printable' } }, { blob: 'x' })).to be(true)
     end
   end

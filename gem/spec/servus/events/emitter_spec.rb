@@ -38,7 +38,7 @@ RSpec.describe Servus::Events::Emitter do
 
   describe 'default payloads' do
     def payload_of(service_class)
-      payloads = []
+      payloads     = []
       subscription = Servus::Events::Bus.subscribe_all { |_name, payload, _metadata| payloads << payload }
       service_class.call
       payloads.sole
@@ -47,32 +47,41 @@ RSpec.describe Servus::Events::Emitter do
     end
 
     it "emits a success's data" do
-      klass = stub_const('DefaultSuccessEmitter', Class.new(Servus::Base) do
-        emits :default_success, on: :success
+      klass = stub_const(
+        'DefaultSuccessEmitter',
+        Class.new(Servus::Base) do
+          emits :default_success, on: :success
 
-        def call = success({ user_id: 7, tags: ['a'] })
-      end)
+          def call = success({ user_id: 7, tags: ['a'] })
+        end
+      )
 
       expect(payload_of(klass)).to eq({ user_id: 7, tags: ['a'] })
     end
 
     it "emits a failure's error" do
-      klass = stub_const('DefaultFailureEmitter', Class.new(Servus::Base) do
-        emits :default_failure, on: :failure
+      klass = stub_const(
+        'DefaultFailureEmitter',
+        Class.new(Servus::Base) do
+          emits :default_failure, on: :failure
 
-        def call = failure(:'records.invalid', message: 'refused')
-      end)
+          def call = failure(:'records.invalid', message: 'refused')
+        end
+      )
 
       expect(payload_of(klass)).to have_attributes(code: :'records.invalid', message: 'refused')
     end
 
     it 'names the emitting service in the metadata' do
-      klass = stub_const('NamedEmitter', Class.new(Servus::Base) do
-        emits :named_emission, on: :success
+      klass = stub_const(
+        'NamedEmitter',
+        Class.new(Servus::Base) do
+          emits :named_emission, on: :success
 
-        def call = success({})
-      end)
-      services = []
+          def call = success({})
+        end
+      )
+      services     = []
       subscription = Servus::Events::Bus.subscribe_all { |*, metadata| services << metadata.service }
 
       klass.call
@@ -87,11 +96,14 @@ RSpec.describe Servus::Events::Emitter do
     subject(:call_service) { service_class.call }
 
     let(:service_class) do
-      stub_const('UnregisteredEmitService', Class.new(Servus::Base) do
-        emits :nothing_listens_to_this, on: :success
+      stub_const(
+        'UnregisteredEmitService',
+        Class.new(Servus::Base) do
+          emits :nothing_listens_to_this, on: :success
 
-        def call = success({ any: 'data' })
-      end)
+          def call = success({ any: 'data' })
+        end
+      )
     end
 
     after { Servus.config.require_event_payload_schema = false }
@@ -113,32 +125,38 @@ RSpec.describe Servus::Events::Emitter do
       it 'names the service and the event it could not validate' do
         Servus.config.require_event_payload_schema = true
 
-        expect { call_service }.to raise_error(Servus::SchemaRequiredError) { |error|
-          expect(error.message).to include('UnregisteredEmitService')
-          expect(error.message).to include('nothing_listens_to_this')
-        }
+        expect { call_service }.to raise_error(
+          a_kind_of(Servus::SchemaRequiredError)
+            .and(having_attributes(message: include('UnregisteredEmitService', 'nothing_listens_to_this')))
+        )
       end
     end
 
     context 'when an Event class is registered' do
       let(:service_class) do
-        stub_const('RegisteredEmitService', Class.new(Servus::Base) do
-          emits :registered_emission, on: :success
+        stub_const(
+          'RegisteredEmitService',
+          Class.new(Servus::Base) do
+            emits :registered_emission, on: :success
 
-          def call = success({ user_id: 7 })
-        end)
+            def call = success({ user_id: 7 })
+          end
+        )
       end
 
       before do
-        stub_const('RegisteredEmission', Class.new(Servus::Event) do
-          event_name :registered_emission
+        stub_const(
+          'RegisteredEmission',
+          Class.new(Servus::Event) do
+            event_name :registered_emission
 
-          schema payload: {
-            type: 'object',
-            required: ['user_id'],
-            properties: { user_id: { type: 'integer' } }
-          }
-        end)
+            schema payload: {
+              type: 'object',
+              required: ['user_id'],
+              properties: { user_id: { type: 'integer' } }
+            }
+          end
+        )
       end
 
       it 'validates against its schema rather than raising' do

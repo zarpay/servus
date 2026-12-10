@@ -10,11 +10,11 @@ RSpec.describe Servus::Generators::ServiceGenerator do
   let(:tmp_root) { Dir.mktmpdir('servus-generator-spec') }
 
   around do |example|
-    original_tests = Servus.config.tests_dir
+    original_tests    = Servus.config.tests_dir
     original_services = Servus.config.services_dir
     example.run
   ensure
-    Servus.config.tests_dir = original_tests
+    Servus.config.tests_dir    = original_tests
     Servus.config.services_dir = original_services
     FileUtils.rm_rf(tmp_root)
   end
@@ -29,13 +29,20 @@ RSpec.describe Servus::Generators::ServiceGenerator do
     expect(File).to exist(File.join(tmp_root, 'spec/services/treasury/transfer_gold/service_spec.rb'))
   end
 
-  it 'honours config.tests_dir when placing the spec' do
-    Servus.config.tests_dir = 'test'
+  context 'with config.tests_dir set' do
+    before do
+      Servus.config.tests_dir = 'test'
 
-    invoke('treasury/transfer_gold', 'from_account')
+      invoke('treasury/transfer_gold', 'from_account')
+    end
 
-    expect(File).to exist(File.join(tmp_root, 'test/services/treasury/transfer_gold/service_spec.rb'))
-    expect(File).not_to exist(File.join(tmp_root, 'spec/services/treasury/transfer_gold/service_spec.rb'))
+    it 'places the spec under the configured directory' do
+      expect(File).to exist(File.join(tmp_root, 'test/services/treasury/transfer_gold/service_spec.rb'))
+    end
+
+    it 'does not place the spec under spec/' do
+      expect(File).not_to exist(File.join(tmp_root, 'spec/services/treasury/transfer_gold/service_spec.rb'))
+    end
   end
 
   it 'generates the service class' do
@@ -44,13 +51,20 @@ RSpec.describe Servus::Generators::ServiceGenerator do
     expect(File).to exist(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
   end
 
-  it 'honours config.services_dir when placing the service' do
-    Servus.config.services_dir = 'app/domain'
+  context 'with config.services_dir set' do
+    before do
+      Servus.config.services_dir = 'app/domain'
 
-    invoke('treasury/transfer_gold', 'from_account')
+      invoke('treasury/transfer_gold', 'from_account')
+    end
 
-    expect(File).to exist(File.join(tmp_root, 'app/domain/treasury/transfer_gold/service.rb'))
-    expect(File).not_to exist(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
+    it 'places the service under the configured directory' do
+      expect(File).to exist(File.join(tmp_root, 'app/domain/treasury/transfer_gold/service.rb'))
+    end
+
+    it 'does not place the service under app/services' do
+      expect(File).not_to exist(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
+    end
   end
 
   describe 'the generated schema declaration' do
@@ -65,8 +79,7 @@ RSpec.describe Servus::Generators::ServiceGenerator do
     end
 
     it 'declares both an arguments and a result schema' do
-      expect(contents).to include('arguments: {')
-      expect(contents).to include('result: {')
+      expect(contents).to include('arguments: {', 'result: {')
     end
 
     it 'requires every declared parameter' do
@@ -74,8 +87,7 @@ RSpec.describe Servus::Generators::ServiceGenerator do
     end
 
     it 'lists every parameter as a property' do
-      expect(contents).to match(/from_account: \{/)
-      expect(contents).to match(/gold_dragons: \{/)
+      expect(contents).to include('from_account: {', 'gold_dragons: {')
     end
 
     it 'still generates a schema when docs are skipped' do
@@ -101,7 +113,7 @@ RSpec.describe Servus::Generators::ServiceGenerator do
     invoke('treasury/transfer_gold', 'from_account', 'to_account')
 
     contents = File.read(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
-    body = contents[/def initialize.*?\n(.*?)\n      end/m, 1]
+    body     = contents[/def initialize.*?\n(.*?)\n      end/m, 1]
 
     expect(body.lines.map { |line| line[/\A */].length }.uniq).to eq([8])
   end
@@ -140,6 +152,9 @@ RSpec.describe Servus::Generators::ServiceGenerator do
 
     it 'uses the type in the arguments schema' do
       expect(contents).to include("gold_dragons: { type: 'integer' }")
+    end
+
+    it 'leaves an untyped parameter without a type' do
       expect(contents).to include('from_account: {}')
     end
 

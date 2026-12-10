@@ -34,8 +34,7 @@ RSpec.describe Servus::Schema::Ref do
       subject(:ref) { described_class.parse('#/models::trade/$defs/id') }
 
       it 'treats :: as part of the key' do
-        expect(ref.key).to eq('models::trade')
-        expect(ref.segments).to eq(['$defs', 'id'])
+        expect(ref).to have_attributes(key: 'models::trade', segments: ['$defs', 'id'])
       end
     end
 
