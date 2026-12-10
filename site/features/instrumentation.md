@@ -34,10 +34,6 @@ Servus writes its own [log lines](/features/logging) from these notifications, s
 
 The database figures come from ActiveRecord's own counters, the ones behind the `ActiveRecord: 1.8ms (5 queries, 1 cached)` part of Rails' request log line. They include the queries of the calls this call makes, so a caller's count is never lower than its nested calls'. Without ActiveRecord the keys are not set.
 
-### Records in arguments
-
-`args` never holds a record. An ActiveRecord record is shown as its class and id, such as `"Account#1"` (`"Account#new"` before it is saved), and a relation as `"Account(relation)"`. A value object, a `Data` or a `Struct`, is shown as its hash. So a subscriber can send `args` to a tracer or a log as they are, without loading or leaking every column.
-
 ### Outcomes
 
 | Outcome | When |

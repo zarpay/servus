@@ -45,7 +45,7 @@ module Servus
         #
         # @yield evaluated in the job class
         # @return [Class<Servus::Extensions::Async::Job>] the job class
-        # @raise [ArgumentError] without a block
+        # @raise [ArgumentError] without a block, or given options (the 1.x form)
         #
         # @example
         #   async do
@@ -53,8 +53,12 @@ module Servus
         #     queue_with_priority 5
         #     retry_on Net::OpenTimeout, attempts: 3
         #   end
-        def async(&block)
-          raise ArgumentError, "async takes a block, evaluated in #{self}'s job class" unless block
+        def async(*args, **options, &block)
+          unless args.empty? && options.empty? && block
+            raise ArgumentError,
+                  "async takes only a block, evaluated in #{self}'s job class: " \
+                  'async do queue_as :critical end'
+          end
 
           job_class = servus_job_class
           job_class.class_eval(&block)

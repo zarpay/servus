@@ -19,7 +19,7 @@ end
 # @example Checking the event's metadata
 #   expect { service.call }
 #     .to emit_event(:gold_transferred)
-#     .with_metadata(hash_including(actor: "gid://app/User/1", subject: 42))
+#     .with_metadata(hash_including(actor: "gid://app/User/1"))
 RSpec::Matchers.define :emit_event do |event_class_or_symbol|
   supports_block_expectations
 
@@ -28,7 +28,7 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
   end
 
   # Matches the event's metadata (Servus::Events::Metadata#to_h): actor,
-  # attributes, subject, service, correlation_id and the rest.
+  # attributes, service, correlation_id and the rest.
   chain :with_metadata do |metadata|
     @expected_metadata = metadata
   end

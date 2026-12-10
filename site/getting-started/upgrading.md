@@ -739,7 +739,6 @@ Servus's log lines come from a subscriber to its [notifications](/features/instr
 - `Servus::Events::Bus.enable_logging!` is removed. The event line is always written; delete any call to it.
 - `config.logging = false` turns every Servus line off, for an application that logs from the notifications itself.
 - The bracketed value in an event line is the event's id, `metadata.id`, where 1.x showed the notification id.
-- A record in a service's arguments is logged as its class and id, such as `"Account#1"`, where 1.x logged its `inspect`.
 
 See [Logging](/features/logging).
 

@@ -299,7 +299,6 @@ Breaking:
   `emission_condition_met?`, `evaluate_emission_condition`,
   `build_event_payload`, `validate_event_payload!`) are private. They were
   marked `@api private` in 1.x; Servus calls them itself.
-- `Bus.registered_events` lists every registered Event class.
 - `config.event_payload_enricher` is removed. What it added to every payload
   is the event's metadata, kept beside the payload; set the actor and your own
   attributes with `Servus.with_context`.
@@ -325,6 +324,7 @@ Added:
   `name`, `occurred_at`, `correlation_id`, `causation_id`, `actor`,
   `attributes` and `service`. Subscribers get it; the payload schema and
   `enqueue` blocks do not.
+- `Bus.registered_events` lists every registered Event class.
 
 Changed:
 
@@ -476,10 +476,6 @@ Changed:
 
 - Servus's log lines are written by a subscriber to `call.servus`,
   `stream.servus` and `emit.servus`.
-- A record in a service's arguments is shown as its class and id
-  (`"Account#1"`), in log lines and in notifications, where 1.x logged its
-  `inspect`. A relation is shown as `"Account(relation)"`, and a `Data` or
-  `Struct` as its hash.
 - The failure log line reads `<code>: <message>`.
 - A call's duration is logged in milliseconds (`succeeded in 12.4ms`), where
   1.x logged seconds (`succeeded in 0.012s`), which showed fast calls as

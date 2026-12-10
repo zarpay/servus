@@ -30,6 +30,7 @@ export default defineConfig({
     },
     nav: [
       { text: 'Home', link: '/' },
+      { text: "What's new in 2.0", link: '/getting-started/whats-new' },
       { text: 'Quick Start', link: '/getting-started/' },
       { text: 'Core Concepts', link: '/core/service-objects' },
       { text: 'Features', link: '/features/schema-validation' },
@@ -48,6 +49,7 @@ export default defineConfig({
       {
         text: 'Introduction',
         items: [
+          { text: "What's new in 2.0", link: '/getting-started/whats-new' },
           { text: 'Home', link: '/' },
           { text: 'Quick Start', link: '/getting-started/' },
           { text: 'The Servus Mental Model', link: '/getting-started/mental-model' },

@@ -59,16 +59,6 @@ INFO  Reports::LedgerExport::Service streamed 2 values
 WARN  Reports::LedgerExport::Service stream failed after 1 values with error: treasury.ledger_unavailable: The ledger is unavailable. Try again shortly
 ```
 
-### Records in arguments
-
-A record in the arguments is logged as its class and id, never every column it holds:
-
-```
-INFO  Calling Treasury::TransferGold::Service with args: {:from_account=>"Account#1", :to_account=>"Account#2", :gold_dragons=>50}
-```
-
-A record not yet saved shows as `"Account#new"`, and a relation as `"Account(relation)"`. The [`call.servus`](/features/instrumentation#records-in-arguments) arguments are shown the same way.
-
 ### Uncaught exception
 
 ```
@@ -191,4 +181,4 @@ Rails loads initializers alphabetically, so `config/initializers/filter_paramete
 Other options for production:
 
 1. Set the log level to `:warn` to suppress argument logging entirely
-2. Pass IDs instead of full objects: `Service.call(user_id: 1)` not `Service.call(user: user_object)`. A record is logged as its class and id, but any other object is logged with `inspect`.
+2. Pass IDs instead of full objects: `Service.call(user_id: 1)` not `Service.call(user: user_object)`. Arguments are logged with `inspect`, so a full record logs every column it holds.
