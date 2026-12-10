@@ -7,5 +7,5 @@ require 'active_job/base'
 # only fires during a Rails::Application boot. The suite never boots one, so
 # without this the whole suite runs with `call_async` undefined — which since
 # 1.0.0 means no event invocation works at all.
-require 'servus/extensions/async/ext'
+require 'servus/extensions/async'
 Servus::Extensions::Async.install!

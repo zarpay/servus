@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require 'servus/extensions/async/ext'
+require 'servus/extensions/async'
 
 # Services with real constants, so their jobs have names to serialize.
 module AsyncContext

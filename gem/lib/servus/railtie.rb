@@ -36,7 +36,7 @@ module Servus
 
     initializer 'servus.job_async' do
       ActiveSupport.on_load(:active_job) do
-        require 'servus/extensions/async/ext'
+        require 'servus/extensions/async'
         Servus::Extensions::Async.install!
       end
     end
@@ -52,8 +52,8 @@ module Servus
 
     initializer 'servus.lazily' do
       ActiveSupport.on_load(:active_record) do
-        require 'servus/extensions/lazily/ext'
-        Servus::Base.extend Servus::Extensions::Lazily::Call
+        require 'servus/extensions/lazily'
+        Servus::Extensions::Lazily.install!
       end
     end
 

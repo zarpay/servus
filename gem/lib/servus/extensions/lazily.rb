@@ -10,8 +10,12 @@ module Servus
       require 'servus/extensions/lazily/resolver'
       require 'servus/extensions/lazily/call'
 
-      # Namespace marker for the lazily extension.
-      module Ext; end
+      # Adds +lazily+ to {Servus::Base}.
+      #
+      # @return [void]
+      def self.install!
+        Servus::Base.extend(Call)
+      end
     end
   end
 end

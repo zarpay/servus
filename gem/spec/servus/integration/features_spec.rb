@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 require 'spec_support/memory_database'
-require 'servus/extensions/lazily/ext'
+require 'servus/extensions/lazily'
 
 # ── Database Setup ───────────────────────────────────────────────────────────
 
@@ -36,7 +36,7 @@ end
 
 # ── Load Extension ───────────────────────────────────────────────────────────
 
-Servus::Base.extend Servus::Extensions::Lazily::Call unless Servus::Base.respond_to?(:lazily)
+Servus::Extensions::Lazily.install! unless Servus::Base.respond_to?(:lazily)
 
 # ── Services ─────────────────────────────────────────────────────────────────
 

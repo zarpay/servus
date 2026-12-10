@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-require 'servus/extensions/async/ext'
+require 'servus/extensions/async'
 
 RSpec.describe '.async DSL', type: :job do
   before { Servus::Base.extend(Servus::Extensions::Async::Call) }

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require 'servus/extensions/async/ext'
+require 'servus/extensions/async'
 
 RSpec.describe 'Servus notifications' do
   def notifications(pattern)
