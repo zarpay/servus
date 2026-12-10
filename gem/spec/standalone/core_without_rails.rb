@@ -9,9 +9,13 @@ Servus.config.logger = Logger.new(nil)
 Servus.config.errors_path = File.expand_path('errors.yml', __dir__)
 
 class PositiveAmountGuard < Servus::Guard
-  error :'transfers.amount_not_positive'
+  def initialize(amount:)
+    @amount = amount
+  end
 
-  def test? = amount.positive?
+  def verify
+    failure(:'transfers.amount_not_positive') unless @amount.positive?
+  end
 end
 
 class StandaloneTransfer < Servus::Base
@@ -26,7 +30,7 @@ class StandaloneTransfer < Servus::Base
   end
 
   def call
-    enforce_positive_amount!(amount: @amount)
+    PositiveAmountGuard.enforce!(amount: @amount)
     failure(:'transfers.refused', data: { reason: 'closed' }) if @mode == :refuse
 
     1 / 0 if @mode == :crash
@@ -60,7 +64,7 @@ RSpec.describe 'Servus without Rails' do
   it 'fails through a guard' do
     response = StandaloneTransfer.call(amount: -1)
 
-    expect(response.error).to be_guard
+    expect(response.error.code).to eq(:'transfers.amount_not_positive')
     expect(response.error.kind).to eq(:unprocessable)
     expect(response.error.message).to eq('Amount must be positive')
   end

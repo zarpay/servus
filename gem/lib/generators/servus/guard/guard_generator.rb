@@ -52,14 +52,6 @@ module Servus
       def modules
         class_path.map(&:camelize)
       end
-
-      def enforce_method_name
-        "enforce_#{file_name}!"
-      end
-
-      def check_method_name
-        "check_#{file_name}?"
-      end
     end
   end
 end

@@ -4,60 +4,16 @@ require 'rails_helper'
 
 RSpec.describe <%= guard_class_name %> do
 <%- unless options[:no_docs] -%>
-  # TODO: Define a test class or use a real model
-  # let(:test_class) do
-  #   Struct.new(:attribute, keyword_init: true) do
-  #     def self.name
-  #       'TestModel'
-  #     end
+  # TODO: Test both outcomes. A failing guard, outside a service, raises
+  # Servus::Failure from enforce!:
+  #
+  #   it 'fails when the balance is too low' do
+  #     expect { described_class.enforce!(account: account, amount: 1_000) }
+  #       .to raise_service_failure(:"guards.<%= file_name %>")
   #   end
-  # end
 
 <%- end -%>
-  describe '#test?' do
-<%- unless options[:no_docs] -%>
-    # TODO: Add test cases for your guard logic
-    #
-    # Example:
-    #   context 'when condition is met' do
-    #     it 'returns true' do
-    #       object = test_class.new(attribute: valid_value)
-    #       guard = described_class.new(object: object)
-    #       expect(guard.test?).to be true
-    #     end
-    #   end
-    #
-    #   context 'when condition is not met' do
-    #     it 'returns false' do
-    #       object = test_class.new(attribute: invalid_value)
-    #       guard = described_class.new(object: object)
-    #       expect(guard.test?).to be false
-    #     end
-    #   end
-
-<%- end -%>
-    it 'returns true when validation passes' do
-      guard = described_class.new
-      expect(guard.test?).to be true
-    end
-  end
-
-  describe '#error' do
-    it 'fails as a guard, with the kind of its code' do
-      error = described_class.new.error
-
-      expect(error).to be_guard
-      expect(error.kind).to eq(:unprocessable)
-    end
-  end
-
-  describe 'method registration' do
-    it 'defines <%= enforce_method_name %> on Servus::Guards' do
-      expect(Servus::Guards.method_defined?(:<%= enforce_method_name %>)).to be true
-    end
-
-    it 'defines <%= check_method_name %> on Servus::Guards' do
-      expect(Servus::Guards.method_defined?(:<%= check_method_name %>)).to be true
-    end
+  it 'passes' do
+    expect(described_class.check?).to be true
   end
 end

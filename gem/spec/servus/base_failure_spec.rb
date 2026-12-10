@@ -64,29 +64,21 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
   describe 'a guard' do
     before do
       stub_const('Treasury::FundedGuard', Class.new(Servus::Guard) do
-        error(:'treasury.insufficient_funds') { { available: 3 } }
-        def test? = false
+        def verify = failure(:'treasury.insufficient_funds', data: { available: 3 })
       end)
     end
 
-    it 'fails with the code it declares' do
-      error = Treasury::FundedGuard.new.error
+    it "ends the service with the guard's failure" do
+      result = service { Treasury::FundedGuard.enforce! }.call
 
-      expect(error.code).to eq(:'treasury.insufficient_funds')
-      expect(error).to be_guard
+      expect(result.error.code).to eq(:'treasury.insufficient_funds')
     end
 
-    it "fails with the catalog's message, filled from the data its error block returns" do
-      error = Treasury::FundedGuard.new.error
+    it "fails with the catalog's message, filled from the guard's data" do
+      result = service { Treasury::FundedGuard.enforce! }.call
 
-      expect(error.message).to eq('Only 3 gold dragons available')
-      expect(error.data.available).to eq(3)
-    end
-
-    it 'fails with servus.guards.failed when it declares no code' do
-      guard = stub_const('PlainGuard', Class.new(Servus::Guard) { def test? = false })
-
-      expect(guard.new.error.code).to eq(:'servus.guards.failed')
+      expect(result.error.message).to eq('Only 3 gold dragons available')
+      expect(result.error.data.available).to eq(3)
     end
   end
 end

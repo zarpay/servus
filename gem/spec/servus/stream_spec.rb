@@ -89,11 +89,11 @@ RSpec.describe Servus::Stream do
     end
 
     it 'stops where a guard in the block does not pass' do
-      stream = stream_of(rows) { enforce_presence!(account: nil) }
+      guard = Class.new(Servus::Guard) { def verify = failure(:account_frozen) }
+      stream = stream_of(rows) { guard.enforce! }
 
       expect(stream.to_a).to eq(rows)
-      expect(stream.error.code).to eq(:'servus.guards.presence')
-      expect(stream.error).to be_guard
+      expect(stream.error.code).to eq(:account_frozen)
     end
 
     it 'checks the failure data against the catalog entry' do

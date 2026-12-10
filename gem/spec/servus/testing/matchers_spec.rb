@@ -254,30 +254,6 @@ RSpec.describe 'Servus Testing Matchers' do
     it 'fails when data does not match' do
       unmet(/expected error data/) { expect(declined).to be_service_failure.with_data(attempts: 3) }
     end
-
-    describe 'from_guard chain' do
-      let(:guard_failure) { failed(:account_frozen, message: 'Balance too low', guard: true) }
-
-      it 'passes for a failure a guard produced' do
-        expect(guard_failure).to be_service_failure.from_guard
-      end
-
-      it 'combines with a name and a message' do
-        expect(guard_failure).to be_service_failure(:account_frozen).from_guard.with_message('Balance too low')
-      end
-
-      it 'fails when the code does not match' do
-        unmet(/expected a failure matching :"treasury.insufficient_funds"/) do
-          expect(guard_failure).to be_service_failure(:'treasury.insufficient_funds').from_guard
-        end
-      end
-
-      it 'fails for a failure that did not come from a guard' do
-        unmet(/expected the failure to come from a guard, but :"payments.card.declined" did not/) do
-          expect(declined).to be_service_failure.from_guard
-        end
-      end
-    end
   end
 
   describe 'raise_service_failure matcher' do

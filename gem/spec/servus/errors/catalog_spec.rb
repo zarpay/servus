@@ -21,8 +21,8 @@ RSpec.describe Servus::Errors::Catalog do
       expect(entry.data_schema['required']).to eq(['available'])
     end
 
-    it 'always includes the errors Servus ships' do
-      expect(load("errors: {}\n").codes).to include(:'servus.guards.presence')
+    it 'holds only the codes its files declare' do
+      expect(load("errors: {}\n").codes).to be_empty
     end
   end
 

@@ -2,55 +2,36 @@
 
 <%- within(modules) do -%>
 <%- unless options[:no_docs] -%>
-# Guard that validates <%= file_name.humanize.downcase %> conditions.
+# A reusable precondition: passes, or fails with a code from the error catalog.
 #
-# Guards are reusable validation rules that halt service execution when
-# conditions aren't met. They provide declarative precondition checking
-# with rich error responses.
+# @example In a service: ends the service with the guard's failure
+#   <%= guard_class_name %>.enforce!(account: account, amount: amount)
 #
-# @example Basic usage in a service
-#   class MyService < Servus::Base
-#     def call
-#       <%= enforce_method_name %>(arg: value)
-#       # ... business logic ...
-#       success(result)
-#     end
-#   end
-#
-# @example Conditional check (returns boolean, doesn't halt)
-#   if <%= check_method_name %>(arg: value)
-#     # condition is met
-#   end
+# @example Anywhere: true or false
+#   <%= guard_class_name %>.check?(account: account, amount: amount)
 #
 # @see Servus::Guard
-# @see Servus::Guards
 <%- end -%>
 class <%= guard_class_name.demodulize %> < Servus::Guard
 <%- unless options[:no_docs] -%>
-  # The full code of the catalog entry this guard fails with. Declare it in
-  # your error catalog (config/servus/errors.yml), then uncomment. The block
-  # returns the error's data, which the entry's message interpolates. Until
-  # then, the guard fails with servus.guards.failed.
+  # Take the guard's arguments as keywords, as `enforce!` and `check?` are
+  # given them:
   #
-  # error :"guards.<%= file_name %>" do
-  #   { balance: account.balance, required: amount }
-  # end
-
-<%- end -%>
-<%- unless options[:no_docs] -%>
-  # The arguments given to `<%= enforce_method_name %>` and `<%= check_method_name %>` are
-  # readable by name here.
-  #
-  # @example
-  #   def test?
-  #     account.balance >= amount
+  #   def initialize(account:, amount:)
+  #     @account = account
+  #     @amount = amount
   #   end
   #
-  # @return [Boolean] true if the condition is met
+  # Returns when the guard passes. When it does not, call `failure` with the
+  # full code of an entry in your error catalog (config/servus/errors.yml),
+  # and the data its message interpolates:
+  #
+  #   return if @account.balance >= @amount
+  #
+  #   failure(:"guards.<%= file_name %>", data: { balance: @account.balance, required: @amount })
 <%- end -%>
-  def test?
-    # TODO: Implement the condition
-    true
+  def verify
+    # TODO: Return when the condition holds, and call failure when it does not
   end
 end
 <%- end -%>

@@ -77,10 +77,10 @@ RSpec.describe Servus::Errors do
       end
     end
 
-    it 'runs with only the built-in errors when the default path has no file' do
+    it 'runs with an empty catalog when the default path has no file' do
       Servus.config.errors_path = Servus::Config::DEFAULT_ERRORS_PATH
 
-      expect(described_class.reload!.codes).to all(satisfy { |code| code.to_s.start_with?('servus.') })
+      expect(described_class.reload!.codes).to be_empty
     end
   end
 end

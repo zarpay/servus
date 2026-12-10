@@ -47,12 +47,6 @@ module Servus
         service_class.logger.warn("#{service_class.name} failed in #{duration.round(3)}s with error: #{error}")
       end
 
-      # @param service_class [Class]
-      # @param error [Servus::Error] the guard's error
-      def self.log_guard_failure(service_class, error)
-        service_class.logger.warn("#{service_class.name} guard failed: #{error.message}")
-      end
-
       # @param event_name [Symbol]
       # @param payload [Hash]
       # @param event_id [String] the event's correlation ID

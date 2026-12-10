@@ -56,18 +56,19 @@ RSpec.describe 'Servus notifications' do
       expect(notifications('call.servus') { failing.call }.sole.payload).to include(outcome: :failure)
     end
 
-    it 'reports a failed guard as :guard' do
+    it 'reports a failed guard as a :failure' do
+      stub_const('FrozenGuard', Class.new(Servus::Guard) { def verify = failure(:account_frozen) })
       guarded = service('Guarded') do
         def call
-          enforce_presence!(name: nil)
+          FrozenGuard.enforce!
           success({})
         end
       end
 
       event = notifications('call.servus') { guarded.call }.sole
 
-      expect(event.payload).to include(outcome: :guard)
-      expect(event.payload[:response].error).to be_guard
+      expect(event.payload).to include(outcome: :failure)
+      expect(event.payload[:response].error.code).to eq(:account_frozen)
     end
 
     it 'reports arguments that fail their schema as an InvalidArgumentsError' do

@@ -20,7 +20,7 @@ module Servus
     # @return [String]
     attr_accessor :services_dir
 
-    # Where guard classes live. Defaults to +"app/guards"+.
+    # Where generators write guard classes. Defaults to +"app/guards"+.
     #
     # @return [String]
     attr_accessor :guards_dir
@@ -29,18 +29,6 @@ module Servus
     #
     # @return [String]
     attr_accessor :tests_dir
-
-    # Whether the built-in guards' methods (+enforce_presence!+ and the
-    # others) are defined. Defaults to +true+. Takes effect when it is set.
-    #
-    # @return [Boolean]
-    attr_reader :include_default_guards
-
-    # @param enabled [Boolean]
-    def include_default_guards=(enabled)
-      @include_default_guards = enabled
-      Servus::Guards.apply_defaults(enabled) if defined?(Servus::Guards::DEFAULTS)
-    end
 
     # Whether a service without an arguments schema raises
     # {Servus::SchemaRequiredError} when called. Defaults to +false+.
@@ -150,7 +138,6 @@ module Servus
 
     def initialize
       set_default_directories
-      @include_default_guards           = true
       @require_service_arguments_schema = false
       @require_service_result_schema    = false
       @require_event_payload_schema     = false

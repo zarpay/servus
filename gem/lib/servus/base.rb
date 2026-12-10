@@ -29,7 +29,6 @@ module Servus
     include Servus::Support::Outcomes
     include Servus::Support::Lockdown
     include Servus::Events::Emitter
-    include Servus::Guards
 
     extend Servus::Schema::Declaration
 
