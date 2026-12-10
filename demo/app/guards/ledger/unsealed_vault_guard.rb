@@ -6,16 +6,16 @@ module Ledger
   # ===========================================================================
   #
   # Features exercised:
-  #   - A guard inside a module
+  #   - A guard inside a module, called as Ledger::UnsealedVaultGuard.enforce!
   #
-  # The methods a guard defines are named after the class alone, so this is
-  # `enforce_unsealed_vault!`, with no `ledger` in it. The code is written in
-  # full: Citadel has a vault_sealed of its own.
+  # The code is written in full: Citadel has a vault_sealed of its own.
   class UnsealedVaultGuard < Servus::Guard
-    error :"ledger.vault_sealed"
+    def initialize(vault:)
+      @vault = vault
+    end
 
-    def test?
-      !vault.sealed?
+    def verify
+      failure(:"ledger.vault_sealed") if @vault.sealed?
     end
   end
 end

@@ -6,18 +6,24 @@
 #
 # Features exercised:
 #   - A top-level catalog code
-#   - A message that lives in the locale file, filled from the error's data
+#   - A message that lives in the locale file, filled from the failure's data
+#   - One guard enforced by one service and checked by another
 #
 # A guard's message comes from its catalog code, as any failure's does. The
 # catalog entry for disloyal_house has no message, so the one in
 # config/locales/en.yml, under servus.errors.disloyal_house, is used. The
-# block gives the error the data that message names.
+# data fills it.
+#
+#     LoyalHouseGuard.enforce!(house: house)   # Ledger::SealVault
+#     LoyalHouseGuard.check?(house: house)     # Citadel::AssessStanding
 class LoyalHouseGuard < Servus::Guard
-  error :disloyal_house do
-    { name: house.name, standing: house.standing }
+  def initialize(house:)
+    @house = house
   end
 
-  def test?
-    house.standing == "loyal"
+  def verify
+    return if @house.standing == "loyal"
+
+    failure(:disloyal_house, data: { name: @house.name, standing: @house.standing })
   end
 end

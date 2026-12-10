@@ -3,13 +3,13 @@
 module Treasury
   module OpenVault
     # =========================================================================
-    # Treasury::OpenVault::Service — the built-in guards, enforced
+    # Treasury::OpenVault::Service — guards and plain failures, side by side
     # =========================================================================
     #
     # Features exercised:
-    #   - enforce_presence! with more than one value
-    #   - enforce_falsey! and enforce_truthy! with a list of attributes
-    #   - Custom guards beside the built-in ones
+    #   - Guards shared with other services, enforced from `call`
+    #   - A guard enforced from a private method, which ends the service too
+    #   - `failure(...) if ...` for the checks only this service makes
     #   - `lazily` with `optional: true`
     #   - `success` with data built from an optional record
     #
@@ -57,14 +57,13 @@ module Treasury
       end
 
       def call
-        # One guard, several values: each must be present, and the message
-        # names the first that is not.
-        enforce_presence!(name: house.name, sigil: house.sigil)
-        enforce_loyal_house!(house: house)
+        Citadel::RecordedSigilGuard.enforce!(house: house)
+        LoyalHouseGuard.enforce!(house: house)
 
-        # A list of attributes, all of which must be falsey: the house is not
-        # attainted and has no vault yet.
-        enforce_falsey!(on: house, check: %i[attainted vault])
+        # Rules only this service has are a `failure` each, with a code of
+        # their own. No `return` is needed: `failure` ends the service.
+        failure(:"treasury.house_attainted", data: { name: house.name }) if house.attainted?
+        failure(:"treasury.vault_exists", data: { name: house.name }) if house.vault
 
         vouch_for_balance! if @opening_balance.positive?
 
@@ -76,11 +75,13 @@ module Treasury
       private
 
       # An opening balance needs a sponsor who can cover it. The sponsor must
-      # be on record and hold a vault, then must hold enough gold.
+      # be on record and hold a vault, then must hold enough gold. Each of
+      # these ends the service from here, a private method: `call` does not
+      # check what this returns.
       def vouch_for_balance!
-        enforce_presence!(sponsor: sponsor)
-        enforce_truthy!(on: sponsor, check: %i[persisted? vault])
-        enforce_sponsor_can_cover!(sponsor: sponsor, amount: @opening_balance)
+        failure(:"treasury.sponsor_unknown") unless sponsor
+        failure(:"treasury.sponsor_without_vault", data: { sponsor: sponsor.name }) unless sponsor.vault
+        SponsorCanCoverGuard.enforce!(sponsor: sponsor, amount: @opening_balance)
       end
     end
   end

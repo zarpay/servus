@@ -7,11 +7,10 @@ module Ledger
     # =========================================================================
     #
     # Features exercised:
-    #   - A namespaced guard whose full code names its catalog entry
+    #   - A namespaced guard, named in full: Ledger::UnsealedVaultGuard
     #   - A guard with a code and no data, whose message has nothing to fill
     #   - A guard whose data fills its message
-    #   - enforce_state! with a single expected value
-    #   - enforce_truthy! with one attribute
+    #   - A guard another service only checks (LoyalHouseGuard)
     #   - `lazily` with an Array and `by:`, resolving to a relation by a column
     #   - `success` with no arguments
     #
@@ -49,11 +48,11 @@ module Ledger
       end
 
       def call
-        enforce_unsealed_vault!(vault: vault)
-        enforce_truthy!(on: vault, check: :house)
-        enforce_state!(on: vault.house, check: :standing, is: "loyal")
-        enforce_recorded_sigil!(house: vault.house)
-        enforce_quorum!(witnesses: witnesses, needed: 2)
+        # Each guard ends the service with its failure if it does not pass.
+        Ledger::UnsealedVaultGuard.enforce!(vault: vault)
+        LoyalHouseGuard.enforce!(house: vault.house)
+        Citadel::RecordedSigilGuard.enforce!(house: vault.house)
+        QuorumGuard.enforce!(witnesses: witnesses, needed: 2)
 
         vault.update!(sealed: true)
 

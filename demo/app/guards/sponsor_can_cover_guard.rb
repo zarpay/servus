@@ -1,20 +1,23 @@
 # frozen_string_literal: true
 
 # =============================================================================
-# SponsorCanCoverGuard — a translated message, filled from the error's data
+# SponsorCanCoverGuard — a translated message, filled from the failure's data
 # =============================================================================
 #
 # Features exercised:
 #   - A catalog message in the default language, with its Spanish translation
 #     in config/locales/es.yml under servus.errors.treasury.sponsor_cannot_cover
-#   - `kwargs`, the guard's arguments as a Hash
+#   - A guard enforced from a private method of the service, which it ends
+#     all the same
 class SponsorCanCoverGuard < Servus::Guard
-  error :"treasury.sponsor_cannot_cover" do
-    { sponsor: sponsor.name, amount: kwargs[:amount] }
+  def initialize(sponsor:, amount:)
+    @sponsor = sponsor
+    @amount = amount
   end
 
-  # `amount` and `kwargs[:amount]` read the same argument.
-  def test?
-    sponsor.vault.gold_dragons >= amount
+  def verify
+    return if @sponsor.vault.gold_dragons >= @amount
+
+    failure(:"treasury.sponsor_cannot_cover", data: { sponsor: @sponsor.name, amount: @amount })
   end
 end
