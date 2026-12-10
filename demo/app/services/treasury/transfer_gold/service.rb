@@ -14,6 +14,7 @@ module Treasury
     #   - Conditional emission via if:
     #   - Multiple events on one trigger
     #   - The async block: the job's defaults, retries and discards
+    #   - `transaction`, which a failure inside it rolls back
     #
     # -------------------------------------------------------------------------
     # What a service is for
@@ -134,9 +135,15 @@ module Treasury
         SufficientGoldGuard.enforce!(vault: from_vault, amount: @gold_dragons)
         refuse_attainted_house!
 
-        # Business logic only, from here down.
-        ActiveRecord::Base.transaction do
+        # Business logic only, from here down. `transaction` is Servus's, not
+        # ActiveRecord's: a failure inside it rolls the block back. Rails
+        # commits a plain ActiveRecord::Base.transaction block that a failure
+        # leaves, so the withdrawal below would be kept.
+        transaction do
           from_vault.withdraw!(@gold_dragons)
+          # A sealed vault takes no gold either. Failing here, after the
+          # withdrawal, rolls the withdrawal back.
+          failure(:"treasury.vault_sealed") if to_vault.sealed?
           to_vault.deposit!(@gold_dragons)
         end
 

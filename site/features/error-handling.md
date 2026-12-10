@@ -82,9 +82,26 @@ From `call` or any method it calls, the response is validated against the catalo
 
 It is a `throw`, not an exception. `rescue` inside the service does not catch it, `ensure` still runs, and `rescue_from` never sees it. A `failure` in a nested service ends only that service; the outer one receives a failed `Response`.
 
-::: warning Inside a database transaction
-Leaving an ActiveRecord `transaction` or `with_lock` block with `failure` **commits** it, because no exception was raised. Run checks before the first write, or raise (for example `ActiveRecord::Rollback`) when the writes must be undone.
-:::
+### Inside a database transaction
+
+Open a transaction in a service with `transaction`. A failure inside it, from `failure`, a guard's `enforce!` or `error!`, rolls back the writes made in the block, then ends the service:
+
+```ruby
+def call
+  transaction do
+    from_account.lock!
+    from_account.withdraw!(@gold_dragons)
+    failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at.iso8601 }) if ledger.locked?
+    to_account.deposit!(@gold_dragons)
+  end
+
+  success(transferred: @gold_dragons)
+end
+```
+
+`transaction` takes the options `ActiveRecord::Base.transaction` does, such as `isolation:`, and returns what its block returns. It always opens a savepoint, so inside a transaction the caller opened it rolls back only its own writes, and the caller decides what to do with the failed `Response`. It is private, and defined when ActiveRecord loads.
+
+Use it rather than `ActiveRecord::Base.transaction` or `with_lock`. Rails commits those blocks when a `failure` leaves them, because a `throw` is not an exception, so the writes before the failure are kept. To lock a record, call `lock!` inside `transaction`, as above.
 
 ### Kinds
 
