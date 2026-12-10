@@ -10,6 +10,10 @@ RSpec.describe Servus::Event, :inline_jobs do
     stub_const(name, Class.new(Servus::Base, &body))
   end
 
+  # Start and end with an empty Bus, so a fixture event registered at load
+  # never clashes with one an example defines, in any order.
+  before { Servus::Events::Bus.clear }
+
   after do
     Servus::Events::Bus.clear
   end
