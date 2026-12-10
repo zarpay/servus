@@ -82,6 +82,8 @@ module Servus
         end
       end
 
+      private
+
       # Builds, validates and dispatches each event declared for the
       # trigger.
       #

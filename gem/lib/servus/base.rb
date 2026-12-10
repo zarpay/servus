@@ -50,10 +50,6 @@ module Servus
     #     )
     declare_schemas :arguments, :result, :failure, :stream
 
-    Logger    = Servus::Support::Logger
-    Emitter   = Servus::Events::Emitter
-    Validator = Servus::Schema::Validator
-
     class_attribute :stream_validation_mode, instance_accessor: false
 
     class << self

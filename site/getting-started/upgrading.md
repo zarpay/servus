@@ -623,6 +623,8 @@ See [Logging](/features/logging).
 - The failure log line reads `<code>: <message>`.
 - `require 'servus'` no longer loads the controller helpers. The Railtie loads them.
 - The `sig/` RBS stub is removed.
+- `Servus::Base::Logger`, `Base::Emitter` and `Base::Validator` are removed. A bare `Logger` inside a service now means Ruby's `::Logger`. Use `logger` for the service's logger, or write `Servus::Support::Logger` in full.
+- The emitter's helpers on a service instance, such as `emit_events_for` and `build_event_payload`, are private. They were marked `@api private` in 1.x.
 
 ## New in 2.0
 
