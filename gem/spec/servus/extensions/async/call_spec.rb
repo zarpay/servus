@@ -4,7 +4,7 @@ require 'spec_helper'
 
 require 'servus/extensions/async'
 
-RSpec.describe '.call_async extension', type: :job do
+RSpec.describe Servus::Extensions::Async::Call, '.call_async', type: :job do
   # Make sure the extension is loaded and applied.
   before { Servus::Base.extend(Servus::Extensions::Async::Call) }
 

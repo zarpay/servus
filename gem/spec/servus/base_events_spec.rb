@@ -2,13 +2,11 @@
 
 require 'spec_helper'
 
-module EventTestHelpers
-  class NoopService < Servus::Base
-    def call = success({})
-  end
-end
-
 RSpec.describe Servus::Base, 'event emission' do
+  before do
+    stub_const('EventTestHelpers::NoopService', Class.new(Servus::Base) { def call = success({}) })
+  end
+
   after do
     Servus::Events::Bus.clear
   end

@@ -4,7 +4,7 @@ require 'spec_helper'
 
 require 'servus/extensions/async'
 
-RSpec.describe '.async DSL', type: :job do
+RSpec.describe Servus::Extensions::Async::Call, '.async', type: :job do
   before { Servus::Base.extend(Servus::Extensions::Async::Call) }
 
   it 'routes the job to the queue the block names' do

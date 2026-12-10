@@ -1,5 +1,9 @@
 require:
   - ./rubocop/cop/servus/aligned_assignments
+  - ./rubocop/cop/servus/methods_in_own_file
+  - ./rubocop/cop/servus/mirrored_spec_path
+  - ./rubocop/cop/servus/one_assertion_per_example
+  - ./rubocop/cop/servus/one_describe_per_file
 
 AllCops:
   NewCops: enable
@@ -75,3 +79,32 @@ Layout/MultilineMethodParameterLineBreaks:
 # Consecutive assignments line up their operators (rubocop/cop/servus/).
 Servus/AlignedAssignments:
   Enabled: true
+
+# A module gets its methods only in the file named after it.
+Servus/MethodsInOwnFile:
+  Enabled: true
+  Include:
+    - 'lib/**/*.rb'
+
+# Each example makes exactly one assertion.
+Servus/OneAssertionPerExample:
+  Enabled: true
+  Include:
+    - 'spec/**/*_spec.rb'
+
+# One top-level describe per spec file, and no top-level classes or modules.
+Servus/OneDescribePerFile:
+  Enabled: true
+  Include:
+    - 'spec/**/*_spec.rb'
+
+# A spec mirrors the file it tests, and describes that file's constant.
+Servus/MirroredSpecPath:
+  Enabled: true
+  Include:
+    - 'spec/**/*_spec.rb'
+  # These folders test behaviour across files, not one file.
+  Exclude:
+    - 'spec/requests/**/*'
+    - 'spec/servus/integration/**/*'
+    - 'spec/standalone/**/*'

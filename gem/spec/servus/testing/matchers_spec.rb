@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'Servus Testing Matchers' do
+RSpec.describe Servus::Testing::Matchers do
   after do
     Servus::Events::Bus.clear
   end

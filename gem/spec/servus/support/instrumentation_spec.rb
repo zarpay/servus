@@ -3,7 +3,7 @@
 require 'spec_helper'
 require 'servus/extensions/async'
 
-RSpec.describe 'Servus notifications' do
+RSpec.describe Servus::Support::Instrumentation do
   def notifications(pattern)
     events = []
     ActiveSupport::Notifications.subscribed(->(event) { events << event }, pattern) do
