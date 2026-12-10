@@ -83,8 +83,8 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
     end
 
     it 'processes routers in config array order' do
-      inv_a = Servus::Events::Invocation.new(service: ServiceA, params: { id: 1 }, options: {})
-      inv_b = Servus::Events::Invocation.new(service: ServiceB, params: { id: 2 }, options: {})
+      inv_a = Servus::Events::Invocation.new(service: ServiceA, params: { user_id: 1 }, options: {})
+      inv_b = Servus::Events::Invocation.new(service: ServiceB, params: { user_id: 2 }, options: {})
 
       router_a = Class.new(Servus::Events::Router) do
         define_method(:resolve) { |_name, _payload| [inv_a] }
@@ -98,7 +98,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
       described_class.send(:emit, :test_event, {})
 
-      expect([ServiceA.calls, ServiceB.calls]).to eq([[{ id: 1 }], [{ id: 2 }]])
+      expect([ServiceA.calls, ServiceB.calls]).to eq([[{ user_id: 1 }], [{ user_id: 2 }]])
     end
   end
 

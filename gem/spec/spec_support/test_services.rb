@@ -15,13 +15,16 @@ class TrackingService < Servus::Base
     end
   end
 
-  def initialize(**args)
-    @args = args
-  end
+  schema arguments: {
+    type: 'object',
+    properties: {
+      user_id: { type: 'integer' }
+    }
+  }
 
   def call
-    self.class.calls << @args
-    success(@args)
+    self.class.calls << { user_id: user_id }
+    success(user_id: user_id)
   end
 end
 

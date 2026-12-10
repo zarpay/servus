@@ -40,7 +40,7 @@ module Servus
 
     def perform
       Validator.validate_arguments!(service_class, args)
-      instance = service_class.send(:new, **args)
+      instance = Support::Arguments.build(service_class, args)
       response = respond(instance)
       Validator.validate_result!(service_class, response)
       Events::Emitter.emit_result_events!(instance, response)

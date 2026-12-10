@@ -21,4 +21,9 @@ module Servus
 
   # A schema is required by configuration and the class declares none.
   class SchemaRequiredError < StandardError; end
+
+  # A service or guard defines its own +initialize+. Servus builds them from
+  # their +arguments+ schema, so the schema is the only place arguments are
+  # declared.
+  class InitializerDefinedError < StandardError; end
 end

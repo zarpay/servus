@@ -3,28 +3,37 @@
 module Servus
   # The class every service inherits from.
   #
-  # A service takes its inputs in +initialize+, does its work in +call+ and
-  # returns {#success} or {#failure}. Callers invoke it with {.call}.
+  # A service declares its inputs in its +arguments+ schema, does its work in
+  # +call+ and returns {#success} or {#failure}. Callers invoke it with
+  # {.call}. Servus builds the service from the schema: each property becomes
+  # an instance variable and a private reader (see {Support::Arguments}).
   #
-  # @abstract Subclass and implement +initialize+ and +call+
+  # @abstract Subclass and implement +call+
   #
   # @example
   #   class Treasury::TransferGold::Service < Servus::Base
-  #     def initialize(from:, to:, gold_dragons:)
-  #       @from, @to, @gold_dragons = from, to, gold_dragons
-  #     end
+  #     schema arguments: {
+  #       type: 'object',
+  #       required: %w[from to gold_dragons],
+  #       properties: {
+  #         from: { type: 'object' },
+  #         to: { type: 'object' },
+  #         gold_dragons: { type: 'integer', minimum: 1 }
+  #       }
+  #     }
   #
   #     def call
-  #       failure(:"treasury.insufficient_funds") if @from.balance < @gold_dragons
+  #       failure(:"treasury.insufficient_funds") if from.balance < gold_dragons
   #
-  #       @from.withdraw!(@gold_dragons)
-  #       @to.deposit!(@gold_dragons)
-  #       success(transferred: @gold_dragons)
+  #       from.withdraw!(gold_dragons)
+  #       to.deposit!(gold_dragons)
+  #       success(transferred: gold_dragons)
   #     end
   #   end
   #
   #   Treasury::TransferGold::Service.call(from: crown, to: watch, gold_dragons: 50)
   class Base
+    include Servus::Support::Arguments
     include Servus::Support::Rescuer
     include Servus::Support::Outcomes
     include Servus::Support::Lockdown
@@ -86,7 +95,7 @@ module Servus
 
       # Runs the service and returns its response.
       #
-      # @param args [Hash] the keyword arguments for the service's +initialize+
+      # @param args [Hash] the service's arguments, as its +arguments+ schema lists them
       # @return [Servus::Response]
       # @raise [Servus::ValidationError] when arguments or the response break their schema
       # @raise [StandardError] whatever the service raises and does not rescue
