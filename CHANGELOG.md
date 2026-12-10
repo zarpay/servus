@@ -40,6 +40,9 @@ Breaking:
 - Lockdown is always on and `config.lockdown_enabled` is removed: `.new` and
   the instance `#call` are private, and `Service.call` is the only way to run a
   service.
+- `Servus::Base::Logger`, `Base::Emitter` and `Base::Validator` are removed.
+  Inside a service they hid Ruby's own names, so a bare `Logger` meant Servus's
+  logger. Use `logger` (the service's logger) or the full constant name.
 
 ### Errors and the catalog
 
@@ -267,6 +270,11 @@ Breaking:
 
 - `Servus::Events::Bus.emit` is private. Emit through `emits` on a service or
   `SomeEvent.emit(payload)`, which validate the payload.
+- The emitter's helpers on a service instance (`emit_events_for`,
+  `emission_condition_met?`, `evaluate_emission_condition`,
+  `build_event_payload`, `validate_event_payload!`) are private. They were
+  marked `@api private` in 1.x; Servus calls them itself.
+- `Bus.registered_events` lists every registered Event class.
 - `config.event_payload_enricher` is removed. What it added to every payload
   is the event's metadata, kept beside the payload; set the actor and your own
   attributes with `Servus.with_context`.

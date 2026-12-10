@@ -106,13 +106,17 @@ module Servus
       # @return [Array<Servus::Events::Invocation>] the invocations whose
       #   conditions the payload meets
       def invocations_for(payload)
-        invocations.filter_map do |inv|
-          next unless should_invoke?(payload, inv[:options])
+        matching = invocations.select do |invocation|
+          should_invoke?(payload, invocation[:options])
+        end
+
+        matching.map do |invocation|
+          scheduling_options = invocation[:options].except(:if, :unless)
 
           Servus::Events::Invocation.new(
-            service: inv[:service_class],
-            params: inv[:mapper].call(payload),
-            options: inv[:options].except(:if, :unless)
+            service: invocation[:service_class],
+            params: invocation[:mapper].call(payload),
+            options: scheduling_options
           )
         end
       end
@@ -133,15 +137,21 @@ module Servus
         unknown = options.keys - ENQUEUE_OPTIONS
         return if unknown.empty?
 
-        known = ENQUEUE_OPTIONS.map(&:inspect).join(', ')
-        raise ArgumentError,
-              "unknown enqueue #{'option'.pluralize(unknown.size)} " \
-              "#{unknown.map(&:inspect).join(', ')}. Known: #{known}."
+        word    = 'option'.pluralize(unknown.size)
+        given   = unknown.map(&:inspect).join(', ')
+        known   = ENQUEUE_OPTIONS.map(&:inspect).join(', ')
+        message = "unknown enqueue #{word} #{given}. Known: #{known}."
+
+        raise ArgumentError, message
       end
 
+      # Checks the +:if+ and +:unless+ conditions given to +enqueue+.
       def should_invoke?(payload, options)
-        return false if options[:if] && !options[:if].call(payload)
-        return false if options[:unless]&.call(payload)
+        if_condition     = options[:if]
+        unless_condition = options[:unless]
+
+        return false if if_condition && !if_condition.call(payload)
+        return false if unless_condition&.call(payload)
 
         true
       end

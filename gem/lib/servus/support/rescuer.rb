@@ -23,13 +23,13 @@ module Servus
           declaration = service_class.rescuable_configs.find { |candidate| candidate.covers?(exception) }
           return unless declaration
 
-          response = BlockContext.new(service_class, exception).respond_to(declaration)
+          response = BlockContext.new(exception).respond(declaration)
           response if response.is_a?(Response)
         end
       end
 
       # One +rescue_from+ declaration: the exceptions it covers, and either
-      # the code or kind they fail with or the block that decides.
+      # the code they fail with, or the block that decides.
       #
       # @api private
       Declaration = Struct.new(:exceptions, :use, :handler) do
@@ -45,35 +45,43 @@ module Servus
       class BlockContext
         include Outcomes
 
-        def initialize(service_class, exception)
-          @service_class = service_class
-          @exception     = exception
+        # @param exception [StandardError] the exception being rescued
+        def initialize(exception)
+          @exception = exception
         end
 
         # @param declaration [Declaration]
         # @return [Object] what its block returned or ended with, or the failure its +use:+ names
-        def respond_to(declaration)
+        def respond(declaration)
           return failure_response(declaration.use) unless declaration.handler
 
-          ended  = true
+          # The block either returns a value, or ends early by throwing a
+          # failure (+failure+ or a guard's +enforce!+). The flag tells which.
+          block_returned = false
+
           result = catch(:service_failure) do
             value = instance_exec(@exception, &declaration.handler)
-            ended = false
+
+            block_returned = true
             value
           end
-          ended ? with_cause(result) : result
+          return result if block_returned
+
+          with_cause(result)
         end
 
         private
 
-        # A failure a guard's +enforce!+ ended the block with was built
-        # without the exception; it keeps it as its cause like any other.
+        # A failure the block ended with. One from +failure+ already has the
+        # exception as its cause. One from a guard's +enforce!+ was built
+        # without it, so it gets it here.
         def with_cause(response)
           return response unless response.error && response.error.cause.nil?
 
           Response.new(error: response.error.with_cause(@exception))
         end
 
+        # Every failure the block makes keeps the exception as its cause.
         def failure_attributes
           { cause: @exception }
         end

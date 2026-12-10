@@ -18,7 +18,6 @@ module Servus
   #
   # @api private
   class Call
-    Logger    = Support::Logger
     Validator = Schema::Validator
 
     # @param service_class [Class] a {Servus::Base} subclass
@@ -54,7 +53,10 @@ module Servus
     def respond(instance)
       catch(:service_failure) { instance.send(:call) }
     rescue StandardError => e
-      Support::Rescuer.response_for(service_class, e) || raise
+      rescued = Support::Rescuer.response_for(service_class, e)
+      raise if rescued.nil?
+
+      rescued
     end
   end
 end

@@ -71,12 +71,17 @@ module Servus
     #   error.matches?(:"payments.card")          # => true, a group
     #   error.matches?(kind: :payment_required)   # => true, the kind
     def matches?(name = nil, kind: nil)
-      raise ArgumentError, 'matches? takes a code or group, or kind:, and not both' unless name.nil? ^ kind.nil?
+      given_name = !name.nil?
+      given_kind = !kind.nil?
+      raise ArgumentError, 'matches? takes a code or group, or kind:, and not both' if given_name == given_kind
 
       return self.kind == Errors.verify_kind!(kind) if kind
 
       name = Errors.verify_name!(name)
-      code == name || code.to_s.start_with?("#{name}.")
+      return true if code == name
+
+      group_prefix = "#{name}."
+      code.to_s.start_with?(group_prefix)
     end
 
     # What a client is told. The catalog's description is never included.
@@ -107,7 +112,14 @@ module Servus
     # @param cause [Exception]
     # @return [Servus::Error]
     def with_cause(cause)
-      self.class.new(code: code, kind: kind, message: @message, data: plain_data, entry: entry, cause: cause)
+      self.class.new(
+        code: code,
+        kind: kind,
+        message: @message,
+        data: plain_data,
+        entry: entry,
+        cause: cause
+      )
     end
 
     private

@@ -28,7 +28,14 @@ module Servus
           Servus::Base.extend(Call)
 
           Servus::Base.descendants.each do |service|
-            service.servus_job_class if service.name&.safe_constantize.equal?(service)
+            next if service.name.nil?
+
+            # After a code reload the old class object is still a descendant,
+            # but its name now points at the new class. Skip the stale one.
+            current_class = service.name.safe_constantize
+            next unless current_class.equal?(service)
+
+            service.servus_job_class
           end
         end
       end

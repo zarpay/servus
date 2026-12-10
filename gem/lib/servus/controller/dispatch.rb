@@ -18,7 +18,11 @@ module Servus
       # @return [Object] the data of a success, or the value of the handler that ran
       # @raise [Servus::Failure] for a failure no handler matches
       def call
-        @response.success? ? handle_success : handle_failure
+        if @response.success?
+          handle_success
+        else
+          handle_failure
+        end
       end
 
       private

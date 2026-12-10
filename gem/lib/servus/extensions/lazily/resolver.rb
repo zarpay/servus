@@ -6,6 +6,11 @@ module Servus
       # Resolves the raw value of a +lazily+ input to a record or a collection.
       class Resolver
         class << self
+          # Turns the value a +lazily+ input was given into what its reader
+          # returns. A record of the class is returned as it is, an array is
+          # looked up with +.where+, and any other value with +.find+ (by id)
+          # or +.find_by!+ (by another column).
+          #
           # @param raw [Object] an instance, a lookup value, an Array, or nil
           # @param klass [Class] the model class
           # @param by [Symbol] the lookup column
@@ -13,6 +18,8 @@ module Servus
           # @param optional [Boolean] resolve to +nil+ in place of raising
           # @return [Object, nil] the record or collection
           # @raise [Errors::NotFoundError] if +raw+ is nil and +optional+ is false
+          # @raise [ActiveRecord::RecordNotFound] if no record matches and
+          #   +optional+ is false
           def call(raw, klass:, by:, name:, optional: false)
             return raw if raw.is_a?(klass)
 
@@ -22,18 +29,13 @@ module Servus
               raise Errors::NotFoundError, "Couldn't find #{klass} (#{name} was nil)"
             end
 
-            lookup(raw, klass: klass, by: by, optional: optional)
-          end
-
-          private
-
-          # +.where+ already omits values that find no record, so arrays resolve the
-          # same way whether optional or not.
-          def lookup(raw, klass:, by:, optional:)
+            # +.where+ leaves out values that find no record, so an array
+            # resolves the same way whether optional or not.
             return klass.where(by => raw) if raw.is_a?(Array)
             return klass.find_by(by => raw) if optional
+            return klass.find(raw) if by == :id
 
-            by == :id ? klass.find(raw) : klass.find_by!(by => raw)
+            klass.find_by!(by => raw)
           end
         end
       end

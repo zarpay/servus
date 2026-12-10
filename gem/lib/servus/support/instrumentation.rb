@@ -49,19 +49,28 @@ module Servus
         Context.within(causation_id: id, correlation_id:) { publish_call(payload, &) }
       end
 
+      # Publishes a stream's +stream.servus+ notification. The block gets the
+      # payload and adds +written+ and +error+ to it when the stream ends.
+      #
       # @param service_class [Class]
+      # @yieldparam payload [Hash]
+      # @return [Object] what the block returns
       def instrument_stream(service_class, &)
         ActiveSupport::Notifications.instrument('stream.servus', { service: service_class }, &)
       end
 
       private
 
+      # Runs the call inside the notification, and fills in the payload as it
+      # ends. The +ensure+ means a call that raises still gets its timings.
       def publish_call(payload)
         started_at     = now
         queries_before = database_counters
 
         ActiveSupport::Notifications.instrument('call.servus', payload) do
-          yield.tap { |response| payload.merge!(outcome_of(response)) }
+          response = yield
+          payload.merge!(outcome_of(response))
+          response
         ensure
           payload[:duration_ms] = ((now - started_at) * 1000).round(3)
           payload.merge!(database_work_since(queries_before)) if queries_before
@@ -77,7 +86,9 @@ module Servus
         }
       end
 
-      # ActiveRecord's per-thread query counters, or nil without ActiveRecord.
+      # ActiveRecord's per-thread query counters, as
+      # +[queries, cached queries, SQL runtime in ms]+, or nil without
+      # ActiveRecord.
       def database_counters
         return unless defined?(ActiveRecord::RuntimeRegistry)
 
@@ -85,13 +96,21 @@ module Servus
         [stats.queries_count, stats.cached_queries_count, stats.sql_runtime]
       end
 
-      # Rails resets its SQL runtime while rendering, so no figure goes below zero.
+      # The database work done since +before+ was read. Rails resets its SQL
+      # runtime while rendering, so a difference can come out negative: each
+      # figure is kept at zero or above.
       def database_work_since(before)
-        queries, cached, runtime = database_counters.zip(before).map { |now, was| [now - was, 0].max }
+        queries_before, cached_before, runtime_before = before
+        queries_now, cached_now, runtime_now          = database_counters
 
-        { db_queries: queries, db_cached_queries: cached, db_runtime_ms: runtime.round(3) }
+        {
+          db_queries: [queries_now - queries_before, 0].max,
+          db_cached_queries: [cached_now - cached_before, 0].max,
+          db_runtime_ms: [runtime_now - runtime_before, 0].max.round(3)
+        }
       end
 
+      # A clock that only moves forward, for measuring durations.
       def now
         Process.clock_gettime(Process::CLOCK_MONOTONIC)
       end

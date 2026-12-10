@@ -152,10 +152,13 @@ module Servus
       @parameter_filter ||= ActiveSupport::ParameterFilter.new(log_filter_parameters)
     end
 
+    private
+
+    # Where the generators put new files, matching a standard Rails app.
     def set_default_directories
-      @guards_dir   = 'app/guards'
-      @events_dir   = 'app/events'
       @services_dir = 'app/services'
+      @events_dir   = 'app/events'
+      @guards_dir   = 'app/guards'
       @tests_dir    = 'spec'
     end
   end

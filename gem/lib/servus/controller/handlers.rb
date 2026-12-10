@@ -9,10 +9,12 @@ module Servus
       #
       # @api private
       FailureHandler = Struct.new(:names, :kinds, :block) do
+        # A handler with no names and no kinds catches every failure.
         def handles?(error)
           return true if names.empty? && kinds.empty?
+          return true if names.any? { |name| error.matches?(name) }
 
-          names.any? { |name| error.matches?(name) } || kinds.any? { |kind| error.matches?(kind:) }
+          kinds.any? { |kind| error.matches?(kind: kind) }
         end
       end
 
@@ -59,7 +61,10 @@ module Servus
       # @param error [Servus::Error]
       # @return [Proc, nil] the first handler declared for the error
       def failure_block_for(error)
-        @failure_handlers.find { |handler| handler.handles?(error) }&.block
+        handler = @failure_handlers.find { |candidate| candidate.handles?(error) }
+        return nil unless handler
+
+        handler.block
       end
     end
   end

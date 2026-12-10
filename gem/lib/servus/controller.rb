@@ -45,7 +45,11 @@ module Servus
     # configured default context, and catching {HALT} so +after_action+
     # callbacks still run.
     def send_action(...)
-      catch(HALT) { Servus::Context.with_default(self, correlation_id: request.request_id) { super } }
+      catch(HALT) do
+        Servus::Context.with_default(self, correlation_id: request.request_id) do
+          super
+        end
+      end
     end
   end
 end

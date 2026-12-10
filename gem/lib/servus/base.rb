@@ -50,10 +50,6 @@ module Servus
     #     )
     declare_schemas :arguments, :result, :failure, :stream
 
-    Logger    = Servus::Support::Logger
-    Emitter   = Servus::Events::Emitter
-    Validator = Servus::Schema::Validator
-
     class_attribute :stream_validation_mode, instance_accessor: false
 
     class << self
@@ -74,8 +70,9 @@ module Servus
       # @return [::Logger]
       def logger
         return @logger if @logger
+        return superclass.logger if superclass <= Servus::Base
 
-        superclass <= Servus::Base ? superclass.logger : Servus.logger
+        Servus.logger
       end
 
       # Sets which values of this service's stream are checked against its

@@ -14,9 +14,16 @@ module Servus
         # @param catalog [Catalog]
         # @return [UnknownCodeError]
         def for(name, catalog)
-          suggestions = catalog.suggestions(name)
           message     = format(MESSAGE, name: name.inspect)
-          message += format(SUGGESTION, suggestions: suggestions.map(&:inspect).join(', ')) if suggestions.any?
+          suggestions = catalog.suggestions(name)
+
+          if suggestions.any?
+            suggestion_list = suggestions.map(&:inspect).join(', ')
+
+            message += format(SUGGESTION, suggestions: suggestion_list)
+          end
+
+          # Someone wrote a kind, such as :not_found, where a code goes.
           message += format(KIND, name: name.inspect) if catalog.kinds.known?(name)
 
           new(message)
@@ -45,7 +52,14 @@ module Servus
       # @param entry [Entry]
       # @param kinds [Kinds]
       def initialize(entry, kinds)
-        super(format(MESSAGE, source: entry.source, code: entry.code, kind: entry.kind, known: kinds.names.join(', ')))
+        message = format(
+          MESSAGE,
+          source: entry.source,
+          code: entry.code,
+          kind: entry.kind,
+          known: kinds.names.join(', ')
+        )
+        super(message)
       end
     end
   end

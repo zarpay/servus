@@ -29,7 +29,9 @@ module Servus
       # memoized against it and rebuilt when it moves.
       #
       # @return [Integer]
-      def generation = cache.generation
+      def generation
+        cache.generation
+      end
 
       # Registers a fragment under +key+. Registering an equal value again does
       # nothing; a different value replaces it and bumps {generation}.
@@ -61,9 +63,12 @@ module Servus
       #   Servus::Schema.fetch('core', '$defs', 'amount')
       def fetch(key, *path)
         key      = key.to_s
-        fragment = @registry.fetch(key) { raise UnknownKeyError.for(key, available: @registry.keys) }
+        fragment = @registry.fetch(key) do
+          raise UnknownKeyError.for(key, available: @registry.keys)
+        end
+        segments = path.map(&:to_s)
 
-        Path.walk(fragment, key, path.map(&:to_s))
+        Path.walk(fragment, key, segments)
       end
 
       # As {fetch}, with every +$ref+ resolved. Memoized.
@@ -75,15 +80,22 @@ module Servus
       # @raise [RefNotFoundError] if the path is not in the fragment
       # @raise [Error] if a ref within it cannot be resolved
       def resolve(key, *path)
-        pointer = { '$ref' => "#/#{[key, *path].join('/')}" }
+        ref     = "#/#{[key, *path].join('/')}"
+        pointer = { '$ref' => ref }
 
-        compile(pointer, context: "schema #{pointer['$ref']}")
+        compile(pointer, context: "schema #{ref}")
       end
 
       # @return [Hash{String => Hash}] every registered fragment, refs resolved
       # @raise [Error] if a ref cannot be resolved
       def compile_all
-        keys.to_h { |key| [key, compile(fetch(key), context: "schema fragment #{key.inspect}")] }
+        compiled = {}
+
+        keys.each do |key|
+          compiled[key] = compile(fetch(key), context: "schema fragment #{key.inspect}")
+        end
+
+        compiled
       end
 
       # @return [Array<String>] registered keys, sorted
@@ -121,6 +133,9 @@ module Servus
 
       private
 
+      # Swaps in a new frozen registry rather than editing the old one, so a
+      # reader that already holds the old one is never disturbed.
+      #
       # @return [Boolean] whether the registry changed
       def store(key, normalized)
         @mutex.synchronize do
@@ -129,9 +144,8 @@ module Servus
 
           Support::Logger.log_schema_override(key) if existing
           @registry = @registry.merge(key => normalized).freeze
+          true
         end
-
-        true
       end
 
       def normalize_key(key)
@@ -148,20 +162,25 @@ module Servus
         key
       end
 
+      # A frozen copy, so later changes to the caller's Hash cannot reach the registry.
       def normalize_fragment(key, fragment)
         unless fragment.is_a?(Hash)
           raise ArgumentError, "schema fragment for #{key.inspect} must be a Hash, got #{fragment.class}"
         end
 
-        deep_freeze(fragment.deep_dup.with_indifferent_access)
+        copy = fragment.deep_dup.with_indifferent_access
+        deep_freeze(copy)
       end
 
       def deep_freeze(value)
         case value
-        when Hash  then value.each_value { |v| deep_freeze(v) }.freeze
-        when Array then value.each { |v| deep_freeze(v) }.freeze
-        else value.freeze
+        when Hash
+          value.each_value { |item| deep_freeze(item) }
+        when Array
+          value.each { |item| deep_freeze(item) }
         end
+
+        value.freeze
       end
     end
   end

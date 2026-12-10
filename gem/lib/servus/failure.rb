@@ -26,8 +26,9 @@ module Servus
       # @return [Class] the subclass for the kind, defined the first time it is asked for
       def class_for(kind)
         name = kind.to_s.camelize
+        return const_get(name, false) if const_defined?(name, false)
 
-        const_defined?(name, false) ? const_get(name, false) : const_set(name, Class.new(Failure))
+        const_set(name, Class.new(Failure))
       end
 
       # @return [Hash{String => Integer}] the HTTP status of each kind's subclass, by class name

@@ -63,13 +63,18 @@ module Servus
       def suggestions(name)
         codes_by_short_name = codes.group_by { |code| short_name(code) }
         wanted              = short_name(name)
-        similar_names       = DidYouMean::SpellChecker.new(dictionary: codes_by_short_name.keys).correct(wanted)
+        spell_checker       = DidYouMean::SpellChecker.new(dictionary: codes_by_short_name.keys)
+        similar_names       = spell_checker.correct(wanted)
 
-        codes_by_short_name.values_at(wanted, *similar_names).compact.flatten.uniq
+        matching_names = [wanted] + similar_names
+        matching_codes = matching_names.flat_map { |short| codes_by_short_name.fetch(short, []) }
+        matching_codes.uniq
       end
 
       private
 
+      # The last segment of a dotted code: +:"treasury.insufficient_funds"+
+      # gives +"insufficient_funds"+.
       def short_name(code)
         code.to_s.split('.').last.to_s
       end

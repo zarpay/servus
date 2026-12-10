@@ -13,11 +13,15 @@ module Servus
     class InstallGenerator < Rails::Generators::Base
       source_root File.expand_path('templates', __dir__)
 
+      # Writes an empty error catalog, with comments showing how to fill it in.
+      #
       # @return [void]
       def create_error_catalog
         copy_file 'errors.yml', Servus::Config::DEFAULT_ERRORS_PATH
       end
 
+      # Writes an initializer with the common settings, commented out.
+      #
       # @return [void]
       def create_initializer
         copy_file 'servus.rb', 'config/initializers/servus.rb'

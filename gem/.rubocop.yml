@@ -140,3 +140,9 @@ Layout/ClassStructure:
     - protected_methods
     - private_attribute_macros
     - private_methods
+
+# ActiveSupport::Concern's `class_methods do` opens its own scope, so a
+# `private` inside it doesn't carry over to the module's instance methods.
+Lint/UselessAccessModifier:
+  ContextCreatingMethods:
+    - class_methods

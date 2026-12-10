@@ -18,9 +18,9 @@ module Servus
         def initialize(service, options)
           unknown = options.keys - OPTIONS
           if unknown.any?
-            raise ArgumentError,
-                  "unknown scheduling option #{unknown.map(&:inspect).join(', ')} for #{service}.set. " \
-                  "Known: #{OPTIONS.map(&:inspect).join(', ')}"
+            given = unknown.map(&:inspect).join(', ')
+            known = OPTIONS.map(&:inspect).join(', ')
+            raise ArgumentError, "unknown scheduling option #{given} for #{service}.set. Known: #{known}"
           end
 
           @service = service

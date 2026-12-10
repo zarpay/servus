@@ -59,7 +59,10 @@ module Servus
       # @return [Entry] the catalog entry for a full code
       # @raise [UnknownCodeError] when the catalog has no such code
       def verify_code!(code)
-        catalog[code] || raise(UnknownCodeError.for(code, catalog))
+        entry = catalog[code]
+        raise UnknownCodeError.for(code, catalog) if entry.nil?
+
+        entry
       end
 
       # A name +on.failure+ and {Servus::Error#matches?} accept: a full code,

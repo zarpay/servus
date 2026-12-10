@@ -32,6 +32,15 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
     end
   end
 
+  describe '.registered_events' do
+    it 'lists each registered Event class' do
+      first  = Class.new(Servus::Event) { event_name :first_event }
+      second = Class.new(Servus::Event) { event_name :second_event }
+
+      expect(described_class.registered_events).to eq([first, second])
+    end
+  end
+
   describe '.emit' do
     it 'is private: an event is emitted through its Event class or emits' do
       expect { described_class.emit(:test_event, {}) }.to raise_error(NoMethodError, /private method/)
