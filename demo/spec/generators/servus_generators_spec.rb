@@ -211,7 +211,7 @@ RSpec.describe "Servus generators" do
       load File.join(root, "app/guards/generated/ledger_balanced_guard.rb")
 
       expect(Generated::LedgerBalancedGuard.instance_method(:verify).owner).to eq(Generated::LedgerBalancedGuard)
-      expect(Generated::LedgerBalancedGuard.check?).to be(true)
+      expect(Generated::LedgerBalancedGuard.passes?).to be(true)
       expect(Generated::LedgerBalancedGuard.enforce!).to be_nil
     end
   end

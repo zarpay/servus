@@ -4,7 +4,7 @@ A guard is a plain class with two class methods, so its spec calls them directly
 
 ## Testing a guard
 
-`check?` says whether the guard passes. `enforce!` outside a service raises `Servus::Failure`, which `raise_service_failure` matches by code:
+`passes?` returns whether the guard passes. `enforce!` outside a service raises `Servus::Failure`, which `raise_service_failure` matches by code:
 
 ```ruby
 # spec/guards/sufficient_balance_guard_spec.rb
@@ -12,11 +12,11 @@ RSpec.describe SufficientBalanceGuard do
   let(:account) { build(:account, balance: 100) }
 
   it "passes when the balance covers the amount" do
-    expect(described_class.check?(account: account, amount: 100)).to be true
+    expect(described_class.passes?(account: account, amount: 100)).to be true
   end
 
   it "fails when it does not" do
-    expect(described_class.check?(account: account, amount: 101)).to be false
+    expect(described_class.passes?(account: account, amount: 101)).to be false
   end
 
   it "fails with treasury.insufficient_funds" do

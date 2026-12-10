@@ -3,13 +3,13 @@
 require "rails_helper"
 
 # =============================================================================
-# Guards — enforce! and check?
+# Guards — enforce! and passes?
 # =============================================================================
 #
 # Features exercised:
 #   - Guard.enforce!, ending the running service from `call` and from a
 #     private method the service calls
-#   - Guard.check?, answering true or false and ending nothing
+#   - Guard.passes?, answering true or false and ending nothing
 #   - Guard.enforce! outside a service, raising Servus::Failure
 #   - The catalog code and kind a failed guard carries out to the caller
 #   - A guard failure being an ordinary failure
@@ -135,13 +135,13 @@ RSpec.describe "guards" do
     end
   end
 
-  # `check?` asks the same question without ending anything.
-  describe "check?" do
+  # `passes?` asks the same question without ending anything.
+  describe "passes?" do
     let(:vault) { create(:vault, gold_dragons: 100) }
 
     it "is true when the guard passes, and false when it does not" do
-      expect(SufficientGoldGuard.check?(vault: vault, amount: 1)).to be(true)
-      expect(SufficientGoldGuard.check?(vault: vault, amount: 10_000)).to be(false)
+      expect(SufficientGoldGuard.passes?(vault: vault, amount: 1)).to be(true)
+      expect(SufficientGoldGuard.passes?(vault: vault, amount: 10_000)).to be(false)
     end
 
     it "lets the service carry on either way" do
@@ -153,8 +153,8 @@ RSpec.describe "guards" do
         end
 
         def call
-          success(enough: SufficientGoldGuard.check?(vault: @vault, amount: 1),
-                  plenty: SufficientGoldGuard.check?(vault: @vault, amount: 10_000))
+          success(enough: SufficientGoldGuard.passes?(vault: @vault, amount: 1),
+                  plenty: SufficientGoldGuard.passes?(vault: @vault, amount: 10_000))
         end
       end)
 
@@ -223,17 +223,17 @@ RSpec.describe "guards" do
     # `initialize` is the guard's own, so its arguments are Ruby keywords: a
     # missing one is an ArgumentError, not a failure.
     it "takes its arguments in initialize, and a missing one raises" do
-      expect { SufficientGoldGuard.check?(vault: vault) }.to raise_error(ArgumentError, /amount/)
+      expect { SufficientGoldGuard.passes?(vault: vault) }.to raise_error(ArgumentError, /amount/)
     end
 
     # A nil the guard reads is a caller bug, and it surfaces as one rather
     # than being taken as a pass.
     it "raises rather than silently passing when an argument is nil" do
-      expect { SufficientGoldGuard.check?(vault: nil, amount: 1) }
+      expect { SufficientGoldGuard.passes?(vault: nil, amount: 1) }
         .to raise_error(NoMethodError, /gold_dragons/)
     end
 
-    # `verify` is what enforce! and check? run; `failure` only ends `verify`,
+    # `verify` is what enforce! and passes? run; `failure` only ends `verify`,
     # so nothing outside the guard can call it.
     it "keeps failure private" do
       guard = SufficientGoldGuard.new(vault: vault, amount: 1)

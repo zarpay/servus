@@ -231,12 +231,12 @@ return queue_for_review unless check_sufficient_balance?(account: from_account, 
 # 2.0
 SufficientBalanceGuard.enforce!(account: from_account, amount: @gold_dragons)
 Ledger::UnsealedVaultGuard.enforce!(vault: vault)
-return queue_for_review unless SufficientBalanceGuard.check?(account: from_account, amount: @gold_dragons)
+return queue_for_review unless SufficientBalanceGuard.passes?(account: from_account, amount: @gold_dragons)
 ```
 
 Search for `enforce_` and `check_` to find them. A call left as it was raises `NoMethodError` when it runs.
 
-`enforce!` ends the service from `call`, from any method it calls, from a `stream` block and from a `rescue_from` block. Outside a service, where 1.x had no guard methods at all, it raises `Servus::Failure`. `check?` works anywhere.
+`enforce!` ends the service from `call`, from any method it calls, from a `stream` block and from a `rescue_from` block. Outside a service, where 1.x had no guard methods at all, it raises `Servus::Failure`. `passes?` works anywhere.
 
 ### Replace the built-in guards
 
@@ -308,7 +308,7 @@ A failed guard is an ordinary failure response, and nothing marks it as a guard'
 - The `guard failed: <message>` log line is gone. A failed guard is logged as any failure is: `failed in 0.008s with error: treasury.insufficient_funds: <message>`.
 - The [`call.servus`](/features/instrumentation) outcome of a failed guard is `:failure`.
 - `be_guard_failure` is removed; match the code with `be_service_failure`. See [step 12](#_12-specs).
-- A guard's spec calls `check?` and `enforce!`, in place of `guard.test` and `guard.error`. See [Testing Guards](/testing/guards).
+- A guard's spec calls `passes?` and `enforce!`, in place of `guard.test` and `guard.error`. See [Testing Guards](/testing/guards).
 
 ## 6. Controllers
 
@@ -483,7 +483,7 @@ Lockdown is always on and `config.lockdown_enabled` is removed. It was on by def
 | `be_service_failure(Servus::Support::Errors::NotFoundError)` | `be_service_failure(kind: :not_found)` |
 | `be_guard_failure("insufficient_balance")` | `be_service_failure(:"treasury.insufficient_funds")` |
 | `servus_failure_response("message", type: Servus::Support::Errors::NotFoundError)` | `servus_failure_response(:"treasury.account_not_found", message: "message")` |
-| `SufficientBalanceGuard.new(account:, amount:).test` | `SufficientBalanceGuard.check?(account:, amount:)` |
+| `SufficientBalanceGuard.new(account:, amount:).test` | `SufficientBalanceGuard.passes?(account:, amount:)` |
 | `expect(guard.error.code).to eq("insufficient_balance")` | `expect { SufficientBalanceGuard.enforce!(account:, amount:) }.to raise_service_failure(:"treasury.insufficient_funds")` |
 | `call_service(Payments::Charge::Service).with(order_id: 456, queue: :low_priority).async` | `call_service(Payments::Charge::Service).with(order_id: 456).async` |
 
@@ -497,7 +497,7 @@ The schema example fixtures are removed: `servus_arguments_example`, `servus_res
 
 - `servus:event` and `servus:guard` write specs to `spec/events` and `spec/guards`. 1.x wrote them to `spec/app/events` and `spec/app/guards`. Existing specs keep working where they are.
 - Namespaced events and guards keep the namespace in the path: `app/events/treasury/gold_transferred_event.rb`.
-- `servus:guard` writes a guard with an empty `verify`, and a spec that calls `check?`.
+- `servus:guard` writes a guard with an empty `verify`, and a spec that calls `passes?`.
 
 ## Smaller changes
 

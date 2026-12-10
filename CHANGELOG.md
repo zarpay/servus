@@ -116,7 +116,7 @@ Breaking:
   (with `Servus::Support::MessageResolver`), `kwargs` and the readers for
   each argument, `test` and the instance methods `message` and `error`.
 - Services call a guard by name, `SomeGuard.enforce!(...)` and
-  `SomeGuard.check?(...)`. The generated `enforce_<name>!` and
+  `SomeGuard.passes?(...)`. The generated `enforce_<name>!` and
   `check_<name>?` methods are removed, with the `Servus::Guards` module that
   held them.
 - The built-in guards are removed: `PresenceGuard`, `TruthyGuard`,
@@ -138,7 +138,7 @@ Added:
   failure wherever it is called: in `call`, in a method it calls, inside a
   `stream` block or in a `rescue_from` block. Outside a service it raises
   `Servus::Failure`.
-- `SomeGuard.check?(...)` runs the same `verify` and returns `true` or
+- `SomeGuard.passes?(...)` runs the same `verify` and returns `true` or
   `false`, anywhere.
 - A guard's failure data is validated against its catalog entry's `data`
   schema, as a service's is.
@@ -309,7 +309,7 @@ Breaking:
   (`module Treasury` / `module TransferGold`), in place of the compact
   `module Treasury::TransferGold`.
 - `servus:guard` writes a guard with an empty `verify`, and a spec that calls
-  `check?`.
+  `passes?`.
 
 Added:
 

@@ -55,7 +55,7 @@ step builds on the last.
 
 | File | What it teaches |
 |---|---|
-| `app/guards/sufficient_gold_guard.rb` | The whole API: `initialize`, `verify`, `failure` with a code and data, `enforce!` and `check?` |
+| `app/guards/sufficient_gold_guard.rb` | The whole API: `initialize`, `verify`, `failure` with a code and data, `enforce!` and `passes?` |
 | `app/guards/loyal_house_guard.rb` | A message from I18n; one guard enforced by one service and checked by another |
 | `app/guards/sponsor_can_cover_guard.rb` | A message per locale; enforced from a private method |
 | `app/guards/quorum_guard.rb` | Two arguments, and data computed in `verify` |
@@ -72,7 +72,7 @@ step builds on the last.
 | `app/services/ledger/seal_vault/service.rb` | More shapes of guard and resolver; a bare `success` |
 | `app/services/ledger/stream_entries/service.rb` | `stream`, a `stream` schema, failing before and during a stream |
 | `app/services/citadel/archive_service.rb` | An abstract base that shares a schema; its two subclasses override and inherit it |
-| `app/services/citadel/assess_standing/service.rb` | Guards as questions: `check?` |
+| `app/services/citadel/assess_standing/service.rb` | Guards as questions: `passes?` |
 | `app/services/citadel/count_ravens/service.rb` | A service that declares nothing |
 | `app/services/citadel/summon_maester/service.rb` | `lazily` by a natural key and with an Array; `success(nil)` |
 | `app/services/citadel/consult_records/service.rb` | No result schema and what that costs; a failure that names only a kind |

@@ -11,7 +11,7 @@ module Servus
   #
   # Callers use the class methods: {.enforce!} ends the running service with
   # the guard's failure, from +call+ or any method the service calls, and
-  # {.check?} answers true or false anywhere.
+  # {.passes?} answers true or false anywhere.
   #
   # @abstract Subclass and implement {#verify}
   #
@@ -31,7 +31,7 @@ module Servus
   #   end
   #
   #   SufficientBalanceGuard.enforce!(account: from_account, amount: amount)
-  #   SufficientBalanceGuard.check?(account: from_account, amount: amount)
+  #   SufficientBalanceGuard.passes?(account: from_account, amount: amount)
   class Guard
     FAILED = :servus_guard_failure
     private_constant :FAILED
@@ -62,7 +62,7 @@ module Servus
       #
       # @param args [Hash] the guard's arguments
       # @return [Boolean]
-      def check?(**)
+      def passes?(**)
         run(**).nil?
       end
 

@@ -34,17 +34,17 @@ RSpec.describe Servus::Guard do
     end
   end
 
-  describe '.check?' do
+  describe '.passes?' do
     it 'is true when the guard passes' do
-      expect(funds_guard.check?(balance: 10, amount: 5)).to be(true)
+      expect(funds_guard.passes?(balance: 10, amount: 5)).to be(true)
     end
 
     it 'is false when it does not, and ends nothing' do
-      expect(funds_guard.check?(balance: 1, amount: 5)).to be(false)
+      expect(funds_guard.passes?(balance: 1, amount: 5)).to be(false)
     end
 
     it 'raises for an argument the guard does not take' do
-      expect { funds_guard.check?(balance: 1, amont: 5) }.to raise_error(ArgumentError, /amount|amont/)
+      expect { funds_guard.passes?(balance: 1, amont: 5) }.to raise_error(ArgumentError, /amount|amont/)
     end
   end
 
@@ -106,7 +106,7 @@ RSpec.describe Servus::Guard do
         def verify = failure(:account_frozen, message: 'Frozen by decree')
       end
 
-      expect(guard.check?).to be(false)
+      expect(guard.passes?).to be(false)
       expect { guard.enforce! }.to raise_error(Servus::Failure) { |failure|
         expect(failure.error.message).to eq('Frozen by decree')
       }
@@ -124,7 +124,7 @@ RSpec.describe Servus::Guard do
 
       expect { guard.enforce!(state: :frozen) }.to raise_service_failure(:account_frozen)
       expect { guard.enforce!(state: :missing) }.to raise_service_failure(:'treasury.account_not_found')
-      expect(guard.check?(state: :open)).to be(true)
+      expect(guard.passes?(state: :open)).to be(true)
     end
 
     it 'raises for a code the catalog does not have' do
@@ -132,7 +132,7 @@ RSpec.describe Servus::Guard do
         def verify = failure(:insufficient_funds)
       end
 
-      expect { guard.check? }.to raise_error(Servus::Errors::UnknownCodeError, /Did you mean/)
+      expect { guard.passes? }.to raise_error(Servus::Errors::UnknownCodeError, /Did you mean/)
     end
 
     it "is checked against the entry's data schema when a service fails with it" do
@@ -151,7 +151,7 @@ RSpec.describe Servus::Guard do
 
   describe '#verify' do
     it 'must be implemented' do
-      expect { Class.new(described_class).check? }.to raise_error(NotImplementedError, /must implement #verify/)
+      expect { Class.new(described_class).passes? }.to raise_error(NotImplementedError, /must implement #verify/)
     end
   end
 

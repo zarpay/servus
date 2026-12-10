@@ -9,7 +9,7 @@
 #   - `initialize`, taking the guard's arguments by keyword
 #   - `verify`, which returns when the guard passes and calls `failure`, with
 #     a catalog code and data, when it does not
-#   - SufficientGoldGuard.enforce! and SufficientGoldGuard.check?
+#   - SufficientGoldGuard.enforce! and SufficientGoldGuard.passes?
 #
 # ---------------------------------------------------------------------------
 # Why this is a guard and not an `if` in the service
@@ -19,10 +19,10 @@
 # service asks. As a guard it is one line wherever it is needed:
 #
 #     SufficientGoldGuard.enforce!(vault: from_vault, amount: @gold_dragons)
-#     SufficientGoldGuard.check?(vault: vault, amount: 1)
+#     SufficientGoldGuard.passes?(vault: vault, amount: 1)
 #
 # `enforce!` ends the running service with the guard's failure, from `call`
-# or from any method `call` reaches. `check?` answers true or false and ends
+# or from any method `call` reaches. `passes?` answers true or false and ends
 # nothing. A check that only one service makes is clearer as a plain
 # `failure(...) unless ...` in that service.
 #

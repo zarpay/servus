@@ -73,20 +73,20 @@ end
 
 `failure` is private to the guard. Callers use the class methods.
 
-## `enforce!` and `check?`
+## `enforce!` and `passes?`
 
 Every guard has two class methods, which take the guard's arguments as keywords and pass them to `initialize`:
 
 | Method | When the guard passes | When it does not |
 | --- | --- | --- |
 | `enforce!` | Returns `nil` | Ends the running service with the guard's failure |
-| `check?` | Returns `true` | Returns `false`, and ends nothing |
+| `passes?` | Returns `true` | Returns `false`, and ends nothing |
 
-`check?` runs the same `verify`, for a question where both answers are fine:
+`passes?` runs the same `verify`, for a question where both answers are fine:
 
 ```ruby
 def call
-  if SufficientBalanceGuard.check?(account: from_account, amount: @gold_dragons)
+  if SufficientBalanceGuard.passes?(account: from_account, amount: @gold_dragons)
     transfer_now
   else
     queue_for_review

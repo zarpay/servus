@@ -7,16 +7,16 @@ module Citadel
     # =========================================================================
     #
     # Features exercised:
-    #   - `check?` on three guards, each also enforced by another service
+    #   - `passes?` on three guards, each also enforced by another service
     #   - A result schema that replaces the inherited one
     #   - `logger`, the service's own logger, inside `call`
     #
     # -------------------------------------------------------------------------
-    # enforce! and check?
+    # enforce! and passes?
     # -------------------------------------------------------------------------
     #
     # Every guard has two class methods. `enforce!` ends the service with the
-    # guard's failure when it does not pass. `check?` runs the same `verify`
+    # guard's failure when it does not pass. `passes?` runs the same `verify`
     # and answers true or false, and the service carries on either way.
     #
     # The questions no guard asks are plain Ruby: a guard is worth writing
@@ -48,10 +48,10 @@ module Citadel
 
         success(
           house: house.name,
-          loyal: LoyalHouseGuard.check?(house: house),
+          loyal: LoyalHouseGuard.passes?(house: house),
           neutral: house.standing == "neutral",
           attainted: house.attainted?,
-          sigil_recorded: Citadel::RecordedSigilGuard.check?(house: house),
+          sigil_recorded: Citadel::RecordedSigilGuard.passes?(house: house),
           solvent: solvent?
         )
       end
@@ -64,7 +64,7 @@ module Citadel
         vault = house.vault
         return false unless vault
 
-        Ledger::UnsealedVaultGuard.check?(vault: vault) && SufficientGoldGuard.check?(vault: vault, amount: 1)
+        Ledger::UnsealedVaultGuard.passes?(vault: vault) && SufficientGoldGuard.passes?(vault: vault, amount: 1)
       end
     end
   end

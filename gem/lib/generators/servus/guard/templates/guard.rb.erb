@@ -8,13 +8,13 @@
 #   <%= guard_class_name %>.enforce!(account: account, amount: amount)
 #
 # @example Anywhere: true or false
-#   <%= guard_class_name %>.check?(account: account, amount: amount)
+#   <%= guard_class_name %>.passes?(account: account, amount: amount)
 #
 # @see Servus::Guard
 <%- end -%>
 class <%= guard_class_name.demodulize %> < Servus::Guard
 <%- unless options[:no_docs] -%>
-  # Take the guard's arguments as keywords, as `enforce!` and `check?` are
+  # Take the guard's arguments as keywords, as `enforce!` and `passes?` are
   # given them:
   #
   #   def initialize(account:, amount:)

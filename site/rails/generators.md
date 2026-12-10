@@ -79,7 +79,7 @@ rails g servus:guard sufficient_balance
 | --- | --- |
 | `--no-docs` | Leave out the documentation comments and commented examples in generated files |
 
-The generated class inherits from `Servus::Guard` with an empty `verify`, and comments showing the `initialize` to write and the `failure` to call with a code from your [error catalog](/features/error-catalog). Services call it by name, as `SufficientBalanceGuard.enforce!(...)` or `SufficientBalanceGuard.check?(...)`, and Rails autoloads it. See [Guards](/features/guards).
+The generated class inherits from `Servus::Guard` with an empty `verify`, and comments showing the `initialize` to write and the `failure` to call with a code from your [error catalog](/features/error-catalog). Services call it by name, as `SufficientBalanceGuard.enforce!(...)` or `SufficientBalanceGuard.passes?(...)`, and Rails autoloads it. See [Guards](/features/guards).
 
 ## Configuration
 

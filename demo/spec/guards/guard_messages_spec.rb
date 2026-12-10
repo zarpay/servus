@@ -134,7 +134,7 @@ RSpec.describe "guard messages and codes" do
     it "raises for a code that is not in the catalog" do
       guard = stub_const("Ledger::ShortGuard", guard_failing_with(:vault_sealed))
 
-      expect { guard.check? }.to raise_error(Servus::Errors::UnknownCodeError, /vault_sealed/)
+      expect { guard.passes? }.to raise_error(Servus::Errors::UnknownCodeError, /vault_sealed/)
     end
 
     it "carries the data the guard gave failure" do
@@ -159,7 +159,7 @@ RSpec.describe "guard messages and codes" do
     it "raises NotImplementedError when it runs" do
       guard = stub_const("ForgetfulGuard", Class.new(Servus::Guard))
 
-      expect { guard.check? }.to raise_error(NotImplementedError, /ForgetfulGuard must implement #verify/)
+      expect { guard.passes? }.to raise_error(NotImplementedError, /ForgetfulGuard must implement #verify/)
     end
   end
 end

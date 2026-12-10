@@ -15,7 +15,7 @@
 # data fills it.
 #
 #     LoyalHouseGuard.enforce!(house: house)   # Ledger::SealVault
-#     LoyalHouseGuard.check?(house: house)     # Citadel::AssessStanding
+#     LoyalHouseGuard.passes?(house: house)     # Citadel::AssessStanding
 class LoyalHouseGuard < Servus::Guard
   def initialize(house:)
     @house = house

@@ -14,6 +14,6 @@ RSpec.describe <%= guard_class_name %> do
 
 <%- end -%>
   it 'passes' do
-    expect(described_class.check?).to be true
+    expect(described_class.passes?).to be true
   end
 end

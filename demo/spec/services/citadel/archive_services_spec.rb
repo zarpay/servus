@@ -10,7 +10,7 @@ require "rails_helper"
 #   - `schema` called once per kind
 #   - A subclass inheriting its parent's schemas, resolver and initializer
 #   - A subclass replacing one schema and keeping the other
-#   - Guard.check? on three guards that other services enforce
+#   - Guard.passes? on three guards that other services enforce
 #   - A service writing through its own `logger`
 RSpec.describe Citadel::ArchiveService do
   let(:house) { create(:house, name: "Stark") }
@@ -62,7 +62,7 @@ RSpec.describe Citadel::ArchiveService do
       expect(Citadel::ArchiveService.schema_for(:result)[:required]).to eq(%w[house])
     end
 
-    # check? reports false where enforce! would end a service, and ends
+    # passes? reports false where enforce! would end a service, and ends
     # nothing itself.
     it "answers every question for a loyal house with gold" do
       create(:vault, house: house)
@@ -71,7 +71,7 @@ RSpec.describe Citadel::ArchiveService do
                                sigil_recorded: true, solvent: true)
     end
 
-    it "sees a neutral house, which LoyalHouseGuard.check? does not pass" do
+    it "sees a neutral house, which LoyalHouseGuard.passes? does not pass" do
       house.update!(standing: "neutral")
 
       expect(assessment).to include(loyal: false, neutral: true)
@@ -83,19 +83,19 @@ RSpec.describe Citadel::ArchiveService do
       expect(assessment[:attainted]).to be(true)
     end
 
-    it "sees a missing sigil with Citadel::RecordedSigilGuard.check?" do
+    it "sees a missing sigil with Citadel::RecordedSigilGuard.passes?" do
       house.update!(sigil: nil)
 
       expect(assessment[:sigil_recorded]).to be(false)
     end
 
-    it "sees a sealed vault with Ledger::UnsealedVaultGuard.check?" do
+    it "sees a sealed vault with Ledger::UnsealedVaultGuard.passes?" do
       create(:vault, :sealed, house: house)
 
       expect(assessment[:solvent]).to be(false)
     end
 
-    it "sees an empty vault with SufficientGoldGuard.check?" do
+    it "sees an empty vault with SufficientGoldGuard.passes?" do
       create(:vault, :empty, house: house)
 
       expect(assessment[:solvent]).to be(false)

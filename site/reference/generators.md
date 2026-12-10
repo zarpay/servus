@@ -269,11 +269,11 @@ Without `--no-docs`:
 #   SufficientBalanceGuard.enforce!(account: account, amount: amount)
 #
 # @example Anywhere: true or false
-#   SufficientBalanceGuard.check?(account: account, amount: amount)
+#   SufficientBalanceGuard.passes?(account: account, amount: amount)
 #
 # @see Servus::Guard
 class SufficientBalanceGuard < Servus::Guard
-  # Take the guard's arguments as keywords, as `enforce!` and `check?` are
+  # Take the guard's arguments as keywords, as `enforce!` and `passes?` are
   # given them:
   #
   #   def initialize(account:, amount:)
@@ -318,7 +318,7 @@ RSpec.describe SufficientBalanceGuard do
   #   end
 
   it 'passes' do
-    expect(described_class.check?).to be true
+    expect(described_class.passes?).to be true
   end
 end
 ```
