@@ -45,8 +45,10 @@ module Servus
 
     private
 
+    # Classes reachable by their name. Leaves out anonymous classes, and
+    # classes that code reloading has replaced under the same name.
     def named(classes)
-      classes.select(&:name).sort_by(&:name)
+      classes.select { |klass| klass.name && klass.name.safe_constantize.equal?(klass) }.sort_by(&:name)
     end
 
     def service_entry(service)

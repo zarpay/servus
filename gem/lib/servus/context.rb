@@ -128,7 +128,7 @@ module Servus
     def with_context(actor: Context.current.actor, correlation_id: nil, **attributes, &)
       raise ArgumentError, 'with_context takes a block' unless block_given?
 
-      verify_plain!(actor: actor, attributes: attributes)
+      verify_plain!(actor: actor, correlation_id: correlation_id, attributes: attributes)
       current = Context.current
       Context.with(actor: actor, attributes: current.attributes.merge(attributes),
                    correlation_id: correlation_id || current.correlation_id || Context.new_id, &)

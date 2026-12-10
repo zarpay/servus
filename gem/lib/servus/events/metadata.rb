@@ -35,7 +35,7 @@ module Servus
 
       def self.subject_of(name, payload)
         key = Bus.event_for(name)&.subject
-        return unless key
+        return unless key && payload.is_a?(Hash)
 
         payload.key?(key) ? payload[key] : payload[key.to_s]
       end

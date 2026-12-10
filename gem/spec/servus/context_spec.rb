@@ -73,7 +73,9 @@ RSpec.describe Servus::Context do
 
     it 'accepts plain JSON data' do
       expect do
-        Servus.with_context(actor: { 'type' => 'User', id: 1 }, tags: ['a', :b], score: 1.5, ok: true, none: nil) { :ran }
+        Servus.with_context(actor: { 'type' => 'User', id: 1 }, tags: ['a', :b], score: 1.5, ok: true, none: nil) do
+          :ran
+        end
       end.not_to raise_error
     end
 
