@@ -42,7 +42,8 @@ RSpec.describe Servus::Base, '.logger' do
   describe 'in a call chain' do
     before { described_class.logger = host_logger }
 
-    it 'writes each service through its own logger' do
+    context 'when one service calls another' do
+      before do
       stub_const(
         'MixedEngineService',
         Class.new(described_class) do
@@ -59,12 +60,19 @@ RSpec.describe Servus::Base, '.logger' do
           end
         end
       ).call
+      end
 
-      expect(engine_logger).to have_received(:info).with(/MixedEngineService/).twice
-      expect(host_logger).to have_received(:info).with(/MixedHostService/).twice
+      it 'writes the inner service through its own logger' do
+        expect(engine_logger).to have_received(:info).with(/MixedEngineService/).twice
+      end
+
+      it 'writes the outer service through its own logger' do
+        expect(host_logger).to have_received(:info).with(/MixedHostService/).twice
+      end
     end
 
-    it 'writes through its own logger when called from a spawned thread' do
+    context 'when one service calls another from a spawned thread' do
+      before do
       stub_const(
         'ThreadedEngineService',
         Class.new(described_class) do
@@ -81,9 +89,15 @@ RSpec.describe Servus::Base, '.logger' do
           end
         end
       ).call
+      end
 
-      expect(engine_logger).to have_received(:info).with(/ThreadedEngineService/).twice
-      expect(host_logger).to have_received(:info).with(/ThreadedHostService/).twice
+      it 'writes the service in the thread through its own logger' do
+        expect(engine_logger).to have_received(:info).with(/ThreadedEngineService/).twice
+      end
+
+      it 'writes the calling service through its own logger' do
+        expect(host_logger).to have_received(:info).with(/ThreadedHostService/).twice
+      end
     end
   end
 end

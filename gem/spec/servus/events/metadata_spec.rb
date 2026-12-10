@@ -59,8 +59,7 @@ RSpec.describe Servus::Events::Metadata do
     end
 
     it 'records when it occurred, in UTC' do
-      expect(metadata.occurred_at).to be_within(5).of(Time.now.utc)
-      expect(metadata.occurred_at).to be_utc
+      expect(metadata.occurred_at).to be_within(5).of(Time.now.utc).and(be_utc)
     end
 
     it 'shares the correlation of the emitting call' do
@@ -89,6 +88,9 @@ RSpec.describe Servus::Events::Metadata do
 
     it 'starts a correlation of its own and has no cause or service' do
       expect(metadata).to have_attributes(correlation_id: a_string_matching(uuid), causation_id: nil, service: nil)
+    end
+
+    it 'uses a correlation id other than its own id' do
       expect(metadata.correlation_id).not_to eq(metadata.id)
     end
 

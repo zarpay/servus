@@ -37,78 +37,136 @@ RSpec.describe Servus::Context do
 
     it 'is frozen' do
       expect(Servus.context).to be_frozen
+    end
+
+    it 'has frozen attributes' do
       expect(Servus.context.attributes).to be_frozen
     end
   end
 
   describe 'Servus.with_context' do
     it 'sets the actor and attributes inside the block' do
-      Servus.with_context(actor: 'User#1', tenant: 'acme') do
-        expect(Servus.context.actor).to eq('User#1')
-        expect(Servus.context.attributes).to eq({ tenant: 'acme' })
-      end
+      inside = Servus.with_context(actor: 'User#1', tenant: 'acme') { Servus.context }
+
+      expect(inside).to have_attributes(actor: 'User#1', attributes: { tenant: 'acme' })
     end
 
     it 'returns what the block returns' do
       expect(Servus.with_context(actor: 'a') { :done }).to eq(:done)
     end
 
-    it 'restores the surrounding context afterwards, also when the block raises' do
-      expect { Servus.with_context(actor: 'a') { raise 'boom' } }.to raise_error('boom')
+    it 'restores the surrounding context afterwards' do
+      Servus.with_context(actor: 'a', tenant: 'acme') { :done }
 
-      expect(Servus.context.actor).to be_nil
-      expect(Servus.context.attributes).to eq({})
+      expect(Servus.context).to have_attributes(actor: nil, attributes: {})
     end
 
-    it 'merges attributes with the surrounding ones' do
-      Servus.with_context(tenant: 'acme', region: 'eu') do
-        Servus.with_context(region: 'us', request_id: 'r1') do
-          expect(Servus.context.attributes).to eq({ tenant: 'acme', region: 'us', request_id: 'r1' })
-        end
+    context 'when the block raises' do
+      def raise_within_context
+        Servus.with_context(actor: 'a', tenant: 'acme') { raise 'boom' }
+      end
 
-        expect(Servus.context.attributes).to eq({ tenant: 'acme', region: 'eu' })
+      it 'lets the error through' do
+        expect { raise_within_context }.to raise_error('boom')
+      end
+
+      # The context once the error has left the block.
+      def context_after_raise
+        raise_within_context
+      rescue RuntimeError
+        Servus.context
+      end
+
+      it 'restores the surrounding context' do
+        expect(context_after_raise).to have_attributes(actor: nil, attributes: {})
       end
     end
 
-    it 'replaces the actor when given one, and keeps it when not' do
-      Servus.with_context(actor: 'User#1') do
-        Servus.with_context(actor: 'User#2') { expect(Servus.context.actor).to eq('User#2') }
-        Servus.with_context(tenant: 'acme') { expect(Servus.context.actor).to eq('User#1') }
-        Servus.with_context(actor: nil) { expect(Servus.context.actor).to be_nil }
+    context 'when nested' do
+      # The attributes inside a nested block, and back in the outer block after it.
+      let(:attributes) do
+        Servus.with_context(tenant: 'acme', region: 'eu') do
+          {
+            inner: Servus.with_context(region: 'us', request_id: 'r1') { Servus.context.attributes },
+            outer: Servus.context.attributes
+          }
+        end
+      end
+
+      # The actor inside a block nested in one acting as User#1.
+      def actor_within(**changes)
+        Servus.with_context(actor: 'User#1') do
+          Servus.with_context(**changes) { Servus.context.actor }
+        end
+      end
+
+      it 'merges attributes with the surrounding ones' do
+        expect(attributes[:inner]).to eq({ tenant: 'acme', region: 'us', request_id: 'r1' })
+      end
+
+      it 'restores the surrounding attributes after the nested block' do
+        expect(attributes[:outer]).to eq({ tenant: 'acme', region: 'eu' })
+      end
+
+      it 'replaces the actor when given one' do
+        expect(actor_within(actor: 'User#2')).to eq('User#2')
+      end
+
+      it 'keeps the surrounding actor when not given one' do
+        expect(actor_within(tenant: 'acme')).to eq('User#1')
+      end
+
+      it 'clears the actor when given nil' do
+        expect(actor_within(actor: nil)).to be_nil
       end
     end
 
     it 'starts a correlation for its block' do
-      Servus.with_context(actor: 'a') do
-        expect(Servus.context.correlation_id).to match(uuid)
-      end
+      expect(Servus.with_context(actor: 'a') { Servus.context.correlation_id }).to match(uuid)
+    end
+
+    it 'ends the correlation with its block' do
+      Servus.with_context(actor: 'a') { :done }
+
       expect(Servus.context.correlation_id).to be_nil
     end
 
-    it 'uses a correlation_id given to it as given' do
-      Servus.with_context(correlation_id: 'req-1') do
-        expect(Servus.context.correlation_id).to eq('req-1')
-        expect(Servus.context.attributes).not_to have_key(:correlation_id)
+    context 'when given a correlation_id' do
+      let(:inside) { Servus.with_context(correlation_id: 'req-1') { Servus.context } }
+
+      it 'uses it as given' do
+        expect(inside.correlation_id).to eq('req-1')
+      end
+
+      it 'does not store it as an attribute' do
+        expect(inside.attributes).not_to have_key(:correlation_id)
       end
     end
 
     it 'keeps the surrounding correlation when nested' do
-      Servus.with_context(correlation_id: 'req-1') do
-        Servus.with_context(actor: 'User#2', tenant: 'acme') do
-          expect(Servus.context.correlation_id).to eq('req-1')
-        end
+      correlation_id = Servus.with_context(correlation_id: 'req-1') do
+        Servus.with_context(actor: 'User#2', tenant: 'acme') { Servus.context.correlation_id }
       end
+
+      expect(correlation_id).to eq('req-1')
     end
 
-    it 'gives every service called in one block the same correlation' do
-      service = probe('Probe')
-      Servus.with_context(actor: 'User#1') do
-        service.call
-        service.call
+    context 'with several services called in one block' do
+      before do
+        service = probe('Probe')
+        Servus.with_context(actor: 'User#1') do
+          service.call
+          service.call
+        end
       end
 
-      expect(contexts.map(&:correlation_id).uniq.size).to eq(1)
-      expect(contexts.map(&:causation_id).uniq.size).to eq(2)
+      it 'gives every service the same correlation' do
+        expect(contexts.map(&:correlation_id).uniq.size).to eq(1)
+      end
+
+      it 'gives every service its own cause' do
+        expect(contexts.map(&:causation_id).uniq.size).to eq(2)
+      end
     end
 
     it 'gives calls in a block with correlation_id: that id' do
@@ -118,21 +176,26 @@ RSpec.describe Servus::Context do
     end
 
     it 'does not reach another thread' do
-      Servus.with_context(actor: 'User#1') do
-        expect(Thread.new { Servus.context.actor }.value).to be_nil
-      end
+      actor = Servus.with_context(actor: 'User#1') { Thread.new { Servus.context.actor }.value }
+
+      expect(actor).to be_nil
     end
   end
 
   describe 'service calls' do
-    it 'run as their own cause, with a new correlation id' do
-      probe('Probe').call
+    context 'when called outside any context' do
+      before { probe('Probe').call }
 
-      expect(contexts.sole).to have_attributes(
-        causation_id: a_string_matching(uuid),
-        correlation_id: a_string_matching(uuid)
-      )
-      expect(contexts.sole.causation_id).not_to eq(contexts.sole.correlation_id)
+      it 'run with a new causation id and correlation id' do
+        expect(contexts.sole).to have_attributes(
+          causation_id: a_string_matching(uuid),
+          correlation_id: a_string_matching(uuid)
+        )
+      end
+
+      it 'run as their own cause, apart from the correlation' do
+        expect(contexts.sole.causation_id).not_to eq(contexts.sole.correlation_id)
+      end
     end
 
     it 'leave the context as it was once they return' do
@@ -141,29 +204,51 @@ RSpec.describe Servus::Context do
       expect(Servus.context).to have_attributes(causation_id: nil, correlation_id: nil)
     end
 
-    it 'leave the context as it was when they raise' do
-      stub_const('Raising', Class.new(Servus::Base) { def call = raise('boom') })
+    context 'when they raise' do
+      before { stub_const('Raising', Class.new(Servus::Base) { def call = raise('boom') }) }
 
-      expect { Raising.call }.to raise_error('boom')
-      expect(Servus.context.causation_id).to be_nil
+      it 'let the error through' do
+        expect { Raising.call }.to raise_error('boom')
+      end
+
+      # The context once the error has left the call.
+      def context_after_raise
+        Raising.call
+      rescue RuntimeError
+        Servus.context
+      end
+
+      it 'leave the context as it was' do
+        expect(context_after_raise.causation_id).to be_nil
+      end
     end
 
-    it 'start a new correlation for each call made outside one' do
-      service = probe('Probe')
-      service.call
-      service.call
+    context 'when called twice outside a correlation' do
+      before do
+        service = probe('Probe')
+        service.call
+        service.call
+      end
 
-      expect(contexts.map(&:correlation_id).uniq.size).to eq(2)
-      expect(contexts.map(&:causation_id).uniq.size).to eq(2)
+      it 'start a new correlation for each call' do
+        expect(contexts.map(&:correlation_id).uniq.size).to eq(2)
+      end
+
+      it 'give each call its own cause' do
+        expect(contexts.map(&:causation_id).uniq.size).to eq(2)
+      end
     end
 
-    it 'share the correlation with the calls they make, each its own cause' do
-      inner = probe('Inner')
-      probe('Outer', inner:).call
+    context 'when they call another service' do
+      before { probe('Outer', inner: probe('Inner')).call }
 
-      outer_context, inner_context = contexts
-      expect(inner_context.correlation_id).to eq(outer_context.correlation_id)
-      expect(inner_context.causation_id).not_to eq(outer_context.causation_id)
+      it 'share the correlation with the calls they make' do
+        expect(contexts.last.correlation_id).to eq(contexts.first.correlation_id)
+      end
+
+      it 'give the calls they make their own cause' do
+        expect(contexts.last.causation_id).not_to eq(contexts.first.causation_id)
+      end
     end
 
     it 'see the actor and attributes from with_context' do
@@ -207,22 +292,24 @@ RSpec.describe Servus::Context do
         'attributes' => { 'tenant' => 'acme' }
       }
 
-      described_class.within(causation_id: 'stale') do
-        described_class.restore(data) do
-          expect(Servus.context).to have_attributes(
-            correlation_id: 'c',
-            causation_id: 'cause',
-            actor: 'User#1',
-            attributes: { tenant: 'acme' }
-          )
-        end
+      restored = described_class.within(causation_id: 'stale') do
+        described_class.restore(data) { Servus.context }
       end
+
+      expect(restored).to have_attributes(
+        correlation_id: 'c',
+        causation_id: 'cause',
+        actor: 'User#1',
+        attributes: { tenant: 'acme' }
+      )
     end
 
     it 'runs the block in the current context when there is nothing to restore' do
-      Servus.with_context(actor: 'User#1') do
-        described_class.restore(nil) { expect(Servus.context.actor).to eq('User#1') }
+      actor = Servus.with_context(actor: 'User#1') do
+        described_class.restore(nil) { Servus.context.actor }
       end
+
+      expect(actor).to eq('User#1')
     end
   end
 end

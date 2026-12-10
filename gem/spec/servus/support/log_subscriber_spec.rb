@@ -9,6 +9,14 @@ RSpec.describe Servus::Support::LogSubscriber do
     stub_const(name, Class.new(Servus::Base, &)).tap { |klass| klass.logger = logger }
   end
 
+  # Runs the block and returns the exception it raised, or nil.
+  def raised_by
+    yield
+    nil
+  rescue StandardError => e
+    e
+  end
+
   let(:greeter) do
     service('Greeter') do
       def initialize(**args) = @args = args
@@ -62,32 +70,51 @@ RSpec.describe Servus::Support::LogSubscriber do
       expect(logger).to have_received(:warn).with(/\ARefusing failed in [\d.]+ms with error: records.invalid: nope\z/)
     end
 
-    it 'logs a validation error' do
-      strict = service('Strict') do
-        schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
+    context 'with invalid arguments' do
+      let(:strict) do
+        service('Strict') do
+          schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
 
-        def initialize(id:) = @id = id
-        def call = success({})
+          def initialize(id:) = @id = id
+          def call = success({})
+        end
       end
 
-      expect { strict.call(id: 'x') }.to raise_error(Servus::InvalidArgumentsError) { |error|
+      it 'raises the validation error' do
+        expect { strict.call(id: 'x') }.to raise_error(Servus::InvalidArgumentsError)
+      end
+
+      it 'logs the validation error' do
+        error = raised_by { strict.call(id: 'x') }
+
         expect(logger).to have_received(:error).with("Strict validation error: #{error.message}")
-      }
+      end
     end
 
-    it 'logs an uncaught exception' do
-      raising = service('Raising') { def call = raise(ArgumentError, 'boom') }
+    context 'with an uncaught exception' do
+      let(:raising) { service('Raising') { def call = raise(ArgumentError, 'boom') } }
 
-      expect { raising.call }.to raise_error(ArgumentError)
-      expect(logger).to have_received(:error).with('Raising uncaught exception: ArgumentError - boom')
-    end
+      it 're-raises the exception' do
+        expect { raising.call }.to raise_error(ArgumentError, 'boom')
+      end
 
-    it 'writes nothing more for an exception than the start line and the exception line' do
-      raising = service('Raising') { def call = raise(ArgumentError, 'boom') }
+      it 'logs the exception' do
+        raised_by { raising.call }
 
-      expect { raising.call }.to raise_error(ArgumentError)
-      expect(logger).to have_received(:info).once
-      expect(logger).not_to have_received(:warn)
+        expect(logger).to have_received(:error).with('Raising uncaught exception: ArgumentError - boom')
+      end
+
+      it 'writes only the start line at info level' do
+        raised_by { raising.call }
+
+        expect(logger).to have_received(:info).once
+      end
+
+      it 'writes no warning' do
+        raised_by { raising.call }
+
+        expect(logger).not_to have_received(:warn)
+      end
     end
   end
 
@@ -149,15 +176,28 @@ RSpec.describe Servus::Support::LogSubscriber do
       Servus.config.logger  = logger
     end
 
-    it 'writes no line for a call' do
-      greeter.call(name: 'Ada')
-      service('Refusing') { def call = failure(:'records.invalid', message: 'nope') }.call
-      raising = service('Raising') { def call = raise(ArgumentError, 'boom') }
-      expect { raising.call }.to raise_error(ArgumentError)
+    context 'with a call that succeeds, one that fails and one that raises' do
+      let!(:raised) do
+        greeter.call(name: 'Ada')
+        service('Refusing') { def call = failure(:'records.invalid', message: 'nope') }.call
+        raised_by { service('Raising') { def call = raise(ArgumentError, 'boom') }.call }
+      end
 
-      expect(logger).not_to have_received(:info)
-      expect(logger).not_to have_received(:warn)
-      expect(logger).not_to have_received(:error)
+      it 'still raises the exception' do
+        expect(raised).to be_a(ArgumentError)
+      end
+
+      it 'writes no info line' do
+        expect(logger).not_to have_received(:info)
+      end
+
+      it 'writes no warn line' do
+        expect(logger).not_to have_received(:warn)
+      end
+
+      it 'writes no error line' do
+        expect(logger).not_to have_received(:error)
+      end
     end
 
     it 'writes no line for a stream' do

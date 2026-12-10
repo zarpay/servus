@@ -89,13 +89,12 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
       described_class.send(:emit, :test_event, {})
 
-      expect(ServiceA.calls).to eq([{ id: 1 }])
-      expect(ServiceB.calls).to eq([{ id: 2 }])
+      expect([ServiceA.calls, ServiceB.calls]).to eq([[{ id: 1 }], [{ id: 2 }]])
     end
   end
 
   describe 'notifications' do
-    it 'publishes servus.events.<name> and emit.servus with the payload and the metadata' do
+    let(:events) do
       events   = []
       callback = ->(event) { events << event }
 
@@ -103,10 +102,26 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
         described_class.send(:emit, :noted_event, { id: 1 })
       end
 
+      events
+    end
+
+    it 'publishes servus.events.<name> then emit.servus' do
       expect(events.map(&:name)).to eq(%w[servus.events.noted_event emit.servus])
+    end
+
+    it 'gives both notifications a payload and a metadata key' do
       expect(events.map { |event| event.payload.keys }).to all(eq(%i[payload metadata]))
+    end
+
+    it 'carries the event payload' do
       expect(events.first.payload[:payload]).to eq({ id: 1 })
+    end
+
+    it 'carries the event metadata' do
       expect(events.first.payload[:metadata]).to have_attributes(name: :noted_event)
+    end
+
+    it 'shares one metadata object between both notifications' do
       expect(events.first.payload[:metadata]).to be(events.last.payload[:metadata])
     end
   end
@@ -122,9 +137,12 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
       described_class.send(:emit, :gold_transferred, { amount: 50 })
       described_class.send(:emit, :user_created, { user_id: 1 })
 
-      expect(received.length).to eq(2)
-      expect(received[0]).to eq(event_name: :gold_transferred, payload: { amount: 50 })
-      expect(received[1]).to eq(event_name: :user_created, payload: { user_id: 1 })
+      expect(received).to eq(
+        [
+          { event_name: :gold_transferred, payload: { amount: 50 } },
+          { event_name: :user_created, payload: { user_id: 1 } }
+        ]
+      )
     end
 
     it 'yields the event metadata as the third argument' do
@@ -133,11 +151,15 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
       described_class.send(:emit, :test_event, { foo: 'bar' })
 
-      event_name, payload, metadata = received
-      expect(event_name).to eq(:test_event)
-      expect(payload).to eq({ foo: 'bar' })
-      expect(metadata).to be_a(Servus::Events::Metadata)
-      expect(metadata).to have_attributes(name: :test_event, id: a_string_matching(/\A[0-9a-f-]{36}\z/))
+      expect(received).to match(
+        [
+          :test_event,
+          { foo: 'bar' },
+          a_kind_of(Servus::Events::Metadata).and(
+            having_attributes(name: :test_event, id: a_string_matching(/\A[0-9a-f-]{36}\z/))
+          )
+        ]
+      )
     ensure
       ActiveSupport::Notifications.unsubscribe(subscription)
     end

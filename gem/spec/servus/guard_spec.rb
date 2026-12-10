@@ -61,8 +61,9 @@ RSpec.describe Servus::Guard do
 
       result = service.call
 
-      expect(result).to be_service_failure(:'treasury.insufficient_funds').with_data(available: 1)
-      expect(result.error.message).to eq('Only 1 gold dragons available')
+      expect(result).to be_service_failure(:'treasury.insufficient_funds')
+        .with_data(available: 1)
+        .with_message('Only 1 gold dragons available')
     end
 
     it 'ends the service from a private method it calls' do
@@ -79,14 +80,21 @@ RSpec.describe Servus::Guard do
       expect(service.call).to be_service_failure(:'treasury.insufficient_funds')
     end
 
-    it 'ends the service from a rescue_from block' do
-      guard   = funds_guard
-      service = service_using(guard) { raise ArgumentError }
-      service.rescue_from(ArgumentError) { |_| guard.enforce!(balance: 1, amount: 5) }
+    context 'when enforced from a rescue_from block' do
+      let(:result) do
+        guard   = funds_guard
+        service = service_using(guard) { raise ArgumentError }
+        service.rescue_from(ArgumentError) { |_| guard.enforce!(balance: 1, amount: 5) }
+        service.call
+      end
 
-      result = service.call
-      expect(result).to be_service_failure(:'treasury.insufficient_funds')
-      expect(result.error.cause).to be_a(ArgumentError)
+      it 'ends the service with the guard failure' do
+        expect(result).to be_service_failure(:'treasury.insufficient_funds')
+      end
+
+      it 'keeps the rescued exception as the cause' do
+        expect(result.error.cause).to be_a(ArgumentError)
+      end
     end
 
     it 'raises Servus::Failure outside a service, where there is nothing to end' do
@@ -101,30 +109,48 @@ RSpec.describe Servus::Guard do
   end
 
   describe '#failure' do
-    it 'takes a message of its own over the catalog' do
-      guard = Class.new(described_class) do
-        def verify = failure(:account_frozen, message: 'Frozen by decree')
-      end
-
-      expect(guard.passes?).to be(false)
-      expect { guard.enforce! }.to raise_error(Servus::Failure) { |failure|
-        expect(failure.error.message).to eq('Frozen by decree')
-      }
-    end
-
-    it 'lets one guard fail with more than one code' do
-      guard = Class.new(described_class) do
-        def initialize(state:) = @state = state
-
-        def verify
-          failure(:account_frozen) if @state == :frozen
-          failure(:'treasury.account_not_found') if @state == :missing
+    context 'with a message of its own' do
+      let(:guard) do
+        Class.new(described_class) do
+          def verify = failure(:account_frozen, message: 'Frozen by decree')
         end
       end
 
-      expect { guard.enforce!(state: :frozen) }.to raise_service_failure(:account_frozen)
-      expect { guard.enforce!(state: :missing) }.to raise_service_failure(:'treasury.account_not_found')
-      expect(guard.passes?(state: :open)).to be(true)
+      it 'fails the guard' do
+        expect(guard.passes?).to be(false)
+      end
+
+      it 'takes that message over the catalog' do
+        expect { guard.enforce! }
+          .to raise_error(
+            a_kind_of(Servus::Failure).and(having_attributes(error: having_attributes(message: 'Frozen by decree')))
+          )
+      end
+    end
+
+    context 'with more than one code' do
+      let(:guard) do
+        Class.new(described_class) do
+          def initialize(state:) = @state = state
+
+          def verify
+            failure(:account_frozen) if @state == :frozen
+            failure(:'treasury.account_not_found') if @state == :missing
+          end
+        end
+      end
+
+      it 'fails with the first code when its condition holds' do
+        expect { guard.enforce!(state: :frozen) }.to raise_service_failure(:account_frozen)
+      end
+
+      it 'fails with the second code when its condition holds' do
+        expect { guard.enforce!(state: :missing) }.to raise_service_failure(:'treasury.account_not_found')
+      end
+
+      it 'passes when neither condition holds' do
+        expect(guard.passes?(state: :open)).to be(true)
+      end
     end
 
     it 'raises for a code the catalog does not have' do

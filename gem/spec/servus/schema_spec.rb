@@ -11,11 +11,16 @@ RSpec.describe Servus::Schema, :schema_registry do
   end
 
   describe '.register' do
-    it 'returns the normalized fragment' do
-      result = described_class.register('core', core_fragment)
+    context 'when it returns' do
+      let(:result) { described_class.register('core', core_fragment) }
 
-      expect(result).to be_a(ActiveSupport::HashWithIndifferentAccess)
-      expect(result[:$defs][:amount][:type]).to eq('integer')
+      it 'returns the fragment as a HashWithIndifferentAccess' do
+        expect(result).to be_a(ActiveSupport::HashWithIndifferentAccess)
+      end
+
+      it 'returns the normalized fragment, readable by symbol keys' do
+        expect(result[:$defs][:amount][:type]).to eq('integer')
+      end
     end
 
     it 'makes the fragment retrievable by string key' do
@@ -24,11 +29,16 @@ RSpec.describe Servus::Schema, :schema_registry do
       expect(described_class.fetch('core')).to eq(core_fragment)
     end
 
-    it 'accepts a symbol key and stores it as a string' do
-      described_class.register(:core, core_fragment)
+    context 'with a symbol key' do
+      before { described_class.register(:core, core_fragment) }
 
-      expect(described_class.keys).to eq(['core'])
-      expect(described_class.fetch('core')).to eq(core_fragment)
+      it 'stores the key as a string' do
+        expect(described_class.keys).to eq(['core'])
+      end
+
+      it 'makes the fragment retrievable by the string key' do
+        expect(described_class.fetch('core')).to eq(core_fragment)
+      end
     end
 
     it 'accepts a symbol-keyed fragment and exposes it indifferently' do
@@ -54,22 +64,32 @@ RSpec.describe Servus::Schema, :schema_registry do
 
     # Arrays are everywhere in JSON Schema — `required`, `enum`, `anyOf` — so
     # freezing that stops at hashes would leave most fragments mutable.
-    it 'freezes through arrays as well as hashes' do
-      described_class.register(
-        'core',
-        {
-          '$defs' => {
-            'status' => { 'type' => 'string', 'enum' => %w[open closed] }
-          },
-          'required' => ['status']
-        }
-      )
+    context 'with arrays in the fragment' do
+      let(:fragment) { described_class.fetch('core') }
 
-      fragment = described_class.fetch('core')
+      before do
+        described_class.register(
+          'core',
+          {
+            '$defs' => {
+              'status' => { 'type' => 'string', 'enum' => %w[open closed] }
+            },
+            'required' => ['status']
+          }
+        )
+      end
 
-      expect(fragment['required']).to be_frozen
-      expect(fragment.dig('$defs', 'status', 'enum')).to be_frozen
-      expect { fragment['required'] << 'other' }.to raise_error(FrozenError)
+      it 'freezes a top-level array' do
+        expect(fragment['required']).to be_frozen
+      end
+
+      it 'freezes an array nested in hashes' do
+        expect(fragment.dig('$defs', 'status', 'enum')).to be_frozen
+      end
+
+      it 'refuses to append to a stored array' do
+        expect { fragment['required'] << 'other' }.to raise_error(FrozenError)
+      end
     end
 
     it 'accepts a key containing :: namespace separators' do
@@ -95,30 +115,39 @@ RSpec.describe Servus::Schema, :schema_registry do
   end
 
   describe '.register idempotency' do
-    it 'is a silent no-op when re-registering an equal value' do
+    # The generation once 'core' is first registered, before any re-registration.
+    let!(:generation) do
       described_class.register('core', core_fragment)
-      generation = described_class.generation
-
-      expect(Servus::Support::Logger).not_to receive(:log_schema_override)
-      described_class.register('core', core_fragment.dup)
-
-      expect(described_class.generation).to eq(generation)
+      described_class.generation
     end
 
-    it 'replaces the value and bumps generation when re-registering a different value' do
-      described_class.register('core', core_fragment)
-      generation = described_class.generation
+    before { allow(Servus::Support::Logger).to receive(:log_schema_override) }
 
-      allow(Servus::Support::Logger).to receive(:log_schema_override)
-      described_class.register('core', { '$defs' => { 'amount' => { 'type' => 'string' } } })
+    context 'when re-registering an equal value' do
+      before { described_class.register('core', core_fragment.dup) }
 
-      expect(described_class.fetch('core')['$defs']['amount']['type']).to eq('string')
-      expect(described_class.generation).to be > generation
+      it 'logs no override' do
+        expect(Servus::Support::Logger).not_to have_received(:log_schema_override)
+      end
+
+      it 'leaves the generation as it was' do
+        expect(described_class.generation).to eq(generation)
+      end
+    end
+
+    context 'when re-registering a different value' do
+      before { described_class.register('core', { '$defs' => { 'amount' => { 'type' => 'string' } } }) }
+
+      it 'replaces the value' do
+        expect(described_class.fetch('core')['$defs']['amount']['type']).to eq('string')
+      end
+
+      it 'bumps the generation' do
+        expect(described_class.generation).to be > generation
+      end
     end
 
     it 'logs an override when re-registering a different value' do
-      described_class.register('core', core_fragment)
-
       expect(Servus::Support::Logger).to receive(:log_schema_override).with('core')
 
       described_class.register('core', { '$defs' => {} })
@@ -244,11 +273,16 @@ RSpec.describe Servus::Schema, :schema_registry do
         .to raise_error(Servus::Schema::RefNotFoundError, %r{#/models::trade/\$defs/nope})
     end
 
-    it 'produces a schema the validator can check data against' do
-      schema = described_class.resolve('models::trade', '$defs', 'representation')
+    context 'when the validator checks data against the resolved schema' do
+      let(:schema) { described_class.resolve('models::trade', '$defs', 'representation') }
 
-      expect(Servus::Schema::Validator.errors(schema, { 'price' => 5 })).to be_empty
-      expect(Servus::Schema::Validator.errors(schema, { 'price' => 'no' })).not_to be_empty
+      it 'accepts data that matches it' do
+        expect(Servus::Schema::Validator.errors(schema, { 'price' => 5 })).to be_empty
+      end
+
+      it 'rejects data that does not match it' do
+        expect(Servus::Schema::Validator.errors(schema, { 'price' => 'no' })).not_to be_empty
+      end
     end
   end
 
@@ -311,13 +345,18 @@ RSpec.describe Servus::Schema, :schema_registry do
   end
 
   describe '.reset!' do
-    it 'clears the registry and bumps generation' do
+    let!(:generation) do
       described_class.register('core', core_fragment)
-      generation = described_class.generation
+      described_class.generation
+    end
 
-      described_class.reset!
+    before { described_class.reset! }
 
+    it 'clears the registry' do
       expect(described_class.keys).to be_empty
+    end
+
+    it 'bumps the generation' do
       expect(described_class.generation).to be > generation
     end
   end

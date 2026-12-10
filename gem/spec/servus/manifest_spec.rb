@@ -39,22 +39,33 @@ RSpec.describe Servus::Manifest do
   let(:manifest) { Servus.manifest }
   let(:service) { manifest[:services].find { |entry| entry[:name] == 'Manifest::Transfer::Service' } }
 
-  it 'describes a service: schemas, rescue_from and emits' do
-    expect(service[:schemas][:arguments]['required']).to eq(['amount'])
-    expect(service[:schemas][:failure].dig('properties', 'code', 'enum')).to eq(%w[account_frozen ledger.unavailable])
-    expect(service[:rescue_from]).to eq(
-      [
-        {
-          exceptions: ['ZeroDivisionError'],
-          code: :'ledger.unavailable',
-          handled_by: :code
-        }
-      ]
-    )
-    expect(service[:emits]).to contain_exactly(
-      { event: :manifest_transferred, on: :success, conditional: false },
-      { event: :manifest_refused, on: :failure, conditional: true }
-    )
+  describe 'a service' do
+    it 'describes its arguments schema' do
+      expect(service[:schemas][:arguments]['required']).to eq(['amount'])
+    end
+
+    it 'describes its failure schema' do
+      expect(service[:schemas][:failure].dig('properties', 'code', 'enum')).to eq(%w[account_frozen ledger.unavailable])
+    end
+
+    it 'describes its rescue_from' do
+      expect(service[:rescue_from]).to eq(
+        [
+          {
+            exceptions: ['ZeroDivisionError'],
+            code: :'ledger.unavailable',
+            handled_by: :code
+          }
+        ]
+      )
+    end
+
+    it 'describes the events it emits' do
+      expect(service[:emits]).to contain_exactly(
+        { event: :manifest_transferred, on: :success, conditional: false },
+        { event: :manifest_refused, on: :failure, conditional: true }
+      )
+    end
   end
 
   it 'leaves out anonymous classes' do
@@ -66,30 +77,53 @@ RSpec.describe Servus::Manifest do
   it 'describes an event: its schema and the services that emit it' do
     event = manifest[:events].find { |entry| entry[:name] == :manifest_transferred }
 
-    expect(event).to include(class: 'ManifestTransferred', emitted_by: ['Manifest::Transfer::Service'], enqueues: [])
-    expect(event[:schema]['type']).to eq('object')
+    expect(event).to include(
+      class: 'ManifestTransferred',
+      emitted_by: ['Manifest::Transfer::Service'],
+      enqueues: [],
+      schema: include('type' => 'object')
+    )
   end
 
   it 'lists the guards by name' do
     expect(manifest[:guards]).to include({ name: 'ManifestFrozenGuard' })
   end
 
-  it 'describes the catalog: every code with its kind and status, and the kinds' do
+  it 'describes each catalog code with its kind, status, message and data schema' do
     code = manifest[:errors][:codes].find { |entry| entry[:code] == :'treasury.insufficient_funds' }
 
-    expect(code).to include(kind: :unprocessable, status: 422, message: 'Only %{available} gold dragons available')
-    expect(code[:data]['required']).to eq(['available'])
+    expect(code).to include(
+      kind: :unprocessable,
+      status: 422,
+      message: 'Only %{available} gold dragons available',
+      data: include('required' => ['available'])
+    )
+  end
+
+  it 'describes the catalog kinds with their statuses' do
     expect(manifest[:errors][:kinds]).to include(legal_hold: 451)
   end
 
   describe '#find' do
-    it 'finds a service, an event, a guard or a code by name' do
-      finder = described_class.new
+    let(:finder) { described_class.new }
 
+    it 'finds a service by class name' do
       expect(finder.find('Manifest::Transfer::Service')).to include(name: 'Manifest::Transfer::Service')
+    end
+
+    it 'finds an event by its class name' do
       expect(finder.find('ManifestTransferred')).to include(name: :manifest_transferred)
+    end
+
+    it 'finds an event by its event name' do
       expect(finder.find('manifest_transferred')).to include(name: :manifest_transferred)
+    end
+
+    it 'finds a guard by class name' do
       expect(finder.find('ManifestFrozenGuard')).to eq({ name: 'ManifestFrozenGuard' })
+    end
+
+    it 'finds an error code by name' do
       expect(finder.find('treasury.insufficient_funds')).to include(code: :'treasury.insufficient_funds')
     end
 

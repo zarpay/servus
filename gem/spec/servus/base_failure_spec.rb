@@ -25,8 +25,7 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
     it 'keeps failure detail on the error, leaving the response data nil' do
       result = service { failure(:'treasury.insufficient_funds', data: { available: 10 }) }.call
 
-      expect(result.data).to be_nil
-      expect(result.error.data.available).to eq(10)
+      expect(result).to have_attributes(data: nil, error: have_attributes(data: have_attributes(available: 10)))
     end
 
     it 'raises for a code that is in no catalog file' do
@@ -59,10 +58,15 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
     it 'raises a Servus::Failure that carries the failed response' do
       klass = service { error!(:account_frozen) }
 
-      expect { klass.call }.to raise_error(Servus::Failure, 'account_frozen: Account is frozen') do |failure|
-        expect(failure.error.code).to eq(:account_frozen)
-        expect(failure.response).to be_failure
-      end
+      expect { klass.call }.to raise_error(
+        a_kind_of(Servus::Failure).and(
+          having_attributes(
+            message: 'account_frozen: Account is frozen',
+            error: having_attributes(code: :account_frozen),
+            response: be_failure
+          )
+        )
+      )
     end
 
     it 'takes a message in place of the catalog one' do
@@ -97,8 +101,7 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
     it "fails with the catalog's message, filled from the guard's data" do
       result = service { Treasury::FundedGuard.enforce! }.call
 
-      expect(result.error.message).to eq('Only 3 gold dragons available')
-      expect(result.error.data.available).to eq(3)
+      expect(result).to be_service_failure.with_message('Only 3 gold dragons available').with_data(available: 3)
     end
   end
 end

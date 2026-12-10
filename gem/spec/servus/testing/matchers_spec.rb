@@ -183,19 +183,26 @@ RSpec.describe Servus::Testing::Matchers do
       expect(service_class).not_to have_schema(:arguments)
     end
 
-    it 'works with result schemas' do
-      service_class = stub_const(
-        'ResultSchemaTestService',
-        Class.new(Servus::Base) do
-          schema result: { type: 'object', properties: { id: { type: 'integer' } } }
+    context 'with only a result schema' do
+      let(:service_class) do
+        stub_const(
+          'ResultSchemaTestService',
+          Class.new(Servus::Base) do
+            schema result: { type: 'object', properties: { id: { type: 'integer' } } }
 
-          def initialize(id:); end
-          def call = success({})
-        end
-      )
+            def initialize(id:); end
+            def call = success({})
+          end
+        )
+      end
 
-      expect(service_class).to have_schema(:result)
-      expect(service_class).not_to have_schema(:arguments)
+      it 'passes for the result schema' do
+        expect(service_class).to have_schema(:result)
+      end
+
+      it 'fails for the absent arguments schema' do
+        expect(service_class).not_to have_schema(:arguments)
+      end
     end
 
     it 'works with payload schemas on event handlers' do
@@ -273,8 +280,11 @@ RSpec.describe Servus::Testing::Matchers do
       expect(declined).to be_service_failure(:'payments.card.declined')
     end
 
-    it 'passes when the name is a group the code sits under' do
+    it 'passes when the name is the group directly above the code' do
       expect(declined).to be_service_failure(:'payments.card')
+    end
+
+    it 'passes when the name is a top-level group above the code' do
       expect(declined).to be_service_failure(:payments)
     end
 
@@ -317,8 +327,11 @@ RSpec.describe Servus::Testing::Matchers do
       end
     end
 
-    it 'supports with_data chain, including matchers' do
+    it 'supports with_data chain with an exact hash' do
       expect(declined).to be_service_failure.with_data(attempts: 2, issuer: 'Iron Bank')
+    end
+
+    it 'supports with_data chain with a matcher' do
       expect(declined).to be_service_failure.with_data(a_hash_including(attempts: 2))
     end
 
@@ -336,9 +349,15 @@ RSpec.describe Servus::Testing::Matchers do
       expect { raise_failure(:account_frozen) }.to raise_service_failure
     end
 
-    it 'passes when the failure matches the code, the group or kind:' do
+    it 'passes when the failure matches the code' do
       expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:'payments.card.declined')
+    end
+
+    it 'passes when the failure matches a group above the code' do
       expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:payments)
+    end
+
+    it 'passes when the failure matches kind:' do
       expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(kind: :payment_required)
     end
 
