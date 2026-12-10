@@ -74,13 +74,12 @@ module Servus
       rescued = Support::Rescuer.response_for(@service_class, e)
       raise unless rescued&.failure?
 
-      @service_class.verify_declared_failure!(rescued.error)
-      rescued.error
+      checked(rescued.error)
     end
 
-    # @raise [Servus::InvalidResultError] for data that breaks the catalog entry's schema
+    # @raise [Servus::InvalidResultError] for an error that breaks the catalog
+    #   entry's data schema or the service's failure schema
     def checked(error)
-      @service_class.verify_declared_failure!(error)
       Schema::Validator.validate_error!(@service_class, error)
       error
     end

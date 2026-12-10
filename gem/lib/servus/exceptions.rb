@@ -13,10 +13,6 @@ module Servus
   # schema, or the +data+ schema of its error's catalog entry.
   class InvalidResultError < ValidationError; end
 
-  # A service or guard that declares its +failures+ failed with a code it
-  # does not declare.
-  class UndeclaredFailureError < InvalidResultError; end
-
   # A stream wrote a value that breaks its service's +stream+ schema.
   class InvalidStreamError < ValidationError; end
 

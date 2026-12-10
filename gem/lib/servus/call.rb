@@ -43,7 +43,6 @@ module Servus
       Validator.validate_arguments!(service_class, args)
       instance = service_class.send(:new, **args)
       response = respond(instance)
-      service_class.verify_declared_failure!(response.error) if response.failure?
       Validator.validate_result!(service_class, response)
       Events::Emitter.emit_result_events!(instance, response)
       response

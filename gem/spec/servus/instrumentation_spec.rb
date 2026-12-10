@@ -217,6 +217,22 @@ RSpec.describe 'Servus notifications' do
   end
 
   describe 'call.servus context and timing' do
+    it "counts the call's database queries and their time, nested calls included" do
+      MemoryDatabase.connect!
+      inner = service('CountedInner') { def call = success(n: ActiveRecord::Base.connection.select_value('SELECT 1')) }
+      outer = service('CountedOuter') do
+        define_method(:call) do
+          ActiveRecord::Base.connection.select_value('SELECT 1')
+          success(n: inner.call.data[:n])
+        end
+      end
+
+      events = notifications('call.servus') { outer.call }
+
+      expect(events.map { |event| event.payload[:db_queries] }).to eq([1, 2])
+      expect(events.last.payload).to include(db_cached_queries: 0, db_runtime_ms: a_value >= 0)
+    end
+
     let(:uuid) { /\A[0-9a-f-]{36}\z/ }
 
     let(:inner) { service('InnerCall') { def call = success({}) } }

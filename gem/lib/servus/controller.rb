@@ -41,9 +41,22 @@ module Servus
 
     private
 
-    # Catches {HALT} around the action alone, so +after_action+ callbacks still run.
+    # Runs the action alone, after the +before_action+ callbacks: in the
+    # configured request context, and catching {HALT} so +after_action+
+    # callbacks still run.
     def send_action(...)
-      catch(HALT) { super }
+      catch(HALT) { in_servus_context { super } }
+    end
+
+    # Runs the block in the context {Servus::Config#request_context} returns,
+    # or as it is when none is configured.
+    def in_servus_context(&)
+      context = Servus.config.request_context
+      return yield unless context
+
+      attributes = instance_exec(&context).to_h.symbolize_keys
+      attributes[:correlation_id] ||= request.request_id
+      Servus.with_context(**attributes, &)
     end
   end
 end

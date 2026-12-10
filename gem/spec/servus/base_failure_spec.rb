@@ -44,9 +44,11 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
 
     it 'applies alongside the failure schema of the service' do
       klass = service { failure(:'treasury.insufficient_funds', data: { available: 10 }) }
-      klass.schema failure: { type: 'object', required: ['requested'] }
+      klass.schema failure: { type: 'object', properties: { data: { required: ['requested'] } } }
 
-      expect { klass.call }.to raise_error(Servus::InvalidResultError, /Invalid failure structure.*requested/)
+      expect do
+        klass.call
+      end.to raise_error(Servus::InvalidResultError, /Invalid failure treasury.insufficient_funds.*requested/)
     end
   end
 

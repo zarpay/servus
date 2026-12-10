@@ -42,7 +42,6 @@ require_relative 'servus/stream'
 require_relative 'servus/support/outcomes'
 require_relative 'servus/schema/validator'
 require_relative 'servus/support/rescuer'
-require_relative 'servus/support/declared_failures'
 require_relative 'servus/support/instrumentation'
 require_relative 'servus/support/lockdown'
 

@@ -32,7 +32,7 @@ module Servus
     # @return [Array<Hash>] one entry per named guard
     def guards
       named(Servus::Guard.descendants).map do |guard|
-        { name: guard.name, failures: guard.declares_failures? ? guard.declared_failures : nil }
+        { name: guard.name }
       end
     end
 
@@ -55,7 +55,6 @@ module Servus
       {
         name: service.name,
         schemas: schemas_of(service),
-        failures: service.declares_failures? ? service.declared_failures : nil,
         rescue_from: service.rescuable_configs.map { |declaration| rescue_entry(declaration) },
         emits: emissions_of(service),
         lazily: lazily_of(service),

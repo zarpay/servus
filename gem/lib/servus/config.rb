@@ -62,6 +62,20 @@ module Servus
     # @return [Boolean]
     attr_accessor :logging
 
+    # The context every controller action runs its services in. A lambda
+    # that takes no arguments and returns a Hash for {Servus.with_context}:
+    # +actor+, an optional +correlation_id+, and any other attributes. It runs
+    # inside the controller, after the +before_action+ callbacks, so it can
+    # use the controller's methods and +Current+. The request id is the
+    # correlation id unless the Hash names one. Unset by default: actions
+    # then run without a context.
+    #
+    # @example
+    #   config.request_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
+    #
+    # @return [Proc, nil]
+    attr_accessor :request_context
+
     # Where the error catalog is read from, when no path is configured.
     DEFAULT_ERRORS_PATH = 'config/servus/errors.yml'
 

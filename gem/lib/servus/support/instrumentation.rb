@@ -14,6 +14,9 @@ module Servus
     # - +response+: the {Servus::Response}, unless it raised
     # - +code+, +kind+: the failure's, for a failure
     # - +duration_ms+: how long the call took
+    # - +db_queries+, +db_cached_queries+, +db_runtime_ms+: the database work
+    #   done during the call, its nested calls included. Only with
+    #   ActiveRecord, which counts them for Rails' own request log line.
     #
     # +stream.servus+ carries +service+, +written+ and +error+.
     #
@@ -37,14 +40,32 @@ module Servus
 
       def self.publish_call(payload)
         started = now
+        database_before = database_stats
         ActiveSupport::Notifications.instrument('call.servus', payload) do
-          response = yield
-          payload.merge!(response:, outcome: response.success? ? :success : :failure,
-                         code: response.error&.code, kind: response.error&.kind)
-          response
+          yield.tap { |response| payload.merge!(outcome_of(response)) }
         ensure
           payload[:duration_ms] = ((now - started) * 1000).round(3)
+          payload.merge!(database_work(database_before)) if database_before
         end
+      end
+
+      def self.outcome_of(response)
+        { response:, outcome: response.success? ? :success : :failure,
+          code: response.error&.code, kind: response.error&.kind }
+      end
+
+      # ActiveRecord's per-thread counters, or nil without ActiveRecord.
+      def self.database_stats
+        return unless defined?(ActiveRecord::RuntimeRegistry) && ActiveRecord::RuntimeRegistry.respond_to?(:stats)
+
+        stats = ActiveRecord::RuntimeRegistry.stats
+        [stats.queries_count, stats.cached_queries_count, stats.sql_runtime]
+      end
+
+      # Rails resets the SQL runtime while rendering, so no figure goes below zero.
+      def self.database_work(before)
+        queries, cached, runtime = database_stats.zip(before).map { |after, was| [after - was, 0].max }
+        { db_queries: queries, db_cached_queries: cached, db_runtime_ms: runtime.round(3) }
       end
 
       def self.instrument_stream(service_class, &)
@@ -56,7 +77,7 @@ module Servus
         Process.clock_gettime(Process::CLOCK_MONOTONIC)
       end
 
-      private_class_method :publish_call, :now
+      private_class_method :publish_call, :outcome_of, :now, :database_stats, :database_work
     end
   end
 end

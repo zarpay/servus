@@ -5,14 +5,12 @@ require 'spec_helper'
 RSpec.describe Servus::Manifest do
   before do
     stub_const('ManifestFrozenGuard', Class.new(Servus::Guard) do
-      failures :account_frozen
-
       def verify = failure(:account_frozen)
     end)
 
     stub_const('Manifest::Transfer::Service', Class.new(Servus::Base) do
       schema arguments: { type: 'object', required: ['amount'], properties: { amount: { type: 'integer' } } }
-      failures ManifestFrozenGuard, :'ledger.unbalanced'
+      schema failure: { type: 'object', properties: { code: { enum: %w[account_frozen ledger.unavailable] } } }
       rescue_from ZeroDivisionError, use: :'ledger.unavailable'
       emits :manifest_transferred, on: :success
       emits :manifest_refused, on: :failure, if: ->(_result) { true }
@@ -33,22 +31,15 @@ RSpec.describe Servus::Manifest do
   let(:manifest) { Servus.manifest }
   let(:service) { manifest[:services].find { |entry| entry[:name] == 'Manifest::Transfer::Service' } }
 
-  it 'describes a service: schemas, failures, rescue_from and emits' do
+  it 'describes a service: schemas, rescue_from and emits' do
     expect(service[:schemas][:arguments]['required']).to eq(['amount'])
-    expect(service[:failures]).to contain_exactly(:account_frozen, :'ledger.unbalanced', :'ledger.unavailable')
+    expect(service[:schemas][:failure].dig('properties', 'code', 'enum')).to eq(%w[account_frozen ledger.unavailable])
     expect(service[:rescue_from]).to eq([{ exceptions: ['ZeroDivisionError'], code: :'ledger.unavailable',
                                            handled_by: :code }])
     expect(service[:emits]).to contain_exactly(
       { event: :manifest_transferred, on: :success, conditional: false },
       { event: :manifest_refused, on: :failure, conditional: true }
     )
-  end
-
-  it 'leaves failures nil for a service that declares none' do
-    stub_const('Manifest::Open::Service', Class.new(Servus::Base) { def call = success({}) })
-    open = manifest[:services].find { |entry| entry[:name] == 'Manifest::Open::Service' }
-
-    expect(open[:failures]).to be_nil
   end
 
   it 'leaves out anonymous classes' do
@@ -65,8 +56,8 @@ RSpec.describe Servus::Manifest do
     expect(event[:schema]['type']).to eq('object')
   end
 
-  it 'describes a guard and the codes it declares' do
-    expect(manifest[:guards]).to include({ name: 'ManifestFrozenGuard', failures: [:account_frozen] })
+  it 'lists the guards by name' do
+    expect(manifest[:guards]).to include({ name: 'ManifestFrozenGuard' })
   end
 
   it 'describes the catalog: every code with its kind and status, and the kinds' do

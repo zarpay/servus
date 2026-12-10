@@ -55,10 +55,15 @@ module Integration
       },
       failure: {
         type: 'object',
-        required: %w[reason],
         properties: {
-          reason: { type: 'string' },
-          balance: { type: 'number' }
+          data: {
+            type: 'object',
+            required: %w[reason],
+            properties: {
+              reason: { type: 'string' },
+              balance: { type: 'number' }
+            }
+          }
         }
       }
     )

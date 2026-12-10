@@ -75,12 +75,20 @@ module Servus
 
       def log_outcome(payload)
         service = payload[:service]
-        took = "#{(payload[:duration_ms] / 1000.0).round(3)}s"
+        took = "#{(payload[:duration_ms] / 1000.0).round(3)}s#{database_note(payload)}"
         if payload[:outcome] == :success
           service.logger.info("#{service.name} succeeded in #{took}")
         else
           service.logger.warn("#{service.name} failed in #{took} with error: #{payload[:response].error}")
         end
+      end
+
+      # " (5 queries, 1.8ms db)", when the call ran queries ActiveRecord counted.
+      def database_note(payload)
+        return '' unless payload[:db_queries]&.positive?
+
+        queries = payload[:db_queries] == 1 ? '1 query' : "#{payload[:db_queries]} queries"
+        " (#{queries}, #{payload[:db_runtime_ms].round(1)}ms db)"
       end
 
       def log_exception(service, exception)

@@ -40,6 +40,17 @@ RSpec.describe Servus::Support::LogSubscriber do
         .with("Calling Greeter with args: #{{ at: { x: 1, y: 2 }, password: '[FILTERED]' }.inspect}")
     end
 
+    it 'adds the queries the call ran, with their time' do
+      MemoryDatabase.connect!
+      querying = service('Querying') do
+        def call = success(count: Array.new(2) { ActiveRecord::Base.connection.select_value('SELECT 1') }.sum)
+      end
+
+      querying.call
+
+      expect(logger).to have_received(:info).with(/\AQuerying succeeded in [\d.]+s \(2 queries, [\d.]+ms db\)\z/)
+    end
+
     it 'logs a success with its duration in seconds' do
       greeter.call
 

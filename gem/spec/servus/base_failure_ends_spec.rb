@@ -80,14 +80,14 @@ RSpec.describe Servus::Base, '#failure ending the service' do
       .with(:account_refused, hash_including(code: :'records.invalid', message: 'refused'), service: klass)
   end
 
-  it 'validates its data against the failure schema' do
+  it 'validates the error against the failure schema' do
     klass = Class.new(described_class) do
-      schema failure: { type: 'object', required: %w[reason], properties: { reason: { type: 'string' } } }
+      schema failure: { type: 'object', properties: { data: { properties: { reason: { type: 'string' } } } } }
 
       def call = failure(:'records.invalid', message: 'refused', data: { reason: 123 })
     end
 
-    expect { klass.call }.to raise_error(Servus::ValidationError, /Invalid failure structure/)
+    expect { klass.call }.to raise_error(Servus::ValidationError, /Invalid failure records.invalid/)
   end
 
   it "validates its data against the code's catalog schema" do

@@ -106,23 +106,32 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     before do
       service_class.schema failure: {
         type: 'object',
-        required: %w[reason],
-        properties: { reason: { type: 'string' }, code: { type: 'integer' } }
+        properties: {
+          code: { enum: %w[records.invalid] },
+          data: { type: %w[object null], properties: { reason: { type: 'string' } } }
+        }
       }
     end
 
-    it 'validates failure data against the failure schema' do
+    it 'validates the whole error against the failure schema' do
       valid = failed({ reason: 'declined' })
 
       expect(described_class.validate_result!(service_class, valid)).to eq(valid)
     end
 
-    it 'raises when failure data does not match' do
+    it 'raises when the data does not match' do
       expect { described_class.validate_result!(service_class, failed({ reason: 123 })) }
-        .to raise_error(Servus::ValidationError, /Invalid failure structure/)
+        .to raise_error(Servus::InvalidResultError, /Invalid failure records.invalid from/)
     end
 
-    it 'skips failures that carry no data' do
+    it 'raises for a code the schema does not list' do
+      other = Servus::Response.new(error: Servus::Errors.build(:account_frozen))
+
+      expect { described_class.validate_result!(service_class, other) }
+        .to raise_error(Servus::InvalidResultError, %r{Invalid failure account_frozen from .*`/code` is not one of})
+    end
+
+    it 'checks failures that carry no data too' do
       no_data = failed(nil)
 
       expect(described_class.validate_result!(service_class, no_data)).to eq(no_data)

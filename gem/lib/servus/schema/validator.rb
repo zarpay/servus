@@ -43,7 +43,8 @@ module Servus
           response
         end
 
-        # Checks an error's data against its catalog entry's +data+ schema and the
+        # Checks an error's data against its catalog entry's +data+ schema, and
+        # the whole error (+code+, +kind+, +message+, +data+) against the
         # service's failure schema.
         #
         # @param service_class [Class]
@@ -52,7 +53,7 @@ module Servus
         # @raise [Servus::InvalidResultError]
         def validate_error!(service_class, error)
           validate_against_catalog!(service_class, error)
-          validate_against_failure_schema!(service_class, error) if error.data
+          validate_against_failure_schema!(service_class, error)
           true
         end
 
@@ -102,9 +103,11 @@ module Servus
           end
         end
 
+        # The failure schema describes the error as a client receives it, so a
+        # +code+ +enum+ lists the codes the service may fail with.
         def validate_against_failure_schema!(service_class, error)
-          check!(error.data, service_class.schema_for(:failure), InvalidResultError) do
-            "Invalid failure structure from #{service_class.name}"
+          check!(error, service_class.schema_for(:failure), InvalidResultError) do
+            "Invalid failure #{error.code} from #{service_class.name}"
           end
         end
 
