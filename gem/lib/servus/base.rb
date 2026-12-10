@@ -38,7 +38,7 @@ module Servus
     #
     #   @param arguments [Hash] schema for the service's arguments
     #   @param result [Hash] schema for a success's data
-    #   @param failure [Hash] schema for the whole error: +code+, +kind+, +message+ and +data+
+    #   @param failure [Hash] schema for the error: its +code+, +kind+ and +data+
     #   @param stream [Hash] schema for each value of a stream
     #   @return [void]
     #   @raise [ArgumentError] on an unknown keyword or an explicit nil

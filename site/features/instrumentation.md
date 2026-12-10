@@ -26,9 +26,13 @@ Servus writes its own [log lines](/features/logging) from these notifications, s
 | `response` | The `Servus::Response`, when the call returns one |
 | `code`, `kind` | The failure's code and kind, for a failure; `nil` otherwise |
 | `duration_ms` | How long the call took, in milliseconds, on the monotonic clock |
+| `db_queries`, `db_cached_queries` | How many SQL queries the call ran, and how many of them the query cache answered. Only with ActiveRecord |
+| `db_runtime_ms` | How long those queries took, in milliseconds. Only with ActiveRecord |
 | `exception`, `exception_object` | Set by ActiveSupport when the call raises |
 
-`call_id`, `parent_call_id` and `correlation_id` are there from the start of the call, so a subscriber's `start` sees them. `outcome`, `response`, `code`, `kind` and `duration_ms` are set when the call ends.
+`call_id`, `parent_call_id` and `correlation_id` are there from the start of the call, so a subscriber's `start` sees them. `outcome`, `response`, `code`, `kind`, `duration_ms` and the database figures are set when the call ends.
+
+The database figures come from ActiveRecord's own counters, the ones behind the `ActiveRecord: 1.8ms (5 queries, 1 cached)` part of Rails' request log line. They include the queries of the calls this call makes, so a caller's count is never lower than its nested calls'. Without ActiveRecord the keys are not set.
 
 ### Records in arguments
 

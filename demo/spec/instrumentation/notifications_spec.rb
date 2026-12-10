@@ -107,14 +107,27 @@ RSpec.describe "notifications" do
       end
     end
 
-    # With nobody listening the call is not instrumented at all: no payload
-    # is built and no arguments are filtered for it.
-    it "is not sent when nothing subscribes" do
-      allow(ActiveSupport::Notifications).to receive(:instrument).and_call_original
+    # Every call gets an id, and names the call it was made in. They share
+    # one correlation id, so a subscriber can rebuild the call tree.
+    it "carries the call tree: call_id, parent_call_id and correlation_id" do
+      debtor = create(:vault, gold_dragons: 100)
+      bank = create(:vault)
+      payloads = payloads_of("call.servus") do
+        IronBank::CollectDebt::Service.call(debtor_vault: debtor, bank_vault_id: bank.id, amount: 10)
+      end
 
-      transfer(10)
+      expect(payloads.size).to be > 1
+      outer = payloads.last
+      expect(payloads[0...-1].map { |payload| payload[:parent_call_id] }).to all(eq(outer[:call_id]))
+      expect(payloads.map { |payload| payload[:correlation_id] }.uniq.size).to eq(1)
+    end
 
-      expect(ActiveSupport::Notifications).not_to have_received(:instrument).with("call.servus", anything)
+    # The same counters as Rails' "ActiveRecord: 1.2ms (5 queries)" line.
+    it "carries the database work the call did" do
+      payload = payloads_of("call.servus") { transfer(10) }.first
+
+      expect(payload).to include(db_queries: a_value > 0, db_cached_queries: an_instance_of(Integer),
+                                 db_runtime_ms: a_value >= 0, duration_ms: a_value > 0)
     end
 
     # The arguments in a payload go through config.log_filter_parameters, as
@@ -177,18 +190,18 @@ RSpec.describe "notifications" do
 
   describe "emit.servus" do
     # Around every event the bus emits, whoever emitted it.
-    it "carries the event's name and payload" do
+    it "carries the payload, and the metadata with the event's name" do
       payload = payloads_of("emit.servus") do
         RavenRequestedEvent.emit(house_id: house.id, message: "Dark wings, dark words")
       end.first
 
-      expect(payload[:event]).to eq(:raven_requested_event)
+      expect(payload[:metadata].name).to eq(:raven_requested_event)
       expect(payload[:payload]).to include(message: "Dark wings, dark words")
     end
 
     # One transfer emits several events, and a subscriber sees each.
     it "is sent for each event a service emits" do
-      events = payloads_of("emit.servus") { transfer(600) }.pluck(:event)
+      events = payloads_of("emit.servus") { transfer(600) }.map { |payload| payload[:metadata].name }
 
       expect(events).to include(:gold_transferred_event, :vault_audited_event, :large_transfer_event)
     end

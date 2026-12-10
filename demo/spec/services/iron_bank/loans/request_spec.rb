@@ -119,7 +119,7 @@ RSpec.describe IronBank::Loans::Request::Service do
   # ---------------------------------------------------------------------------
   #
   # The catalog entry requires `amount`. The service's own failure schema
-  # requires `house`. Both are checked, and the error says which was broken.
+  # lists its codes, and requires `house` for the Iron Bank's own. Both are checked, and the error says which was broken.
   describe "failure data" do
     it "satisfies the catalog entry and the service's failure schema" do
       result = described_class.call(house: house, amount: 20_000)
@@ -142,12 +142,21 @@ RSpec.describe IronBank::Loans::Request::Service do
       end)
 
       expect { broken.call(house: house, amount: 1) }
-        .to raise_error(Servus::InvalidResultError, /Invalid failure structure/)
+        .to raise_error(Servus::InvalidResultError, %r{Invalid failure iron_bank\.loans\.declined .*`/data`})
     end
 
-    # A failure with no data is not held to the service's failure schema, so
-    # the ones every service shares still work here.
-    it "leaves a failure that carries no data alone" do
+    it "is refused for a code the failure schema does not list" do
+      broken = stub_const("IronBank::Loans::Frozen::Service", Class.new(described_class) do
+        def call = failure(:"treasury.vault_sealed")
+      end)
+
+      expect { broken.call(house: house, amount: 1) }
+        .to raise_error(Servus::InvalidResultError, %r{Invalid failure treasury\.vault_sealed .*`/code`})
+    end
+
+    # The house rule is only for the Iron Bank's own codes, so the failures
+    # ApplicationService shares, which carry no house, still pass.
+    it "lets through a listed shared failure that carries no house" do
       expect(described_class.call(house: 999_999, amount: 1)).to be_service_failure(:record_not_found)
     end
 

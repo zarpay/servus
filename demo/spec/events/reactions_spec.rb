@@ -154,19 +154,32 @@ RSpec.describe "event reactions" do
   end
 
   describe "Bus.subscribe_all" do
-    # Every emission is instrumented through ActiveSupport::Notifications, so a
-    # subscriber sees the name, payload, and timing of everything on the bus.
-    # This is the hook for metrics or an audit log.
-    it "observes every event that crosses the bus" do
+    # A subscriber sees the name, payload and metadata of everything on the
+    # bus. This is the hook for metrics or an audit log.
+    it "observes every event that crosses the bus, with its metadata" do
       seen = []
-      subscription = Servus::Events::Bus.subscribe_all { |name, payload, **| seen << [name, payload] }
+      subscription = Servus::Events::Bus.subscribe_all { |name, payload, metadata| seen << [name, payload, metadata] }
 
-      RavenRequestedEvent.emit(house_id: house.id, message: "Observed")
+      Servus.with_context(actor: "gid://demo/House/#{house.id}") do
+        RavenRequestedEvent.emit(house_id: house.id, message: "Observed")
+      end
 
+      name, payload, metadata = seen.last
+      expect(name).to eq(:raven_requested_event)
+      expect(payload[:message]).to eq("Observed")
+      expect(metadata).to have_attributes(actor: "gid://demo/House/#{house.id}", id: be_present, occurred_at: be_present)
+    ensure
       ActiveSupport::Notifications.unsubscribe(subscription)
+    end
 
-      expect(seen.map(&:first)).to include(:raven_requested_event)
-      expect(seen.last.last[:message]).to eq("Observed")
+    # A subscriber that raises is logged and reported to Rails.error. The code
+    # that emitted the event, and the other subscribers, carry on.
+    it "keeps a broken subscriber from reaching the code that emitted" do
+      broken = Servus::Events::Bus.subscribe_all { |*| raise "the raven was lost" }
+
+      expect { RavenRequestedEvent.emit(house_id: house.id, message: "Observed") }.not_to raise_error
+    ensure
+      ActiveSupport::Notifications.unsubscribe(broken)
     end
   end
 end

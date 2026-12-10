@@ -159,7 +159,13 @@ Breaking:
   `arguments_schema`, `result_schema`, `failure_schema`, `payload_schema` and
   `Servus::Schema.ref` are removed; a reference is written as
   `{ "$ref" => "#/key/path" }`.
-- A `failure` schema checks `error.data`, where a failure's data now lives.
+- A `failure` schema describes the error, checked as `{ code:, kind:, data: }`,
+  where 1.x checked the failure's data alone: rules for the data move under
+  `properties.data`. It checks every failure, where 1.x skipped one without
+  data, so a data rule such as `required` now applies to failures whose
+  `data` is `null` too; use `anyOf` on the code to limit it. A `code` enum
+  lists the codes a service can fail with, and a failure with any other code
+  raises `Servus::InvalidResultError`: `Invalid failure <code> from <Service>`.
 
 Added:
 
@@ -378,6 +384,11 @@ Added:
 - A job enqueued with `call_async` or by an event carries the context, and
   runs its service in it again, with the call or event that enqueued it as its
   `causation_id`.
+- `config.request_context`, a lambda run in each controller action after the
+  `before_action` callbacks, returns the Hash for `Servus.with_context`:
+  `actor`, an optional `correlation_id`, and any other keys as attributes. The
+  request id is the correlation id unless the Hash names one. Unset by default,
+  and then actions run without a context.
 
 ### Manifest
 
@@ -409,7 +420,8 @@ Added:
     the `service`, the filtered `args`, `call_id`, `parent_call_id` (the call
     it was made in), `correlation_id`, an `outcome` (`:success`, `:failure`
     or `:exception`), the `response`, the failure's `code` and `kind`, and
-    `duration_ms`.
+    `duration_ms`. With ActiveRecord, it also carries `db_queries`,
+    `db_cached_queries` and `db_runtime_ms`, nested calls included.
   - `enqueue.servus` around every `call_async`, with the `service`, the
     filtered `args` and the `job`.
   - `emit.servus` around every event dispatched, with the `payload` and its
@@ -435,6 +447,8 @@ Changed:
   `inspect`. A relation is shown as `"Account(relation)"`, and a `Data` or
   `Struct` as its hash.
 - The failure log line reads `<code>: <message>`.
+- A call that ran database queries logs how many and how long they took:
+  `succeeded in 0.012s (5 queries, 1.8ms db)`.
 - Service durations are measured on the monotonic clock.
 
 ### Loading and Rails

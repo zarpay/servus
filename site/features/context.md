@@ -62,6 +62,19 @@ Servus.context.attributes         # => { tenant: "acme" }
 
 `with_context` returns what its block returns, and the context around the block is back once it ends, also when it raises. A nested `with_context` keeps the outer correlation unless it is given one, and keeps the outer actor unless it is given one.
 
+## In a controller
+
+In Rails, set `config.request_context` and every controller action runs in the context it returns, with the request id as its correlation id:
+
+```ruby
+# config/initializers/servus.rb
+Servus.configure do |config|
+  config.request_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
+end
+```
+
+The lambda runs in the controller, after the `before_action` callbacks. Services called from a callback run outside it. See [Request context](/rails/controllers#request-context).
+
 ## Values are plain data
 
 The actor and the attributes travel with jobs, so they must be plain data: strings, numbers, booleans, `nil`, symbols, and arrays and hashes of them. Anything else raises `ArgumentError`, naming where it sits:

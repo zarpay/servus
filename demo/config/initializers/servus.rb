@@ -83,7 +83,32 @@ Servus.configure do |config|
   # filtering keeps one list rather than two.
   #
   # Note this covers *service arguments* only — event payloads are not filtered.
+  # Records among the arguments are logged as `House#3`, not every column.
   config.log_filter_parameters = Rails.application.config.filter_parameters
+
+  # ---------------------------------------------------------------------------
+  # Request context
+  # ---------------------------------------------------------------------------
+  #
+  # Every controller action runs its services in the context this lambda
+  # returns. It runs inside the controller, after the before_action
+  # callbacks, so it can read Current, which ApiController sets. Each key
+  # other than `actor` and `correlation_id` becomes an attribute. The request
+  # id is the correlation id, so a request's log lines, calls and events can
+  # be found by it.
+  #
+  # The actor is plain data, a string, so jobs and events can carry it.
+  config.request_context = -> { { actor: Current.house&.to_global_id&.to_s, via: "api" } }
+
+  # ---------------------------------------------------------------------------
+  # Logging
+  # ---------------------------------------------------------------------------
+  #
+  # On by default: one line as a call starts, one as it succeeds or fails
+  # (with the queries it ran), and one per stream and event. Set it to false
+  # when the app logs or traces from the call.servus and emit.servus
+  # notifications itself.
+  config.logging = true
 
   # ---------------------------------------------------------------------------
   # Logger

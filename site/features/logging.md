@@ -15,6 +15,12 @@ INFO  Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_
 INFO  Treasury::TransferGold::Service succeeded in 0.013s
 ```
 
+A call that ran database queries says how many, and how long they took, nested calls included:
+
+```
+INFO  Treasury::TransferGold::Service succeeded in 0.012s (5 queries, 1.8ms db)
+```
+
 ### Business failure
 
 ```
@@ -23,6 +29,12 @@ WARN  Treasury::TransferGold::Service failed in 0.008s with error: treasury.same
 ```
 
 A failed [guard](/features/guards) is logged the same way, with the guard's code and message.
+
+With queries, the counts come before the error:
+
+```
+WARN  Treasury::TransferGold::Service failed in 0.004s (1 query, 0.3ms db) with error: treasury.insufficient_funds: Only 50 gold dragons available
+```
 
 ### Validation error
 
@@ -70,7 +82,7 @@ An exception that `rescue_from` turns into a response is not logged here: its re
 | Outcome | Level | When |
 | --- | --- | --- |
 | Call started | `info` | Every call, with arguments |
-| Success | `info` | Call completed successfully, with duration |
+| Success | `info` | Call completed successfully, with duration and, when it ran queries, their count and time |
 | Business failure | `warn` | `failure(...)` called or a guard's `enforce!` failed, with the error's code, message and duration |
 | Event emission | `info` | Event emitted via `emits` or an Event class's `emit`, with payload and duration |
 | Stream read | `info` | A stream finished, with how many values it wrote |

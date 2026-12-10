@@ -88,21 +88,20 @@ A schema violation raises `Servus::InvalidResultError`, a `Servus::ValidationErr
 Just like argument validation gives you confidence inside `call`, result validation gives callers confidence in what they receive. The response shape is guaranteed, not assumed.
 
 ::: tip Failure schemas
-Failure responses skip result validation. A failure's data is validated instead against the `data` schema of its [catalog entry](/features/error-catalog#data-schema), and, if a `schema(failure: ...)` is defined, against that schema too. A violation raises `Servus::InvalidResultError`. The failure schema is less commonly used, but useful when callers depend on structured failure data.
+Failure responses skip result validation. A failure's data is validated instead against the `data` schema of its [catalog entry](/features/error-catalog#data-schema), and, if a `schema(failure: ...)` is defined, the error is validated against that schema as `{ code:, kind:, data: }`. A violation raises `Servus::InvalidResultError`. A failure schema is the place to list the codes a service can fail with:
 
 ```ruby
 schema(
   failure: {
     type: "object",
     properties: {
-      reason: { type: "string" }
+      code: { enum: ["payments.card.declined", "payments.card.expired"] }
     }
   }
 )
-
-# In your call method:
-failure(:"payments.card.declined", data: { reason: "insufficient_funds" })
 ```
+
+See [Failure schemas](/features/schema-validation#failure-schemas).
 :::
 
 ### 6. Emit events

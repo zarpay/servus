@@ -176,7 +176,7 @@ servus_failure_response(:"treasury.insufficient_funds", data: { available: 10 })
 # => a failed Response whose error has the catalog entry's kind and message
 ```
 
-It takes the same arguments as [`failure`](/features/error-handling): the full code of a catalog entry, and `message:` and `data:`. It raises `Servus::Errors::UnknownCodeError` for a code that is not in the catalog, so a stub cannot name an error a service could never produce. The data is not checked against the entry's `data` schema, so give it the keys the entry's message interpolates.
+It takes the same arguments as [`failure`](/features/error-handling): the full code of a catalog entry, and `message:` and `data:`. It raises `Servus::Errors::UnknownCodeError` for a code that is not in the catalog. Nothing else is checked: not the data against the entry's `data` schema, and not the error against the stubbed service's [failure schema](/features/schema-validation#failure-schemas). Give it the keys the entry's message interpolates, and a code the service can fail with.
 
 ## Stream helpers
 

@@ -53,7 +53,7 @@ a setting the app keeps at one value), the cell says why.
 | `schema` | `arguments:` only | `app/services/ledger/seal_vault/service.rb` | `spec/services/schema_declaration_spec.rb` › "is nil for a kind the service did not declare" |
 | `schema` | `arguments:` + `result:` in one call | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "declared both in one call to schema" |
 | `schema` | one kind per call, called twice | `app/services/citadel/archive_service.rb` | `spec/services/schema_declaration_spec.rb` › "keeps the kinds declared by earlier calls" |
-| `schema` | `failure:` | `app/services/iron_bank/loans/request/service.rb` | `spec/services/iron_bank/loans/request_spec.rb` › "is refused when it breaks the service's failure schema" |
+| `schema` | `failure:` describes the error: a `code` enum, and data rules per code with `anyOf` | `app/services/iron_bank/loans/request/service.rb` | `spec/services/iron_bank/loans/request_spec.rb` › "is refused when it breaks the service's failure schema", "is refused for a code the failure schema does not list", "lets through a listed shared failure that carries no house" |
 | `schema` | `stream:` | `app/services/ledger/stream_entries/service.rb` | `spec/services/schema_declaration_spec.rb` › "reads a stream schema" |
 | `schema` | Symbol keys and String keys mixed | every service schema (symbol outer keys, string inner keys) | `spec/services/schema_declaration_spec.rb` › "reads Symbol and String keys alike" |
 | `schema` | nil value refused | none: it is a declaration error, and a class that made it could not load | `spec/services/schema_declaration_spec.rb` › "raises for a nil schema" |
@@ -156,13 +156,13 @@ a setting the app keeps at one value), the cell says why.
 | Feature | Option / form | Used in | Proven by |
 | --- | --- | --- | --- |
 | Call line | "Calling X with args: …" | every service call | `spec/logging/service_logging_spec.rb` › "logs the call with its arguments" |
-| Success line | "X succeeded in Ns" | every service call | same › "logs the outcome with a duration" |
-| Failure line | "X failed in Ns with error: code: message" | `app/services/citadel/consult_records/service.rb` | same › "logs the failure with a duration, as a warning" |
+| Success line | "X succeeded in Ns (N queries, Nms db)" | every service call | same › "logs the outcome with a duration and the database work" |
+| Failure line | "X failed in Ns (N queries, Nms db) with error: code: message" | `app/services/citadel/consult_records/service.rb` | same › "logs the failure with a duration, as a warning" |
 | Failure line | a guard's failure: the same line, with the guard's code and message | `app/services/treasury/transfer_gold/service.rb` (`SufficientGoldGuard`) | same › "logs the failure line, with the guard's code and message" |
 | Validation line | "X validation error: …" | `app/services/citadel/consult_records/service.rb` | same › "logs the validation error before raising it" |
 | Exception line | "X uncaught exception: Class - message" | `app/services/ledger/seal_vault/service.rb` | same › "logs its class and message before raising it" |
 | Stream lines | streamed N values / stream failed | `app/services/ledger/stream_entries/service.rb` | same › "logs how many values were streamed", "logs a stream that failed, and why", "logs nothing for a stream that is never read" |
-| Event line | via `Bus.enable_logging!` | `app/events/raven_requested_event.rb` | same › "logs each event with its timing" |
+| Event line | "[id] Event :name (Nms) payload", from the log subscriber | `app/events/raven_requested_event.rb` | same › "logs each event with its timing" |
 | Filtering | arguments masked | `config/initializers/servus.rb` | same › "masks a sensitive argument rather than logging it", "does not mask event payloads" |
 | Instance `logger` | a service's own lines | `app/services/citadel/assess_standing/service.rb` | same › "go to the same place as the lines Servus writes" |
 | `Servus.logger` | defaults to `Rails.logger` | `config/initializers/servus.rb` (left unset, documented) | same › "is Rails.logger unless something else is configured" |
@@ -186,9 +186,9 @@ a setting the app keeps at one value), the cell says why.
 | `require_service_result_schema` | true | none: the app keeps it off | same › "refuses a service with no result schema when turned on" |
 | `require_event_payload_schema` | true | `config/initializers/servus.rb` | same › "refuses an event with no Event class" |
 | `require_event_payload_schema` | false | none: the app keeps it on | same › "lets the same event through when turned off" |
-| `event_payload_enricher` | set; given payload, `event_name:`, `service:` | `config/initializers/servus.rb` | same › "adds to the payload of every event a service emits", "is told the name of the event" |
-| `event_payload_enricher` | `service:` nil from `Event.emit` | `config/initializers/servus.rb` | same › "is given a nil service by Event.emit" |
-| `event_payload_enricher` | unset | none: the app sets one | same › "leaves payloads as they were built when unset" |
+| `request_context` | a lambda reading `Current` | `config/initializers/servus.rb`, `app/controllers/api_controller.rb`, `app/models/current.rb` | `spec/requests/request_context_spec.rb` › "puts the acting house and the request id in the events' metadata", "has no actor when no house is acting", "gives every call the request id as its correlation id"; `spec/config/servus_config_spec.rb` › "is a lambda the initializer sets" |
+| `logging` | on | `config/initializers/servus.rb` | same › "is on by default" |
+| `logging` | off: no lines, notifications still sent | none: the app logs | same › "stops Servus's log lines when off, and keeps the notifications" |
 | `logger` | unset → `Rails.logger` | `config/initializers/servus.rb` (documented, unset) | same › "is unset, so Servus.logger is Rails.logger" |
 | `logger` | set | none: see Logging | same › "becomes Servus.logger when set" |
 | Lockdown | `.new` private | every service, e.g. `app/services/treasury/transfer_gold/service.rb` | same › "makes .new private on every service", "keeps .new private on a service with an abstract base"; `spec/services/treasury/transfer_gold_spec.rb` › "does not allow direct instantiation" |
@@ -223,14 +223,15 @@ a setting the app keeps at one value), the cell says why.
 | `emits` | no Event class for the name, with `require_event_payload_schema` → `SchemaRequiredError` | init (`require_event_payload_schema = true`) | spec/events/emission_spec.rb — "raises when no Event class is registered for the name" |
 | `event_emissions` / `emissions_for` | introspection | introspection; no app-side use by nature | spec/events/emission_spec.rb — "lists what a service declares, grouped by trigger" |
 
-### `config.event_payload_enricher`
+### Event metadata
 
 | Feature | Option / form | Used in | Proven by |
 | --- | --- | --- | --- |
-| Enricher | adds a field before validation (`emits` path) | init (`emitted_by`), required by app/events/decree_broadcast_event.rb | spec/services/ravens/broadcast_decree_spec.rb — "adds a field to the payload before it is validated", "can be what makes a payload valid" |
-| Enricher | `event_name:` and `service:` arguments | init (reads `service`) | spec/services/ravens/broadcast_decree_spec.rb — "is given the event's name and the service instance" |
-| Enricher | `Event.emit` path, `service` is nil | init (payload left as built) | spec/services/ravens/broadcast_decree_spec.rb — "leaves an Event.emit payload as built, because no service emitted it" |
-| Enricher | a failure's default payload (an Error) | init (`payload.to_h`) | spec/services/ravens/broadcast_decree_spec.rb — "is the error's code, kind, message and data" |
+| Metadata | `service` and `subject` | app/events/decree_broadcast_event.rb (`subject :issued_by`) | spec/services/ravens/broadcast_decree_spec.rb — "names the service that emitted the event, and its subject" |
+| Metadata | actor and attributes from `Servus.with_context` | none by nature outside requests: see `request_context` | spec/services/ravens/broadcast_decree_spec.rb — "carries the actor and attributes set by Servus.with_context" |
+| Metadata | one correlation id for the call and its events | every service call | spec/services/ravens/broadcast_decree_spec.rb — "shares one correlation id between the call and the events it emits" |
+| Metadata | `Event.emit`: no service | app/jobs/audit_vaults_job.rb | spec/services/ravens/broadcast_decree_spec.rb — "is absent from an Event.emit payload too, which stays as built" |
+| Default failure payload | the error's `to_h` | app/services/ravens/broadcast_decree/service.rb (`emits :decree_unheard_event, on: :failure`) | spec/services/ravens/broadcast_decree_spec.rb — "is the error's code, kind, message and data" |
 
 ### `Servus::Event`
 
@@ -266,7 +267,8 @@ a setting the app keeps at one value), the cell says why.
 | Feature | Option / form | Used in | Proven by |
 | --- | --- | --- | --- |
 | `Bus.emit` | private: events reach the bus through `emits` and `Event.emit` | `emits` (TG) and `Event.emit` (app/jobs/audit_vaults_job.rb) | spec/events/reactions_spec.rb — "contributes a reaction the Event class does not declare" |
-| `Bus.subscribe_all` | block with name, payload, timing | gem's own event logging (`enable_logging!`); no further app use | spec/events/reactions_spec.rb — "observes every event that crosses the bus" |
+| `Bus.subscribe_all` | block with name, payload, metadata | no app use by nature: for audit logs and metrics | spec/events/reactions_spec.rb — "observes every event that crosses the bus, with its metadata" |
+| `Bus.subscribe_all` | a subscriber that raises is logged and reported, not raised | same | spec/events/reactions_spec.rb — "keeps a broken subscriber from reaching the code that emitted" |
 | `config.routers` | ClassRouter plus custom routers | init (`to_prepare`) | spec/events/declarations_spec.rb — "are the list the bus asks for invocations" |
 | `Servus::Events::Router` | custom subclass, `resolve` | app/routers/raven_roster_router.rb, app/routers/decree_digest_router.rb | spec/events/reactions_spec.rb — "contributes a reaction the Event class does not declare"; spec/events/declarations_spec.rb — "contribute nothing for an event they do not know" |
 | `Servus::Events::Router` | base `resolve` → `NotImplementedError` | error path; nothing to write in app code | spec/events/declarations_spec.rb — "must implement resolve" |
@@ -433,7 +435,7 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | Entry key `message` | absent | `config/servus/errors/iron_bank.yml` (`declined`, `frozen`) | `S/iron_bank/loans/request_spec.rb` — "is the kind in words when there is no message at all" |
 | Entry key `description` | never shown | `config/servus/errors/iron_bank.yml` | `S/iron_bank/loans/request_spec.rb` — "is never the entry's description"; `E/message_spec.rb` — "is on the entry, and is not the message" |
 | Entry key `data` | schema checked at the failure | `config/servus/errors/treasury.yml`, `iron_bank.yml` | `S/iron_bank/loans/request_spec.rb` — "is refused when it breaks the catalog entry's data schema" |
-| Entry key `data` | absent: data unchecked | `config/servus/errors/shared.yml` (`record_not_found`) | `S/iron_bank/loans/request_spec.rb` — "leaves a failure that carries no data alone" |
+| Entry key `data` | absent: data unchecked | `config/servus/errors/shared.yml` (`record_not_found`) | `S/iron_bank/loans/request_spec.rb` — "lets through a listed shared failure that carries no house" |
 | Groups | one level | `config/servus/errors/treasury.yml`, `citadel.yml` (`stacks_forbidden`, `sigil_unrecorded`), `ravens.yml` (`no_recipients`) | `E/catalog_spec.rb` — "finds a full code from anywhere" |
 | Groups | nested | `config/servus/errors/iron_bank.yml` (`iron_bank.loans.*`) | `E/catalog_spec.rb` — "finds a code nested two groups deep by its full path"; `S/iron_bank/loans/request_spec.rb` — "is named by its full code", "matches its inner group and its outer group" |
 | Top-level codes | no group | `config/servus/errors/shared.yml` (`record_not_found`, `upstream_timeout`, `quorum_not_met` …) | `E/catalog_spec.rb` — "finds a top-level code by its name, which is its full code" |
@@ -599,12 +601,13 @@ The app subscribes to none of these by nature: they are for tracers and metrics.
 | `call.servus` | `outcome: :failure` from `rescue_from` | `app/services/application_service.rb` | `spec/instrumentation/notifications_spec.rb` — "is :failure for an exception rescue_from turned into one" |
 | `call.servus` | `outcome: :exception`, no response | `app/services/treasury/transfer_gold/service.rb` (schema) | `spec/instrumentation/notifications_spec.rb` — "is :exception when the call raised" |
 | `call.servus` | arguments filtered | `config/initializers/servus.rb` (`log_filter_parameters`) | `spec/instrumentation/notifications_spec.rb` — "filters sensitive arguments" |
-| `call.servus` | no subscriber: not instrumented | every service call in the app | `spec/instrumentation/notifications_spec.rb` — "is not sent when nothing subscribes" |
+| `call.servus` | `call_id`, `parent_call_id`, `correlation_id` | `app/services/iron_bank/collect_debt/service.rb` (nested calls) | `spec/instrumentation/notifications_spec.rb` — "carries the call tree: call_id, parent_call_id and correlation_id" |
+| `call.servus` | `db_queries`, `db_cached_queries`, `db_runtime_ms`, `duration_ms` | `app/services/treasury/transfer_gold/service.rb` | `spec/instrumentation/notifications_spec.rb` — "carries the database work the call did" |
 | `stream.servus` | sent on read, not on call | `app/services/ledger/stream_entries/service.rb` | `spec/instrumentation/notifications_spec.rb` — "is not sent by the call" |
 | `stream.servus` | payload `service`, `written`, `error: nil` | same | `spec/instrumentation/notifications_spec.rb` — "carries the service and how many values were written" |
 | `stream.servus` | `error` of a failed stream | same (`failure` in the stream block) | `spec/instrumentation/notifications_spec.rb` — "carries the error of a stream that failed" |
 | `enqueue.servus` | payload `service`, `args`, `job` | `app/services/ravens/dispatch_message/service.rb` (`call_async`) | `spec/instrumentation/notifications_spec.rb` — "carries the service, its arguments and the job" |
-| `emit.servus` | payload `event`, `payload` | `app/events/raven_requested_event.rb` | `spec/instrumentation/notifications_spec.rb` — "carries the event's name and payload" |
+| `emit.servus` | `payload` and `metadata` | `app/events/raven_requested_event.rb` | `spec/instrumentation/notifications_spec.rb` — "carries the payload, and the metadata with the event's name" |
 | `emit.servus` | one per event a service emits | `app/services/treasury/transfer_gold/service.rb` (`emits`) | `spec/instrumentation/notifications_spec.rb` — "is sent for each event a service emits" |
 
 ### Generators

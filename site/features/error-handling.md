@@ -236,6 +236,27 @@ A block that neither returns a `success` nor calls `failure` leaves the exceptio
 
 `rescue_from` needs either `use:` or a block.
 
+## Listing the codes a service fails with
+
+A service's [failure schema](/features/schema-validation#failure-schemas) describes the error's `code`, `kind` and `data`, so a `code` enum lists the codes the service can fail with:
+
+```ruby
+class Treasury::TransferGold::Service < Servus::Base
+  schema(
+    failure: {
+      type: "object",
+      properties: {
+        code: { enum: ["treasury.same_account", "treasury.insufficient_funds", "treasury.ledger_unavailable"] }
+      }
+    }
+  )
+
+  rescue_from Net::OpenTimeout, Timeout::Error, use: :"treasury.ledger_unavailable"
+end
+```
+
+A failure with a code the enum does not list raises `Servus::InvalidResultError`, whether it comes from `failure`, a guard or `rescue_from`. List the codes the service's guards and `rescue_from` declarations use too.
+
 ## When to use what
 
 | Situation | Use | Why |

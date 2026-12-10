@@ -143,48 +143,35 @@ RSpec.describe Servus.config do
     end
   end
 
-  describe "event_payload_enricher" do
-    let(:from_vault) { create(:vault, gold_dragons: 100) }
-    let(:to_vault) { create(:vault) }
+  describe "request_context" do
+    # config/initializers/servus.rb sets it, so every controller action runs
+    # its services in a context. spec/requests/request_context_spec.rb shows
+    # it from a request.
+    it "is a lambda the initializer sets" do
+      expect(described_class.request_context).to be_a(Proc)
+    end
+  end
 
-    def transfer
-      Treasury::TransferGold::Service.call(from_vault_id: from_vault.id, to_vault_id: to_vault.id, gold_dragons: 10)
+  describe "logging" do
+    it "is on by default" do
+      expect(described_class.logging).to be(true)
     end
 
-    before { allow(Servus::Events::Bus).to receive(:emit).and_call_original }
+    # Off, Servus writes no lines; the notifications are still sent, for an
+    # app that logs or traces from them itself.
+    it "stops Servus's log lines when off, and keeps the notifications" do
+      calls = []
+      subscriber = ActiveSupport::Notifications.subscribe("call.servus") { |event| calls << event }
+      logger = instance_spy(Logger)
 
-    # This app's enricher stamps each payload with the service that emitted it.
-    it "adds to the payload of every event a service emits" do
-      transfer
+      with_config(:logger, logger) do
+        with_config(:logging, false) { Citadel::ConsultRecords::Service.call(house_id: create(:house).id) }
+      end
 
-      expect(Servus::Events::Bus).to have_received(:emit)
-        .with(:gold_transferred_event, hash_including(emitted_by: "Treasury::TransferGold::Service"))
-    end
-
-    # `Event.emit` has no service to name, and this app's enricher leaves
-    # those payloads alone.
-    it "is given a nil service by Event.emit" do
-      payload = { house_id: create(:house).id, message: "Winter is coming" }
-
-      RavenRequestedEvent.emit(payload)
-
-      expect(Servus::Events::Bus).to have_received(:emit).with(:raven_requested_event, payload)
-    end
-
-    it "is told the name of the event" do
-      names = []
-      spy = ->(payload, event_name:, **) { names << event_name && payload }
-
-      with_config(:event_payload_enricher, spy) { transfer }
-
-      expect(names).to include(:gold_transferred_event)
-    end
-
-    it "leaves payloads as they were built when unset" do
-      with_config(:event_payload_enricher, nil) { transfer }
-
-      expect(Servus::Events::Bus).to have_received(:emit)
-        .with(:gold_transferred_event, hash_excluding(:emitted_by))
+      expect(logger).not_to have_received(:info)
+      expect(calls.size).to eq(1)
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
     end
   end
 

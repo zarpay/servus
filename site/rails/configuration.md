@@ -62,6 +62,15 @@ Servus.configure do |config|
   config.require_service_result_schema    = false  # default: false
   config.require_event_payload_schema     = false  # default: false
 
+  # ── Request Context ─────────────────────────────────────────────────
+  # A lambda that runs in each controller action, after the before_action
+  # callbacks, and returns a Hash for Servus.with_context: actor, an
+  # optional correlation_id, and any other keys as attributes. The request
+  # id is the correlation id unless the Hash names one. Defaults to nil:
+  # actions run without a context.
+
+  config.request_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
+
   # ── Logger ──────────────────────────────────────────────────────────
   # The logger Servus writes through. Left nil (the default), Servus
   # uses Rails.logger.
@@ -92,4 +101,4 @@ end
 
 See [Logging](/features/logging#logger-configuration) for the logger and the log lines.
 
-What every event should say about who acted or which tenant it happened in is not a setting: set it with [`Servus.with_context`](/features/context), and it reaches every event's [metadata](/features/event-bus#metadata).
+See [Request context](/rails/controllers#request-context) for `request_context`. What it returns reaches every event's [metadata](/features/event-bus#metadata), so who acted or which tenant an event happened in is not part of its payload.

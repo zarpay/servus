@@ -127,27 +127,74 @@ Adding `description` values to your schema properties also makes the schema a us
 
 ## Failure schemas
 
-Services can validate structured data attached to failure responses. This is less common, but useful when callers depend on a specific failure shape:
+A failure schema describes the error a service fails with: its `code`, `kind` and `data`, checked as `{ code:, kind:, data: }`. The message is left out: it is prose for people, and resolving it can need the data being checked. Every failure of the service is checked against it, also one with no `data:`. Its main use is to list the codes the service can fail with:
+
+```ruby
+class Treasury::TransferGold::Service < Servus::Base
+  schema(
+    failure: {
+      type: "object",
+      properties: {
+        code: { enum: ["treasury.same_account", "treasury.insufficient_funds", "treasury.ledger_unavailable"] }
+      }
+    }
+  )
+end
+```
+
+A failure with any other code raises `Servus::InvalidResultError`, as a result that breaks its schema does:
+
+```ruby
+failure(:"treasury.account_not_found")
+# => raises Servus::InvalidResultError:
+#    Invalid failure treasury.account_not_found from Treasury::TransferGold::Service:
+#    value at `/code` is not one of: ["treasury.same_account", "treasury.insufficient_funds", "treasury.ledger_unavailable"]
+```
+
+That covers every way the service fails: `failure`, a [guard's](/features/guards) `enforce!`, a [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling), and a failure that ends a [stream](/features/streaming). `error!` is not checked: it raises `Servus::Failure` rather than returning a response. So the enum is a list a client can rely on, and the schema says it in one place for the people and agents calling the service.
+
+The error is checked as JSON, so the codes in the enum are strings.
+
+### Rules for the data
+
+The shape of one code's data belongs in its [catalog entry](/features/error-catalog#data-schema), which every service failing with the code is checked against. A service's own rules for the data go under `properties.data`. They apply to every failure of the service, and `data` is `null` for a failure without data, so allow `null` when some of its failures carry none:
 
 ```ruby
 schema(
   failure: {
     type: "object",
-    required: ["reason"],
     properties: {
-      reason: { type: "string" },
-      decline_code: { type: "string" }
+      code: { enum: ["payments.card.declined", "payments.card.expired"] },
+      data: {
+        type: ["object", "null"],
+        properties: {
+          reason: { type: "string" },
+          decline_code: { type: "string" }
+        }
+      }
     }
   }
 )
-
-# In your call method:
-failure(:"payments.card.declined", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
 ```
 
-The service's failure schema is skipped when it is not defined or when the failure has no `data:`.
+A rule for one code's data only, in the service's schema, is written with `anyOf`: either the code is another one, or the data follows the rule. Schemas are read as draft-06, which has no `if`/`then`:
 
-A schema can also be attached to one error code in the [error catalog](/features/error-catalog#data-schema). That one applies to every service that fails with the code; the service's `failure:` schema applies to every failure of the service. Both are checked.
+```ruby
+schema(
+  failure: {
+    type: "object",
+    properties: {
+      code: { enum: ["payments.card.declined", "payments.card.expired"] }
+    },
+    anyOf: [
+      { properties: { code: { not: { const: "payments.card.declined" } } } },
+      { properties: { data: { type: "object", required: ["decline_code"] } } }
+    ]
+  }
+)
+```
+
+The service's failure schema is skipped when it is not defined. The catalog entry's `data` schema and the service's failure schema are both checked.
 
 ## What happens on validation failure
 

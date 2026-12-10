@@ -60,7 +60,7 @@ One entry per service:
 | Key | Value |
 | --- | --- |
 | `name` | The class name |
-| `schemas` | Each schema the service declares, by type: `arguments`, `result`, `failure`, `stream` |
+| `schemas` | Each schema the service declares, by type: `arguments`, `result`, `failure`, `stream`. The codes a service can fail with are in its `failure` schema's `code` enum, when it lists them |
 | `rescue_from` | Each declaration: its `exceptions`, the `code` it uses, and `handled_by`, `:code` or `:block` |
 | `emits` | Each event it emits: the `event`, `on` (`:success`, `:failure` or `:error!`) and whether it is `conditional` |
 | `lazily` | Each [lazy resolver](/features/lazy-resolvers): the class it `finds`, the key it finds `by`, and whether it is `optional` |
