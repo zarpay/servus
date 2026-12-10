@@ -74,8 +74,9 @@ module Servus
       # @return [::Logger]
       def logger
         return @logger if @logger
+        return superclass.logger if superclass <= Servus::Base
 
-        superclass <= Servus::Base ? superclass.logger : Servus.logger
+        Servus.logger
       end
 
       # Sets which values of this service's stream are checked against its

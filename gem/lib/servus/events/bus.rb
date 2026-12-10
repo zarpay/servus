@@ -77,15 +77,20 @@ module Servus
         # Enqueues the jobs the routers resolve for the event, each once,
         # with the event as their cause.
         def enqueue_reactions(metadata, payload)
-          invocations = Servus.config.routers.flat_map { |router| router.resolve(metadata.name, payload) }
+          invocations = Servus.config.routers.flat_map do |router|
+            router.resolve(metadata.name, payload)
+          end
+          unique_invocations = invocations.uniq(&:key)
 
           Context.within(causation_id: metadata.id) do
-            invocations.uniq(&:key).each(&:enqueue)
+            unique_invocations.each(&:enqueue)
           end
         end
 
         def report_subscriber_error(error)
-          Servus::Support::Logger.logger.error("Servus event subscriber raised #{error.class}: #{error.message}")
+          message = "Servus event subscriber raised #{error.class}: #{error.message}"
+          Servus::Support::Logger.logger.error(message)
+
           ActiveSupport.error_reporter&.report(error, handled: true, source: 'servus.events')
         end
 

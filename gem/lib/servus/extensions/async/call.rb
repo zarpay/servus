@@ -56,7 +56,9 @@ module Servus
         def async(&block)
           raise ArgumentError, "async takes a block, evaluated in #{self}'s job class" unless block
 
-          servus_job_class.tap { |job| job.class_eval(&block) }
+          job_class = servus_job_class
+          job_class.class_eval(&block)
+          job_class
         end
 
         # @return [Class<Servus::Extensions::Async::Job>] the service's job class,
@@ -78,8 +80,10 @@ module Servus
         def enqueue_async(args, options)
           refuse_nameless_job!
 
-          # The named job class identifies the service — only args are serialized.
-          job = options.empty? ? servus_job_class : servus_job_class.set(**options)
+          # The named job class identifies the service, so only args are serialized.
+          job = servus_job_class
+          job = job.set(**options) unless options.empty?
+
           enqueue_servus_job(job, args)
         rescue Servus::Failure,
                Servus::ValidationError,
@@ -95,10 +99,26 @@ module Servus
           raise Errors::JobEnqueueError, "Failed to enqueue async job for #{self}: #{e.message}"
         end
 
-        def enqueue_servus_job(job, args)
-          return job.perform_later(**args) unless ActiveSupport::Notifications.notifier.listening?('enqueue.servus')
+        # A job with no name lost its constant to the application. It would
+        # enqueue and then fail on the worker, so refuse at the call site.
+        #
+        # @raise [Errors::JobNameConflictError]
+        def refuse_nameless_job!
+          return unless servus_job_class.name.nil?
 
-          payload = { service: self, args: Servus::Support::Logger.log_parameters(args) }
+          raise Errors::JobNameConflictError.for(self, qualified_const_name(servus_job_const_name))
+        end
+
+        # Wraps the enqueue in an +enqueue.servus+ notification, but only when
+        # someone listens: building the logged arguments is not free.
+        def enqueue_servus_job(job, args)
+          someone_listening = ActiveSupport::Notifications.notifier.listening?('enqueue.servus')
+          return job.perform_later(**args) unless someone_listening
+
+          payload = {
+            service: self,
+            args: Servus::Support::Logger.log_parameters(args)
+          }
           ActiveSupport::Notifications.instrument('enqueue.servus', payload) do
             payload[:job] = job.perform_later(**args)
           end
@@ -131,16 +151,6 @@ module Servus
           "#{name.demodulize}Job"
         end
 
-        # A job with no name lost its constant to the application. It would
-        # enqueue and then fail on the worker, so refuse at the call site.
-        #
-        # @raise [Errors::JobNameConflictError]
-        def refuse_nameless_job!
-          return unless servus_job_class.name.nil?
-
-          raise Errors::JobNameConflictError.for(self, qualified_const_name(servus_job_const_name))
-        end
-
         # Publishes the job constant, unless the application owns that name. Its
         # class is then left alone and the skip is logged.
         def publish_job_const(const_name, klass)
@@ -165,8 +175,13 @@ module Servus
           existing.is_a?(Class) && existing <= Servus::Extensions::Async::Job
         end
 
+        # The constant's full name, e.g. +"Treasury::TransferGold::ServiceJob"+.
         def qualified_const_name(const_name)
-          module_parent.equal?(Object) ? const_name : "#{module_parent.name}::#{const_name}"
+          if module_parent.equal?(Object)
+            const_name
+          else
+            "#{module_parent.name}::#{const_name}"
+          end
         end
       end
     end

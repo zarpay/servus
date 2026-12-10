@@ -4,7 +4,10 @@ require 'rails/railtie'
 require_relative 'controller'
 
 module Servus
-  # Railtie for Rails integration
+  # Hooks Servus into a Rails application. Rails loads it when the gem is
+  # required in an app: it adds the controller helpers, the async and lazily
+  # extensions, the rake tasks, and reloads the error catalog and event
+  # classes whenever the app's code reloads.
   class Railtie < Rails::Railtie
     # A service called with arguments that break its schema is the client's mistake.
     EXCEPTION_STATUSES = { 'Servus::InvalidArgumentsError' => 422 }.freeze
@@ -12,6 +15,8 @@ module Servus
     class << self
       # Tells Rails the status of each exception Servus raises, so one that
       # reaches Rails unhandled gets the right error page.
+      #
+      # @return [void]
       def register_statuses
         ActionDispatch::ExceptionWrapper.rescue_responses.merge!(EXCEPTION_STATUSES, Servus::Failure.statuses)
       end
@@ -22,9 +27,12 @@ module Servus
       #
       # @return [void]
       def register_events
-        Servus::Event.descendants
-                     .select { |event| event.name&.safe_constantize.equal?(event) }
-                     .each(&:ensure_registered!)
+        Servus::Event.descendants.each do |event|
+          next if event.name.nil?
+          next unless event.name.safe_constantize.equal?(event)
+
+          event.ensure_registered!
+        end
       end
     end
 
@@ -70,15 +78,18 @@ module Servus
       end
     end
 
-    # Load event classes, clear caches on reload
+    # Runs at boot, and again before each request after the app's code has
+    # reloaded in development.
     config.to_prepare do
       # Read the error catalog at boot, and again whenever one of its files changes.
       Servus::Errors.reload!
       Servus::Railtie.register_statuses
 
+      # Forget events registered by classes that reloading has replaced.
       Servus::Events::Bus.clear if Rails.env.development?
 
-      # Eager load all event classes
+      # Load every event class, so each one's +enqueue+ subscriptions are
+      # registered before anything emits.
       events_path = Rails.root.join(Servus.config.events_dir)
       Dir[File.join(events_path, '**/*_event.rb')].each do |file|
         require_dependency file

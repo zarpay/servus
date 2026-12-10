@@ -54,8 +54,9 @@ module Servus
       def resolve_ref_node(node, depth)
         target   = resolve_ref(node['$ref'] || node[:$ref])
         siblings = node.reject { |key, _| key.to_s == '$ref' }
+        return target if siblings.empty?
 
-        siblings.empty? ? target : target.merge(resolve_hash(siblings, depth))
+        target.merge(resolve_hash(siblings, depth))
       end
 
       # Resolves one ref to its target, refusing a cycle.
@@ -72,10 +73,12 @@ module Servus
         end
       end
 
+      # Looks the ref's target up in the registry and resolves the refs inside it.
       def expand(ref)
-        target = with_context { Schema.fetch(ref.key, *ref.segments) }
+        target   = with_context { Schema.fetch(ref.key, *ref.segments) }
+        resolved = resolve(target, 0)
 
-        strip_metadata(resolve(target, 0))
+        strip_metadata(resolved)
       end
 
       def strip_metadata(node)
@@ -99,10 +102,7 @@ module Servus
         parts << "while compiling #{@context}" if @context
         parts << "(resolution path: #{@path.join(' -> ')})" if @path.length > 1
 
-        parts.join(
-          "
-  "
-        )
+        parts.join("\n  ")
       end
 
       def circular_message(ref)

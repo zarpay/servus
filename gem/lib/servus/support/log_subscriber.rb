@@ -12,29 +12,47 @@ module Servus
     # @api private
     class LogSubscriber
       class << self
-        # Subscribes once.
+        # Subscribes to Servus's notifications. Safe to call more than once:
+        # only the first call subscribes.
         #
         # @return [void]
         def attach!
           return if @attached
 
           subscriber = new
+
+          # +call.servus+ is wrapped around the call, so the subscriber gets
+          # both +start+ and +finish+.
           ActiveSupport::Notifications.subscribe('call.servus', subscriber)
-          ActiveSupport::Notifications.subscribe('stream.servus') { |*, payload| subscriber.stream(payload) }
-          ActiveSupport::Notifications.subscribe('emit.servus') { |event| subscriber.emit(event.payload, event.duration) }
+
+          ActiveSupport::Notifications.subscribe('stream.servus') do |*, payload|
+            subscriber.stream(payload)
+          end
+
+          ActiveSupport::Notifications.subscribe('emit.servus') do |event|
+            subscriber.emit(event.payload, event.duration)
+          end
+
           @attached = true
         end
       end
 
+      # Logs that a service is being called, and with what.
+      #
       # @param payload [Hash] the +call.servus+ payload
+      # @return [void]
       def start(_name, _id, payload)
         return unless logging?
 
         service = payload[:service]
-        service.logger.info("Calling #{service.name} with args: #{payload[:args].inspect}")
+        args    = payload[:args].inspect
+        service.logger.info("Calling #{service.name} with args: #{args}")
       end
 
+      # Logs how a service call ended: success, failure, or an exception.
+      #
       # @param payload [Hash] the +call.servus+ payload
+      # @return [void]
       def finish(_name, _id, payload)
         return unless logging?
 
@@ -45,28 +63,40 @@ module Servus
         end
       end
 
+      # Logs how many values a stream sent, and its error if it failed.
+      #
       # @param payload [Hash] the +stream.servus+ payload
+      # @return [void]
       def stream(payload)
-        return unless logging? && payload.key?(:written)
+        return unless logging?
+
+        # The stream adds +written+ as it ends. Without it, the reader raised
+        # and the call's own log line reports the exception.
+        return unless payload.key?(:written)
 
         service = payload[:service]
+        written = payload[:written]
+
         if payload[:error]
-          service.logger.warn(
-            "#{service.name} stream failed after #{payload[:written]} values " \
-            "with error: #{payload[:error]}"
-          )
+          service.logger.warn("#{service.name} stream failed after #{written} values with error: #{payload[:error]}")
         else
-          service.logger.info("#{service.name} streamed #{payload[:written]} values")
+          service.logger.info("#{service.name} streamed #{written} values")
         end
       end
 
+      # Logs an emitted event, with how long its handlers took.
+      #
       # @param payload [Hash] the +emit.servus+ payload
+      # @param duration_ms [Float]
+      # @return [void]
       def emit(payload, duration_ms)
         return unless logging?
 
-        metadata = payload[:metadata]
-        took     = "#{duration_ms.round(1)}ms"
-        Logger.logger.info("[#{metadata.id}] Event :#{metadata.name} (#{took}) #{payload[:payload].inspect}")
+        metadata      = payload[:metadata]
+        took          = "#{duration_ms.round(1)}ms"
+        event_payload = payload[:payload].inspect
+
+        Logger.logger.info("[#{metadata.id}] Event :#{metadata.name} (#{took}) #{event_payload}")
       end
 
       private
@@ -78,19 +108,24 @@ module Servus
       def log_outcome(payload)
         service = payload[:service]
         took    = "#{payload[:duration_ms].round(1)}ms#{database_note(payload)}"
+
         if payload[:outcome] == :success
           service.logger.info("#{service.name} succeeded in #{took}")
         else
-          service.logger.warn("#{service.name} failed in #{took} with error: #{payload[:response].error}")
+          error = payload[:response].error
+          service.logger.warn("#{service.name} failed in #{took} with error: #{error}")
         end
       end
 
-      # " (5 queries, 1.8ms db)", when the call ran queries ActiveRecord counted.
+      # " (5 queries, 1.8ms db)", when the call ran queries ActiveRecord
+      # counted; otherwise an empty string.
       def database_note(payload)
-        return '' unless payload[:db_queries]&.positive?
+        count = payload[:db_queries]
+        return '' if count.nil? || count.zero?
 
-        queries = payload[:db_queries] == 1 ? '1 query' : "#{payload[:db_queries]} queries"
-        " (#{queries}, #{payload[:db_runtime_ms].round(1)}ms db)"
+        queries = count == 1 ? '1 query' : "#{count} queries"
+        runtime = "#{payload[:db_runtime_ms].round(1)}ms db"
+        " (#{queries}, #{runtime})"
       end
 
       def log_exception(service, exception)

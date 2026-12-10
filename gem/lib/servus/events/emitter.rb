@@ -52,29 +52,33 @@ module Servus
                   "Invalid trigger: #{on}. Must be one of: #{EMISSION_TRIGGERS.join(', ')}"
           end
 
-          @event_emissions ||= empty_emissions
-          @event_emissions[on] << build_emission(event_name, options, block)
-        end
-
-        # @return [Hash{Symbol => Array<Hash>}] the declared emissions, by trigger
-        def event_emissions = @event_emissions || empty_emissions
-
-        # @param trigger [Symbol] +:success+, +:failure+ or +:error!+
-        # @return [Array<Hash>] the emissions declared for it
-        def emissions_for(trigger) = event_emissions[trigger] || []
-
-        private
-
-        # Built from EMISSION_TRIGGERS so the shape cannot drift from the triggers.
-        def empty_emissions = EMISSION_TRIGGERS.to_h { |trigger| [trigger, []] }
-
-        def build_emission(event_name, options, block)
-          {
+          emission = {
             event_name: event_name,
             if_condition: options[:if],
             unless_condition: options[:unless],
             payload_builder: block || options[:with]
           }
+
+          @event_emissions ||= empty_emissions
+          @event_emissions[on] << emission
+        end
+
+        # @return [Hash{Symbol => Array<Hash>}] the declared emissions, by trigger
+        def event_emissions
+          @event_emissions || empty_emissions
+        end
+
+        # @param trigger [Symbol] +:success+, +:failure+ or +:error!+
+        # @return [Array<Hash>] the emissions declared for it
+        def emissions_for(trigger)
+          event_emissions[trigger] || []
+        end
+
+        private
+
+        # One empty list per trigger, e.g. +{ success: [], failure: [], error!: [] }+.
+        def empty_emissions
+          EMISSION_TRIGGERS.to_h { |trigger| [trigger, []] }
         end
       end
 
@@ -106,28 +110,11 @@ module Servus
 
       # A condition is a Proc or a method name. Both receive the result.
       def evaluate_emission_condition(condition, result)
-        condition.is_a?(Proc) ? instance_exec(result, &condition) : send(condition, result)
-      end
-
-      # @raise [Servus::ValidationError] if the payload does not match the
-      #   Event class's schema
-      def validate_event_payload!(event_name, payload)
-        event_class = Servus::Events::Bus.event_for(event_name)
-        return require_event_schema!(event_name) unless event_class
-
-        Servus::Schema::Validator.validate_event_payload!(event_class, payload)
-      end
-
-      # An event with no Event class cannot be validated at all, so this is
-      # where {Servus::Config#require_event_payload_schema} matters most.
-      #
-      # @raise [Servus::SchemaRequiredError] if the setting is on
-      def require_event_schema!(event_name)
-        return unless Servus.config.require_event_payload_schema
-
-        raise Servus::SchemaRequiredError,
-              "#{self.class} emits :#{event_name} but no Event class is registered for it — " \
-              'schema missing! require_event_payload_schema is set to true.'
+        if condition.is_a?(Proc)
+          instance_exec(result, &condition)
+        else
+          send(condition, result)
+        end
       end
 
       # Without a builder, the payload is the result's data on success and its
@@ -138,14 +125,30 @@ module Servus
         if builder.is_a?(Proc)
           instance_exec(result, &builder)
         elsif builder.is_a?(Symbol)
-          # Method-based payload builder
           send(builder, result)
         elsif result.success?
-          # Default for success: return data
           result.data
         else
-          # Default for failure/error: return error
           result.error
+        end
+      end
+
+      # An event with no Event class has no schema to check against. That is
+      # allowed unless {Servus::Config#require_event_payload_schema} is on.
+      #
+      # @raise [Servus::ValidationError] if the payload does not match the
+      #   Event class's schema
+      # @raise [Servus::SchemaRequiredError] if there is no Event class and a
+      #   schema is required
+      def validate_event_payload!(event_name, payload)
+        event_class = Servus::Events::Bus.event_for(event_name)
+
+        if event_class
+          Servus::Schema::Validator.validate_event_payload!(event_class, payload)
+        elsif Servus.config.require_event_payload_schema
+          raise Servus::SchemaRequiredError,
+                "#{self.class} emits :#{event_name} but no Event class is registered for it — " \
+                'schema missing! require_event_payload_schema is set to true.'
         end
       end
     end

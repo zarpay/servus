@@ -11,7 +11,6 @@ module Servus
     # +^...$+ covers the whole value. A failed check raises a subclass of
     # {Servus::ValidationError}.
     module Validator
-      # Formats that are accepted without being checked.
       # Formats accepted without a check. The ones draft-07 added are here
       # too, as draft-06, which Servus read schemas as before, ignored them.
       UNCHECKED_FORMATS = %w[
@@ -32,10 +31,12 @@ module Servus
 
       # +contentEncoding+ and +contentMediaType+ stay annotations, as in
       # draft-06: every encoding and media type is accepted, unchecked.
-      # json_schemer looks each one up with +fetch+.
-      ANNOTATION_ONLY = Object.new.tap do |handlers|
-        accept = proc { |instance| [true, instance] }
-        handlers.define_singleton_method(:fetch) { |*| accept }
+      # json_schemer looks each one up with +fetch+, and a Hash cannot answer
+      # +fetch+ for every key, so this object answers it with a check that
+      # always passes.
+      ANNOTATION_ONLY = Object.new
+      ANNOTATION_ONLY.define_singleton_method(:fetch) do |*|
+        proc { |instance| [true, instance] }
       end
 
       class << self
@@ -61,9 +62,12 @@ module Servus
         def validate_result!(service_class, response)
           if response.failure?
             validate_error!(service_class, response.error)
-          elsif !response.data.is_a?(Stream)
+          elsif response.data.is_a?(Stream)
+            # Nothing to check yet: the writer checks each value as it is written.
+          else
             validate_data!(service_class, response.data)
           end
+
           response
         end
 
@@ -167,8 +171,15 @@ module Servus
           @schemers ||= ObjectSpace::WeakMap.new
         end
 
+        # A format mapped to false is accepted unchecked; +uri+ gets a lenient check.
         def formats
-          @formats ||= UNCHECKED_FORMATS.to_h { |format| [format, false] }.merge('uri' => method(:uri?))
+          return @formats if @formats
+
+          formats = {}
+          UNCHECKED_FORMATS.each { |format| formats[format] = false }
+          formats['uri'] = method(:uri?)
+
+          @formats = formats
         end
 
         # Relative references are accepted; only a value that does not parse is refused.

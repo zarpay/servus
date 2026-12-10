@@ -48,9 +48,11 @@ module Servus
       # @raise [ArgumentError] for a kind this class does not declare
       def schema_for(type)
         type = type.to_sym
-        return compiled_schema(type) if schema_types.include?(type)
+        unless schema_types.include?(type)
+          raise ArgumentError, "unknown schema type #{type.to_s.inspect}. Valid: #{schema_types.join(', ')}."
+        end
 
-        raise ArgumentError, "unknown schema type #{type.to_s.inspect}. Valid: #{schema_types.join(', ')}."
+        compiled_schema(type)
       end
 
       private
@@ -84,12 +86,15 @@ module Servus
         nil
       end
 
-      # The compiled schema, memoized against the registry generation.
+      # The compiled schema, memoized. Registering a fragment moves
+      # {Servus::Schema.generation}, which throws the memo away, because a ref in
+      # this schema may now point at something different.
       def compiled_schema(type)
         generation = Schema.generation
-        @compiled_schemas = nil unless @compiled_generation == generation
-        @compiled_generation = generation
-        @compiled_schemas  ||= {}
+        if @compiled_schemas.nil? || @compiled_generation != generation
+          @compiled_schemas    = {}
+          @compiled_generation = generation
+        end
 
         return @compiled_schemas[type] if @compiled_schemas.key?(type)
 

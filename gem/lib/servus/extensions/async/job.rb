@@ -48,7 +48,9 @@ module Servus
         # The context the job was enqueued in, or, for a job enqueued outside
         # any, the configured default context.
         def run_in_context(&)
-          if servus_context&.fetch('correlation_id', nil)
+          has_saved_context = servus_context && servus_context['correlation_id']
+
+          if has_saved_context
             Servus::Context.restore(servus_context, &)
           else
             Servus::Context.with_default(self, correlation_id: job_id, &)

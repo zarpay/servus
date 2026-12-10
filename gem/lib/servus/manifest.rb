@@ -13,6 +13,8 @@ module Servus
   #
   # @see Servus.manifest
   class Manifest
+    # The whole manifest, as +servus:manifest+ prints it.
+    #
     # @return [Hash] +services+, +events+, +guards+ and +errors+
     def to_h
       { services: services, events: events, guards: guards, errors: errors }
@@ -70,10 +72,15 @@ module Servus
       errors[:codes].find { |code| code[:code].to_s == name }
     end
 
-    # Classes reachable by their name. Leaves out anonymous classes, and
-    # classes that code reloading has replaced under the same name.
+    # Classes reachable by their name, sorted by it. Leaves out anonymous
+    # classes, and classes that code reloading has replaced under the same
+    # name.
     def named(classes)
-      classes.select { |klass| klass.name && klass.name.safe_constantize.equal?(klass) }.sort_by(&:name)
+      reachable = classes.select do |klass|
+        klass.name && klass.name.safe_constantize.equal?(klass)
+      end
+
+      reachable.sort_by(&:name)
     end
 
     def service_entry(service)
@@ -102,15 +109,20 @@ module Servus
     def emissions_of(service)
       service.event_emissions.flat_map do |trigger, emissions|
         emissions.map do |emission|
+          has_if     = !emission[:if_condition].nil?
+          has_unless = !emission[:unless_condition].nil?
+
           {
             event: emission[:event_name],
             on: trigger,
-            conditional: !(emission[:if_condition].nil? && emission[:unless_condition].nil?)
+            conditional: has_if || has_unless
           }
         end
       end
     end
 
+    # Services only answer +lazy_resolvers+ once the lazily extension is
+    # installed, which needs ActiveRecord.
     def lazily_of(service)
       return {} unless service.respond_to?(:lazy_resolvers)
 
@@ -119,15 +131,26 @@ module Servus
       end
     end
 
+    # Services only answer +servus_job_class+ once the async extension is
+    # installed, which needs ActiveJob. A queue chosen by a block at enqueue
+    # time has no fixed name, so it shows as nil.
     def async_of(service)
       return nil unless service.respond_to?(:servus_job_class)
 
-      job = service.servus_job_class
-      { job: job.name, queue: job.queue_name.respond_to?(:call) ? nil : job.queue_name, priority: job.priority }
+      job   = service.servus_job_class
+      queue = job.queue_name
+      queue = nil if queue.respond_to?(:call)
+
+      {
+        job: job.name,
+        queue: queue,
+        priority: job.priority
+      }
     rescue Servus::Events::Errors::Error
       nil
     end
 
+    # Every event class the bus knows, once each, sorted by event name.
     def registered_events
       Servus::Events::Bus.send(:events).values.uniq.sort_by { |event| event.event_name.to_s }
     end
@@ -151,12 +174,20 @@ module Servus
       }
     end
 
+    # The names of the services that emit each event, by event name.
     def emitters_by_event
-      named(Servus::Base.descendants).each_with_object(Hash.new { |h, k| h[k] = [] }) do |service, index|
+      emitters = Hash.new { |hash, event_name| hash[event_name] = [] }
+
+      named(Servus::Base.descendants).each do |service|
         service.event_emissions.each_value do |emissions|
-          emissions.each { |emission| index[emission[:event_name]] |= [service.name] }
+          emissions.each do |emission|
+            names = emitters[emission[:event_name]]
+            names << service.name unless names.include?(service.name)
+          end
         end
       end
+
+      emitters
     end
 
     def code_entry(entry, kinds)
