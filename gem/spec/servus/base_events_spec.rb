@@ -473,24 +473,31 @@ RSpec.describe Servus::Base, 'event emission' do
     end
 
     context 'instance variable access in procs (regression: instance_exec binding)' do
-      it 'condition proc can read an instance variable set in initialize' do
-        service_class = stub_const(
-          'IvarConditionService',
-          Class.new(Servus::Base) do
-            emits :ivar_event, on: :success, unless: ->(_result) { @suppress }
+      context 'when a condition proc reads an instance variable set in initialize' do
+        let(:service_class) do
+          stub_const(
+            'IvarConditionService',
+            Class.new(Servus::Base) do
+              emits :ivar_event, on: :success, unless: ->(_result) { @suppress }
 
-            def initialize(suppress: false)
-              @suppress = suppress
+              def initialize(suppress: false)
+                @suppress = suppress
+              end
+
+              def call
+                success({})
+              end
             end
+          )
+        end
 
-            def call
-              success({})
-            end
-          end
-        )
+        it 'emits when the instance variable lets it' do
+          expect { service_class.call(suppress: false) }.to emit_event(:ivar_event)
+        end
 
-        expect { service_class.call(suppress: false) }.to emit_event(:ivar_event)
-        expect { service_class.call(suppress: true) }.not_to emit_event(:ivar_event)
+        it 'does not emit when the instance variable suppresses it' do
+          expect { service_class.call(suppress: true) }.not_to emit_event(:ivar_event)
+        end
       end
 
       it 'payload builder block can read an instance variable set in initialize' do

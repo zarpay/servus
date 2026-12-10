@@ -28,10 +28,10 @@ RSpec.describe Servus::Schema::Path do
 
     it 'raises naming the missing segment and the fragment' do
       expect { described_class.walk(fragment, 'core', ['$defs', 'nope']) }
-        .to raise_error(Servus::Schema::RefNotFoundError) { |error|
-          expect(error.message).to include('"nope"')
-          expect(error.message).to include('schema fragment "core"')
-        }
+        .to raise_error(
+          a_kind_of(Servus::Schema::RefNotFoundError)
+            .and(having_attributes(message: include('"nope"', 'schema fragment "core"')))
+        )
     end
 
     it 'lists the keys available where the walk failed' do

@@ -44,22 +44,22 @@ RSpec.describe Servus::Base, '.logger' do
 
     context 'when one service calls another' do
       before do
-      stub_const(
-        'MixedEngineService',
-        Class.new(described_class) do
-          def call = success({})
-        end
-      ).logger = engine_logger
-
-      stub_const(
-        'MixedHostService',
-        Class.new(described_class) do
-          def call
-            MixedEngineService.call
-            success({})
+        stub_const(
+          'MixedEngineService',
+          Class.new(described_class) do
+            def call = success({})
           end
-        end
-      ).call
+        ).logger = engine_logger
+
+        stub_const(
+          'MixedHostService',
+          Class.new(described_class) do
+            def call
+              MixedEngineService.call
+              success({})
+            end
+          end
+        ).call
       end
 
       it 'writes the inner service through its own logger' do
@@ -73,22 +73,22 @@ RSpec.describe Servus::Base, '.logger' do
 
     context 'when one service calls another from a spawned thread' do
       before do
-      stub_const(
-        'ThreadedEngineService',
-        Class.new(described_class) do
-          def call = success({})
-        end
-      ).logger = engine_logger
-
-      stub_const(
-        'ThreadedHostService',
-        Class.new(described_class) do
-          def call
-            Thread.new { ThreadedEngineService.call }.join
-            success({})
+        stub_const(
+          'ThreadedEngineService',
+          Class.new(described_class) do
+            def call = success({})
           end
-        end
-      ).call
+        ).logger = engine_logger
+
+        stub_const(
+          'ThreadedHostService',
+          Class.new(described_class) do
+            def call
+              Thread.new { ThreadedEngineService.call }.join
+              success({})
+            end
+          end
+        ).call
       end
 
       it 'writes the service in the thread through its own logger' do

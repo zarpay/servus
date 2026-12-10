@@ -33,13 +33,20 @@ RSpec.describe Servus::Generators::EventGenerator do
     expect(File).to exist(File.join(tmp_root, 'spec/events/gold_transferred_event_spec.rb'))
   end
 
-  it 'honours config.tests_dir when placing the spec' do
-    Servus.config.tests_dir = 'test'
+  context 'with config.tests_dir set' do
+    before do
+      Servus.config.tests_dir = 'test'
 
-    invoke('gold_transferred')
+      invoke('gold_transferred')
+    end
 
-    expect(File).to exist(File.join(tmp_root, 'test/events/gold_transferred_event_spec.rb'))
-    expect(File).not_to exist(File.join(tmp_root, 'spec/events/gold_transferred_event_spec.rb'))
+    it 'places the spec under that directory' do
+      expect(File).to exist(File.join(tmp_root, 'test/events/gold_transferred_event_spec.rb'))
+    end
+
+    it 'places no spec under spec/' do
+      expect(File).not_to exist(File.join(tmp_root, 'spec/events/gold_transferred_event_spec.rb'))
+    end
   end
 
   it 'generates a class inheriting from Servus::Event' do
@@ -49,12 +56,17 @@ RSpec.describe Servus::Generators::EventGenerator do
     expect(content).to include('class GoldTransferredEvent < Servus::Event')
   end
 
-  it 'keeps the namespace in the path and nests the class in it' do
-    invoke('treasury/gold_transferred')
+  context 'with a namespaced name' do
+    before { invoke('treasury/gold_transferred') }
 
-    content = File.read(File.join(tmp_root, 'app/events/treasury/gold_transferred_event.rb'))
-    expect(content).to include("module Treasury\n").and include('  class GoldTransferredEvent < Servus::Event')
-    expect(File).to exist(File.join(tmp_root, 'spec/events/treasury/gold_transferred_event_spec.rb'))
+    it 'keeps the namespace in the path and nests the class in it' do
+      content = File.read(File.join(tmp_root, 'app/events/treasury/gold_transferred_event.rb'))
+      expect(content).to include("module Treasury\n").and include('  class GoldTransferredEvent < Servus::Event')
+    end
+
+    it 'keeps the namespace in the spec path' do
+      expect(File).to exist(File.join(tmp_root, 'spec/events/treasury/gold_transferred_event_spec.rb'))
+    end
   end
 
   it 'does not repeat a suffix the name already has' do

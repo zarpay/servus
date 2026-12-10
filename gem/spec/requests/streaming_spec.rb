@@ -77,16 +77,21 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
   end
 
   describe 'stream_sse' do
-    it 'sends each value as an event' do
-      get '/ledger/events'
+    context 'with a stream that succeeds' do
+      before { get '/ledger/events' }
 
-      expect(response.media_type).to eq('text/event-stream')
-      expect(sse_events(response)).to eq(
-        [
-          described_event('row', 'id' => 1, 'memo' => 'Tax, harvest'),
-          described_event('row', 'id' => 2, 'memo' => 'Tolls')
-        ]
-      )
+      it 'sends the event-stream content type' do
+        expect(response.media_type).to eq('text/event-stream')
+      end
+
+      it 'sends each value as an event' do
+        expect(sse_events(response)).to eq(
+          [
+            described_event('row', 'id' => 1, 'memo' => 'Tax, harvest'),
+            described_event('row', 'id' => 2, 'memo' => 'Tolls')
+          ]
+        )
+      end
     end
 
     it 'ends a stream that fails with an error event carrying the error' do

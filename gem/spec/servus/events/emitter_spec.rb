@@ -125,10 +125,10 @@ RSpec.describe Servus::Events::Emitter do
       it 'names the service and the event it could not validate' do
         Servus.config.require_event_payload_schema = true
 
-        expect { call_service }.to raise_error(Servus::SchemaRequiredError) { |error|
-          expect(error.message).to include('UnregisteredEmitService')
-          expect(error.message).to include('nothing_listens_to_this')
-        }
+        expect { call_service }.to raise_error(
+          a_kind_of(Servus::SchemaRequiredError)
+            .and(having_attributes(message: include('UnregisteredEmitService', 'nothing_listens_to_this')))
+        )
       end
     end
 

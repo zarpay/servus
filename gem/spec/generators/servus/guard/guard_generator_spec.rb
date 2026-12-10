@@ -27,21 +27,33 @@ RSpec.describe Servus::Generators::GuardGenerator do
     expect(File).to exist(File.join(tmp_root, 'spec/guards/eligible_transfer_guard_spec.rb'))
   end
 
-  it 'honours config.tests_dir when placing the spec' do
-    Servus.config.tests_dir = 'test'
+  context 'with config.tests_dir set' do
+    before do
+      Servus.config.tests_dir = 'test'
 
-    invoke('eligible_transfer')
+      invoke('eligible_transfer')
+    end
 
-    expect(File).to exist(File.join(tmp_root, 'test/guards/eligible_transfer_guard_spec.rb'))
-    expect(File).not_to exist(File.join(tmp_root, 'spec/guards/eligible_transfer_guard_spec.rb'))
+    it 'places the spec under that directory' do
+      expect(File).to exist(File.join(tmp_root, 'test/guards/eligible_transfer_guard_spec.rb'))
+    end
+
+    it 'places no spec under spec/' do
+      expect(File).not_to exist(File.join(tmp_root, 'spec/guards/eligible_transfer_guard_spec.rb'))
+    end
   end
 
-  it 'keeps the namespace in the path and nests the class in it' do
-    invoke('treasury/eligible_transfer')
+  context 'with a namespaced name' do
+    before { invoke('treasury/eligible_transfer') }
 
-    content = File.read(File.join(tmp_root, 'app/guards/treasury/eligible_transfer_guard.rb'))
-    expect(content).to include("module Treasury\n").and include('  class EligibleTransferGuard < Servus::Guard')
-    expect(File).to exist(File.join(tmp_root, 'spec/guards/treasury/eligible_transfer_guard_spec.rb'))
+    it 'keeps the namespace in the path and nests the class in it' do
+      content = File.read(File.join(tmp_root, 'app/guards/treasury/eligible_transfer_guard.rb'))
+      expect(content).to include("module Treasury\n").and include('  class EligibleTransferGuard < Servus::Guard')
+    end
+
+    it 'keeps the namespace in the spec path' do
+      expect(File).to exist(File.join(tmp_root, 'spec/guards/treasury/eligible_transfer_guard_spec.rb'))
+    end
   end
 
   it 'does not repeat a suffix the name already has' do

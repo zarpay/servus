@@ -36,9 +36,9 @@ RSpec.describe Servus::Events::ClassRouter do
 
       invocations = router.resolve(:order_placed, { user_id: 42 })
 
-      expect(invocations.length).to eq(1)
-      expect(invocations.first).to be_a(Servus::Events::Invocation)
-      expect(invocations.first.params).to eq({ user_id: 42 })
+      expect(invocations).to match(
+        [a_kind_of(Servus::Events::Invocation).and(having_attributes(params: { user_id: 42 }))]
+      )
     end
 
     it 'returns multiple invocations from one event class' do
