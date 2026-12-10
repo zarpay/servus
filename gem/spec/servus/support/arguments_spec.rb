@@ -158,6 +158,36 @@ RSpec.describe Servus::Support::Arguments do
 
       expect { named.call }.to raise_error(ArgumentError, /would replace Object#hash/)
     end
+
+    it 'raises ArgumentError for a name that would replace a method Servus defines' do
+      named = service_with(failure: { type: 'string' })
+
+      expect { named.call }.to raise_error(ArgumentError, /would replace Servus::.*#failure/)
+    end
+  end
+
+  describe "the class's own method" do
+    it 'wins over the reader' do
+      doubler = stub_const(
+        'ArgumentsTest::Doubler',
+        Class.new(Servus::Base) do
+          schema arguments: {
+            type: 'object',
+            properties: {
+              amount: { type: 'integer' }
+            }
+          }
+
+          def call = success(amount: amount)
+
+          private
+
+          def amount = @amount * 2
+        end
+      )
+
+      expect(doubler.call(amount: 4).data.amount).to eq(8)
+    end
   end
 
   describe 'a subclass' do
@@ -188,6 +218,28 @@ RSpec.describe Servus::Support::Arguments do
       )
 
       expect(finder.call(user: 42).data.user).to have_attributes(class: FakeModel, id: 42)
+    end
+
+    it "resolves the record through a parent's resolver in a subclass" do
+      parent = stub_const(
+        'ArgumentsTest::ParentFinder',
+        Class.new(Servus::Base) do
+          lazily :user, finds: FakeModel
+
+          schema arguments: {
+            type: 'object',
+            required: %w[user],
+            properties: {
+              user: {}
+            }
+          }
+
+          def call = success(user: user)
+        end
+      )
+      child = stub_const('ArgumentsTest::ChildFinder', Class.new(parent))
+
+      expect(child.call(user: 42).data.user).to have_attributes(class: FakeModel, id: 42)
     end
   end
 end

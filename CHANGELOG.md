@@ -379,6 +379,10 @@ Breaking:
   `module Treasury::TransferGold`.
 - `servus:guard` writes a guard with an empty `verify`, and a spec that calls
   `passes?`.
+- `servus:service` writes no `initialize` or `attr_reader`: the arguments
+  schema it writes is the declaration. `servus:guard` takes `name[:type]`
+  parameters, as `servus:service` does, and writes them into the guard's
+  `schema arguments:`.
 
 Added:
 
