@@ -97,7 +97,7 @@ RSpec.describe '.async DSL', type: :job do
 
   describe 'the default queue' do
     around do |example|
-      default = ActiveJob::Base.default_queue_name
+      default                            = ActiveJob::Base.default_queue_name
       ActiveJob::Base.default_queue_name = 'configured_default'
       example.run
     ensure

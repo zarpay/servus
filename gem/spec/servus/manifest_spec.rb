@@ -4,25 +4,34 @@ require 'spec_helper'
 
 RSpec.describe Servus::Manifest do
   before do
-    stub_const('ManifestFrozenGuard', Class.new(Servus::Guard) do
-      def verify = failure(:account_frozen)
-    end)
+    stub_const(
+      'ManifestFrozenGuard',
+      Class.new(Servus::Guard) do
+        def verify = failure(:account_frozen)
+      end
+    )
 
-    stub_const('Manifest::Transfer::Service', Class.new(Servus::Base) do
-      schema arguments: { type: 'object', required: ['amount'], properties: { amount: { type: 'integer' } } }
-      schema failure: { type: 'object', properties: { code: { enum: %w[account_frozen ledger.unavailable] } } }
-      rescue_from ZeroDivisionError, use: :'ledger.unavailable'
-      emits :manifest_transferred, on: :success
-      emits :manifest_refused, on: :failure, if: ->(_result) { true }
+    stub_const(
+      'Manifest::Transfer::Service',
+      Class.new(Servus::Base) do
+        schema arguments: { type: 'object', required: ['amount'], properties: { amount: { type: 'integer' } } }
+        schema failure: { type: 'object', properties: { code: { enum: %w[account_frozen ledger.unavailable] } } }
+        rescue_from ZeroDivisionError, use: :'ledger.unavailable'
+        emits :manifest_transferred, on: :success
+        emits :manifest_refused, on: :failure, if: ->(_result) { true }
 
-      def initialize(amount:) = @amount = amount
-      def call = success(amount: @amount)
-    end)
+        def initialize(amount:) = @amount = amount
+        def call = success(amount: @amount)
+      end
+    )
 
-    stub_const('ManifestTransferred', Class.new(Servus::Event) do
-      event_name :manifest_transferred
-      schema payload: { type: 'object' }
-    end)
+    stub_const(
+      'ManifestTransferred',
+      Class.new(Servus::Event) do
+        event_name :manifest_transferred
+        schema payload: { type: 'object' }
+      end
+    )
   end
 
   after { Servus::Events::Bus.clear }
@@ -33,8 +42,15 @@ RSpec.describe Servus::Manifest do
   it 'describes a service: schemas, rescue_from and emits' do
     expect(service[:schemas][:arguments]['required']).to eq(['amount'])
     expect(service[:schemas][:failure].dig('properties', 'code', 'enum')).to eq(%w[account_frozen ledger.unavailable])
-    expect(service[:rescue_from]).to eq([{ exceptions: ['ZeroDivisionError'], code: :'ledger.unavailable',
-                                           handled_by: :code }])
+    expect(service[:rescue_from]).to eq(
+      [
+        {
+          exceptions: ['ZeroDivisionError'],
+          code: :'ledger.unavailable',
+          handled_by: :code
+        }
+      ]
+    )
     expect(service[:emits]).to contain_exactly(
       { event: :manifest_transferred, on: :success, conditional: false },
       { event: :manifest_refused, on: :failure, conditional: true }

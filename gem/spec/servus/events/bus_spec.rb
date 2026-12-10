@@ -96,7 +96,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
   describe 'notifications' do
     it 'publishes servus.events.<name> and emit.servus with the payload and the metadata' do
-      events = []
+      events   = []
       callback = ->(event) { events << event }
 
       ActiveSupport::Notifications.subscribed(callback, /\Aservus\.events\.|\Aemit\.servus\z/) do
@@ -128,7 +128,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
     end
 
     it 'yields the event metadata as the third argument' do
-      received = nil
+      received     = nil
       subscription = described_class.subscribe_all { |*args| received = args }
 
       described_class.send(:emit, :test_event, { foo: 'bar' })
@@ -158,7 +158,8 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
         expect(ActiveSupport.error_reporter).to have_received(:report)
           .with(an_instance_of(ArgumentError).and(having_attributes(message: 'subscriber broke')),
-                handled: true, source: 'servus.events')
+                handled: true,
+                source: 'servus.events')
       end
 
       it 'logs the error, so it is seen even when no error tracker is subscribed' do
@@ -172,7 +173,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
       it 'still runs the other subscribers' do
         received = []
-        other = described_class.subscribe_all { |event_name, *| received << event_name }
+        other    = described_class.subscribe_all { |event_name, *| received << event_name }
 
         described_class.send(:emit, :test_event, {})
 
@@ -183,7 +184,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
     end
 
     it 'returns the subscription for manual unsubscribe' do
-      received = false
+      received     = false
       subscription = described_class.subscribe_all { |_event_name, _payload, **| received = true }
 
       described_class.send(:emit, :test_event, {})

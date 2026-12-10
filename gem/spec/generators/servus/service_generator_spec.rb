@@ -10,11 +10,11 @@ RSpec.describe Servus::Generators::ServiceGenerator do
   let(:tmp_root) { Dir.mktmpdir('servus-generator-spec') }
 
   around do |example|
-    original_tests = Servus.config.tests_dir
+    original_tests    = Servus.config.tests_dir
     original_services = Servus.config.services_dir
     example.run
   ensure
-    Servus.config.tests_dir = original_tests
+    Servus.config.tests_dir    = original_tests
     Servus.config.services_dir = original_services
     FileUtils.rm_rf(tmp_root)
   end
@@ -101,7 +101,7 @@ RSpec.describe Servus::Generators::ServiceGenerator do
     invoke('treasury/transfer_gold', 'from_account', 'to_account')
 
     contents = File.read(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
-    body = contents[/def initialize.*?\n(.*?)\n      end/m, 1]
+    body     = contents[/def initialize.*?\n(.*?)\n      end/m, 1]
 
     expect(body.lines.map { |line| line[/\A */].length }.uniq).to eq([8])
   end

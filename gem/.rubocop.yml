@@ -1,9 +1,13 @@
+require:
+  - ./rubocop/cop/servus/aligned_assignments
+
 AllCops:
   NewCops: enable
   TargetRubyVersion: 3.3
   Include:
     - 'lib/**/*.rb'
     - 'spec/**/*.rb'
+    - 'rubocop/**/*.rb'
   Exclude:
     - 'vendor/bundle/**/*'
 
@@ -37,7 +41,37 @@ Metrics/MethodLength:
 Metrics/ClassLength:
   CountAsOne: ['array', 'hash', 'heredoc', 'method_call']
 
+Metrics/ModuleLength:
+  CountAsOne: ['array', 'hash', 'heredoc', 'method_call']
+
 # Context and Event Metadata subclass Data.define so their members read one
 # per line and their constants and docs stay inside the class.
 Style/DataInheritance:
   Enabled: false
+
+# A multiline hash, array, call or method definition puts each element on its
+# own line, starting on the line after the opening bracket.
+Layout/FirstHashElementLineBreak:
+  Enabled: true
+
+Layout/MultilineHashKeyLineBreaks:
+  Enabled: true
+
+Layout/FirstArrayElementLineBreak:
+  Enabled: true
+
+Layout/MultilineArrayLineBreaks:
+  Enabled: true
+
+Layout/FirstMethodArgumentLineBreak:
+  Enabled: true
+
+Layout/MultilineMethodArgumentLineBreaks:
+  Enabled: true
+
+Layout/MultilineMethodParameterLineBreaks:
+  Enabled: true
+
+# Consecutive assignments line up their operators (rubocop/cop/servus/).
+Servus/AlignedAssignments:
+  Enabled: true

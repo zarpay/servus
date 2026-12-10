@@ -157,8 +157,10 @@ RSpec.describe '.call_async extension', type: :job do
       ConflictedCallNamespace.module_eval('class Service < AsyncFixtureService; end', __FILE__, __LINE__)
 
       expect { ConflictedCallNamespace::Service.call_async(test: 'data') }
-        .to raise_error(Servus::Extensions::Async::Errors::JobNameConflictError,
-                        /ConflictedCallNamespace::ServiceJob/)
+        .to raise_error(
+          Servus::Extensions::Async::Errors::JobNameConflictError,
+          /ConflictedCallNamespace::ServiceJob/
+        )
 
       expect(ActiveJob::Base.queue_adapter.enqueued_jobs).to be_empty
     end

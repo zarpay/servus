@@ -12,9 +12,9 @@ module Servus
       attr_reader :generation
 
       def initialize
-        @entries = {}
+        @entries    = {}
         @generation = 0
-        @mutex = Mutex.new
+        @mutex      = Mutex.new
       end
 
       # The memoized resolution of +ref+, computed by the block on a miss. A block
@@ -34,7 +34,7 @@ module Servus
       # Discards every resolution and advances {#generation}.
       def invalidate!
         @mutex.synchronize do
-          @entries = {}
+          @entries     = {}
           @generation += 1
         end
       end

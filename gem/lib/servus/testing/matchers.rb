@@ -48,7 +48,7 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
                     event_class_or_symbol.event_name
                   end
 
-    @named_events = @captured_events.select { |e| e[:name] == @event_name }
+    @named_events   = @captured_events.select { |e| e[:name] == @event_name }
     @matching_event = @named_events.find { |e| servus_event_matches?(e) }
   ensure
     ActiveSupport::Notifications.unsubscribe(subscription) if subscription
@@ -176,7 +176,7 @@ RSpec::Matchers.define :be_service_failure do |expected_name = nil, kind: nil|
   chain(:with_data) { |data| @expected_data = data }
 
   match do |result|
-    @result = result
+    @result  = result
     @problem = problem_with(result, expected_name, kind)
     @problem.nil?
   end
@@ -229,7 +229,7 @@ RSpec::Matchers.define :raise_service_failure do |expected_name = nil, kind: nil
 
   failure_message do
     expected = [(" matching #{expected_name.inspect}" if expected_name), (" of kind #{kind.inspect}" if kind)].join
-    actual = @error ? "#{@error.code.inspect} (kind #{@error.kind.inspect}) was raised" : 'nothing was raised'
+    actual   = @error ? "#{@error.code.inspect} (kind #{@error.kind.inspect}) was raised" : 'nothing was raised'
 
     "expected a Servus::Failure#{expected} to be raised, but #{actual}"
   end

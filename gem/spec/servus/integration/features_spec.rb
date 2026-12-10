@@ -69,7 +69,7 @@ module Integration
     )
 
     def initialize(user:, order:)
-      @user = user
+      @user  = user
       @order = order
     end
 
@@ -91,9 +91,9 @@ module Integration
     lazily :recipients, finds: User
 
     def initialize(sender:, recipients:, message:)
-      @sender = sender
+      @sender     = sender
       @recipients = recipients
-      @message = message
+      @message    = message
     end
 
     def call
@@ -133,7 +133,7 @@ RSpec.describe 'Feature integration' do
 
     context 'with loaded instances (sync, no extra queries)' do
       it 'skips database queries and uses the instances directly' do
-        loaded_user = alice
+        loaded_user  = alice
         loaded_order = order
 
         expect(User).not_to receive(:find)

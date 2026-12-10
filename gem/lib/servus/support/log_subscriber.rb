@@ -51,8 +51,10 @@ module Servus
 
         service = payload[:service]
         if payload[:error]
-          service.logger.warn("#{service.name} stream failed after #{payload[:written]} values " \
-                              "with error: #{payload[:error]}")
+          service.logger.warn(
+            "#{service.name} stream failed after #{payload[:written]} values " \
+            "with error: #{payload[:error]}"
+          )
         else
           service.logger.info("#{service.name} streamed #{payload[:written]} values")
         end
@@ -63,7 +65,7 @@ module Servus
         return unless logging?
 
         metadata = payload[:metadata]
-        took = "#{duration_ms.round(1)}ms"
+        took     = "#{duration_ms.round(1)}ms"
         Logger.logger.info("[#{metadata.id}] Event :#{metadata.name} (#{took}) #{payload[:payload].inspect}")
       end
 
@@ -75,7 +77,7 @@ module Servus
 
       def log_outcome(payload)
         service = payload[:service]
-        took = "#{payload[:duration_ms].round(1)}ms#{database_note(payload)}"
+        took    = "#{payload[:duration_ms].round(1)}ms#{database_note(payload)}"
         if payload[:outcome] == :success
           service.logger.info("#{service.name} succeeded in #{took}")
         else

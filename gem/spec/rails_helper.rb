@@ -10,11 +10,11 @@ require 'servus/railtie'
 
 module ServusSpecApp
   class Application < Rails::Application
-    config.root = File.expand_path('spec_support/rails_app', __dir__)
-    config.eager_load = false
+    config.root            = File.expand_path('spec_support/rails_app', __dir__)
+    config.eager_load      = false
     config.secret_key_base = 'servus-spec'
     config.hosts.clear
-    config.logger = Logger.new(nil)
+    config.logger                          = Logger.new(nil)
     config.action_dispatch.show_exceptions = :none
   end
 end

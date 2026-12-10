@@ -9,7 +9,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
   let(:service_class) do
     Class.new(described_class) do
       def initialize(open: false, steps: [])
-        @open = open
+        @open  = open
         @steps = steps
       end
 
@@ -30,7 +30,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
   end
 
   it 'ends the service from a method called by call' do
-    steps = []
+    steps  = []
     result = service_class.call(steps:)
 
     expect(steps).to be_empty
@@ -58,7 +58,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
   end
 
   it 'is logged as a failed result' do
-    logger = instance_spy(Logger)
+    logger               = instance_spy(Logger)
     service_class.logger = logger
 
     service_class.call
@@ -109,7 +109,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
   end
 
   it 'is not rescued as an exception, and runs ensure' do
-    ran = []
+    ran   = []
     klass = Class.new(described_class) do
       define_method(:call) do
         failure(:'records.invalid', message: 'refused')

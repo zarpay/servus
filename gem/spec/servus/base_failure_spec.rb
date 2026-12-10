@@ -2,9 +2,12 @@
 
 RSpec.describe Servus::Base, 'failing with catalog codes' do
   def service(name = 'Treasury::Transfers::Create::Service', &body)
-    stub_const(name, Class.new(described_class) do
-      define_method(:call, &body)
-    end)
+    stub_const(
+      name,
+      Class.new(described_class) do
+        define_method(:call, &body)
+      end
+    )
   end
 
   describe '#failure' do
@@ -77,9 +80,12 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
 
   describe 'a guard' do
     before do
-      stub_const('Treasury::FundedGuard', Class.new(Servus::Guard) do
-        def verify = failure(:'treasury.insufficient_funds', data: { available: 3 })
-      end)
+      stub_const(
+        'Treasury::FundedGuard',
+        Class.new(Servus::Guard) do
+          def verify = failure(:'treasury.insufficient_funds', data: { available: 3 })
+        end
+      )
     end
 
     it "ends the service with the guard's failure" do

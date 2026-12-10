@@ -117,7 +117,7 @@ RSpec.describe Servus::Support::Rescuer do
 
     it 'ends the block where failure is called, as it ends call' do
       reached = []
-      klass = service do
+      klass   = service do
         rescue_from(MixinService::CustomError1) do |_e|
           failure(:account_frozen)
           reached << :after

@@ -7,7 +7,7 @@ RSpec.describe Servus::Events::Metadata do
   let(:received) { [] }
 
   around do |example|
-    seen = received
+    seen         = received
     subscription = Servus::Events::Bus.subscribe_all { |_name, payload, metadata| seen << [payload, metadata] }
     example.run
   ensure
@@ -21,21 +21,27 @@ RSpec.describe Servus::Events::Metadata do
 
   let(:emitting_service) do
     contexts = call_contexts
-    stub_const('OpenVault', Class.new(Servus::Base) do
-      emits :vault_opened, on: :success
+    stub_const(
+      'OpenVault',
+      Class.new(Servus::Base) do
+        emits :vault_opened, on: :success
 
-      define_method(:initialize) { |vault_id:| @vault_id = vault_id }
-      define_method(:call) do
-        contexts << Servus.context
-        success({ vault_id: @vault_id, owner_id: 3 })
+        define_method(:initialize) { |vault_id:| @vault_id = vault_id }
+        define_method(:call) do
+          contexts << Servus.context
+          success({ vault_id: @vault_id, owner_id: 3 })
+        end
       end
-    end)
+    )
   end
 
   before do
-    stub_const('VaultOpened', Class.new(Servus::Event) do
-      event_name :vault_opened
-    end)
+    stub_const(
+      'VaultOpened',
+      Class.new(Servus::Event) do
+        event_name :vault_opened
+      end
+    )
   end
 
   it 'is a Data with the documented members' do

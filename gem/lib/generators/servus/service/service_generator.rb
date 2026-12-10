@@ -25,9 +25,10 @@ module Servus
 
       argument :parameters, type: :array, default: [], banner: 'name[:type]'
 
-      class_option :no_docs, type: :boolean,
-                             default: false,
-                             desc: 'Skip documentation comments in generated files'
+      class_option :no_docs,
+                   type: :boolean,
+                   default: false,
+                   desc: 'Skip documentation comments in generated files'
 
       def create_service_file
         template 'service.rb.erb', service_path

@@ -5,24 +5,27 @@ RSpec.describe Servus::Call do
 
   let(:service_class) do
     steps = log
-    stub_const('CallOrderTest::Service', Class.new(Servus::Base) do
-      schema arguments: { type: 'object', required: ['amount'] },
-             result: { type: 'object', required: ['amount'] }
+    stub_const(
+      'CallOrderTest::Service',
+      Class.new(Servus::Base) do
+        schema arguments: { type: 'object', required: ['amount'] },
+               result: { type: 'object', required: ['amount'] }
 
-      rescue_from(ArgumentError) { |error| failure(:'ledger.unbalanced', message: "rescued #{error.message}") }
+        rescue_from(ArgumentError) { |error| failure(:'ledger.unbalanced', message: "rescued #{error.message}") }
 
-      define_method(:initialize) { |amount:, outcome: :success| (@amount = amount) && (@outcome = outcome) }
+        define_method(:initialize) { |amount:, outcome: :success| (@amount = amount) && (@outcome = outcome) }
 
-      define_method(:call) do
-        steps << :call
-        case @outcome
-        when :success then success(amount: @amount)
-        when :bad_result then success(wrong: true)
-        when :failure then failure(:'records.invalid', message: 'no')
-        else raise ArgumentError, 'boom'
+        define_method(:call) do
+          steps << :call
+          case @outcome
+          when :success then success(amount: @amount)
+          when :bad_result then success(wrong: true)
+          when :failure then failure(:'records.invalid', message: 'no')
+          else raise ArgumentError, 'boom'
+          end
         end
       end
-    end)
+    )
   end
 
   # Records where call.servus starts and finishes among the steps, and how it ended.
@@ -85,7 +88,7 @@ RSpec.describe Servus::Call do
   end
 
   it 'reports what rescue_from returned to call.servus subscribers' do
-    outcomes = []
+    outcomes   = []
     subscriber = ActiveSupport::Notifications.subscribe('call.servus') { |event| outcomes << event.payload[:outcome] }
 
     service_class.call(amount: 5, outcome: :raise)

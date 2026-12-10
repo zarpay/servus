@@ -52,8 +52,8 @@ module Servus
 
     class_attribute :stream_validation_mode, instance_accessor: false
 
-    Logger = Servus::Support::Logger
-    Emitter = Servus::Events::Emitter
+    Logger    = Servus::Support::Logger
+    Emitter   = Servus::Events::Emitter
     Validator = Servus::Schema::Validator
 
     class << self

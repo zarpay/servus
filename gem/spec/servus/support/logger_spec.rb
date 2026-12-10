@@ -7,7 +7,7 @@ RSpec.describe Servus::Support::Logger do
     after { Servus.config.logger = nil }
 
     it 'is the configured logger' do
-      configured = Logger.new(File::NULL)
+      configured           = Logger.new(File::NULL)
       Servus.config.logger = configured
 
       expect(described_class.logger).to be(configured)
@@ -37,7 +37,7 @@ RSpec.describe Servus::Support::Logger do
 
   describe '.log_schema_override' do
     it 'writes through the configured logger' do
-      configured = instance_spy(Logger)
+      configured           = instance_spy(Logger)
       Servus.config.logger = configured
 
       described_class.log_schema_override('core')

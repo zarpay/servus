@@ -16,9 +16,10 @@ module Servus
 
       source_root File.expand_path('templates', __dir__)
 
-      class_option :no_docs, type: :boolean,
-                             default: false,
-                             desc: 'Skip documentation comments in generated files'
+      class_option :no_docs,
+                   type: :boolean,
+                   default: false,
+                   desc: 'Skip documentation comments in generated files'
 
       def create_guard_file
         template 'guard.rb.erb', guard_path

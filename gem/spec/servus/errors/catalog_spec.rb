@@ -62,13 +62,17 @@ RSpec.describe Servus::Errors::Catalog do
     end
 
     it 'refuses a message given per locale, pointing at the locale files' do
-      refuse("errors:\n  odd: { kind: conflict, message: { en: Odd, es: Raro } }\n",
-             /odd has a message that is not a String.*servus.errors.odd/)
+      refuse(
+        "errors:\n  odd: { kind: conflict, message: { en: Odd, es: Raro } }\n",
+        /odd has a message that is not a String.*servus.errors.odd/
+      )
     end
 
     it 'refuses an entry with no kind, naming the file and the code' do
-      refuse("errors:\n  ledger:\n    odd: { message: Odd }\n",
-             /\.yml: ledger\.odd has no kind:\. An entry takes kind:/)
+      refuse(
+        "errors:\n  ledger:\n    odd: { message: Odd }\n",
+        /\.yml: ledger\.odd has no kind:\. An entry takes kind:/
+      )
     end
 
     it 'refuses an entry whose kind is misspelled' do
@@ -80,8 +84,10 @@ RSpec.describe Servus::Errors::Catalog do
     end
 
     it 'refuses a key an entry does not take, naming the file and the code' do
-      refuse("errors:\n  odd: { kind: conflict, status: 409 }\n",
-             /\.yml: odd has status:, which an entry does not take\. An entry takes kind:, message:/)
+      refuse(
+        "errors:\n  odd: { kind: conflict, status: 409 }\n",
+        /\.yml: odd has status:, which an entry does not take\. An entry takes kind:, message:/
+      )
     end
 
     it 'refuses a kind that is not a name' do

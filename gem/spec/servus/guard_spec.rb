@@ -9,7 +9,7 @@ RSpec.describe Servus::Guard do
     Class.new(described_class) do
       def initialize(balance:, amount:)
         @balance = balance
-        @amount = amount
+        @amount  = amount
       end
 
       def verify
@@ -80,7 +80,7 @@ RSpec.describe Servus::Guard do
     end
 
     it 'ends the service from a rescue_from block' do
-      guard = funds_guard
+      guard   = funds_guard
       service = service_using(guard) { raise ArgumentError }
       service.rescue_from(ArgumentError) { |_| guard.enforce!(balance: 1, amount: 5) }
 

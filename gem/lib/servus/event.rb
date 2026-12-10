@@ -134,8 +134,9 @@ module Servus
         return if unknown.empty?
 
         known = ENQUEUE_OPTIONS.map(&:inspect).join(', ')
-        raise ArgumentError, "unknown enqueue #{'option'.pluralize(unknown.size)} " \
-                             "#{unknown.map(&:inspect).join(', ')}. Known: #{known}."
+        raise ArgumentError,
+              "unknown enqueue #{'option'.pluralize(unknown.size)} " \
+              "#{unknown.map(&:inspect).join(', ')}. Known: #{known}."
       end
 
       def should_invoke?(payload, options)

@@ -45,7 +45,7 @@ module Servus
       # @api private
       # @return [Object] what the block returns
       def within(**changes)
-        previous = ActiveSupport::IsolatedExecutionState[KEY]
+        previous                                   = ActiveSupport::IsolatedExecutionState[KEY]
         ActiveSupport::IsolatedExecutionState[KEY] = current.with(**changes)
         yield
       ensure
@@ -93,7 +93,7 @@ module Servus
         default = Servus.config.default_context
         return yield unless default
 
-        values = receiver.instance_exec(&default).to_h.symbolize_keys
+        values                    = receiver.instance_exec(&default).to_h.symbolize_keys
         values[:correlation_id] ||= correlation_id
 
         enter(**values, &)

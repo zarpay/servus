@@ -288,10 +288,12 @@ RSpec.describe Servus::Event, :inline_jobs do
 
       event_class.handle({ user_id: 123 })
 
-      expect(calls).to eq([
-                            [:service1, { id: 123 }],
-                            [:service2, { user: 123 }]
-                          ])
+      expect(calls).to eq(
+        [
+          [:service1, { id: 123 }],
+          [:service2, { user: 123 }]
+        ]
+      )
     end
 
     it 'enqueues the service' do

@@ -6,13 +6,16 @@ RSpec.describe Servus::Context do
   # A service that records the context it runs in, and optionally calls another.
   def probe(name, inner: nil)
     seen = contexts
-    stub_const(name, Class.new(Servus::Base) do
-      define_method(:call) do
-        seen << Servus.context
-        inner&.call
-        success({})
+    stub_const(
+      name,
+      Class.new(Servus::Base) do
+        define_method(:call) do
+          seen << Servus.context
+          inner&.call
+          success({})
+        end
       end
-    end)
+    )
   end
 
   let(:contexts) { [] }
@@ -20,8 +23,12 @@ RSpec.describe Servus::Context do
 
   describe 'outside any call or with_context' do
     it 'is empty' do
-      expect(Servus.context).to have_attributes(correlation_id: nil, causation_id: nil, actor: nil,
-                                                attributes: {})
+      expect(Servus.context).to have_attributes(
+        correlation_id: nil,
+        causation_id: nil,
+        actor: nil,
+        attributes: {}
+      )
     end
 
     it 'is what Servus::Context.current returns' do
@@ -121,8 +128,10 @@ RSpec.describe Servus::Context do
     it 'run as their own cause, with a new correlation id' do
       probe('Probe').call
 
-      expect(contexts.sole).to have_attributes(causation_id: a_string_matching(uuid),
-                                               correlation_id: a_string_matching(uuid))
+      expect(contexts.sole).to have_attributes(
+        causation_id: a_string_matching(uuid),
+        correlation_id: a_string_matching(uuid)
+      )
       expect(contexts.sole.causation_id).not_to eq(contexts.sole.correlation_id)
     end
 
@@ -173,23 +182,39 @@ RSpec.describe Servus::Context do
 
   describe '#to_job' do
     it 'carries the chain, with what is running now as the cause' do
-      context = described_class.new(correlation_id: 'c', causation_id: 'now',
-                                    actor: 'User#1', attributes: { tenant: 'acme' })
+      context = described_class.new(
+        correlation_id: 'c',
+        causation_id: 'now',
+        actor: 'User#1',
+        attributes: { tenant: 'acme' }
+      )
 
-      expect(context.to_job).to eq('correlation_id' => 'c', 'causation_id' => 'now',
-                                   'actor' => 'User#1', 'attributes' => { 'tenant' => 'acme' })
+      expect(context.to_job).to eq(
+        'correlation_id' => 'c',
+        'causation_id' => 'now',
+        'actor' => 'User#1',
+        'attributes' => { 'tenant' => 'acme' }
+      )
     end
   end
 
   describe '.restore' do
     it 'runs the block in the context a job carried' do
-      data = { 'correlation_id' => 'c', 'causation_id' => 'cause', 'actor' => 'User#1',
-               'attributes' => { 'tenant' => 'acme' } }
+      data = {
+        'correlation_id' => 'c',
+        'causation_id' => 'cause',
+        'actor' => 'User#1',
+        'attributes' => { 'tenant' => 'acme' }
+      }
 
       described_class.within(causation_id: 'stale') do
         described_class.restore(data) do
-          expect(Servus.context).to have_attributes(correlation_id: 'c', causation_id: 'cause',
-                                                    actor: 'User#1', attributes: { tenant: 'acme' })
+          expect(Servus.context).to have_attributes(
+            correlation_id: 'c',
+            causation_id: 'cause',
+            actor: 'User#1',
+            attributes: { tenant: 'acme' }
+          )
         end
       end
     end

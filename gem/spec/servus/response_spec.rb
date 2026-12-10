@@ -11,7 +11,7 @@ RSpec.describe Servus::Response do
     end
 
     it 'builds a failure that carries the error and no data' do
-      error = Servus::Errors.build(:'treasury.account_not_found', data: { id: 1 })
+      error    = Servus::Errors.build(:'treasury.account_not_found', data: { id: 1 })
       response = described_class.new(error: error)
 
       expect(response).to be_failure
@@ -28,7 +28,7 @@ RSpec.describe Servus::Response do
     end
 
     it 'returns false for a failed response' do
-      error = Servus::Errors.build(:'records.invalid', message: 'error')
+      error    = Servus::Errors.build(:'records.invalid', message: 'error')
       response = described_class.new(error: error)
       expect(response.success?).to be false
     end
@@ -36,7 +36,7 @@ RSpec.describe Servus::Response do
 
   describe '#failure?' do
     it 'returns true for a failed response' do
-      error = Servus::Errors.build(:'records.invalid', message: 'error')
+      error    = Servus::Errors.build(:'records.invalid', message: 'error')
       response = described_class.new(error: error)
       expect(response.failure?).to be true
     end
@@ -54,7 +54,7 @@ RSpec.describe Servus::Response do
     end
 
     it 'returns nil when data is nil' do
-      error = Servus::Errors.build(:'records.invalid', message: 'error')
+      error    = Servus::Errors.build(:'records.invalid', message: 'error')
       response = described_class.new(error: error)
       expect(response.data).to be_nil
     end

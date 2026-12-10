@@ -15,8 +15,8 @@ module Servus
       # @yieldparam value [Object] each value, as it is written
       def initialize(service_class, &consumer)
         @service_class = service_class
-        @consumer = consumer
-        @written = 0
+        @consumer      = consumer
+        @written       = 0
       end
 
       # Writes one value to whoever is reading the stream.

@@ -13,31 +13,37 @@ RSpec.describe 'call_service', type: :request do
 
   # A service that fails with the code it is given, or succeeds.
   before do
-    stub_const('Treasury::TransferGold', Class.new(Servus::Base) do
-      def initialize(amount: 50, failing_with: nil)
-        @amount = amount.to_i
-        @failing_with = failing_with
-      end
+    stub_const(
+      'Treasury::TransferGold',
+      Class.new(Servus::Base) do
+        def initialize(amount: 50, failing_with: nil)
+          @amount       = amount.to_i
+          @failing_with = failing_with
+        end
 
-      def call
-        return failure(@failing_with.to_sym, data: { available: 10 }) if @failing_with
+        def call
+          return failure(@failing_with.to_sym, data: { available: 10 }) if @failing_with
 
-        success(transferred: @amount)
+          success(transferred: @amount)
+        end
       end
-    end)
+    )
   end
 
   # Each example defines the one action it exercises.
   def action(&body)
-    stub_const('CallServiceSpecTransfersController', Class.new(ActionController::Base) do
-      after_action { response.headers['X-After-Action'] = 'ran' }
+    stub_const(
+      'CallServiceSpecTransfersController',
+      Class.new(ActionController::Base) do
+        after_action { response.headers['X-After-Action'] = 'ran' }
 
-      define_method(:run, &body)
+        define_method(:run, &body)
 
-      def transfer_params
-        params.permit(:amount, :failing_with)
+        def transfer_params
+          params.permit(:amount, :failing_with)
+        end
       end
-    end)
+    )
   end
 
   def transfer(**params)

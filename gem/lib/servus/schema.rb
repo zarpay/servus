@@ -18,8 +18,8 @@ module Servus
   #   }
   module Schema
     @registry = {}.freeze
-    @cache = Cache.new
-    @mutex = Mutex.new
+    @cache    = Cache.new
+    @mutex    = Mutex.new
 
     class << self
       # @return [Servus::Schema::Cache] memoized ref resolutions
@@ -40,7 +40,7 @@ module Servus
       # @raise [InvalidKeyError] if the key is blank or contains a +/+
       # @raise [ArgumentError] if the fragment is not a Hash
       def register(key, fragment)
-        key = normalize_key(key)
+        key        = normalize_key(key)
         normalized = normalize_fragment(key, fragment)
 
         cache.invalidate! if store(key, normalized)
@@ -60,7 +60,7 @@ module Servus
       # @example
       #   Servus::Schema.fetch('core', '$defs', 'amount')
       def fetch(key, *path)
-        key = key.to_s
+        key      = key.to_s
         fragment = @registry.fetch(key) { raise UnknownKeyError.for(key, available: @registry.keys) }
 
         Path.walk(fragment, key, path.map(&:to_s))
@@ -140,8 +140,9 @@ module Servus
         raise InvalidKeyError, 'schema fragment key cannot be blank' if key.strip.empty?
 
         if key.include?('/')
-          raise InvalidKeyError, "schema fragment key #{key.inspect} cannot contain '/' — " \
-                                 'it is the separator in $ref paths, so the key would be unreferenceable'
+          raise InvalidKeyError,
+                "schema fragment key #{key.inspect} cannot contain '/' — " \
+                'it is the separator in $ref paths, so the key would be unreferenceable'
         end
 
         key

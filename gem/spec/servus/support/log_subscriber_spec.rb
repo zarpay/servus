@@ -17,8 +17,8 @@ RSpec.describe Servus::Support::LogSubscriber do
   end
 
   after do
-    Servus.config.logging = true
-    Servus.config.logger = nil
+    Servus.config.logging               = true
+    Servus.config.logger                = nil
     Servus.config.log_filter_parameters = []
     Servus::Events::Bus.clear
   end
@@ -130,13 +130,13 @@ RSpec.describe Servus::Support::LogSubscriber do
   describe 'emit.servus' do
     it 'logs the event with its id and payload through the configured logger' do
       Servus.config.logger = logger
-      received = nil
-      subscription = Servus::Events::Bus.subscribe_all { |_name, _payload, metadata| received = metadata }
+      received             = nil
+      subscription         = Servus::Events::Bus.subscribe_all { |_name, _payload, metadata| received = metadata }
 
       Servus::Events::Bus.send(:emit, :vault_opened, { vault_id: 7 })
 
       payload = Regexp.escape({ vault_id: 7 }.inspect)
-      line = /\A#{Regexp.escape("[#{received.id}] Event :vault_opened")} \([\d.]+ms\) #{payload}\z/
+      line    = /\A#{Regexp.escape("[#{received.id}] Event :vault_opened")} \([\d.]+ms\) #{payload}\z/
       expect(logger).to have_received(:info).with(line)
     ensure
       ActiveSupport::Notifications.unsubscribe(subscription)
@@ -146,7 +146,7 @@ RSpec.describe Servus::Support::LogSubscriber do
   context 'when config.logging is false' do
     before do
       Servus.config.logging = false
-      Servus.config.logger = logger
+      Servus.config.logger  = logger
     end
 
     it 'writes no line for a call' do

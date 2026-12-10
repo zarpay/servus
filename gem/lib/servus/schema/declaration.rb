@@ -89,7 +89,7 @@ module Servus
         generation = Schema.generation
         @compiled_schemas = nil unless @compiled_generation == generation
         @compiled_generation = generation
-        @compiled_schemas ||= {}
+        @compiled_schemas  ||= {}
 
         return @compiled_schemas[type] if @compiled_schemas.key?(type)
 

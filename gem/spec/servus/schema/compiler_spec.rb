@@ -6,12 +6,15 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
   let(:context) { nil }
 
   before do
-    Servus::Schema.register('core', {
-                              '$defs' => {
-                                'amount' => { 'type' => 'integer', 'minimum' => 0, 'description' => 'An amount' },
-                                'timestamp' => { 'type' => 'string', 'format' => 'date-time' }
-                              }
-                            })
+    Servus::Schema.register(
+      'core',
+      {
+        '$defs' => {
+          'amount' => { 'type' => 'integer', 'minimum' => 0, 'description' => 'An amount' },
+          'timestamp' => { 'type' => 'string', 'format' => 'date-time' }
+        }
+      }
+    )
   end
 
   describe 'schemas without refs' do
@@ -54,11 +57,14 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
 
   describe 'transitive refs' do
     before do
-      Servus::Schema.register('money', {
-                                '$defs' => {
-                                  'price' => { '$ref' => '#/core/$defs/amount' }
-                                }
-                              })
+      Servus::Schema.register(
+        'money',
+        {
+          '$defs' => {
+            'price' => { '$ref' => '#/core/$defs/amount' }
+          }
+        }
+      )
     end
 
     let(:schema) { { '$ref' => '#/money/$defs/price' } }
@@ -101,12 +107,15 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
   # `required` and `enum`, and draft-07 accepts a bare boolean as a schema.
   describe 'refs that resolve to something other than a hash' do
     before do
-      Servus::Schema.register('lists', {
-                                '$defs' => {
-                                  'statuses' => %w[open closed],
-                                  'anything' => true
-                                }
-                              })
+      Servus::Schema.register(
+        'lists',
+        {
+          '$defs' => {
+            'statuses' => %w[open closed],
+            'anything' => true
+          }
+        }
+      )
     end
 
     it 'resolves a ref to an array' do
@@ -290,11 +299,14 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
 
   describe 'fragment metadata' do
     before do
-      Servus::Schema.register('doc', {
-                                '$schema' => 'http://json-schema.org/draft-07/schema#',
-                                '$id' => 'doc',
-                                'type' => 'integer'
-                              })
+      Servus::Schema.register(
+        'doc',
+        {
+          '$schema' => 'http://json-schema.org/draft-07/schema#',
+          '$id' => 'doc',
+          'type' => 'integer'
+        }
+      )
     end
 
     # A spliced fragment is no longer a document of its own, so it must not

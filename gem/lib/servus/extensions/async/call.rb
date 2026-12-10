@@ -81,7 +81,10 @@ module Servus
           # The named job class identifies the service — only args are serialized.
           job = options.empty? ? servus_job_class : servus_job_class.set(**options)
           enqueue_servus_job(job, args)
-        rescue Servus::Failure, Servus::ValidationError, Servus::SchemaRequiredError, Servus::Events::Errors::Error,
+        rescue Servus::Failure,
+               Servus::ValidationError,
+               Servus::SchemaRequiredError,
+               Servus::Events::Errors::Error,
                Errors::AsyncError
           # With the :inline and :test adapters perform_later runs the service,
           # so Servus's own errors surface here — as do this extension's own,
@@ -107,7 +110,7 @@ module Servus
         def build_servus_job_class
           raise Servus::Events::Errors::AnonymousServiceError.for(self) if name.nil?
 
-          klass = Class.new(parent_servus_job_class)
+          klass                = Class.new(parent_servus_job_class)
           klass.servus_service = self
 
           publish_job_const(servus_job_const_name, klass)

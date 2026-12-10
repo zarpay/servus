@@ -8,9 +8,9 @@ RSpec.describe Servus::Support::DataObject do
     attr_reader :id, :email, :name
 
     def initialize(id:, email:, name:)
-      @id = id
+      @id    = id
       @email = email
-      @name = name
+      @name  = name
     end
   end
 
@@ -33,7 +33,7 @@ RSpec.describe Servus::Support::DataObject do
     end
 
     it 'returns an Array with Hash elements wrapped' do
-      arr = [{ name: 'Alice' }, 'plain']
+      arr    = [{ name: 'Alice' }, 'plain']
       result = described_class.wrap(arr)
       expect(result).to be_a(Array)
       expect(result.first).to be_a(described_class)
@@ -92,40 +92,46 @@ RSpec.describe Servus::Support::DataObject do
     end
 
     it 'wraps three levels deep' do
-      data = described_class.wrap({
-                                    user: {
-                                      address: {
-                                        city: 'Berlin'
-                                      }
-                                    }
-                                  })
+      data = described_class.wrap(
+        {
+          user: {
+            address: {
+              city: 'Berlin'
+            }
+          }
+        }
+      )
 
       expect(data.user.address.city).to eq('Berlin')
     end
 
     it 'wraps four levels deep' do
-      data = described_class.wrap({
-                                    settings: {
-                                      notifications: {
-                                        channels: {
-                                          email_enabled: true
-                                        }
-                                      }
-                                    }
-                                  })
+      data = described_class.wrap(
+        {
+          settings: {
+            notifications: {
+              channels: {
+                email_enabled: true
+              }
+            }
+          }
+        }
+      )
 
       expect(data.settings.notifications.channels.email_enabled).to be true
     end
 
     it 'wraps Hashes inside Arrays' do
-      data = described_class.wrap({
-                                    order: {
-                                      line_items: [
-                                        { sku: 'A1', qty: 2 },
-                                        { sku: 'B2', qty: 1 }
-                                      ]
-                                    }
-                                  })
+      data = described_class.wrap(
+        {
+          order: {
+            line_items: [
+              { sku: 'A1', qty: 2 },
+              { sku: 'B2', qty: 1 }
+            ]
+          }
+        }
+      )
 
       expect(data.order.line_items).to be_a(Array)
       expect(data.order.line_items.first).to be_a(described_class)
@@ -182,10 +188,12 @@ RSpec.describe Servus::Support::DataObject do
     end
 
     it 'handles mixed Hash and model values' do
-      data = described_class.wrap({
-                                    user: user,
-                                    metadata: { source: 'api', version: 2 }
-                                  })
+      data = described_class.wrap(
+        {
+          user: user,
+          metadata: { source: 'api', version: 2 }
+        }
+      )
 
       expect(data.user).to be_a(FakeUser)
       expect(data.user.email).to eq('alice@example.com')
@@ -198,23 +206,25 @@ RSpec.describe Servus::Support::DataObject do
     let(:user) { FakeUser.new(id: 1, email: 'alice@example.com', name: 'Alice') }
     let(:now) { Time.now }
     let(:data) do
-      described_class.wrap({
-                             user: user,
-                             order: {
-                               id: 'ORD-123',
-                               total: 99.99,
-                               items: [
-                                 { sku: 'A1', qty: 2 },
-                                 { sku: 'B2', qty: 1 }
-                               ],
-                               shipping: {
-                                 address: { city: 'Berlin', zip: '10115' },
-                                 method: 'express'
-                               }
-                             },
-                             tags: %w[vip eu],
-                             processed_at: now
-                           })
+      described_class.wrap(
+        {
+          user: user,
+          order: {
+            id: 'ORD-123',
+            total: 99.99,
+            items: [
+              { sku: 'A1', qty: 2 },
+              { sku: 'B2', qty: 1 }
+            ],
+            shipping: {
+              address: { city: 'Berlin', zip: '10115' },
+              method: 'express'
+            }
+          },
+          tags: %w[vip eu],
+          processed_at: now
+        }
+      )
     end
 
     it 'returns model instance for user' do
@@ -331,7 +341,7 @@ RSpec.describe Servus::Support::DataObject do
 
         def initialize(name:, age:)
           @name = name
-          @age = age
+          @age  = age
         end
 
         def call

@@ -36,12 +36,12 @@ module Servus
     # @param cause [Exception, nil]
     # rubocop:disable-next Metrics/ParameterLists
     def initialize(code:, kind:, message: nil, data: nil, entry: nil, cause: nil)
-      @code = code.to_sym
-      @kind = kind.to_sym
+      @code    = code.to_sym
+      @kind    = kind.to_sym
       @message = message
-      @data = Support::DataObject.wrap(data)
-      @entry = entry
-      @cause = cause
+      @data    = Support::DataObject.wrap(data)
+      @entry   = entry
+      @cause   = cause
     end
 
     # The message, resolved when read so it follows the reader's locale.

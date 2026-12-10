@@ -19,11 +19,14 @@ RSpec.describe 'Servus notifications' do
   end
 
   let(:payload_event) do
-    stub_const('InstrumentedEvent', Class.new(Servus::Event) do
-      event_name :instrumented
+    stub_const(
+      'InstrumentedEvent',
+      Class.new(Servus::Event) do
+        event_name :instrumented
 
-      schema payload: { type: 'object', required: ['id'], properties: { id: { type: 'integer' } } }
-    end)
+        schema payload: { type: 'object', required: ['id'], properties: { id: { type: 'integer' } } }
+      end
+    )
   end
 
   after { Servus::Events::Bus.clear }
@@ -114,7 +117,7 @@ RSpec.describe 'Servus notifications' do
 
     it 'reports an event emitted from the body with a payload that fails its schema as an InvalidEventError' do
       event_class = payload_event
-      emitting = service('BodyEmitter') do
+      emitting    = service('BodyEmitter') do
         define_method(:call) do
           event_class.emit({ id: 'x' })
           success({})
@@ -186,7 +189,7 @@ RSpec.describe 'Servus notifications' do
 
     it 'filters args with the configured log filter' do
       Servus.config.log_filter_parameters = %i[password]
-      login = service('Login') do
+      login                               = service('Login') do
         def initialize(**args) = @args = args
         def call = success({})
       end
@@ -247,7 +250,7 @@ RSpec.describe 'Servus notifications' do
     end
 
     it 'carries the id and correlation id the service runs with' do
-      seen = nil
+      seen  = nil
       probe = service('Probe') do
         define_method(:call) do
           seen = Servus.context

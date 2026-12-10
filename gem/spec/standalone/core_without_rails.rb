@@ -5,7 +5,7 @@
 
 require 'servus'
 
-Servus.config.logger = Logger.new(nil)
+Servus.config.logger      = Logger.new(nil)
 Servus.config.errors_path = File.expand_path('errors.yml', __dir__)
 
 class PositiveAmountGuard < Servus::Guard
@@ -26,7 +26,7 @@ class StandaloneTransfer < Servus::Base
 
   def initialize(amount:, mode: :transfer)
     @amount = amount
-    @mode = mode
+    @mode   = mode
   end
 
   def call
@@ -91,7 +91,7 @@ RSpec.describe 'Servus without Rails' do
   end
 
   it 'emits an event with its metadata, dispatching at once with no ActiveRecord loaded' do
-    received = []
+    received     = []
     subscription = Servus::Events::Bus.subscribe_all { |*args| received << args }
 
     Servus.with_context(actor: 'User#1', tenant: 'acme') { StandaloneEmittingTransfer.call }
@@ -100,9 +100,14 @@ RSpec.describe 'Servus without Rails' do
     name, payload, metadata = received.first
     expect(name).to eq(:standalone_transferred)
     expect(payload).to eq({ transferred: 5, amount: 5 })
-    expect(metadata).to have_attributes(name: :standalone_transferred, actor: 'User#1',
-                                        attributes: { tenant: 'acme' }, service: 'StandaloneEmittingTransfer',
-                                        correlation_id: a_kind_of(String), causation_id: a_kind_of(String))
+    expect(metadata).to have_attributes(
+      name: :standalone_transferred,
+      actor: 'User#1',
+      attributes: { tenant: 'acme' },
+      service: 'StandaloneEmittingTransfer',
+      correlation_id: a_kind_of(String),
+      causation_id: a_kind_of(String)
+    )
   ensure
     ActiveSupport::Notifications.unsubscribe(subscription)
   end

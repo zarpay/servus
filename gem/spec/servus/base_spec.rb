@@ -7,7 +7,7 @@ RSpec.describe Servus::Base do
   class TestServiceV2 < Servus::Base
     def initialize(should_succeed: true, data: nil)
       @should_succeed = should_succeed
-      @data = data
+      @data           = data
     end
 
     def call
@@ -182,7 +182,7 @@ RSpec.describe Servus::Base do
     end
 
     it 'carries data on the error, not on the response' do
-      data = { reason: 'invalid', code: 42 }
+      data   = { reason: 'invalid', code: 42 }
       result = failure_of(:'records.invalid', message: 'Something failed', data: data)
 
       expect(result.success?).to be false

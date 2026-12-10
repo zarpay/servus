@@ -83,15 +83,22 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
 
     it 'serializes the context with the enqueuing call as its cause' do
       expect(adapter.enqueued_jobs.sole['servus_context'])
-        .to eq('correlation_id' => enqueuer_context.correlation_id, 'causation_id' => enqueuer_context.causation_id,
-               'actor' => 'User#1', 'attributes' => { 'tenant' => 'acme' })
+        .to eq(
+          'correlation_id' => enqueuer_context.correlation_id,
+          'causation_id' => enqueuer_context.causation_id,
+          'actor' => 'User#1',
+          'attributes' => { 'tenant' => 'acme' }
+        )
     end
 
     it 'runs the service in the same correlation, with the same actor and attributes' do
       perform_enqueued_jobs
 
-      expect(probe_context).to have_attributes(correlation_id: enqueuer_context.correlation_id,
-                                               actor: 'User#1', attributes: { tenant: 'acme' })
+      expect(probe_context).to have_attributes(
+        correlation_id: enqueuer_context.correlation_id,
+        actor: 'User#1',
+        attributes: { tenant: 'acme' }
+      )
     end
 
     it 'names the enqueuing call as the cause of the call in the job' do
@@ -149,8 +156,11 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
 
       perform_enqueued_jobs
 
-      expect(probe_context).to have_attributes(actor: 'job:AsyncContext::ProbeJob', attributes: { source: 'scheduler' },
-                                               correlation_id: job_id)
+      expect(probe_context).to have_attributes(
+        actor: 'job:AsyncContext::ProbeJob',
+        attributes: { source: 'scheduler' },
+        correlation_id: job_id
+      )
     end
 
     it 'keeps the context a job carried, without running the lambda' do
@@ -166,12 +176,15 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
     let(:metadata) { [] }
 
     before do
-      stub_const('AsyncContextEvent', Class.new(Servus::Event) do
-        event_name :async_context_event
+      stub_const(
+        'AsyncContextEvent',
+        Class.new(Servus::Event) do
+          event_name :async_context_event
 
-        enqueue(AsyncContext::Probe) { |payload| { vault_id: payload[:vault_id] } }
-      end)
-      seen = metadata
+          enqueue(AsyncContext::Probe) { |payload| { vault_id: payload[:vault_id] } }
+        end
+      )
+      seen         = metadata
       subscription = Servus::Events::Bus.subscribe_all { |*, meta| seen << meta }
 
       Servus.with_context(actor: 'User#3') { AsyncContext::Emitter.call }
@@ -186,14 +199,16 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
     it 'keeps the correlation and the actor of the emitting call' do
       perform_enqueued_jobs
 
-      expect(probe_context).to have_attributes(correlation_id: AsyncContext::Emitter.seen.sole.correlation_id,
-                                               actor: 'User#3')
+      expect(probe_context).to have_attributes(
+        correlation_id: AsyncContext::Emitter.seen.sole.correlation_id,
+        actor: 'User#3'
+      )
     end
   end
 
   describe 'a job built without a context' do
     it 'runs its service in the current context' do
-      job = AsyncContext::Probe.servus_job_class.new
+      job                = AsyncContext::Probe.servus_job_class.new
       job.servus_context = nil
 
       Servus.with_context(actor: 'User#4') { job.perform }

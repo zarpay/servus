@@ -9,9 +9,9 @@ class FakeModel
   attr_reader :id, :email, :uuid
 
   def initialize(id: nil, email: nil, uuid: nil)
-    @id = id
+    @id    = id
     @email = email
-    @uuid = uuid
+    @uuid  = uuid
   end
 
   def self.find(id)
@@ -44,7 +44,7 @@ class FakeAccount
   attr_reader :id, :uuid
 
   def initialize(id: nil, uuid: nil)
-    @id = id
+    @id   = id
     @uuid = uuid
   end
 
@@ -142,8 +142,8 @@ RSpec.describe Servus::Extensions::Lazily::Call do
     it 'memoizes the result — .find is only called once' do
       expect(FakeModel).to receive(:find).with(42).once.and_call_original
 
-      instance = service_class.send(:new, user: 42)
-      first_call = instance.user
+      instance    = service_class.send(:new, user: 42)
+      first_call  = instance.user
       second_call = instance.user
 
       expect(first_call).to equal(second_call)
@@ -176,7 +176,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
 
     it 'returns instance directly when value is_a? target class' do
       existing_user = FakeModel.new(id: 7, email: 'alice@example.com')
-      instance = service_class.send(:new, user: existing_user)
+      instance      = service_class.send(:new, user: existing_user)
 
       expect(instance.user).to equal(existing_user)
     end
@@ -317,8 +317,8 @@ RSpec.describe Servus::Extensions::Lazily::Call do
     it 'memoizes the result — .where is only called once' do
       expect(FakeModel).to receive(:where).once.and_call_original
 
-      instance = service_class.send(:new, users: [1, 2])
-      first_call = instance.users
+      instance    = service_class.send(:new, users: [1, 2])
+      first_call  = instance.users
       second_call = instance.users
 
       expect(first_call).to equal(second_call)
@@ -332,7 +332,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         lazily :account, finds: FakeAccount, by: :uuid
 
         def initialize(user:, account:)
-          @user = user
+          @user    = user
           @account = account
         end
 
@@ -354,9 +354,9 @@ RSpec.describe Servus::Extensions::Lazily::Call do
     it 'memoizes each separately' do
       instance = service_class.send(:new, user: 1, account: 'abc-123')
 
-      user1 = instance.user
+      user1    = instance.user
       account1 = instance.account
-      user2 = instance.user
+      user2    = instance.user
       account2 = instance.account
 
       expect(user1).to equal(user2)
@@ -387,7 +387,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         lazily :user, finds: FakeModel
 
         def initialize(user:, amount:)
-          @user = user
+          @user   = user
           @amount = amount
         end
 
@@ -407,7 +407,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
 
     it 'passes through an already-loaded instance' do
       existing = FakeModel.new(id: 7, email: 'test@example.com')
-      result = LazilyTest::PaymentService.call(user: existing, amount: 100)
+      result   = LazilyTest::PaymentService.call(user: existing, amount: 100)
 
       expect(result).to be_success
       expect(result.data[:user]).to equal(existing)
@@ -493,7 +493,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       end
 
       it 'resolves a by: value that finds a record' do
-        svc = build_service(:account, optional: true, finds: FakeAccount, by: :uuid)
+        svc      = build_service(:account, optional: true, finds: FakeAccount, by: :uuid)
         resolved = svc.send(:new, account: 'abc-123').account
 
         expect(resolved).to be_a(FakeAccount)

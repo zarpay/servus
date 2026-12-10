@@ -153,7 +153,7 @@ RSpec.describe Servus::Config do
 
     it 'rebuilds the memoized parameter filter on reassignment' do
       Servus.config.log_filter_parameters = %i[token]
-      stale_filter = Servus.config.parameter_filter
+      stale_filter                        = Servus.config.parameter_filter
 
       Servus.config.log_filter_parameters = %i[wand]
 

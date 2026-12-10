@@ -33,7 +33,7 @@ module Servus
       # @param kinds [Kinds]
       def initialize(entries: [], kinds: Kinds.new)
         @entries = entries.to_h { |entry| [entry.code, entry] }
-        @kinds = kinds
+        @kinds   = kinds
       end
 
       # @return [Array<Symbol>] every code, sorted
@@ -60,8 +60,8 @@ module Servus
       # @return [Array<Symbol>] codes whose last segment is, or is spelled like, the last segment of +name+
       def suggestions(name)
         codes_by_short_name = codes.group_by { |code| short_name(code) }
-        wanted = short_name(name)
-        similar_names = DidYouMean::SpellChecker.new(dictionary: codes_by_short_name.keys).correct(wanted)
+        wanted              = short_name(name)
+        similar_names       = DidYouMean::SpellChecker.new(dictionary: codes_by_short_name.keys).correct(wanted)
 
         codes_by_short_name.values_at(wanted, *similar_names).compact.flatten.uniq
       end

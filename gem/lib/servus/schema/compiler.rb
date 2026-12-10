@@ -22,7 +22,7 @@ module Servus
       # @param context [String, nil] names the schema in error messages
       def initialize(context: nil)
         @context = context
-        @path = []
+        @path    = []
       end
 
       # @param schema [Object] the authored schema
@@ -52,7 +52,7 @@ module Servus
 
       # Sibling keys are merged over the ref's target.
       def resolve_ref_node(node, depth)
-        target = resolve_ref(node['$ref'] || node[:$ref])
+        target   = resolve_ref(node['$ref'] || node[:$ref])
         siblings = node.reject { |key, _| key.to_s == '$ref' }
 
         siblings.empty? ? target : target.merge(resolve_hash(siblings, depth))
@@ -99,8 +99,10 @@ module Servus
         parts << "while compiling #{@context}" if @context
         parts << "(resolution path: #{@path.join(' -> ')})" if @path.length > 1
 
-        parts.join("
-  ")
+        parts.join(
+          "
+  "
+        )
       end
 
       def circular_message(ref)

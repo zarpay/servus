@@ -23,7 +23,7 @@ RSpec.describe Servus::Error do
 
   describe '#message' do
     around do |example|
-      locales = I18n.available_locales
+      locales                = I18n.available_locales
       I18n.available_locales = %i[en es fr]
       example.run
     ensure

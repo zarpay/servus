@@ -55,12 +55,15 @@ RSpec.describe Servus::Schema, :schema_registry do
     # Arrays are everywhere in JSON Schema — `required`, `enum`, `anyOf` — so
     # freezing that stops at hashes would leave most fragments mutable.
     it 'freezes through arrays as well as hashes' do
-      described_class.register('core', {
-                                 '$defs' => {
-                                   'status' => { 'type' => 'string', 'enum' => %w[open closed] }
-                                 },
-                                 'required' => ['status']
-                               })
+      described_class.register(
+        'core',
+        {
+          '$defs' => {
+            'status' => { 'type' => 'string', 'enum' => %w[open closed] }
+          },
+          'required' => ['status']
+        }
+      )
 
       fragment = described_class.fetch('core')
 
@@ -197,14 +200,17 @@ RSpec.describe Servus::Schema, :schema_registry do
   describe '.resolve' do
     before do
       described_class.register('core', core_fragment)
-      described_class.register('models::trade', {
-                                 '$defs' => {
-                                   'representation' => {
-                                     'type' => 'object',
-                                     'properties' => { 'price' => { '$ref' => '#/core/$defs/amount' } }
-                                   }
-                                 }
-                               })
+      described_class.register(
+        'models::trade',
+        {
+          '$defs' => {
+            'representation' => {
+              'type' => 'object',
+              'properties' => { 'price' => { '$ref' => '#/core/$defs/amount' } }
+            }
+          }
+        }
+      )
     end
 
     it 'returns the definition with refs resolved' do
@@ -249,14 +255,17 @@ RSpec.describe Servus::Schema, :schema_registry do
   describe '.compile_all' do
     before do
       described_class.register('core', core_fragment)
-      described_class.register('models::trade', {
-                                 '$defs' => {
-                                   'representation' => {
-                                     'type' => 'object',
-                                     'properties' => { 'price' => { '$ref' => '#/core/$defs/amount' } }
-                                   }
-                                 }
-                               })
+      described_class.register(
+        'models::trade',
+        {
+          '$defs' => {
+            'representation' => {
+              'type' => 'object',
+              'properties' => { 'price' => { '$ref' => '#/core/$defs/amount' } }
+            }
+          }
+        }
+      )
     end
 
     it 'returns every registered fragment keyed by name' do
