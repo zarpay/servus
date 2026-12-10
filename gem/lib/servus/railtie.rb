@@ -53,13 +53,6 @@ module Servus
       end
     end
 
-    initializer 'servus.transaction' do
-      ActiveSupport.on_load(:active_record) do
-        require 'servus/extensions/transaction/ext'
-        Servus::Base.include Servus::Extensions::Transaction::Call
-      end
-    end
-
     initializer 'servus.event_logging' do
       Servus::Events::Bus.enable_logging!
     end

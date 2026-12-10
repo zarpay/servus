@@ -93,21 +93,7 @@ failure(:"treasury.account_closed", data: { number: account.number }) unless acc
 
 Drop the `return` in front of each `failure`, and rename each `failure!`. Code that built a failure without returning it, to keep it in a variable or return it later, now ends the service at that line.
 
-It is a `throw`, as `failure!` was: `rescue` does not see it, `ensure` runs, and leaving an ActiveRecord `transaction` or `with_lock` block this way commits it. Wrap writes that a failure must undo in the service's own [`transaction`](/features/error-handling#inside-a-database-transaction) instead, which rolls back on a failure:
-
-```ruby
-# 1.x
-ActiveRecord::Base.transaction do
-  account.withdraw!(amount)
-  failure!('Ledger is locked', type: Servus::Support::Errors::ConflictError) if ledger.locked?
-end
-
-# 2.0
-transaction do
-  account.withdraw!(amount)
-  failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at.iso8601 }) if ledger.locked?
-end
-```
+It is a `throw`, as `failure!` was: `rescue` does not see it, `ensure` runs, and leaving an ActiveRecord `transaction` or `with_lock` block this way commits it.
 
 See [Error Handling](/features/error-handling) and the [Error Catalog](/features/error-catalog).
 
@@ -267,7 +253,7 @@ enforce_state!(on: ledger, check: :status, is: %w[open reconciling])
 failure(:"treasury.account_not_found") unless sponsor.present?
 failure(:"treasury.account_closed", data: { number: account.number }) unless account.open?
 failure(:"treasury.account_suspended", data: { number: account.number }) if account.suspended?
-failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at.iso8601 }) unless %w[open reconciling].include?(ledger.status)
+failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at }) unless %w[open reconciling].include?(ledger.status)
 ```
 
 ```yaml

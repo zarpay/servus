@@ -40,15 +40,6 @@ Breaking:
   the instance `#call` are private, and `Service.call` is the only way to run a
   service.
 
-Added:
-
-- `transaction` in a service, defined when ActiveRecord loads: a database
-  transaction that a failure inside it (`failure`, a guard's `enforce!`,
-  `error!`) rolls back before the service ends. Rails commits a plain
-  `ActiveRecord::Base.transaction` or `with_lock` block that a `throw` leaves.
-  It always opens a savepoint, so it rolls back only its own writes inside a
-  caller's transaction.
-
 ### Errors and the catalog
 
 Breaking:

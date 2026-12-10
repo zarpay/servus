@@ -53,7 +53,7 @@ A failure **during** streaming happens after values have been read. [`failure`](
 ```ruby
 stream do |out|
   Ledger.where(date: @range).find_each do |row|
-    failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at.iso8601 }) if ledger.locked?
+    failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at }) if ledger.locked?
 
     out << row.slice(:id, :amount)
   end

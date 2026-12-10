@@ -15,7 +15,6 @@ require "rails_helper"
 #   - rescue_from converting an exception into a failure Response
 #   - Lockdown: .new and #call are unavailable
 #   - The Response object and DataObject access
-#   - `transaction`, rolled back by a failure inside it
 RSpec.describe Treasury::TransferGold::Service do
   let(:from_house) { create(:house) }
   let(:to_house) { create(:house) }
@@ -96,16 +95,6 @@ RSpec.describe Treasury::TransferGold::Service do
 
       expect(transfer(10)).to be_service_failure(:"treasury.vault_sealed", kind: :conflict)
         .with_message("A sealed vault moves no gold")
-    end
-
-    # The failure comes inside `transaction`, after the withdrawal was
-    # written. It rolls the withdrawal back.
-    it "rolls back the withdrawal when the receiving vault is sealed" do
-      to_vault.update!(sealed: true)
-
-      expect(transfer(10)).to be_service_failure(:"treasury.vault_sealed")
-      expect(from_vault.reload.gold_dragons).to eq(1_000)
-      expect(to_vault.reload.gold_dragons).to eq(0)
     end
 
     # SufficientGoldGuard.enforce!, a guard other services share.
