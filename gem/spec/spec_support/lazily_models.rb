@@ -71,5 +71,4 @@ class FakeAccount
 end
 
 # Load the extension manually since we don't have a Railtie in tests
-require 'servus/extensions/lazily'
 Servus::Extensions::Lazily.install!

@@ -15,6 +15,17 @@ module Servus
       ActionDispatch::ExceptionWrapper.rescue_responses.merge!(EXCEPTION_STATUSES, Servus::Failure.statuses)
     end
 
+    # Registers the event name of every loaded Event class that didn't call
+    # +event_name+. A class left over from before a reload still answers to
+    # its name, but no longer owns the constant, so it is skipped.
+    #
+    # @return [void]
+    def self.register_events
+      Servus::Event.descendants
+                   .select { |event| event.name&.safe_constantize.equal?(event) }
+                   .each(&:ensure_registered!)
+    end
+
     initializer 'servus.controller' do
       ActiveSupport.on_load(:action_controller) do
         include Servus::Controller
@@ -71,8 +82,7 @@ module Servus
         require_dependency file
       end
 
-      # Infer and register event names for classes that didn't call event_name explicitly
-      Servus::Event.descendants.each(&:ensure_registered!)
+      Servus::Railtie.register_events
     end
   end
 end

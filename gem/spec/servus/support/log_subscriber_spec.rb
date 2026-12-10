@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'spec_support/memory_database'
 
 RSpec.describe Servus::Support::LogSubscriber do
   let(:logger) { instance_spy(Logger) }
