@@ -34,8 +34,12 @@ RSpec.describe Servus::Errors do
     end
 
     it "are every match of the glob in config.errors_path" do
-      expect(described_class.files.map { |file| File.basename(file) })
-        .to eq(%w[citadel.yml iron_bank.yml ledger.yml ravens.yml shared.yml treasury.yml])
+      # Every file in the directory, whoever added it: each area of the app
+      # keeps its own file there.
+      names = described_class.files.map { |file| File.basename(file) }
+
+      expect(names).to match_array(Dir[Rails.root.join("config/servus/errors/*.yml")].map { |file| File.basename(file) })
+      expect(names).to include("citadel.yml", "iron_bank.yml", "ledger.yml", "ravens.yml", "shared.yml", "treasury.yml")
     end
 
     it "are read into one catalog, the codes the app's guards use among them" do
