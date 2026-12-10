@@ -75,7 +75,7 @@ module Servus
 
       def log_outcome(payload)
         service = payload[:service]
-        took = "#{(payload[:duration_ms] / 1000.0).round(3)}s#{database_note(payload)}"
+        took = "#{payload[:duration_ms].round(1)}ms#{database_note(payload)}"
         if payload[:outcome] == :success
           service.logger.info("#{service.name} succeeded in #{took}")
         else

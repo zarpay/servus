@@ -98,7 +98,7 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
   end
 
   # A ref does not have to land on an object. JSON Schema puts arrays in
-  # `required` and `enum`, and draft-06 accepts a bare boolean as a schema.
+  # `required` and `enum`, and draft-07 accepts a bare boolean as a schema.
   describe 'refs that resolve to something other than a hash' do
     before do
       Servus::Schema.register('lists', {

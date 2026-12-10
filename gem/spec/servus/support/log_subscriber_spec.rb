@@ -48,19 +48,19 @@ RSpec.describe Servus::Support::LogSubscriber do
 
       querying.call
 
-      expect(logger).to have_received(:info).with(/\AQuerying succeeded in [\d.]+s \(2 queries, [\d.]+ms db\)\z/)
+      expect(logger).to have_received(:info).with(/\AQuerying succeeded in [\d.]+ms \(2 queries, [\d.]+ms db\)\z/)
     end
 
-    it 'logs a success with its duration in seconds' do
+    it 'logs a success with its duration in milliseconds' do
       greeter.call
 
-      expect(logger).to have_received(:info).with(/\AGreeter succeeded in [\d.]+s\z/)
+      expect(logger).to have_received(:info).with(/\AGreeter succeeded in [\d.]+ms\z/)
     end
 
     it 'logs a failure as a warning with its duration and error' do
       service('Refusing') { def call = failure(:'records.invalid', message: 'nope') }.call
 
-      expect(logger).to have_received(:warn).with(/\ARefusing failed in [\d.]+s with error: records.invalid: nope\z/)
+      expect(logger).to have_received(:warn).with(/\ARefusing failed in [\d.]+ms with error: records.invalid: nope\z/)
     end
 
     it 'logs a validation error' do

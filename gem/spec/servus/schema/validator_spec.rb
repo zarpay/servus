@@ -267,7 +267,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
       expect(validate(digits, { code: '123' })).to be(true)
     end
 
-    it 'reads items given as a list as Draft 6 does, one schema per position' do
+    it 'reads items given as a list as draft-07 does, one schema per position' do
       expect { validate({ pair: { type: 'array', items: [{ type: 'integer' }] } }, { pair: ['one'] }) }
         .to raise_error(Servus::ValidationError, /integer/)
     end
@@ -294,6 +294,30 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     it 'checks the date-time format' do
       expect { validate({ at: { type: 'string', format: 'date-time' } }, { at: 'yesterday' }) }
         .to raise_error(Servus::ValidationError, /format: date-time/)
+    end
+
+    # Schemas are read as draft-07. What draft-07 added over draft-06 that
+    # could refuse a value draft-06 accepted is left unchecked.
+    it 'applies if and then' do
+      schema = { kind: { type: 'string' }, reason: { type: 'string' } }
+      service_class.schema arguments: { type: 'object', properties: schema,
+                                        if: { properties: { kind: { const: 'refund' } } },
+                                        then: { required: %w[reason] } }
+
+      expect { described_class.validate_arguments!(service_class, { kind: 'refund' }) }
+        .to raise_error(Servus::ValidationError, /reason/)
+      expect(described_class.validate_arguments!(service_class, { kind: 'sale' })).to be(true)
+    end
+
+    it 'leaves the formats draft-07 added unchecked' do
+      expect(validate({ on: { type: 'string', format: 'date' } }, { on: 'someday' })).to be(true)
+    end
+
+    it 'keeps contentEncoding and contentMediaType as annotations' do
+      blob = { type: 'string', contentEncoding: 'base64', contentMediaType: 'application/json' }
+
+      expect(validate({ blob: blob }, { blob: 'not base64 !!' })).to be(true)
+      expect(validate({ blob: { type: 'string', contentEncoding: 'quoted-printable' } }, { blob: 'x' })).to be(true)
     end
   end
 end

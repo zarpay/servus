@@ -129,13 +129,13 @@ Success and failure events only fire after result validation, so handlers never 
 The `call.servus` notification ends, and its log subscriber writes the outcome with the call's duration. A response that broke its schema never gets here: it is logged as a validation error instead.
 
 ```
-Treasury::TransferGold::Service succeeded in 0.013s
+Treasury::TransferGold::Service succeeded in 13.2ms
 ```
 
 On failure, the line carries the error's code and message:
 
 ```
-Treasury::TransferGold::Service failed in 0.008s with error: treasury.insufficient_funds: Only 50 gold dragons available
+Treasury::TransferGold::Service failed in 8.1ms with error: treasury.insufficient_funds: Only 50 gold dragons available
 ```
 
 A failed guard is logged the same way, with its code and message.

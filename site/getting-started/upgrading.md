@@ -305,7 +305,7 @@ The built-in guards failed with the codes `must_be_present`, `must_be_truthy`, `
 
 A failed guard is an ordinary failure response, and nothing marks it as a guard's. `GuardError` and the `:guard_failure` throw are gone, so `result.error.is_a?(Servus::Support::Errors::GuardError)` has no replacement: match the code instead, with `result.error.matches?(:"treasury.insufficient_funds")`.
 
-- The `guard failed: <message>` log line is gone. A failed guard is logged as any failure is: `failed in 0.008s with error: treasury.insufficient_funds: <message>`.
+- The `guard failed: <message>` log line is gone. A failed guard is logged as any failure is: `failed in 8.1ms with error: treasury.insufficient_funds: <message>`.
 - The [`call.servus`](/features/instrumentation) outcome of a failed guard is `:failure`.
 - `be_guard_failure` is removed; match the code with `be_service_failure`. See [step 12](#_12-specs).
 - A guard's spec calls `passes?` and `enforce!`, in place of `guard.test` and `guard.error`. See [Testing Guards](/testing/guards).
@@ -417,15 +417,13 @@ schema failure: {
 }
 ```
 
-1.x skipped the schema for a failure without data. 2.0 checks every failure, and `data` is `null` for one without data, so the schema above raises `Servus::InvalidResultError` for those. When only some failures carry the data, say which with `anyOf` on the code. Schemas are read as draft-06, which has no `if`/`then`:
+1.x skipped the schema for a failure without data. 2.0 checks every failure, and `data` is `null` for one without data, so the schema above raises `Servus::InvalidResultError` for those. When only some failures carry the data, say which with `if` and `then` on the code:
 
 ```ruby
 schema failure: {
   type: "object",
-  anyOf: [
-    { properties: { code: { not: { const: "payments.card.declined" } } } },
-    { properties: { data: { type: "object", required: ["reason"] } } }
-  ]
+  if: { properties: { code: { const: "payments.card.declined" } } },
+  then: { properties: { data: { type: "object", required: ["reason"] } } }
 }
 ```
 
@@ -634,7 +632,10 @@ The schema example fixtures are removed: `servus_arguments_example`, `servus_res
 
 ## Log lines
 
-Servus's log lines come from a subscriber to its [notifications](/features/instrumentation), and read as they did in 1.x. What changes:
+Servus's log lines come from a subscriber to its [notifications](/features/instrumentation), and read much as they did in 1.x. What changes:
+
+- A call's duration is in milliseconds: `succeeded in 12.4ms`, where 1.x logged `succeeded in 0.012s`. Update any log search or alert that matches the seconds.
+- A call that ran database queries adds them: `succeeded in 12.4ms (5 queries, 1.8ms db)`.
 
 - `Servus::Events::Bus.enable_logging!` is removed. The event line is always written; delete any call to it.
 - `config.logging = false` turns every Servus line off, for an application that logs from the notifications itself.

@@ -178,6 +178,10 @@ Added:
 
 Changed:
 
+- Schemas are read as JSON Schema draft-07, so `if`, `then` and `else` work.
+  What draft-07 added that could refuse a value draft-06 accepted is left
+  unchecked: the `date`, `time`, `iri` and other new formats, and
+  `contentEncoding` and `contentMediaType`, which stay annotations.
 - A response is validated before its outcome is logged, so a response that
   breaks its schema is logged once, as a validation error.
 
@@ -448,8 +452,11 @@ Changed:
   `inspect`. A relation is shown as `"Account(relation)"`, and a `Data` or
   `Struct` as its hash.
 - The failure log line reads `<code>: <message>`.
+- A call's duration is logged in milliseconds (`succeeded in 12.4ms`), where
+  1.x logged seconds (`succeeded in 0.012s`), which showed fast calls as
+  `0.0s`.
 - A call that ran database queries logs how many and how long they took:
-  `succeeded in 0.012s (5 queries, 1.8ms db)`.
+  `succeeded in 12.4ms (5 queries, 1.8ms db)`.
 - Service durations are measured on the monotonic clock.
 
 ### Loading and Rails

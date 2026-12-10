@@ -1,6 +1,6 @@
 # Schema Validation
 
-Servus can validate a service's arguments before execution and its result after execution using [JSON Schema](https://json-schema.org/understanding-json-schema). Validation is opt-in — services work without schemas. Servus validates with the [`json_schemer`](https://github.com/davishmcclurg/json_schemer) gem, reading schemas as draft-06.
+Servus can validate a service's arguments before execution and its result after execution using [JSON Schema](https://json-schema.org/understanding-json-schema). Validation is opt-in — services work without schemas. Servus validates with the [`json_schemer`](https://github.com/davishmcclurg/json_schemer) gem, reading schemas as draft-07.
 
 ## Defining schemas
 
@@ -177,7 +177,7 @@ schema(
 )
 ```
 
-A rule for one code's data only, in the service's schema, is written with `anyOf`: either the code is another one, or the data follows the rule. Schemas are read as draft-06, which has no `if`/`then`:
+A rule for one code's data only, in the service's schema, is written with `if` and `then`:
 
 ```ruby
 schema(
@@ -186,10 +186,8 @@ schema(
     properties: {
       code: { enum: ["payments.card.declined", "payments.card.expired"] }
     },
-    anyOf: [
-      { properties: { code: { not: { const: "payments.card.declined" } } } },
-      { properties: { data: { type: "object", required: ["decline_code"] } } }
-    ]
+    if: { properties: { code: { const: "payments.card.declined" } } },
+    then: { properties: { data: { type: "object", required: ["decline_code"] } } }
   }
 )
 ```
@@ -218,7 +216,7 @@ MyService.call(code: "123\nDROP")
 # => raises Servus::InvalidArgumentsError: Invalid arguments for MyService: string at `/code` does not match pattern: ^[0-9]+$
 ```
 
-Schemas are read as draft-06, and the `date-time`, `ipv4`, `ipv6` and `uri` formats are checked. A `uri` may be relative: only a value that does not parse is refused. Other formats, such as `email`, are accepted without a check.
+Schemas are read as draft-07, and the `date-time`, `ipv4`, `ipv6` and `uri` formats are checked. A `uri` may be relative: only a value that does not parse is refused. Other formats, such as `email` and `date`, are accepted without a check, and `contentEncoding` and `contentMediaType` are annotations only.
 
 A pattern must be valid ECMAScript. Ruby-only syntax such as `\A`, `\z` or `\h` raises `JSONSchemer::InvalidEcmaRegexp` when the schema is used; write `^`, `$` and `[0-9a-fA-F]`.
 

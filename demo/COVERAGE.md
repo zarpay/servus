@@ -53,7 +53,7 @@ a setting the app keeps at one value), the cell says why.
 | `schema` | `arguments:` only | `app/services/ledger/seal_vault/service.rb` | `spec/services/schema_declaration_spec.rb` › "is nil for a kind the service did not declare" |
 | `schema` | `arguments:` + `result:` in one call | `app/services/treasury/open_vault/service.rb` | `spec/services/treasury/open_vault_spec.rb` › "declared both in one call to schema" |
 | `schema` | one kind per call, called twice | `app/services/citadel/archive_service.rb` | `spec/services/schema_declaration_spec.rb` › "keeps the kinds declared by earlier calls" |
-| `schema` | `failure:` describes the error: a `code` enum, and data rules per code with `anyOf` | `app/services/iron_bank/loans/request/service.rb` | `spec/services/iron_bank/loans/request_spec.rb` › "is refused when it breaks the service's failure schema", "is refused for a code the failure schema does not list", "lets through a listed shared failure that carries no house" |
+| `schema` | `failure:` describes the error: a `code` enum, and data rules per code with `if`/`then` | `app/services/iron_bank/loans/request/service.rb` | `spec/services/iron_bank/loans/request_spec.rb` › "is refused when it breaks the service's failure schema", "is refused for a code the failure schema does not list", "lets through a listed shared failure that carries no house" |
 | `schema` | `stream:` | `app/services/ledger/stream_entries/service.rb` | `spec/services/schema_declaration_spec.rb` › "reads a stream schema" |
 | `schema` | Symbol keys and String keys mixed | every service schema (symbol outer keys, string inner keys) | `spec/services/schema_declaration_spec.rb` › "reads Symbol and String keys alike" |
 | `schema` | nil value refused | none: it is a declaration error, and a class that made it could not load | `spec/services/schema_declaration_spec.rb` › "raises for a nil schema" |
@@ -156,8 +156,8 @@ a setting the app keeps at one value), the cell says why.
 | Feature | Option / form | Used in | Proven by |
 | --- | --- | --- | --- |
 | Call line | "Calling X with args: …" | every service call | `spec/logging/service_logging_spec.rb` › "logs the call with its arguments" |
-| Success line | "X succeeded in Ns (N queries, Nms db)" | every service call | same › "logs the outcome with a duration and the database work" |
-| Failure line | "X failed in Ns (N queries, Nms db) with error: code: message" | `app/services/citadel/consult_records/service.rb` | same › "logs the failure with a duration, as a warning" |
+| Success line | "X succeeded in Nms (N queries, Nms db)" | every service call | same › "logs the outcome with a duration and the database work" |
+| Failure line | "X failed in Nms (N queries, Nms db) with error: code: message" | `app/services/citadel/consult_records/service.rb` | same › "logs the failure with a duration, as a warning" |
 | Failure line | a guard's failure: the same line, with the guard's code and message | `app/services/treasury/transfer_gold/service.rb` (`SufficientGoldGuard`) | same › "logs the failure line, with the guard's code and message" |
 | Validation line | "X validation error: …" | `app/services/citadel/consult_records/service.rb` | same › "logs the validation error before raising it" |
 | Exception line | "X uncaught exception: Class - message" | `app/services/ledger/seal_vault/service.rb` | same › "logs its class and message before raising it" |

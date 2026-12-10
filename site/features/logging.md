@@ -12,20 +12,20 @@ Every call logs a line when it starts and one when it finishes:
 
 ```
 INFO  Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_account=>2, :gold_dragons=>50}
-INFO  Treasury::TransferGold::Service succeeded in 0.013s
+INFO  Treasury::TransferGold::Service succeeded in 13.2ms
 ```
 
 A call that ran database queries says how many, and how long they took, nested calls included:
 
 ```
-INFO  Treasury::TransferGold::Service succeeded in 0.012s (5 queries, 1.8ms db)
+INFO  Treasury::TransferGold::Service succeeded in 12.4ms (5 queries, 1.8ms db)
 ```
 
 ### Business failure
 
 ```
 INFO  Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_account=>1, :gold_dragons=>50}
-WARN  Treasury::TransferGold::Service failed in 0.008s with error: treasury.same_account: Cannot transfer to the same account
+WARN  Treasury::TransferGold::Service failed in 8.1ms with error: treasury.same_account: Cannot transfer to the same account
 ```
 
 A failed [guard](/features/guards) is logged the same way, with the guard's code and message.
@@ -33,7 +33,7 @@ A failed [guard](/features/guards) is logged the same way, with the guard's code
 With queries, the counts come before the error:
 
 ```
-WARN  Treasury::TransferGold::Service failed in 0.004s (1 query, 0.3ms db) with error: treasury.insufficient_funds: Only 50 gold dragons available
+WARN  Treasury::TransferGold::Service failed in 4.3ms (1 query, 0.3ms db) with error: treasury.insufficient_funds: Only 50 gold dragons available
 ```
 
 ### Validation error
@@ -140,7 +140,7 @@ self.logger = Servus.logger.tagged(engine: 'treasury')
 ```
 
 ```
-INFO [engine: treasury] Treasury::TransferGold::Service succeeded in 0.013s
+INFO [engine: treasury] Treasury::TransferGold::Service succeeded in 13.2ms
 ```
 
 Event emission and schema override lines go to `Servus.logger`. Neither belongs to a service.

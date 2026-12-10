@@ -73,14 +73,14 @@ RSpec.describe Servus::Base do
       it 'logs a success with its duration' do
         TestServiceV2.call(should_succeed: true, data: custom_data)
 
-        expect(logger).to have_received(:info).with(/\ATestServiceV2 succeeded in [\d.]+s\z/).once
+        expect(logger).to have_received(:info).with(/\ATestServiceV2 succeeded in [\d.]+ms\z/).once
       end
 
       it 'logs a failure with its duration and error' do
         TestServiceV2.call(should_succeed: false)
 
         expect(logger).to have_received(:warn)
-          .with(/\ATestServiceV2 failed in [\d.]+s with error: records.invalid: error message\z/).once
+          .with(/\ATestServiceV2 failed in [\d.]+ms with error: records.invalid: error message\z/).once
       end
 
       it 'logs an uncaught exception' do

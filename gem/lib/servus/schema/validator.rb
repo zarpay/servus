@@ -7,12 +7,23 @@ module Servus
   module Schema
     # Checks data against the schemas a service or event declares.
     #
-    # Schemas are read as JSON Schema Draft 6 and patterns as ECMAScript, so
+    # Schemas are read as JSON Schema draft-07 and patterns as ECMAScript, so
     # +^...$+ covers the whole value. A failed check raises a subclass of
     # {Servus::ValidationError}.
     module Validator
       # Formats that are accepted without being checked.
-      UNCHECKED_FORMATS = %w[email hostname uri-reference uri-template json-pointer].freeze
+      # Formats accepted without a check. The ones draft-07 added are here
+      # too, as draft-06, which Servus read schemas as before, ignored them.
+      UNCHECKED_FORMATS = %w[email hostname uri-reference uri-template json-pointer date time idn-email
+                             idn-hostname iri iri-reference relative-json-pointer regex].freeze
+
+      # +contentEncoding+ and +contentMediaType+ stay annotations, as in
+      # draft-06: every encoding and media type is accepted, unchecked.
+      # json_schemer looks each one up with +fetch+.
+      ANNOTATION_ONLY = Object.new.tap do |handlers|
+        accept = proc { |instance| [true, instance] }
+        handlers.define_singleton_method(:fetch) { |*| accept }
+      end
 
       class << self
         # @param service_class [Class]
@@ -131,9 +142,11 @@ module Servus
         def schemer(schema)
           schemers[schema] ||= JSONSchemer.schema(
             stringify(schema),
-            meta_schema: JSONSchemer.draft6,
+            meta_schema: JSONSchemer.draft7,
             regexp_resolver: 'ecma',
-            formats: formats
+            formats: formats,
+            content_encodings: ANNOTATION_ONLY,
+            content_media_types: ANNOTATION_ONLY
           )
         end
 

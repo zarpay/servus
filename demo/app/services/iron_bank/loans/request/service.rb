@@ -35,10 +35,9 @@ module IronBank
       # - The `code` enum lists every code the service may fail with,
       #   including the ones ApplicationService's rescue_from produces. A
       #   failure with any other code raises Servus::InvalidResultError.
-      # - `anyOf` says the Iron Bank's own failures name the `house`: either
-      #   the code is another one, or the data has a house. Schemas are read
-      #   as draft-06, which has no `if`/`then`. The shared failures carry no
-      #   house, so the rule is only for the Iron Bank's codes.
+      # - `if`/`then` on the code says the Iron Bank's own failures name the
+      #   `house`. The shared failures carry no house, so the rule is only for
+      #   the Iron Bank's codes.
       #
       # A failure is checked against both schemas, and breaking either raises
       # Servus::InvalidResultError.
@@ -68,18 +67,16 @@ module IronBank
             properties: {
               code: { "enum" => %w[iron_bank.frozen iron_bank.loans.declined record_not_found upstream_timeout record_invalid] }
             },
-            anyOf: [
-              { properties: { code: { "not" => { "enum" => %w[iron_bank.frozen iron_bank.loans.declined] } } } },
-              {
-                properties: {
-                  data: {
-                    type: "object",
-                    required: %w[house],
-                    properties: { house: { "type" => "string", "example" => "Stark" } }
-                  }
+            if: { properties: { code: { "enum" => %w[iron_bank.frozen iron_bank.loans.declined] } } },
+            then: {
+              properties: {
+                data: {
+                  type: "object",
+                  required: %w[house],
+                  properties: { house: { "type" => "string", "example" => "Stark" } }
                 }
               }
-            ]
+            }
           }
         )
 
