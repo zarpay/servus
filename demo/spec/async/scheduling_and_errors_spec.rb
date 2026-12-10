@@ -105,9 +105,13 @@ RSpec.describe "scheduling and refusing jobs" do
       stub_const("Heralds", Module.new)
       stub_const("Heralds::ServiceJob", Class.new(ApplicationJob))
       stub_const("Heralds::Service", Class.new(ApplicationService) do
-        schema arguments: { type: "object" }
+        schema arguments: {
+          type: "object",
+          properties: {
+            message: { "type" => "string" }
+          }
+        }
 
-        def initialize(**) = nil
         def call = success
       end)
     end

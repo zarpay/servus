@@ -26,10 +26,17 @@ RSpec.describe Servus::Events::Metadata do
       Class.new(Servus::Base) do
         emits :vault_opened, on: :success
 
-        define_method(:initialize) { |vault_id:| @vault_id = vault_id }
+        schema arguments: {
+          type: 'object',
+          required: %w[vault_id],
+          properties: {
+            vault_id: { type: 'integer' }
+          }
+        }
+
         define_method(:call) do
           contexts << Servus.context
-          success({ vault_id: @vault_id, owner_id: 3 })
+          success({ vault_id: vault_id, owner_id: 3 })
         end
       end
     )

@@ -4,21 +4,24 @@ A service that streams returns its data a value at a time: the rows of a large e
 
 ```ruby
 class Reports::LedgerExport::Service < Servus::Base
-  schema stream: {
-    type: "object",
-    required: %w[id amount],
-    properties: { id: { type: "integer" }, amount: { type: "number" } }
-  }
-
-  def initialize(range:)
-    @range = range
-  end
+  schema(
+    arguments: {
+      type: "object",
+      required: %w[range],
+      properties: { range: {} }
+    },
+    stream: {
+      type: "object",
+      required: %w[id amount],
+      properties: { id: { type: "integer" }, amount: { type: "number" } }
+    }
+  )
 
   def call
-    failure(:"reports.too_large") if @range.count > 366
+    failure(:"reports.too_large") if range.count > 366
 
     stream do |out|
-      Ledger.where(date: @range).find_each { |row| out << row.slice(:id, :amount, :memo) }
+      Ledger.where(date: range).find_each { |row| out << row.slice(:id, :amount, :memo) }
     end
   end
 end
@@ -42,7 +45,7 @@ A failure **before** `stream` is an ordinary failure. Nothing has been sent yet,
 
 ```ruby
 def call
-  failure(:"reports.too_large") if @range.count > 366   # an ordinary failure response
+  failure(:"reports.too_large") if range.count > 366   # an ordinary failure response
 
   stream { |out| ... }
 end
@@ -52,7 +55,7 @@ A failure **during** streaming happens after values have been read. [`failure`](
 
 ```ruby
 stream do |out|
-  Ledger.where(date: @range).find_each do |row|
+  Ledger.where(date: range).find_each do |row|
     failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at }) if ledger.locked?
 
     out << row.slice(:id, :amount)

@@ -8,7 +8,7 @@ module Citadel
     #
     # Features exercised:
     #   - Arguments and result schemas, both inherited
-    #   - An inherited `initialize` and lazy resolver
+    #   - An inherited lazy resolver, reading the `house` the schema sets
     #   - A result with a key its schema does not name
     #
     # Everything but `call` comes from Citadel::ArchiveService. The inherited

@@ -82,7 +82,8 @@ module Treasury
       emits :gold_transferred_event, on: :success
 
       # A second event on the same trigger, with a payload built by a block.
-      # The block is instance_exec'd, so it can read ivars as well as `result`.
+      # The block is instance_exec'd, so it can call the service's own methods
+      # as well as read `result`.
       emits :vault_audited_event, on: :success do |result|
         { vault_id: from_vault.id, balance: result.data.from_balance }
       end
@@ -119,29 +120,23 @@ module Treasury
         discard_on ActiveJob::DeserializationError
       end
 
-      def initialize(from_vault_id:, to_vault_id:, gold_dragons:)
-        @from_vault_id = from_vault_id
-        @to_vault_id = to_vault_id
-        @gold_dragons = gold_dragons
-      end
-
       def call
         # Preconditions first. Each ends the service with a failure if it does
         # not hold, whether it is a guard, a `failure` here or a `failure` in
         # a private method; none of them needs a `return`.
         refuse_rebellious_house!
         failure(:"treasury.vault_sealed") if from_vault.sealed?
-        SufficientGoldGuard.enforce!(vault: from_vault, amount: @gold_dragons)
+        SufficientGoldGuard.enforce!(vault: from_vault, amount: gold_dragons)
         refuse_attainted_house!
 
         # Business logic only, from here down.
         ActiveRecord::Base.transaction do
-          from_vault.withdraw!(@gold_dragons)
-          to_vault.deposit!(@gold_dragons)
+          from_vault.withdraw!(gold_dragons)
+          to_vault.deposit!(gold_dragons)
         end
 
         success(
-          transferred: @gold_dragons,
+          transferred: gold_dragons,
           from_balance: from_vault.gold_dragons,
           to_balance: to_vault.gold_dragons
         )
@@ -170,11 +165,11 @@ module Treasury
       # ApplicationService's rescue_from turns into a :record_not_found
       # failure rather than letting it escape as an exception.
       def from_vault
-        @from_vault ||= Vault.find(@from_vault_id)
+        @from_vault ||= Vault.find(from_vault_id)
       end
 
       def to_vault
-        @to_vault ||= Vault.find(@to_vault_id)
+        @to_vault ||= Vault.find(to_vault_id)
       end
 
       # Shared by the :failure and :error! emissions. Both triggers hand a
@@ -182,7 +177,7 @@ module Treasury
       # the payload has to be built from the error rather than the data.
       def failure_payload(result)
         {
-          from_vault_id: @from_vault_id,
+          from_vault_id: from_vault_id,
           reason: result.error.code.to_s,
           detail: result.error.message
         }

@@ -47,7 +47,7 @@ rails g servus:service treasury/transfer_gold from_account to_account gold_drago
 | Argument | Required | Description |
 | --- | --- | --- |
 | `name` | Yes | Namespaced service name (e.g., `treasury/transfer_gold`) |
-| `parameters` | No | Space-separated keyword arguments, each `name` or `name:type` (e.g., `from_account gold_dragons:integer`). The type is a JSON Schema type and goes into the arguments schema. |
+| `parameters` | No | Space-separated arguments, each `name` or `name:type` (e.g., `from_account gold_dragons:integer`). Each becomes a required property of the arguments schema; the type is a JSON Schema type. |
 
 | Option | Description |
 | --- | --- |
@@ -83,26 +83,18 @@ module Treasury
         }
       )
 
-      def initialize(from_account:, to_account:, gold_dragons:)
-        @from_account = from_account
-        @to_account = to_account
-        @gold_dragons = gold_dragons
-      end
-
       def call
         # TODO: Implement service logic here
         success({})
       end
-
-      private
-
-      attr_reader :from_account, :to_account, :gold_dragons
     end
   end
 end
 ```
 
-Without parameters:
+The service has no `initialize`. Servus builds it from the arguments schema and gives it a private reader for each argument, so `call` reads `from_account`, `to_account` and `gold_dragons` (see [Arguments](/core/service-objects#arguments)).
+
+Without parameters, the schema lists no properties, and the service takes no arguments:
 
 ```ruby
 # app/services/treasury/transfer_gold/service.rb
@@ -273,21 +265,25 @@ Without `--no-docs`:
 #
 # @see Servus::Guard
 class SufficientBalanceGuard < Servus::Guard
-  # Take the guard's arguments as keywords, as `enforce!` and `passes?` are
-  # given them:
+  # Declare the guard's arguments, as `enforce!` and `passes?` are given
+  # them. Each property gets a private reader:
   #
-  #   def initialize(account:, amount:)
-  #     @account = account
-  #     @amount = amount
-  #   end
+  #   schema arguments: {
+  #     type: 'object',
+  #     required: %w[account amount],
+  #     properties: {
+  #       account: { type: 'object' },
+  #       amount: { type: 'integer' }
+  #     }
+  #   }
   #
   # Returns when the guard passes. When it does not, call `failure` with the
   # full code of an entry in your error catalog (config/servus/errors.yml),
   # and the data its message interpolates:
   #
-  #   return if @account.balance >= @amount
+  #   return if account.balance >= amount
   #
-  #   failure(:"sufficient_balance", data: { balance: @account.balance, required: @amount })
+  #   failure(:"sufficient_balance", data: { balance: account.balance, required: amount })
   def verify
     # TODO: Return when the condition holds, and call failure when it does not
   end
@@ -323,7 +319,7 @@ RSpec.describe SufficientBalanceGuard do
 end
 ```
 
-The generated spec passes as it stands: the empty `verify` never fails. Once the guard takes arguments, the spec has to pass them, and it should test both outcomes. See [Testing Guards](/testing/guards).
+The generated spec passes as it stands: the guard has no arguments schema, so it takes no arguments, and the empty `verify` never fails. Once the guard declares arguments, the spec has to pass them, and it should test both outcomes. See [Testing Guards](/testing/guards).
 
 ### Destroy
 

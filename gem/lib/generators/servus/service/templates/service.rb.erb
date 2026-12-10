@@ -26,8 +26,8 @@ class Service < Servus::Base
 <%- if parameters.any? -%>
       required: %w[<%= parameter_names.join(' ') %>],
       properties: {
-<%- service_parameters.each do |parameter| -%>
-        <%= parameter.name %>: <%= parameter.schema %><%= ',' unless parameter == service_parameters.last %>
+<%- typed_parameters.each do |parameter| -%>
+        <%= parameter.name %>: <%= parameter.schema %><%= ',' unless parameter == typed_parameters.last %>
 <%- end -%>
       }
 <%- else -%>
@@ -42,15 +42,12 @@ class Service < Servus::Base
     }
   )
 
-<%- if parameters.any? -%>
-  def initialize<%= keyword_parameters %>
-<%- parameter_names.each do |name| -%>
-    @<%= name %> = <%= name %>
-<%- end -%>
-  end
-
-<%- end -%>
 <%- unless options[:no_docs] -%>
+<%- if parameters.any? -%>
+  # Servus builds the service from its arguments schema: each property has a
+  # private reader of its name, such as `<%= parameter_names.first %>`.
+  #
+<%- end -%>
   # @example Returning success
   #   success(user_id: 123, status: 'active')
   #
@@ -61,11 +58,5 @@ class Service < Servus::Base
     # TODO: Implement service logic here
     success({})
   end
-<%- if parameters.any? -%>
-
-  private
-
-  attr_reader <%= parameter_names.map { |name| ":#{name}" }.join(', ') %>
-<%- end -%>
 end
 <%- end -%>

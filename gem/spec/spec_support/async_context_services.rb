@@ -10,7 +10,13 @@ module AsyncContext
       def seen = (@seen ||= [])
     end
 
-    def initialize(**) = super()
+    schema arguments: {
+      type: 'object',
+      properties: {
+        from: { type: 'string' },
+        vault_id: { type: 'integer' }
+      }
+    }
 
     def call
       self.class.seen << Servus.context

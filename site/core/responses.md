@@ -112,7 +112,7 @@ If a downstream service fails and the calling service has no better context to a
 
 ```ruby
 def call
-  reserve = Treasury::ReserveFunds::Service.call(account: @account, amount: @amount)
+  reserve = Treasury::ReserveFunds::Service.call(account: account, amount: amount)
   return reserve unless reserve.success?
 
   # continue with reserved funds...

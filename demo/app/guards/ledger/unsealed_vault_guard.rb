@@ -10,12 +10,16 @@ module Ledger
   #
   # The code is written in full: Citadel has a vault_sealed of its own.
   class UnsealedVaultGuard < Servus::Guard
-    def initialize(vault:)
-      @vault = vault
-    end
+    schema arguments: {
+      type: "object",
+      required: %w[vault],
+      properties: {
+        vault: { "type" => "object", "description" => "A Vault" }
+      }
+    }
 
     def verify
-      failure(:"ledger.vault_sealed") if @vault.sealed?
+      failure(:"ledger.vault_sealed") if vault.sealed?
     end
   end
 end

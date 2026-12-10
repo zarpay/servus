@@ -89,7 +89,6 @@ RSpec.describe "logging" do
       secretive = stub_const("SecretiveService", Class.new(ApplicationService) do
         schema arguments: { type: "object", required: %w[token], properties: { token: { "type" => "string" } } }
 
-        def initialize(token:) = @token = token
         def call = success(ok: true)
       end)
 

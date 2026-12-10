@@ -20,12 +20,14 @@ module Citadel
     # -------------------------------------------------------------------------
     #
     # `lazily :house` defines a `house` reader that reads and writes `@house`.
-    # So the constructor must assign the *lookup value* to `@house`, not to
-    # some other ivar — the resolver replaces it in place on first read.
+    # Servus sets `@house` from the `house` property of the arguments schema,
+    # so the *lookup value* lands where the resolver looks for it, and the
+    # resolver replaces it in place on first read.
     #
-    # That is easy to get wrong: assigning `@house_name` and declaring
-    # `lazily :house` gives you a resolver looking at a nil ivar, which raises
-    # Lazily's NotFoundError with a message about a nil argument. The names must line up.
+    # So the property and the `lazily` must share a name. A property named
+    # `house_name` and `lazily :house` give you a resolver looking at a nil
+    # ivar, which raises Lazily's NotFoundError with a message about a nil
+    # argument. The names must line up.
     class Service < ApplicationService
       schema arguments: {
         type: "object",
@@ -40,7 +42,8 @@ module Citadel
             "type" => "array",
             "items" => { "$ref" => "#/core/$defs/record_id" },
             "description" => "House ids, resolved as a relation",
-            "example" => [1, 2]
+            "example" => [1, 2],
+            "default" => []
           }
         }
       }
@@ -55,11 +58,6 @@ module Citadel
       # does NOT raise for ids that are not there — a missing id is simply
       # absent from the result, which is the opposite of the singular form.
       lazily :witnesses, finds: House
-
-      def initialize(house:, witnesses: [])
-        @house = house
-        @witnesses = witnesses
-      end
 
       def call
         Raven.create!(

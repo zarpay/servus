@@ -94,7 +94,11 @@ RSpec.describe "Servus generators" do
     it "writes a parameter's type into the arguments schema" do
       expect(service).to include("vault_id: { type: 'integer' }")
       expect(service).to include("memo: {}")
-      expect(service).to include("def initialize(vault_id:, memo:)")
+    end
+
+    # The schema is the only declaration: Servus builds the service from it.
+    it "writes no initialize" do
+      expect(service).not_to include("def initialize")
     end
 
     # The proof: load the file, and the schema it declared refuses a String

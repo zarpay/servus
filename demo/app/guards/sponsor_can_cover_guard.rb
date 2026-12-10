@@ -10,14 +10,18 @@
 #   - A guard enforced from a private method of the service, which it ends
 #     all the same
 class SponsorCanCoverGuard < Servus::Guard
-  def initialize(sponsor:, amount:)
-    @sponsor = sponsor
-    @amount = amount
-  end
+  schema arguments: {
+    type: "object",
+    required: %w[sponsor amount],
+    properties: {
+      sponsor: { "type" => "object", "description" => "The sponsoring House" },
+      amount: { "$ref" => "#/core/$defs/gold_dragons" }
+    }
+  }
 
   def verify
-    return if @sponsor.vault.gold_dragons >= @amount
+    return if sponsor.vault.gold_dragons >= amount
 
-    failure(:"treasury.sponsor_cannot_cover", data: { sponsor: @sponsor.name, amount: @amount })
+    failure(:"treasury.sponsor_cannot_cover", data: { sponsor: sponsor.name, amount: amount })
   end
 end

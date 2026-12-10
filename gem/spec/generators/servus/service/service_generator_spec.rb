@@ -107,15 +107,29 @@ RSpec.describe Servus::Generators::ServiceGenerator do
 
       expect(Generated::TransferGold::Service.schema_for(:arguments)['required']).to eq(['from_account'])
     end
+
+    it 'produces a service Servus can build from its arguments' do
+      invoke('generated/pay_toll', 'from_account')
+
+      load File.join(tmp_root, 'app/services/generated/pay_toll/service.rb')
+
+      expect(Generated::PayToll::Service.call(from_account: 'crown')).to be_success
+    end
   end
 
-  it 'indents every instance variable assignment inside initialize' do
-    invoke('treasury/transfer_gold', 'from_account', 'to_account')
+  describe 'the arguments' do
+    subject(:contents) do
+      invoke('treasury/transfer_gold', 'from_account', 'gold_dragons')
+      File.read(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
+    end
 
-    contents = File.read(File.join(tmp_root, 'app/services/treasury/transfer_gold/service.rb'))
-    body     = contents[/def initialize.*?\n(.*?)\n      end/m, 1]
+    it 'are declared only by the schema, with no initialize' do
+      expect(contents).not_to include('def initialize')
+    end
 
-    expect(body.lines.map { |line| line[/\A */].length }.uniq).to eq([8])
+    it 'get no attr_reader, as Servus defines the readers' do
+      expect(contents).not_to include('attr_reader')
+    end
   end
 
   describe 'a service generated with no parameters' do
@@ -158,8 +172,8 @@ RSpec.describe Servus::Generators::ServiceGenerator do
       expect(contents).to include('from_account: {}')
     end
 
-    it 'names the keyword argument without the type' do
-      expect(contents).to include('def initialize(from_account:, gold_dragons:)')
+    it 'names the argument in example calls without the type' do
+      expect(contents).to include('.call(from_account: value, gold_dragons: value)')
     end
   end
 end

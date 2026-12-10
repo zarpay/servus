@@ -159,13 +159,132 @@ rescue Servus::Failure => e
 
 The exception raised is the `Servus::Failure` subclass for the kind, such as `Servus::Failure::NotFound`, so `rescue Servus::Failure::NotFound` catches one kind.
 
-## 5. Guards
+## 5. Arguments come from the schema
 
-A guard is a class with an `initialize` and a `verify`, called by name: `SufficientBalanceGuard.enforce!(...)` where 1.x generated `enforce_sufficient_balance!`. Its failure is an ordinary failure, with a code from the catalog.
+A service declares its arguments in its `arguments` schema, and nowhere else. Servus gives every service the same `initialize`, which sets an instance variable for each property of the schema, and a private reader of the same name. A service no longer writes `initialize` or `attr_reader`.
+
+```ruby
+# 1.x
+class Treasury::TransferGold::Service < Servus::Base
+  schema(
+    arguments: {
+      type: "object",
+      required: ["from_account", "to_account", "gold_dragons"],
+      properties: {
+        from_account: { type: "object" },
+        to_account: { type: "object" },
+        gold_dragons: { type: "integer", minimum: 1 }
+      }
+    }
+  )
+
+  def initialize(from_account:, to_account:, gold_dragons:, memo: "")
+    @from_account = from_account
+    @to_account = to_account
+    @gold_dragons = gold_dragons
+    @memo = memo
+  end
+
+  def call
+    from_account.withdraw!(gold_dragons)
+    to_account.deposit!(gold_dragons)
+
+    success(transferred: gold_dragons, memo: memo)
+  end
+
+  private
+
+  attr_reader :from_account, :to_account, :gold_dragons, :memo
+end
+
+# 2.0
+class Treasury::TransferGold::Service < Servus::Base
+  schema(
+    arguments: {
+      type: "object",
+      required: ["from_account", "to_account", "gold_dragons"],
+      properties: {
+        from_account: { type: "object" },
+        to_account: { type: "object" },
+        gold_dragons: { type: "integer", minimum: 1 },
+        memo: { type: "string", default: "" }
+      }
+    }
+  )
+
+  def call
+    from_account.withdraw!(gold_dragons)
+    to_account.deposit!(gold_dragons)
+
+    success(transferred: gold_dragons, memo: memo)
+  end
+end
+```
+
+For each service:
+
+- Give every keyword of `initialize` a property in the `arguments` schema, if it has none yet. A service without an `arguments` schema takes no arguments.
+- Move each keyword's default to the property's `default`. A default that is computed, such as `Time.current`, cannot be a schema default: compute it in `call` or a private method, as in `at || Time.current`.
+- Move anything else `initialize` did, such as normalizing a value or loading a record, to `call` or a private method. [`lazily`](/features/lazy-resolvers) still works, on an argument declared in the schema.
+- Delete `initialize` and the `attr_reader` line. Each argument already has a private reader, and code that read `@gold_dragons` can read `gold_dragons`.
+- A subclass without its own `arguments` schema takes its parent's arguments. A subclass that declares one replaces the parent's, so it lists every argument, the parent's included.
+
+A service that still defines `initialize` raises `Servus::InitializerDefinedError` the first time it is called. Search for `def initialize` under `app/services` to find them.
+
+### Services built with Dry::Initializer
+
+[dry-initializer](https://dry-rb.org/gems/dry-initializer/) writes an `initialize` too, so a service that extends `Dry::Initializer`, or inherits from a base class that does, raises `Servus::InitializerDefinedError` the same way. Move each `option` into the schema, and remove `extend Dry::Initializer`:
+
+```ruby
+# 1.x
+class Treasury::TransferGold::Service < ApplicationService # extend Dry::Initializer
+  option :from_account
+  option :to_account
+  option :gold_dragons
+  option :memo, default: -> { "" }
+
+  def call
+    # ...
+  end
+end
+
+# 2.0
+class Treasury::TransferGold::Service < Servus::Base
+  schema arguments: {
+    type: "object",
+    required: ["from_account", "to_account", "gold_dragons"],
+    properties: {
+      from_account: { type: "object" },
+      to_account: { type: "object" },
+      gold_dragons: { type: "integer", minimum: 1 },
+      memo: { type: "string", default: "" }
+    }
+  }
+
+  def call
+    # ...
+  end
+end
+```
+
+`option ..., optional: true` becomes a property that is not in `required`: it is `nil` when not passed. A `type:` coercion, such as `option :gold_dragons, type: proc(&:to_i)`, has no place in the schema, which checks values but does not change them: convert the value in the caller, or in `call`.
+
+### Removed and new errors
+
+- `config.require_service_arguments_schema` is removed: a service either has an arguments schema or takes no arguments. Delete it from your initializer, where it raises `NoMethodError`. `require_service_result_schema` and `require_event_payload_schema` are unchanged.
+- An argument the schema does not list raises `ArgumentError` (`unknown keyword: :memo`), even when the schema lets it through. A schema with `additionalProperties: false` refuses it first, with `Servus::InvalidArgumentsError`.
+- A handwritten `initialize`, or one from a module, raises `Servus::InitializerDefinedError`.
+- A property whose name is not a valid Ruby name, or that would replace a public `Object` method such as `hash`, `class`, `send`, `method` or `display`, or a Servus method such as `success`, `failure` or `logger`, raises `ArgumentError` the first time the service is called. Rename the argument, and its callers.
+
+Guards follow the same rules: see [step 6](#_6-guards). See [Arguments](/core/service-objects#arguments).
+
+## 6. Guards
+
+A guard is a class with an `arguments` schema and a `verify`, called by name: `SufficientBalanceGuard.enforce!(...)` where 1.x generated `enforce_sufficient_balance!`. Its failure is an ordinary failure, with a code from the catalog.
 
 ### Convert each guard
 
-The arguments move from `kwargs` and its readers to `initialize`, and `test` becomes `verify`, which returns when the guard passes and calls `failure` with a catalog code when it does not. `http_status`, `error_code` and `message` become the catalog entry, and the `message` block's hash becomes the failure's `data:`.
+The arguments move from `kwargs` to a `schema arguments:`, as a service's do, and each keeps its reader. `test` becomes `verify`, which returns when the guard passes and calls `failure` with a catalog code when it does not. `http_status`, `error_code` and `message` become the catalog entry, and the `message` block's hash becomes the failure's `data:`.
 
 ```ruby
 # 1.x
@@ -184,15 +303,19 @@ end
 
 # 2.0
 class SufficientBalanceGuard < Servus::Guard
-  def initialize(account:, amount:)
-    @account = account
-    @amount = amount
-  end
+  schema arguments: {
+    type: "object",
+    required: ["account", "amount"],
+    properties: {
+      account: { type: "object" },
+      amount: { type: "integer" }
+    }
+  }
 
   def verify
-    return if @account.balance >= @amount
+    return if account.balance >= amount
 
-    failure(:"treasury.insufficient_funds", data: { required: @amount, available: @account.balance })
+    failure(:"treasury.insufficient_funds", data: { required: amount, available: account.balance })
   end
 end
 ```
@@ -213,10 +336,11 @@ errors:
           required: { type: integer }
 ```
 
-- The DSL is removed: `http_status`, `error_code`, `message` (with its String, Symbol, Hash and Proc forms and the `%<name>s` syntax), the `kwargs` hash and the readers for each argument, and the instance methods `test`, `message` and `error`. A guard still using any of them raises `NoMethodError` when its class loads.
+- The DSL is removed: `http_status`, `error_code`, `message` (with its String, Symbol, Hash and Proc forms and the `%<name>s` syntax), the `kwargs` hash and the readers 1.x made for any argument it was given, and the instance methods `test`, `message` and `error`. The readers now come from the schema, so an argument without a property has none. A guard still using any of them raises `NoMethodError` when its class loads.
 - Move the message to the catalog entry, with `%{name}` placeholders. Each placeholder needs its key in the failure's `data:`, and the data can carry keys the message does not use, such as `required` here. Declare them in the entry's `data` schema. Translations a Symbol message found under `guards.<name>` move to `servus.errors.<code>` in your locale files.
 - `verify` may call `failure` from a private method, and may fail with a different code for each way the guard can fail.
-- An argument the guard does not take, or one it is not given, raises `ArgumentError`, as `initialize` does for any class.
+- `enforce!` and `passes?` check the arguments against the schema first, and raise `Servus::InvalidArgumentsError` when they break it, a missing required argument included. An argument the schema does not list raises `ArgumentError`, and a guard without a schema takes no arguments.
+- A guard does not write `initialize`: one that does raises `Servus::InitializerDefinedError`. `SufficientBalanceGuard.new` is private; run a guard with `enforce!` or `passes?`.
 
 ### Change the call sites
 
@@ -229,9 +353,9 @@ enforce_unsealed_vault!(vault: vault)  # Ledger::UnsealedVaultGuard
 return queue_for_review unless check_sufficient_balance?(account: from_account, amount: @gold_dragons)
 
 # 2.0
-SufficientBalanceGuard.enforce!(account: from_account, amount: @gold_dragons)
+SufficientBalanceGuard.enforce!(account: from_account, amount: gold_dragons)
 Ledger::UnsealedVaultGuard.enforce!(vault: vault)
-return queue_for_review unless SufficientBalanceGuard.passes?(account: from_account, amount: @gold_dragons)
+return queue_for_review unless SufficientBalanceGuard.passes?(account: from_account, amount: gold_dragons)
 ```
 
 Search for `enforce_` and `check_` to find them. A call left as it was raises `NoMethodError` when it runs.
@@ -307,10 +431,10 @@ A failed guard is an ordinary failure response, and nothing marks it as a guard'
 
 - The `guard failed: <message>` log line is gone. A failed guard is logged as any failure is: `failed in 8.1ms with error: treasury.insufficient_funds: <message>`.
 - The [`call.servus`](/features/instrumentation) outcome of a failed guard is `:failure`.
-- `be_guard_failure` is removed; match the code with `be_service_failure`. See [step 12](#_12-specs).
+- `be_guard_failure` is removed; match the code with `be_service_failure`. See [step 13](#_13-specs).
 - A guard's spec calls `passes?` and `enforce!`, in place of `guard.test` and `guard.error`. See [Testing Guards](/testing/guards).
 
-## 6. Controllers
+## 7. Controllers
 
 `run_service` and `render_service_error` are removed. Use `call_service` and say what each outcome renders.
 
@@ -346,7 +470,7 @@ A handler that renders ends the action: code after `call_service` does not run. 
 - `Servus::Helpers::ControllerHelpers` is now `Servus::Controller`. The Railtie includes it in every controller, as before; remove any `include` of the old module.
 - An unhandled `Servus::InvalidArgumentsError` is answered with a 422, where 1.x's `ValidationError` was a 500.
 
-## 7. Renamed constants
+## 8. Renamed constants
 
 | 1.x | 2.0 |
 | --- | --- |
@@ -372,7 +496,7 @@ Servus::Response.new(error: Servus::Errors.build(:"treasury.account_not_found"))
 
 `Servus::Base.before_call`, `.after_call` and `.benchmark` are removed, as are `Validator.load_schema`, `.cache` and `.clear_cache!`.
 
-## 8. Schemas
+## 9. Schemas
 
 `json_schemer` reads a `pattern` as ECMAScript, so `^...$` covers the whole value. Ruby-only syntax such as `\A`, `\z` and `\h` raises: write `^`, `$` and `[0-9a-fA-F]`. `ValidationError` messages use `json_schemer`'s wording, so update any spec that matches on the text.
 
@@ -429,7 +553,7 @@ schema failure: {
 
 A rule about one code's data, wherever it is used, can move to that code's catalog entry instead, as its `data` schema. The failure schema can now list the codes the service fails with, in a `code` enum. See [Failure schemas](/features/schema-validation#failure-schemas).
 
-## 9. Background jobs
+## 10. Background jobs
 
 `call_async` takes only the service's arguments. Scheduling one call goes through `set`, as with ActiveJob's `set(...).perform_later`, and a service's defaults go in an `async` block, evaluated in its job class.
 
@@ -467,7 +591,7 @@ Reports::Generate::Service.set(wait_until: Date.tomorrow.beginning_of_day).call_
 
 See [Async Execution](/features/async-execution).
 
-## 10. Events
+## 11. Events
 
 - `enqueue` raises `ArgumentError` for any option it does not know. It knows `queue:`, `wait:`, `wait_until:`, `priority:`, `if:` and `unless:`, so `job_options:` is refused. The error is raised when the Event class loads.
 
@@ -576,11 +700,11 @@ The new `emit.servus` notification carries the same `{ payload:, metadata: }`.
 
 See [Events](/features/event-bus).
 
-## 11. Lockdown
+## 12. Lockdown
 
 Lockdown is always on and `config.lockdown_enabled` is removed. It was on by default in 1.x, so only an application that turned it off sees a change: `.new` and the instance `#call` are private, and `Service.call` is the only way to run a service. Remove the setting from your initializer, and change any code or spec that builds a service with `.new` to call it with `.call`.
 
-## 12. Specs
+## 13. Specs
 
 | 1.x | 2.0 |
 | --- | --- |
@@ -598,10 +722,11 @@ The `call_service(...).async` matcher sees `call_async` and `set(...).call_async
 
 The schema example fixtures are removed: `servus_arguments_example`, `servus_result_example`, `servus_failure_example`, and `Servus::Testing::ExampleExtractor`. Build arguments in the spec, and stub a service with `servus_success_response(data)` or `servus_failure_response(code, message:, data:)`. An `example` or `examples` keyword in a schema is plain JSON Schema now: no Servus feature reads it.
 
-## 13. Generators
+## 14. Generators
 
 - `servus:event` and `servus:guard` write specs to `spec/events` and `spec/guards`. 1.x wrote them to `spec/app/events` and `spec/app/guards`. Existing specs keep working where they are.
 - Namespaced events and guards keep the namespace in the path: `app/events/treasury/gold_transferred_event.rb`.
+- `servus:service` writes the arguments schema and `call`, with no `initialize` or `attr_reader`.
 - `servus:guard` writes a guard with an empty `verify`, and a spec that calls `passes?`.
 
 ## Log lines

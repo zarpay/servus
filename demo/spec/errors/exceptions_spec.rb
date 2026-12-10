@@ -87,14 +87,56 @@ RSpec.describe "the exceptions Servus raises" do
   end
 
   describe "Servus::SchemaRequiredError" do
-    # This app requires an arguments schema of every service
+    # This app requires a payload schema of every event
     # (config/initializers/servus.rb). It is not a ValidationError: no data
     # was wrong, the declaration is missing.
-    it "is raised for a service with no arguments schema, where one is required" do
-      bare = stub_const("IronBank::Bare", Class.new(Servus::Base) { def call = success(nil) })
+    it "is raised for an event with no payload schema, where one is required" do
+      herald = stub_const("Ravens::Herald", Class.new(ApplicationService) do
+        emits :nobody_registered_this_event, on: :success
 
-      expect { bare.call }.to raise_error(Servus::SchemaRequiredError, /IronBank::Bare/)
+        def call = success
+      end)
+
+      expect { herald.call }.to raise_error(Servus::SchemaRequiredError, /nobody_registered_this_event/)
       expect(Servus::SchemaRequiredError).not_to be < Servus::ValidationError
+    end
+  end
+
+  describe "Servus::InitializerDefinedError" do
+    # A service is built from its arguments schema. One that writes its own
+    # initialize is refused the first time it is called, before it runs.
+    it "is raised for a service that defines initialize" do
+      handwritten = stub_const("Treasury::Handwritten", Class.new(ApplicationService) do
+        schema arguments: {
+          type: "object",
+          properties: {
+            vault: { type: "object" }
+          }
+        }
+
+        def initialize(vault:)
+          @vault = vault
+        end
+
+        def call = success
+      end)
+
+      expect { handwritten.call(vault: vault) }
+        .to raise_error(Servus::InitializerDefinedError, /Treasury::Handwritten defines its own initialize/)
+    end
+
+    # A guard is built the same way, and refused the same way.
+    it "is raised for a guard that defines initialize" do
+      handwritten = stub_const("HandwrittenGuard", Class.new(Servus::Guard) do
+        def initialize(vault:)
+          @vault = vault
+        end
+
+        def verify = nil
+      end)
+
+      expect { handwritten.passes? }
+        .to raise_error(Servus::InitializerDefinedError, /HandwrittenGuard defines its own initialize/)
     end
   end
 

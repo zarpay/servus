@@ -66,10 +66,6 @@ RSpec.describe Servus.config do
   end
 
   describe "schema enforcement" do
-    it "requires an arguments schema on every service" do
-      expect(described_class.require_service_arguments_schema).to be(true)
-    end
-
     # Deliberately off, so the harness can also show a service without one.
     # See Citadel::ConsultRecords::Service.
     it "does not require a result schema" do
@@ -80,16 +76,10 @@ RSpec.describe Servus.config do
       expect(described_class.require_event_payload_schema).to be(true)
     end
 
-    # What the arguments flag actually buys: a service without one fails at the
-    # call rather than silently validating nothing.
-    it "raises for a service with no arguments schema" do
-      naked = stub_const("NakedService", Class.new(Servus::Base) do
-        def initialize(**) = nil
-        def call = success({})
-      end)
-
-      expect { naked.call }
-        .to raise_error(Servus::SchemaRequiredError, /require_service_arguments_schema/)
+    # A service takes only what its arguments schema lists, and nothing when
+    # it has none, so there is nothing for a setting to require.
+    it "has no setting for arguments" do
+      expect(described_class).not_to respond_to(:require_service_arguments_schema)
     end
   end
 
@@ -105,19 +95,6 @@ RSpec.describe Servus.config do
       end
 
       expect(Citadel::ConsultRecords::Service.call(house_id: house.id)).to be_service_success
-    end
-  end
-
-  describe "require_service_arguments_schema" do
-    it "lets a service with no arguments schema run when turned off" do
-      naked = stub_const("NakedService", Class.new(Servus::Base) do
-        def initialize(**) = nil
-        def call = success
-      end)
-
-      with_config(:require_service_arguments_schema, false) do
-        expect(naked.call).to be_service_success
-      end
     end
   end
 

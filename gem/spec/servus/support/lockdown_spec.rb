@@ -12,8 +12,6 @@ RSpec.describe Servus::Support::Lockdown do
     stub_const(
       'LockdownTestService',
       Class.new(Servus::Base) do
-        def initialize(**); end
-
         def call
           success(nil)
         end

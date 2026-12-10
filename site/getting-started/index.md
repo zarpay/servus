@@ -33,27 +33,31 @@ rails g servus:service treasury/transfer_gold from_account to_account gold_drago
 
 ## A basic service
 
-A Servus service inherits from `Servus::Base`, defines `initialize` and `call`, and calls `success(...)` to return a `Response`.
+A Servus service inherits from `Servus::Base`, declares its arguments in a schema, defines `call`, and calls `success(...)` to return a `Response`.
 
 ```ruby
 # app/services/treasury/transfer_gold/service.rb
 module Treasury
   module TransferGold
     class Service < Servus::Base
-      def initialize(from_account:, to_account:, gold_dragons:)
-        @from_account = from_account
-        @to_account = to_account
-        @gold_dragons = gold_dragons
-      end
+      schema arguments: {
+        type: "object",
+        required: ["from_account", "to_account", "gold_dragons"],
+        properties: {
+          from_account: { type: "object" },
+          to_account: { type: "object" },
+          gold_dragons: { type: "integer", minimum: 1 }
+        }
+      }
 
       def call
-        @from_account.withdraw!(@gold_dragons)
-        @to_account.deposit!(@gold_dragons)
+        from_account.withdraw!(gold_dragons)
+        to_account.deposit!(gold_dragons)
 
         success(
-          transferred: @gold_dragons,
-          from_balance: @from_account.balance,
-          to_balance: @to_account.balance
+          transferred: gold_dragons,
+          from_balance: from_account.balance,
+          to_balance: to_account.balance
         )
       end
     end
@@ -65,7 +69,7 @@ Even at a basic level, a few conventions matter:
 
 **One module, one service.** Each service lives in its own namespaced module with a `Service` class at the root. Callers run it only through `.call` — this treats the service as an internal API with a standard contract for its inputs (arguments) and outputs (response).
 
-**Keyword arguments only.** Always use kwargs in `initialize`, never positional arguments. Error messages become more helpful and callers gain freedom in argument ordering.
+**Arguments come from the schema.** A service does not write `initialize`. Each property of the `arguments` schema becomes a keyword argument and a private reader (`gold_dragons`), and the schema checks every call before `call` runs. See [Arguments](/core/service-objects#arguments).
 
 **One `Servus::Base` per namespace.** The `Service` class is the only class in the module that inherits from `Servus::Base`. It's where the runtime wraps `call` and provides the functionality covered throughout the docs.
 

@@ -22,7 +22,7 @@ class Treasury::TransferGold::Service < Servus::Base
   def call
     Servus.context.correlation_id  # => "9526b853-..."  the same in every call below
     Servus.context.causation_id    # => "d816980d-..."  this call's own id
-    Ledger::RecordEntry::Service.call(transfer_id: @transfer.id)
+    Ledger::RecordEntry::Service.call(transfer_id: transfer.id)
     # ...
   end
 end

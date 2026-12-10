@@ -9,12 +9,16 @@ module Citadel
   #   - `failure` with a code alone, for a message with nothing to fill in
   #   - A guard in a module, named in full where it is used
   class RecordedSigilGuard < Servus::Guard
-    def initialize(house:)
-      @house = house
-    end
+    schema arguments: {
+      type: "object",
+      required: %w[house],
+      properties: {
+        house: { "type" => "object", "description" => "A House" }
+      }
+    }
 
     def verify
-      failure(:"citadel.sigil_unrecorded") if @house.sigil.blank?
+      failure(:"citadel.sigil_unrecorded") if house.sigil.blank?
     end
   end
 end

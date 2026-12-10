@@ -5,30 +5,40 @@
 # A reusable precondition: passes, or fails with a code from the error catalog.
 #
 # @example In a service: ends the service with the guard's failure
-#   <%= guard_class_name %>.enforce!(account: account, amount: amount)
+#   <%= guard_class_name %>.enforce!<%= call_arguments('value') %>
 #
 # @example Anywhere: true or false
-#   <%= guard_class_name %>.passes?(account: account, amount: amount)
+#   <%= guard_class_name %>.passes?<%= call_arguments('value') %>
 #
 # @see Servus::Guard
 <%- end -%>
 class <%= guard_class_name.demodulize %> < Servus::Guard
+  schema arguments: {
+    type: 'object',
+<%- if parameters.any? -%>
+    required: %w[<%= parameter_names.join(' ') %>],
+    properties: {
+<%- typed_parameters.each do |parameter| -%>
+      <%= parameter.name %>: <%= parameter.schema %><%= ',' unless parameter == typed_parameters.last %>
+<%- end -%>
+    }
+<%- else -%>
+    required: [],
+    properties: {}
+<%- end -%>
+  }
+
 <%- unless options[:no_docs] -%>
-  # Take the guard's arguments as keywords, as `enforce!` and `passes?` are
-  # given them:
-  #
-  #   def initialize(account:, amount:)
-  #     @account = account
-  #     @amount = amount
-  #   end
+  # Servus builds the guard from its arguments schema: each property has a
+  # private reader of its name.
   #
   # Returns when the guard passes. When it does not, call `failure` with the
   # full code of an entry in your error catalog (config/servus/errors.yml),
   # and the data its message interpolates:
   #
-  #   return if @account.balance >= @amount
+  #   return if account.balance >= amount
   #
-  #   failure(:"<%= example_code %>", data: { balance: @account.balance, required: @amount })
+  #   failure(:"<%= example_code %>", data: { balance: account.balance, required: amount })
 <%- end -%>
   def verify
     # TODO: Return when the condition holds, and call failure when it does not

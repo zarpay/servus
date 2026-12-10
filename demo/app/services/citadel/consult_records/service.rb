@@ -37,21 +37,17 @@ module Citadel
           depth: {
             "type" => "string",
             "enum" => %w[shallow full forbidden],
-            "example" => "full"
+            "example" => "full",
+            "default" => "shallow"
           }
         }
       }
 
-      def initialize(house_id:, depth: "shallow")
-        @house_id = house_id
-        @depth = depth
-      end
-
       def call
-        house = House.find(@house_id)
+        house = House.find(house_id)
 
         failure(:"citadel.vault_sealed") if house.vault&.sealed?
-        failure(:"citadel.stacks_forbidden") if @depth == "forbidden"
+        failure(:"citadel.stacks_forbidden") if depth == "forbidden"
 
         # Nested structure on purpose. On the other side this reads as
         # `result.data.house.vault.gold_dragons` — DataObject re-wraps nested
@@ -73,7 +69,7 @@ module Citadel
             ravens: house.ravens.map { |r| { id: r.id, message: r.message } }
           },
           consulted_at: Time.current.iso8601,
-          depth: @depth
+          depth: depth
         )
       end
 

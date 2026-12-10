@@ -9,15 +9,37 @@ require "rails_helper"
 # Features exercised:
 #   - `error!`, which raises where `failure` returns
 #   - Servus::Failure carrying the failed response and its error
-#   - Default keyword arguments on a service
+#   - A `default` in the arguments schema, used when the argument is left out
+#   - An argument the schema does not list, refused with ArgumentError
+#   - The private reader Servus defines for each argument
 RSpec.describe Ravens::DispatchMessage::Service do
   let(:house) { create(:house) }
 
-  it "sends a raven to the default destination" do
-    result = described_class.call(house_id: house.id, message: "Winter is coming")
+  describe "arguments" do
+    # `destination` has a `default` in the schema. Servus sets it when the
+    # caller leaves the argument out.
+    it "sends a raven to the default destination" do
+      result = described_class.call(house_id: house.id, message: "Winter is coming")
 
-    expect(result).to be_service_success
-    expect(Raven.find(result.data.raven_id).destination).to eq("kings_landing")
+      expect(result).to be_service_success
+      expect(Raven.find(result.data.raven_id).destination).to eq("kings_landing")
+    end
+
+    # The schema lists every argument the service takes. Anything else is
+    # refused, as Ruby refuses a keyword a method does not have.
+    it "raises ArgumentError for an argument its schema does not list" do
+      expect { described_class.call(house_id: house.id, message: "Winter is coming", urgency: "high") }
+        .to raise_error(ArgumentError, "unknown keyword: :urgency")
+    end
+
+    # Each property gets a reader, private so callers cannot read a
+    # service's arguments back.
+    it "reads each argument through a private reader" do
+      described_class.call(house_id: house.id, message: "Winter is coming")
+
+      expect(described_class.private_method_defined?(:destination)).to be(true)
+      expect(described_class.public_method_defined?(:destination)).to be(false)
+    end
   end
 
   describe "error!" do

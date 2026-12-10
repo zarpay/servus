@@ -31,19 +31,13 @@ module Ravens
         properties: {
           house_id: { "$ref" => "#/core/$defs/record_id" },
           message: { "type" => "string", "example" => "Winter is coming" },
-          destination: { "type" => "string", "example" => "kings_landing" }
+          destination: { "type" => "string", "example" => "kings_landing", "default" => "kings_landing" }
         }
       }
 
       # Ravens are cheap and numerous; give them their own queue so they cannot
       # crowd out treasury work.
       async { queue_as :ravens }
-
-      def initialize(house_id:, message:, destination: "kings_landing")
-        @house_id = house_id
-        @message = message
-        @destination = destination
-      end
 
       def call
         # `error!` halts by raising rather than returning a failure Response.
@@ -62,9 +56,9 @@ module Ravens
         error!(:"ravens.beyond_the_wall") if unreachable?
 
         raven = Raven.create!(
-          house: House.find(@house_id),
-          message: @message,
-          destination: @destination,
+          house: House.find(house_id),
+          message: message,
+          destination: destination,
           dispatched_at: Time.current
         )
 
@@ -74,7 +68,7 @@ module Ravens
       private
 
       def unreachable?
-        @destination == "beyond_the_wall"
+        destination == "beyond_the_wall"
       end
     end
   end

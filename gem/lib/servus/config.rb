@@ -7,7 +7,7 @@ module Servus
   #
   # @example
   #   Servus.configure do |config|
-  #     config.require_service_arguments_schema = true
+  #     config.require_service_result_schema = true
   #   end
   class Config
     # Where the error catalog is read from, when no path is configured.
@@ -32,12 +32,6 @@ module Servus
     #
     # @return [String]
     attr_accessor :tests_dir
-
-    # Whether a service without an arguments schema raises
-    # {Servus::SchemaRequiredError} when called. Defaults to +false+.
-    #
-    # @return [Boolean]
-    attr_accessor :require_service_arguments_schema
 
     # Whether a service without a result schema raises
     # {Servus::SchemaRequiredError} when it succeeds. Defaults to +false+.
@@ -117,13 +111,12 @@ module Servus
 
     def initialize
       set_default_directories
-      @require_service_arguments_schema = false
-      @require_service_result_schema    = false
-      @require_event_payload_schema     = false
-      @log_filter_parameters            = [].freeze
-      @errors_path                      = DEFAULT_ERRORS_PATH
-      @stream_validation                = :first
-      @logging                          = true
+      @require_service_result_schema = false
+      @require_event_payload_schema  = false
+      @log_filter_parameters         = [].freeze
+      @errors_path                   = DEFAULT_ERRORS_PATH
+      @stream_validation             = :first
+      @logging                       = true
     end
 
     # The directory relative paths are taken from: the application root in

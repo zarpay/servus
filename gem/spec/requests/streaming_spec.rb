@@ -19,15 +19,18 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
     stub_const(
       'Reports::LedgerExport',
       Class.new(Servus::Base) do
-        def initialize(locked: false)
-          @locked = locked
-        end
+        schema arguments: {
+          type: 'object',
+          properties: {
+            locked: { type: 'boolean', default: false }
+          }
+        }
 
         def call
           stream do |out|
             out << { id: 1, memo: 'Tax, harvest' }
             out << { id: 2, memo: 'Tolls' }
-            failure(:account_frozen, message: 'Ledger locked') if @locked
+            failure(:account_frozen, message: 'Ledger locked') if locked
           end
         end
       end

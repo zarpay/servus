@@ -57,9 +57,5 @@ module Citadel
     lazily :house, finds: House
 
     rescue_from Servus::Extensions::Lazily::Errors::NotFoundError, use: :record_not_found
-
-    def initialize(house:)
-      @house = house
-    end
   end
 end

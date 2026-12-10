@@ -8,12 +8,16 @@ RSpec.describe Servus::Support::Rescuer do
     class CustomError1 < StandardError; end
     class CustomError2 < StandardError; end
 
-    def initialize(error:)
-      @error = error
-    end
+    schema arguments: {
+      type: 'object',
+      required: %w[error],
+      properties: {
+        error: { type: 'integer' }
+      }
+    }
 
     def call
-      if @error == 1
+      if error == 1
         a_method_that_raises_custom_error
       else
         another_method_that_raises_custom_error

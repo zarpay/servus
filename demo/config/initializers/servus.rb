@@ -35,16 +35,18 @@ Servus.configure do |config|
   # Schema enforcement
   # ---------------------------------------------------------------------------
   #
-  # All three default to false. This demo turns on arguments and payload
-  # enforcement so that a service or event without a contract fails loudly
-  # rather than silently validating nothing — which is the whole argument
-  # behind inline schemas.
+  # Both default to false. There is no setting for arguments: a service or a
+  # guard takes only the arguments its `arguments:` schema lists, and one
+  # with no arguments schema takes none.
+  #
+  # This demo turns on payload enforcement so that an event without a
+  # contract fails loudly rather than silently validating nothing — which is
+  # the whole argument behind inline schemas.
   #
   # `require_service_result_schema` is deliberately left OFF so the harness can
   # also demonstrate a service that returns unvalidated data (see
-  # `Citadel::ConsultRecords::Service`). Turning all three on is the stricter
+  # `Citadel::ConsultRecords::Service`). Turning both on is the stricter
   # posture most production apps should adopt.
-  config.require_service_arguments_schema = true
   config.require_service_result_schema    = false
   config.require_event_payload_schema     = true
 

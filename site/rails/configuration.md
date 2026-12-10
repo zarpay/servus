@@ -56,11 +56,12 @@ Servus.configure do |config|
   # ── Schema Enforcement ─────────────────────────────────────────────
   # When true, Servus raises SchemaRequiredError if a service or Event
   # class is used without the corresponding schema defined. Useful for
-  # teams that want to enforce schemas across all services.
+  # teams that want to enforce schemas across all services. There is no
+  # setting for arguments: a service without an arguments schema takes
+  # no arguments.
 
-  config.require_service_arguments_schema = false  # default: false
-  config.require_service_result_schema    = false  # default: false
-  config.require_event_payload_schema     = false  # default: false
+  config.require_service_result_schema = false  # default: false
+  config.require_event_payload_schema  = false  # default: false
 
   # ── Request Context ─────────────────────────────────────────────────
   # The context work runs in when none was carried: a lambda that returns

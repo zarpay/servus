@@ -137,7 +137,6 @@ RSpec.describe "notifications" do
       secretive = stub_const("NotificationSpec::Secretive", Class.new(ApplicationService) do
         schema arguments: { type: "object", required: %w[token], properties: { token: { "type" => "string" } } }
 
-        def initialize(token:) = @token = token
         def call = success(nil)
       end)
 

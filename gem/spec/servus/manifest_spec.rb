@@ -12,6 +12,21 @@ RSpec.describe Servus::Manifest do
     )
 
     stub_const(
+      'ManifestBalanceGuard',
+      Class.new(Servus::Guard) do
+        schema arguments: {
+          type: 'object',
+          required: %w[balance],
+          properties: {
+            balance: { type: 'integer' }
+          }
+        }
+
+        def verify = nil
+      end
+    )
+
+    stub_const(
       'Manifest::Transfer::Service',
       Class.new(Servus::Base) do
         schema arguments: { type: 'object', required: ['amount'], properties: { amount: { type: 'integer' } } }
@@ -20,8 +35,7 @@ RSpec.describe Servus::Manifest do
         emits :manifest_transferred, on: :success
         emits :manifest_refused, on: :failure, if: ->(_result) { true }
 
-        def initialize(amount:) = @amount = amount
-        def call = success(amount: @amount)
+        def call = success(amount: amount)
       end
     )
 
@@ -86,7 +100,13 @@ RSpec.describe Servus::Manifest do
   end
 
   it 'lists the guards by name' do
-    expect(manifest[:guards]).to include({ name: 'ManifestFrozenGuard' })
+    expect(manifest[:guards]).to include({ name: 'ManifestFrozenGuard', schemas: {} })
+  end
+
+  it "describes a guard's arguments schema" do
+    guard = manifest[:guards].find { |entry| entry[:name] == 'ManifestBalanceGuard' }
+
+    expect(guard[:schemas][:arguments]['required']).to eq(['balance'])
   end
 
   it 'describes each catalog code with its kind, status, message and data schema' do
@@ -120,7 +140,7 @@ RSpec.describe Servus::Manifest do
     end
 
     it 'finds a guard by class name' do
-      expect(finder.find('ManifestFrozenGuard')).to eq({ name: 'ManifestFrozenGuard' })
+      expect(finder.find('ManifestFrozenGuard')).to eq({ name: 'ManifestFrozenGuard', schemas: {} })
     end
 
     it 'finds an error code by name' do

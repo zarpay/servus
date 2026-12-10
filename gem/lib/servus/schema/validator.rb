@@ -40,13 +40,16 @@ module Servus
       end
 
       class << self
-        # @param service_class [Class]
-        # @param args [Hash] the keyword arguments the service was called with
+        # Checks the arguments of a service or guard against its +arguments+
+        # schema. A class with no schema takes no arguments, which its
+        # +initialize+ enforces.
+        #
+        # @param service_class [Class] a service or guard class
+        # @param args [Hash] the arguments it was called with
         # @return [true]
         # @raise [Servus::InvalidArgumentsError]
-        # @raise [Servus::SchemaRequiredError] when a schema is required and missing
         def validate_arguments!(service_class, args)
-          schema = required_schema(service_class, :arguments, :require_service_arguments_schema)
+          schema = service_class.schema_for(:arguments)
           check!(args, schema, Servus::InvalidArgumentsError) { "Invalid arguments for #{service_class.name}" }
           true
         end

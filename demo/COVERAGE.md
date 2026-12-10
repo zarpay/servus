@@ -18,7 +18,7 @@ a setting the app keeps at one value), the cell says why.
 | Feature | Option / form | Used in | Proven by |
 | --- | --- | --- | --- |
 | `.call(**args)` | keyword arguments | every service, e.g. `app/services/treasury/transfer_gold/service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "returns a successful Response" |
-| `.call` | default keyword arguments on `initialize` | `app/services/ravens/dispatch_message/service.rb` | `spec/services/ravens/dispatch_message_spec.rb` › "sends a raven to the default destination" |
+| `.call` | an argument left out takes its schema `default` | `app/services/ravens/dispatch_message/service.rb` (`destination`) | `spec/services/ravens/dispatch_message_spec.rb` › "sends a raven to the default destination" |
 | `success` | with a Hash | `app/services/treasury/transfer_gold/service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "exposes result data by method and by key" |
 | `success` | explicit `success(nil)` | `app/services/citadel/summon_maester/service.rb` | `spec/services/citadel/summon_maester_spec.rb` › "has nil data" |
 | `success` | no argument | `app/services/ledger/seal_vault/service.rb` | `spec/services/ledger/seal_vault_spec.rb` › "succeeds with no data" |
@@ -68,6 +68,9 @@ a setting the app keeps at one value), the cell says why.
 | `schema_for` | String | same | same › "takes a String as well" |
 | `schema_for` | unknown type refused | none: a caller error | same › "raises for a kind that does not exist" |
 | Argument validation | invalid arguments raise | every service | `spec/services/treasury/transfer_gold_spec.rb` › "raises when an argument is the wrong type"; `spec/services/treasury/open_vault_spec.rb` › "refuses a sponsor that is not a name" |
+| Arguments from the schema | each property set, and read through a private reader | every service, e.g. `app/services/ravens/dispatch_message/service.rb` | `spec/services/ravens/dispatch_message_spec.rb` › "reads each argument through a private reader" |
+| Arguments from the schema | an argument the schema does not list raises `ArgumentError` | none: it is a caller bug | `spec/services/ravens/dispatch_message_spec.rb` › "raises ArgumentError for an argument its schema does not list" |
+| Arguments from the schema | a handwritten `initialize` raises `Servus::InitializerDefinedError` | none: no service writes one | `E/exceptions_spec.rb` — "is raised for a service that defines initialize" |
 
 ### rescue_from
 
@@ -88,9 +91,12 @@ a setting the app keeps at one value), the cell says why.
 | --- | --- | --- | --- |
 | `Servus::Guard` | subclassed, in `app/guards`, autoloaded by Rails | `app/guards/sufficient_gold_guard.rb`, `app/guards/loyal_house_guard.rb`, `app/guards/quorum_guard.rb`, `app/guards/sponsor_can_cover_guard.rb` | `spec/guards/custom_guards_spec.rb` › "lets the service proceed when the vault holds enough" |
 | `Servus::Guard` | inside a module, named in full where it is used | `app/guards/ledger/unsealed_vault_guard.rb`, `app/guards/citadel/recorded_sigil_guard.rb` | `spec/services/ledger/seal_vault_spec.rb` › "fails with the full code it gives failure", "fails with citadel.sigil_unrecorded, of the unprocessable kind" |
-| `initialize` | the guard's arguments, as keywords | every guard, e.g. `app/guards/sufficient_gold_guard.rb` | `spec/guards/custom_guards_spec.rb` › "takes its arguments in initialize, and a missing one raises" |
-| `initialize` | more than one argument | `app/guards/quorum_guard.rb`, `app/guards/sponsor_can_cover_guard.rb` | `spec/services/ledger/seal_vault_spec.rb` › "ends the service short of two witnesses" |
-| `initialize` | a nil argument raises where the guard reads it | none: passing nil is a caller bug | `spec/guards/custom_guards_spec.rb` › "raises rather than silently passing when an argument is nil" |
+| `schema arguments:` | the guard's arguments, checked before it is built; a missing one raises `Servus::InvalidArgumentsError` | every guard, e.g. `app/guards/sufficient_gold_guard.rb` | `spec/guards/custom_guards_spec.rb` › "raises Servus::InvalidArgumentsError for a missing argument" |
+| `schema arguments:` | more than one argument | `app/guards/quorum_guard.rb`, `app/guards/sponsor_can_cover_guard.rb` | `spec/services/ledger/seal_vault_spec.rb` › "ends the service short of two witnesses" |
+| `schema arguments:` | a nil argument raises `Servus::InvalidArgumentsError` | none: passing nil is a caller bug | `spec/guards/custom_guards_spec.rb` › "raises Servus::InvalidArgumentsError when an argument is nil" |
+| `schema arguments:` | an argument the schema does not list raises `ArgumentError` | none: it is a caller bug | `spec/guards/custom_guards_spec.rb` › "raises ArgumentError for an argument its schema does not list" |
+| `initialize` | handwritten: raises `Servus::InitializerDefinedError` | none: no guard writes one | `E/exceptions_spec.rb` — "is raised for a guard that defines initialize" |
+| `Guard.new` | private: a guard is built by `enforce!` and `passes?` | every guard | `spec/guards/custom_guards_spec.rb` › "keeps new private" |
 | `verify` | returns when the guard passes | every guard | `spec/guards/custom_guards_spec.rb` › "passes for a loyal house"; `spec/services/ledger/seal_vault_spec.rb` › "seals the vault" |
 | `verify` | calls `failure` when it does not | every guard | `spec/guards/custom_guards_spec.rb` › "fails for a rebellious one", "ends the service when it does not" |
 | `verify` | not defined → `NotImplementedError` | none: every guard defines it | `spec/guards/guard_messages_spec.rb` › "raises NotImplementedError when it runs" |
@@ -116,7 +122,7 @@ a setting the app keeps at one value), the cell says why.
 | Message | I18n `servus.errors.<code>` when the catalog has none | `app/guards/loyal_house_guard.rb`, `config/locales/en.yml` | `spec/guards/custom_guards_spec.rb` › "resolves its message through I18n with interpolation"; `spec/guards/guard_messages_spec.rb` › "is read from servus.errors.<code> in I18n when the catalog has none" |
 | Message | no message anywhere → the kind in words | none: every code a guard here fails with has a message | `spec/guards/guard_messages_spec.rb` › "is the kind in words for a code with no message anywhere" |
 | Message | translated in a locale file | `app/guards/sponsor_can_cover_guard.rb`, `config/locales/es.yml` | `spec/guards/guard_messages_spec.rb` › "uses the catalog's in the default locale", "uses the locale file's translation when that locale is current"; `spec/services/treasury/open_vault_spec.rb` › "speaks Spanish when asked" |
-| Message | data computed in `verify` | `app/guards/quorum_guard.rb` (`@witnesses.count`) | `spec/guards/guard_messages_spec.rb` › "is filled from data the guard computes in verify"; `spec/services/ledger/seal_vault_spec.rb` › "fills the catalog message with the data the guard computes" |
+| Message | data computed in `verify` | `app/guards/quorum_guard.rb` (`witnesses.count`) | `spec/guards/guard_messages_spec.rb` › "is filled from data the guard computes in verify"; `spec/services/ledger/seal_vault_spec.rb` › "fills the catalog message with the data the guard computes" |
 | Message | no data → the catalog's, as written | `app/guards/ledger/unsealed_vault_guard.rb` | `spec/guards/guard_messages_spec.rb` › "is the catalog's when the guard gives no data"; `spec/services/ledger/seal_vault_spec.rb` › "takes its message from the catalog" |
 | Message | data that does not fill the template raises | none: it is a bug in a guard | `spec/guards/guard_messages_spec.rb` › "raises when the data does not fill the message" |
 
@@ -180,8 +186,7 @@ a setting the app keeps at one value), the cell says why.
 | `root` | set by the railtie | none in app code: the railtie assigns `Rails.root` | same › "takes relative paths from the application root" |
 | `errors_path` | glob under root | `config/initializers/servus.rb` | same › "is read from every file under config/servus/errors", "loaded this app's codes and kinds at boot" |
 | Error catalog | no mode: every failure names a catalogued code | none: there is no `error_catalog` setting | same › "has no mode: every failure names a catalogued code", "refuses a failure that names a kind instead of a code" |
-| `require_service_arguments_schema` | true | `config/initializers/servus.rb` | same › "raises for a service with no arguments schema" |
-| `require_service_arguments_schema` | false | none: the app keeps it on | same › "lets a service with no arguments schema run when turned off" |
+| Arguments | no setting: a service takes only what its arguments schema lists | none: there is no `require_service_arguments_schema` | same › "has no setting for arguments" |
 | `require_service_result_schema` | false | `config/initializers/servus.rb`; `app/services/citadel/consult_records/service.rb` relies on it | same › "does not require a result schema" |
 | `require_service_result_schema` | true | none: the app keeps it off | same › "refuses a service with no result schema when turned on" |
 | `require_event_payload_schema` | true | `config/initializers/servus.rb` | same › "refuses an event with no Event class" |
@@ -502,7 +507,8 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | `InvalidResultError` | failure data breaks the catalog entry | `config/servus/errors/iron_bank.yml` | `E/exceptions_spec.rb` — "is raised for failure data that breaks the catalog entry" |
 | `InvalidStreamError` | stream value breaks the stream schema | `app/services/ledger/stream_entries/service.rb` | `E/exceptions_spec.rb` — "is raised for a stream value that breaks the stream schema" |
 | `InvalidEventError` | payload breaks the event schema | `app/events/gold_transferred_event.rb` | `E/exceptions_spec.rb` — "is raised for a payload that breaks the event's schema" |
-| `SchemaRequiredError` | no arguments schema where one is required | `config/initializers/servus.rb` (`require_service_arguments_schema`) | `E/exceptions_spec.rb` — "is raised for a service with no arguments schema, where one is required" |
+| `SchemaRequiredError` | no payload schema where one is required | `config/initializers/servus.rb` (`require_event_payload_schema`) | `E/exceptions_spec.rb` — "is raised for an event with no payload schema, where one is required" |
+| `InitializerDefinedError` | a service or guard writes its own `initialize` | none: every service and guard is built from its arguments schema | `E/exceptions_spec.rb` — "is raised for a service that defines initialize", "is raised for a guard that defines initialize" |
 | `Servus::Failure.for` | subclass of the error's kind | `app/controllers/treasury/transfers_controller.rb` (`rescue_from Servus::Failure::Unavailable`) | `E/exceptions_spec.rb` — "is built from a failed response, as the subclass of its kind" |
 | `Failure.for` | subclass for a custom kind | `config/servus/errors/shared.yml` | `E/catalog_spec.rb` — "are what Servus::Failure answers with" |
 | `Failure#response`, `#error`, `#status` | readers | `app/controllers/api_controller.rb` | `E/exceptions_spec.rb` — "carries the response, its error and the status of the kind" |

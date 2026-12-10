@@ -6,17 +6,22 @@ RSpec.describe Servus::Stream do
     stub_const(
       'Reports::LedgerExport',
       Class.new(Servus::Base) do
-        schema stream: { type: 'object', required: ['id'] }
+        schema(
+          arguments: {
+            type: 'object',
+            required: %w[rows],
+            properties: {
+              rows: { type: 'array' }
+            }
+          },
+          stream: { type: 'object', required: ['id'] }
+        )
         rescue_from ZeroDivisionError, use: :'ledger.unavailable'
         class_attribute :ending, default: proc {}
 
-        def initialize(rows:)
-          @rows = rows
-        end
-
         def call
           stream do |out|
-            @rows.each { |row| out << row }
+            rows.each { |row| out << row }
             instance_exec(out, &self.class.ending)
           end
         end

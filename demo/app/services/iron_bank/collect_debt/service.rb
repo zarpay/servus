@@ -44,12 +44,6 @@ module IronBank
 
       lazily :debtor_vault, finds: Vault
 
-      def initialize(debtor_vault:, bank_vault_id:, amount:)
-        @debtor_vault = debtor_vault
-        @bank_vault_id = bank_vault_id
-        @amount = amount
-      end
-
       def call
         failure(:"iron_bank.loans.defaulted", data: { house: debtor_vault.house.name }) if debtor_vault.gold_dragons.zero?
 
@@ -59,14 +53,14 @@ module IronBank
         recorded = record(transfer.data)
         return recorded unless recorded.success?
 
-        success(collected: @amount, entry_id: recorded.data.entry.id)
+        success(collected: amount, entry_id: recorded.data.entry.id)
       end
 
       private
 
       def take_the_gold
         Treasury::TransferGold::Service.call(
-          from_vault_id: debtor_vault.id, to_vault_id: @bank_vault_id, gold_dragons: @amount
+          from_vault_id: debtor_vault.id, to_vault_id: bank_vault_id, gold_dragons: amount
         )
       end
 

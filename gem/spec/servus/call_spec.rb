@@ -8,19 +8,24 @@ RSpec.describe Servus::Call do
     stub_const(
       'CallOrderTest::Service',
       Class.new(Servus::Base) do
-        schema arguments: { type: 'object', required: ['amount'] },
+        schema arguments: {
+                 type: 'object',
+                 required: %w[amount],
+                 properties: {
+                   amount: { type: 'integer' },
+                   outcome: { type: 'string', default: 'success' }
+                 }
+               },
                result: { type: 'object', required: ['amount'] }
 
         rescue_from(ArgumentError) { |error| failure(:'ledger.unbalanced', message: "rescued #{error.message}") }
 
-        define_method(:initialize) { |amount:, outcome: :success| (@amount = amount) && (@outcome = outcome) }
-
         define_method(:call) do
           steps << :call
-          case @outcome
-          when :success then success(amount: @amount)
-          when :bad_result then success(wrong: true)
-          when :failure then failure(:'records.invalid', message: 'no')
+          case outcome
+          when 'success' then success(amount: amount)
+          when 'bad_result' then success(wrong: true)
+          when 'failure' then failure(:'records.invalid', message: 'no')
           else raise ArgumentError, 'boom'
           end
         end
@@ -89,33 +94,33 @@ RSpec.describe Servus::Call do
 
   context 'when the response breaks its schema' do
     it 'raises InvalidResultError' do
-      expect { service_class.call(amount: 5, outcome: :bad_result) }.to raise_error(Servus::InvalidResultError)
+      expect { service_class.call(amount: 5, outcome: 'bad_result') }.to raise_error(Servus::InvalidResultError)
     end
 
     it 'emits no events' do
-      expect(steps_of(amount: 5, outcome: :bad_result))
+      expect(steps_of(amount: 5, outcome: 'bad_result'))
         .to eq(%i[notify_start validate_arguments call validate_result notify_exception])
     end
   end
 
   context 'when the service fails' do
     it 'returns the failure' do
-      expect(service_class.call(amount: 5, outcome: :failure)).to be_failure
+      expect(service_class.call(amount: 5, outcome: 'failure')).to be_failure
     end
 
     it 'treats a response thrown by failure! as it treats one that was returned' do
-      expect(steps_of(amount: 5, outcome: :failure))
+      expect(steps_of(amount: 5, outcome: 'failure'))
         .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_failure])
     end
   end
 
   context 'when rescue_from handles an exception' do
     it 'returns the failure rescue_from chose' do
-      expect(service_class.call(amount: 5, outcome: :raise).error.message).to eq('rescued boom')
+      expect(service_class.call(amount: 5, outcome: 'raise').error.message).to eq('rescued boom')
     end
 
     it 'validates, reports and emits the response like any other' do
-      expect(steps_of(amount: 5, outcome: :raise))
+      expect(steps_of(amount: 5, outcome: 'raise'))
         .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_failure])
     end
   end
@@ -124,7 +129,7 @@ RSpec.describe Servus::Call do
     outcomes   = []
     subscriber = ActiveSupport::Notifications.subscribe('call.servus') { |event| outcomes << event.payload[:outcome] }
 
-    service_class.call(amount: 5, outcome: :raise)
+    service_class.call(amount: 5, outcome: 'raise')
 
     expect(outcomes).to eq([:failure])
   ensure

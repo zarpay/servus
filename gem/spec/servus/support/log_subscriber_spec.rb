@@ -20,7 +20,14 @@ RSpec.describe Servus::Support::LogSubscriber do
 
   let(:greeter) do
     service('Greeter') do
-      def initialize(**args) = @args = args
+      schema arguments: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          password: { type: 'string' }
+        }
+      }
+
       def call = success({ greeting: 'Hi' })
     end
   end
@@ -76,7 +83,6 @@ RSpec.describe Servus::Support::LogSubscriber do
         service('Strict') do
           schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
 
-          def initialize(id:) = @id = id
           def call = success({})
         end
       end

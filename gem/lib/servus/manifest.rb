@@ -42,7 +42,12 @@ module Servus
 
     # @return [Array<Hash>] one entry per named guard
     def guards
-      named(Servus::Guard.descendants).map { |guard| { name: guard.name } }
+      named(Servus::Guard.descendants).map do |guard|
+        {
+          name: guard.name,
+          schemas: schemas_of(guard)
+        }
+      end
     end
 
     # @return [Hash] the catalog's +kinds+ and +codes+

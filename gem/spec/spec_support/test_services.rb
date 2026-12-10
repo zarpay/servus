@@ -15,13 +15,16 @@ class TrackingService < Servus::Base
     end
   end
 
-  def initialize(**args)
-    @args = args
-  end
+  schema arguments: {
+    type: 'object',
+    properties: {
+      user_id: { type: 'integer' }
+    }
+  }
 
   def call
-    self.class.calls << @args
-    success(@args)
+    self.class.calls << { user_id: user_id }
+    success(user_id: user_id)
   end
 end
 
@@ -41,14 +44,25 @@ end
 # that persist for the whole suite — no per-example constant juggling. Each
 # `.async(...)` fixture is dedicated to a single example so configuring its job
 # class can't leak into others.
+#
+# The schema lists every argument the async specs pass to these services.
 class AsyncFixtureService < Servus::Base
-  def initialize(**args)
-    super()
-    @args = args
-  end
+  schema arguments: {
+    type: 'object',
+    properties: {
+      foo: { type: 'string' },
+      bar: { type: 'string' },
+      queue: { type: 'string' },
+      test: { type: 'string' },
+      to: { type: 'string' },
+      token: { type: 'string' },
+      note: { type: 'string' },
+      user_id: { type: 'integer' }
+    }
+  }
 
   def call
-    success(@args)
+    success(to: to, user_id: user_id)
   end
 end
 

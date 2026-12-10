@@ -1,6 +1,6 @@
 # Schema Validation
 
-Servus can validate a service's arguments before execution and its result after execution using [JSON Schema](https://json-schema.org/understanding-json-schema). Validation is opt-in — services work without schemas. Servus validates with the [`json_schemer`](https://github.com/davishmcclurg/json_schemer) gem, reading schemas as draft-07.
+Servus can validate a service's arguments before execution and its result after execution using [JSON Schema](https://json-schema.org/understanding-json-schema). The arguments schema is also where a service declares what it takes: each of its properties becomes an argument and a private reader (see [Arguments](/core/service-objects#arguments)), and a service without one takes no arguments. The other schemas are opt-in. Servus validates with the [`json_schemer`](https://github.com/davishmcclurg/json_schemer) gem, reading schemas as draft-07.
 
 ## Defining schemas
 
@@ -34,11 +34,11 @@ end
 You can define just one if you only need argument or result validation:
 
 ```ruby
-schema arguments: {
+schema result: {
   type: "object",
-  required: ["from_account", "to_account", "gold_dragons"],
+  required: ["transferred"],
   properties: {
-    gold_dragons: { type: "integer", minimum: 1 }
+    transferred: { type: "number" }
   }
 }
 ```
@@ -60,7 +60,8 @@ end
 ```
 
 Subclasses inherit their parent's schemas, and can override any of them
-without affecting the parent.
+without affecting the parent. A subclass's `arguments` schema replaces its
+parent's whole, so it lists every argument the subclass takes.
 
 Read a class's compiled schema, with every `$ref` resolved, with `schema_for`:
 
@@ -95,22 +96,22 @@ Argument validation runs before your `call` method. This means you can trust the
 ```ruby
 # Without schemas — defensive code creeps in
 def call
-  failure(:"treasury.invalid_amount", message: "amount required") unless @gold_dragons
-  failure(:"treasury.invalid_amount", message: "amount must be integer") unless @gold_dragons.is_a?(Integer)
-  failure(:"treasury.invalid_amount", message: "amount must be positive") unless @gold_dragons > 0
+  failure(:"treasury.invalid_amount", message: "amount required") unless gold_dragons
+  failure(:"treasury.invalid_amount", message: "amount must be integer") unless gold_dragons.is_a?(Integer)
+  failure(:"treasury.invalid_amount", message: "amount must be positive") unless gold_dragons > 0
 
   # finally, the actual business logic...
 end
 
 # With schemas — call only contains business logic
 def call
-  SufficientBalanceGuard.enforce!(account: from_account, amount: @gold_dragons)
+  SufficientBalanceGuard.enforce!(account: from_account, amount: gold_dragons)
 
-  from_account.withdraw!(@gold_dragons)
-  to_account.deposit!(@gold_dragons)
+  from_account.withdraw!(gold_dragons)
+  to_account.deposit!(gold_dragons)
 
   success(
-    transferred: @gold_dragons,
+    transferred: gold_dragons,
     from_balance: from_account.balance,
     to_balance: to_account.balance
   )
@@ -222,18 +223,17 @@ A pattern must be valid ECMAScript. Ruby-only syntax such as `\A`, `\z` or `\h` 
 
 ## Enforcing schema usage
 
-By default, services work without schemas. If your team wants to require schemas across all services, enable the enforcement config flags:
+A service that takes arguments always has an arguments schema, since that is where its arguments are declared. Result and payload schemas are optional by default. If your team wants to require them across all services and events, enable the enforcement config flags:
 
 ```ruby
 # config/initializers/servus.rb
 Servus.configure do |config|
-  config.require_service_arguments_schema = true
-  config.require_service_result_schema    = true
-  config.require_event_payload_schema     = true
+  config.require_service_result_schema = true
+  config.require_event_payload_schema  = true
 end
 ```
 
-When enabled, calling a service without the corresponding schema raises `SchemaRequiredError`. The result schema is only enforced on successful responses — failure schemas remain optional.
+When enabled, a service or event without the corresponding schema raises `SchemaRequiredError`. The result schema is only enforced on successful responses — failure schemas remain optional.
 
 ### CI enforcement with `have_schema`
 

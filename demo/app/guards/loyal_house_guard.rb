@@ -17,13 +17,17 @@
 #     LoyalHouseGuard.enforce!(house: house)   # Ledger::SealVault
 #     LoyalHouseGuard.passes?(house: house)     # Citadel::AssessStanding
 class LoyalHouseGuard < Servus::Guard
-  def initialize(house:)
-    @house = house
-  end
+  schema arguments: {
+    type: "object",
+    required: %w[house],
+    properties: {
+      house: { "type" => "object", "description" => "A House" }
+    }
+  }
 
   def verify
-    return if @house.standing == "loyal"
+    return if house.standing == "loyal"
 
-    failure(:disloyal_house, data: { name: @house.name, standing: @house.standing })
+    failure(:disloyal_house, data: { name: house.name, standing: house.standing })
   end
 end
