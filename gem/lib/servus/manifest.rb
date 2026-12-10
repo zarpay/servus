@@ -154,13 +154,4 @@ module Servus
         description: entry.description, message: entry.message, data: entry.data_schema }
     end
   end
-
-  # Everything Servus knows about the application's loaded services, events,
-  # guards and error catalog.
-  #
-  # @return [Hash]
-  # @see Servus::Manifest
-  def self.manifest
-    Manifest.new.to_h
-  end
 end

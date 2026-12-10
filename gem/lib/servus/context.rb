@@ -69,6 +69,20 @@ module Servus
         )
       end
 
+      # Runs the block with +actor+ and +attributes+ added to the current
+      # context, sharing one correlation id. See {Servus.with_context}.
+      #
+      # @api private
+      # @return [Object] what the block returns
+      def enter(actor: current.actor, correlation_id: nil, **attributes, &)
+        within(
+          actor: actor,
+          attributes: current.attributes.merge(attributes),
+          correlation_id: correlation_id || current.correlation_id || new_id,
+          &
+        )
+      end
+
       # Runs the block in the context {Servus::Config#default_context}
       # returns, evaluated inside +receiver+. Without one, just runs it.
       #
@@ -82,7 +96,7 @@ module Servus
         values = receiver.instance_exec(&default).to_h.symbolize_keys
         values[:correlation_id] ||= correlation_id
 
-        Servus.with_context(**values, &)
+        enter(**values, &)
       end
 
       # @api private
@@ -106,35 +120,5 @@ module Servus
     end
 
     EMPTY = new
-  end
-
-  # Runs the block with +actor+ and +attributes+ for every service it calls,
-  # every event they emit and every job they enqueue. Attributes are merged
-  # with the ones around the block; the actor replaces the one around it.
-  #
-  # Everything in the block shares one correlation id: +correlation_id+ when
-  # given (a request id, say), else the one around it, else a new one.
-  #
-  # The values travel with jobs, so keep them to data ActiveJob can
-  # serialize: an id or a GlobalID string, not a record.
-  #
-  # @param actor [Object, nil] who is acting
-  # @param correlation_id [String, nil]
-  # @param attributes [Hash] the application's own values
-  # @return [Object] what the block returns
-  def self.with_context(actor: Context.current.actor, correlation_id: nil, **attributes, &)
-    current = Context.current
-
-    Context.within(
-      actor: actor,
-      attributes: current.attributes.merge(attributes),
-      correlation_id: correlation_id || current.correlation_id || Context.new_id,
-      &
-    )
-  end
-
-  # @return [Servus::Context] the context code runs in now
-  def self.context
-    Context.current
   end
 end

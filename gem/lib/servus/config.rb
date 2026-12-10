@@ -159,27 +159,4 @@ module Servus
       @tests_dir    = 'spec'
     end
   end
-
-  # @return [Servus::Config] the global configuration
-  def self.config
-    @config ||= Config.new
-  end
-
-  # The logger Servus writes through: {Config#logger}, +Rails.logger+, or a
-  # +$stdout+ logger.
-  #
-  # @return [::Logger]
-  def self.logger
-    Servus::Support::Logger.logger
-  end
-
-  # @yieldparam config [Servus::Config]
-  #
-  # @example
-  #   Servus.configure do |config|
-  #     config.require_service_result_schema = true
-  #   end
-  def self.configure
-    yield(config)
-  end
 end
