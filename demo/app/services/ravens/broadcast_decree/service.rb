@@ -43,7 +43,7 @@ module Ravens
         properties: {
           house_id: { "$ref" => "#/core/$defs/record_id" },
           message: { "type" => "string", "examples" => ["The king is dead", "Long live the king"] },
-          urgent: { "type" => "boolean", "example" => false },
+          urgent: { "type" => "boolean", "example" => false, "default" => false },
           deliver_at: { "$ref" => "#/core/$defs/timestamp" }
         }
       }
@@ -51,13 +51,6 @@ module Ravens
       emits :decree_broadcast_event, on: :success, unless: :scheduled?
       emits :urgent_decree_event, on: :success, if: :urgent?
       emits :decree_unheard_event, on: :failure, unless: ->(result) { result.error.matches?(:record_not_found) }
-
-      def initialize(house_id:, message:, urgent: false, deliver_at: nil)
-        @house_id = house_id
-        @message = message
-        @urgent = urgent
-        @deliver_at = deliver_at
-      end
 
       def call
         failure(:"ravens.no_recipients") if recipients.empty?
@@ -67,8 +60,8 @@ module Ravens
         success(
           ravens_sent: recipients.size,
           issued_by: issuer.id,
-          urgent: @urgent,
-          deliver_at: @deliver_at,
+          urgent: urgent,
+          deliver_at: deliver_at,
           recipients: summaries
         )
       end
@@ -76,7 +69,7 @@ module Ravens
       private
 
       def issuer
-        @issuer ||= House.find(@house_id)
+        @issuer ||= House.find(house_id)
       end
 
       def recipients
@@ -84,12 +77,12 @@ module Ravens
       end
 
       def send_raven_to(house)
-        Ravens::DispatchMessage::Service.set(**scheduling).call_async(house_id: house.id, message: @message)
+        Ravens::DispatchMessage::Service.set(**scheduling).call_async(house_id: house.id, message: message)
       end
 
       def scheduling
-        return { queue: :urgent_ravens, priority: 0 } if @urgent
-        return { wait_until: Time.iso8601(@deliver_at) } if @deliver_at
+        return { queue: :urgent_ravens, priority: 0 } if urgent
+        return { wait_until: Time.iso8601(deliver_at) } if deliver_at
 
         { wait: 1.minute, priority: 20 }
       end
@@ -99,11 +92,11 @@ module Ravens
       end
 
       def urgent?(_result)
-        @urgent
+        urgent
       end
 
       def scheduled?(_result)
-        @deliver_at.present?
+        deliver_at.present?
       end
     end
   end

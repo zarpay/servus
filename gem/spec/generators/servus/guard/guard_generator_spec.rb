@@ -17,8 +17,8 @@ RSpec.describe Servus::Generators::GuardGenerator do
     FileUtils.rm_rf(tmp_root)
   end
 
-  def invoke(name)
-    described_class.start([name], destination_root: tmp_root)
+  def invoke(name, *parameters)
+    described_class.start([name, *parameters], destination_root: tmp_root)
   end
 
   it 'places the spec under spec/ by default' do
@@ -60,5 +60,54 @@ RSpec.describe Servus::Generators::GuardGenerator do
     invoke('EligibleTransferGuard')
 
     expect(File).to exist(File.join(tmp_root, 'app/guards/eligible_transfer_guard.rb'))
+  end
+
+  describe 'the generated arguments schema' do
+    subject(:contents) do
+      invoke('treasury/sufficient_balance', 'account', 'amount:integer')
+      File.read(File.join(tmp_root, 'app/guards/treasury/sufficient_balance_guard.rb'))
+    end
+
+    it 'is live code' do
+      expect(contents).to match(/^\s{4}schema arguments: \{/)
+    end
+
+    it 'requires every declared parameter' do
+      expect(contents).to include('required: %w[account amount]')
+    end
+
+    it 'uses the type in the property' do
+      expect(contents).to include("amount: { type: 'integer' }")
+    end
+
+    it 'leaves an untyped parameter without a type' do
+      expect(contents).to include('account: {}')
+    end
+
+    it 'writes no initialize' do
+      expect(contents).not_to include('def initialize')
+    end
+  end
+
+  it 'declares an empty arguments schema for a guard with no parameters' do
+    invoke('eligible_transfer')
+
+    contents = File.read(File.join(tmp_root, 'app/guards/eligible_transfer_guard.rb'))
+    expect(contents).to include("required: [],\n    properties: {}")
+  end
+
+  it 'passes the parameters in the generated spec' do
+    invoke('eligible_transfer', 'account')
+
+    contents = File.read(File.join(tmp_root, 'spec/guards/eligible_transfer_guard_spec.rb'))
+    expect(contents).to include('described_class.passes?(account: account)')
+  end
+
+  it 'produces a guard Servus can build from its arguments' do
+    invoke('generated/open_gate', 'gate')
+
+    load File.join(tmp_root, 'app/guards/generated/open_gate_guard.rb')
+
+    expect(Generated::OpenGateGuard.passes?(gate: 'north')).to be(true)
   end
 end

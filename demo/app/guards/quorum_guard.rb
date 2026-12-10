@@ -8,15 +8,19 @@
 #   - A top-level catalog code whose message names two values of the data
 #   - A guard with more than one argument
 class QuorumGuard < Servus::Guard
-  def initialize(witnesses:, needed:)
-    @witnesses = witnesses
-    @needed = needed
-  end
+  schema arguments: {
+    type: "object",
+    required: %w[witnesses needed],
+    properties: {
+      witnesses: { "type" => "array", "description" => "The witnessing houses" },
+      needed: { "type" => "integer", "minimum" => 1 }
+    }
+  }
 
   def verify
-    present = @witnesses.count
-    return if present >= @needed
+    present = witnesses.count
+    return if present >= needed
 
-    failure(:quorum_not_met, data: { needed: @needed, present: present })
+    failure(:quorum_not_met, data: { needed: needed, present: present })
   end
 end

@@ -43,6 +43,23 @@ Breaking:
 - `Servus::Base::Logger`, `Base::Emitter` and `Base::Validator` are removed.
   Inside a service they hid Ruby's own names, so a bare `Logger` meant Servus's
   logger. Use `logger` (the service's logger) or the full constant name.
+- A service's arguments come from its `arguments` schema, and nowhere else.
+  Servus gives every service one `initialize`, which sets an instance variable
+  for each property of the schema: the value passed, else the property's
+  `default`, else `nil`. A computed default, such as `Time.current`, goes in
+  `call`. A service without an `arguments` schema takes no arguments.
+- A service that writes its own `initialize`, or gets one from a module such
+  as `Dry::Initializer`, raises `Servus::InitializerDefinedError` the first
+  time it is called.
+- An argument the schema does not list raises `ArgumentError`
+  (`unknown keyword: :x`).
+- Each argument has a private reader, so `call` reads `gold_dragons` in place
+  of `@gold_dragons` and needs no `attr_reader`. A property whose name is not
+  a valid Ruby name, or that would replace a public `Object` method such as
+  `hash` or `class`, or a Servus method such as `failure` or `logger`, raises
+  `ArgumentError` the first time the service is called.
+- `config.require_service_arguments_schema` is removed: a service either has
+  an arguments schema or takes no arguments.
 
 ### Errors and the catalog
 
@@ -113,12 +130,20 @@ Changed:
 
 Breaking:
 
-- A guard is a class with an `initialize`, taking its arguments as keywords,
-  and a `verify`, which returns when the guard passes and calls
-  `failure(code, message:, data:)` with the full code of a catalog entry when
-  it does not. The DSL is removed: `http_status`, `error_code`, `message`
-  (with `Servus::Support::MessageResolver`), `kwargs` and the readers for
-  each argument, `test` and the instance methods `message` and `error`.
+- A guard is a class with a `schema arguments:` and a `verify`, which returns
+  when the guard passes and calls `failure(code, message:, data:)` with the
+  full code of a catalog entry when it does not. Its arguments follow a
+  service's rules: each property of the schema gets an instance variable and
+  a private reader, an argument the schema does not list raises
+  `ArgumentError`, and a guard that writes `initialize` raises
+  `Servus::InitializerDefinedError`. The DSL is removed: `http_status`,
+  `error_code`, `message` (with `Servus::Support::MessageResolver`), `kwargs`
+  and the readers it made for each argument, `test` and the instance methods
+  `message` and `error`.
+- `enforce!` and `passes?` validate the arguments against the guard's schema
+  before it runs, and raise `Servus::InvalidArgumentsError` when they break
+  it. `Guard.new` is private: a guard runs only through `enforce!` and
+  `passes?`.
 - Services call a guard by name, `SomeGuard.enforce!(...)` and
   `SomeGuard.passes?(...)`. The generated `enforce_<name>!` and
   `check_<name>?` methods are removed, with the `Servus::Guards` module that

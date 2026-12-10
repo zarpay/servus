@@ -35,8 +35,15 @@ RSpec.describe Servus::Support::Instrumentation do
   describe 'call.servus' do
     it 'reports a success with the service, its args and the response' do
       greeter = service('Greeter') do
-        def initialize(name:) = @name = name
-        def call = success({ greeting: "Hi #{@name}" })
+        schema arguments: {
+          type: 'object',
+          required: %w[name],
+          properties: {
+            name: { type: 'string' }
+          }
+        }
+
+        def call = success({ greeting: "Hi #{name}" })
       end
 
       event = notifications('call.servus') { greeter.call(name: 'Ada') }.sole
@@ -87,7 +94,6 @@ RSpec.describe Servus::Support::Instrumentation do
       strict = service('StrictArguments') do
         schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
 
-        def initialize(id:) = @id = id
         def call = success({})
       end
 
@@ -202,7 +208,6 @@ RSpec.describe Servus::Support::Instrumentation do
           schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
           rescue_from Servus::ValidationError, use: :'records.invalid'
 
-          def initialize(id:) = @id = id
           def call = success({})
         end
       end
@@ -222,7 +227,14 @@ RSpec.describe Servus::Support::Instrumentation do
     it 'filters args with the configured log filter' do
       Servus.config.log_filter_parameters = %i[password]
       login                               = service('Login') do
-        def initialize(**args) = @args = args
+        schema arguments: {
+          type: 'object',
+          properties: {
+            user: { type: 'string' },
+            password: { type: 'string' }
+          }
+        }
+
         def call = success({})
       end
 
@@ -237,7 +249,6 @@ RSpec.describe Servus::Support::Instrumentation do
       strict = service('StrictInner') do
         schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
 
-        def initialize(id:) = @id = id
         def call = success({})
       end
       outer = service('Outer') do

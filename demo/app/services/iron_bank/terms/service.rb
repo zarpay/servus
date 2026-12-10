@@ -7,12 +7,12 @@ module IronBank
     # =========================================================================
     #
     # Features exercised:
-    #   - `.call` with no arguments, and no `initialize`
+    #   - `.call` with no arguments
     #   - An arguments schema that says so
     #
-    # This app sets `config.require_service_arguments_schema`, so even a
-    # service with nothing to take declares its arguments. The schema is the
-    # honest one: an object with no properties allowed.
+    # A service with no arguments schema takes no arguments, so this one
+    # could leave it out. It declares one anyway, so the contract is written
+    # down beside the result's: an object with no properties allowed.
     #
     # A controller calls it with `call_service(IronBank::Terms::Service)` and
     # nothing more. See IronBank::LoansController.

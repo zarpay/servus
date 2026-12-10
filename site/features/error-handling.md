@@ -15,11 +15,11 @@ def call
   failure(:"treasury.same_account") if from_account == to_account
   failure(:"treasury.insufficient_funds", data: { available: from_account.balance }) if short?
 
-  from_account.withdraw!(@gold_dragons)
-  to_account.deposit!(@gold_dragons)
+  from_account.withdraw!(gold_dragons)
+  to_account.deposit!(gold_dragons)
 
   success(
-    transferred: @gold_dragons,
+    transferred: gold_dragons,
     from_balance: from_account.balance,
     to_balance: to_account.balance
   )
@@ -59,10 +59,10 @@ def call
   distinct_accounts!
   funds_available!
 
-  from_account.withdraw!(@gold_dragons)
-  to_account.deposit!(@gold_dragons)
+  from_account.withdraw!(gold_dragons)
+  to_account.deposit!(gold_dragons)
 
-  success(transferred: @gold_dragons)
+  success(transferred: gold_dragons)
 end
 
 private
@@ -72,7 +72,7 @@ def distinct_accounts!
 end
 
 def funds_available!
-  failure(:"treasury.insufficient_funds", data: { available: from_account.balance }) if from_account.balance < @gold_dragons
+  failure(:"treasury.insufficient_funds", data: { available: from_account.balance }) if from_account.balance < gold_dragons
 end
 ```
 
@@ -162,7 +162,7 @@ def call
   error!(:"treasury.ledger_unbalanced") unless ledger.balanced?
 
   # This line never runs if the ledger is broken
-  from_account.withdraw!(@gold_dragons)
+  from_account.withdraw!(gold_dragons)
 end
 ```
 

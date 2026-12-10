@@ -7,13 +7,19 @@ RSpec.describe <%= guard_class_name %> do
   # TODO: Test both outcomes. A failing guard, outside a service, raises
   # Servus::Failure from enforce!:
   #
-  #   it 'fails when the balance is too low' do
-  #     expect { described_class.enforce!(account: account, amount: 1_000) }
+  #   it 'fails when its condition does not hold' do
+  #     expect { described_class.enforce!<%= call_arguments %> }
   #       .to raise_service_failure(:"<%= example_code %>")
   #   end
 
 <%- end -%>
+<%- parameter_names.each do |name| -%>
+  let(:<%= name %>) { nil } # TODO: Set valid test value
+<%- end -%>
+<%- if parameters.any? -%>
+
+<%- end -%>
   it 'passes' do
-    expect(described_class.passes?).to be true
+    expect(described_class.passes?<%= call_arguments %>).to be true
   end
 end

@@ -6,7 +6,8 @@
 #
 # Features exercised:
 #   - Subclassing Servus::Guard
-#   - `initialize`, taking the guard's arguments by keyword
+#   - `schema arguments:`, declaring the guard's arguments, each read back
+#     through a private reader
 #   - `verify`, which returns when the guard passes and calls `failure`, with
 #     a catalog code and data, when it does not
 #   - SufficientGoldGuard.enforce! and SufficientGoldGuard.passes?
@@ -18,7 +19,7 @@
 # "Does this vault hold enough gold?" is a precondition that more than one
 # service asks. As a guard it is one line wherever it is needed:
 #
-#     SufficientGoldGuard.enforce!(vault: from_vault, amount: @gold_dragons)
+#     SufficientGoldGuard.enforce!(vault: from_vault, amount: gold_dragons)
 #     SufficientGoldGuard.passes?(vault: vault, amount: 1)
 #
 # `enforce!` ends the running service with the guard's failure, from `call`
@@ -32,18 +33,35 @@
 #
 # The guard is named where it is used, so Rails autoloads it from app/guards
 # like any other constant.
+#
+# ---------------------------------------------------------------------------
+# Arguments
+# ---------------------------------------------------------------------------
+#
+# A guard declares its arguments as a service does, in an arguments schema.
+# Servus builds the guard from it: each property is set from the argument
+# given and read back through a private reader, so `verify` says `vault`
+# rather than `vault`. A guard writes no `initialize`.
+#
+# `enforce!` and `passes?` check the arguments against the schema before the
+# guard is built, so a nil vault raises Servus::InvalidArgumentsError rather
+# than passing, or failing, by accident.
 class SufficientGoldGuard < Servus::Guard
-  def initialize(vault:, amount:)
-    @vault = vault
-    @amount = amount
-  end
+  schema arguments: {
+    type: "object",
+    required: %w[vault amount],
+    properties: {
+      vault: { "type" => "object", "description" => "A Vault" },
+      amount: { "$ref" => "#/core/$defs/gold_dragons" }
+    }
+  }
 
   # A failure always names the full code of a catalog entry. The data fills
   # the entry's message in config/servus/errors/treasury.yml and is checked
   # against its data schema.
   def verify
-    return if @vault.gold_dragons >= @amount
+    return if vault.gold_dragons >= amount
 
-    failure(:"treasury.insufficient_gold", data: { balance: @vault.gold_dragons, needed: @amount })
+    failure(:"treasury.insufficient_gold", data: { balance: vault.gold_dragons, needed: amount })
   end
 end

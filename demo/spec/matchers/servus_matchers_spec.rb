@@ -274,8 +274,6 @@ RSpec.describe "Servus test helpers" do
       caller_service = stub_const("CallerService", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
 
-        def initialize(**) = nil
-
         def call
           Citadel::ConsultRecords::Service.call(house_id: 1)
           success(delegated: true)

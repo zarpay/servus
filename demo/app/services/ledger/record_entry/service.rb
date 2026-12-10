@@ -69,21 +69,14 @@ module Ledger
       # Resolved from an id, or passed through untouched if already a Vault.
       lazily :vault, finds: Vault
 
-      def initialize(vault:, direction:, amount:, memo: nil)
-        @vault = vault
-        @direction = direction
-        @amount = amount
-        @memo = memo
-      end
-
       def call
         # `vault` here is the resolver, not the raw argument. First read runs
         # the query; later reads are memoized.
         entry = LedgerEntry.create!(
           vault: vault,
-          direction: @direction,
-          amount: @amount,
-          memo: @memo
+          direction: direction,
+          amount: amount,
+          memo: memo
         )
 
         success(

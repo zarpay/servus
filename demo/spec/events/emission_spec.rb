@@ -103,7 +103,6 @@ RSpec.describe "emitting events" do
         schema arguments: { type: "object" }
         emits :gold_transferred_event, on: :success
 
-        def initialize(**) = nil
         def call = success(transferred: "lots")
       end)
 
@@ -118,7 +117,6 @@ RSpec.describe "emitting events" do
         schema arguments: { type: "object" }
         emits :nothing_listens_to_this, on: :success
 
-        def initialize(**) = nil
         def call = success(any: "data")
       end)
 

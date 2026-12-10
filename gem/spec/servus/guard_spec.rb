@@ -7,13 +7,17 @@ RSpec.describe Servus::Guard do
   # treasury.insufficient_funds, whose message interpolates `available`.
   let(:funds_guard) do
     Class.new(described_class) do
-      def initialize(balance:, amount:)
-        @balance = balance
-        @amount  = amount
-      end
+      schema arguments: {
+        type: 'object',
+        required: %w[balance amount],
+        properties: {
+          balance: { type: 'integer' },
+          amount: { type: 'integer' }
+        }
+      }
 
       def verify
-        return if @balance >= @amount
+        return if balance >= amount
 
         refuse
       end
@@ -22,7 +26,7 @@ RSpec.describe Servus::Guard do
 
       # failure ends the guard from any of its methods, not only verify.
       def refuse
-        failure(:'treasury.insufficient_funds', data: { available: @balance })
+        failure(:'treasury.insufficient_funds', data: { available: balance })
       end
     end
   end
@@ -44,13 +48,22 @@ RSpec.describe Servus::Guard do
     end
 
     it 'raises for an argument the guard does not take' do
-      expect { funds_guard.passes?(balance: 1, amont: 5) }.to raise_error(ArgumentError, /amount|amont/)
+      expect { funds_guard.passes?(balance: 1, amount: 5, amont: 5) }
+        .to raise_error(ArgumentError, /unknown keyword: :amont/)
+    end
+
+    it 'raises for arguments that break the schema' do
+      expect { funds_guard.passes?(balance: 1) }.to raise_error(Servus::InvalidArgumentsError)
     end
   end
 
   describe '.enforce!' do
     it 'returns nil when the guard passes' do
       expect(funds_guard.enforce!(balance: 10, amount: 5)).to be_nil
+    end
+
+    it 'raises for arguments that break the schema' do
+      expect { funds_guard.enforce!(balance: 1, amount: 'five') }.to raise_error(Servus::InvalidArgumentsError)
     end
 
     it 'ends the service with the guard failure' do
@@ -131,25 +144,31 @@ RSpec.describe Servus::Guard do
     context 'with more than one code' do
       let(:guard) do
         Class.new(described_class) do
-          def initialize(state:) = @state = state
+          schema arguments: {
+            type: 'object',
+            required: %w[state],
+            properties: {
+              state: { type: 'string' }
+            }
+          }
 
           def verify
-            failure(:account_frozen) if @state == :frozen
-            failure(:'treasury.account_not_found') if @state == :missing
+            failure(:account_frozen) if state == 'frozen'
+            failure(:'treasury.account_not_found') if state == 'missing'
           end
         end
       end
 
       it 'fails with the first code when its condition holds' do
-        expect { guard.enforce!(state: :frozen) }.to raise_service_failure(:account_frozen)
+        expect { guard.enforce!(state: 'frozen') }.to raise_service_failure(:account_frozen)
       end
 
       it 'fails with the second code when its condition holds' do
-        expect { guard.enforce!(state: :missing) }.to raise_service_failure(:'treasury.account_not_found')
+        expect { guard.enforce!(state: 'missing') }.to raise_service_failure(:'treasury.account_not_found')
       end
 
       it 'passes when neither condition holds' do
-        expect(guard.passes?(state: :open)).to be(true)
+        expect(guard.passes?(state: 'open')).to be(true)
       end
     end
 
@@ -171,7 +190,13 @@ RSpec.describe Servus::Guard do
     end
 
     it 'is not a public method' do
-      expect(Class.new(described_class).new).not_to respond_to(:failure)
+      expect(Class.new(described_class).send(:new)).not_to respond_to(:failure)
+    end
+  end
+
+  describe '.new' do
+    it 'is private: a guard is run through enforce! and passes?' do
+      expect { Class.new(described_class).new }.to raise_error(NoMethodError, /private method/)
     end
   end
 

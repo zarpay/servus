@@ -68,10 +68,6 @@ module Ledger
 
       lazily :vault, finds: Vault
 
-      def initialize(vault:)
-        @vault = vault
-      end
-
       def call
         # The full code: Citadel has a vault_sealed of its own.
         failure(:"ledger.vault_sealed") if vault.sealed?

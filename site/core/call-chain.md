@@ -54,7 +54,7 @@ Because validation runs before your code, the `call` method can trust that the a
 
 ### 3. Instantiate the service
 
-The framework calls `new(**args)`, which runs your `initialize`. Instance variables are set here — this is where `lazily` resolvers store their raw values (but don't resolve yet).
+The framework builds the service from its `arguments` schema: each property becomes an instance variable, set to the value passed or the property's `default`, and a private reader. A service does not write `initialize` (see [Arguments](/core/service-objects#arguments)). This is where `lazily` resolvers get their raw values (but don't resolve yet).
 
 ### 4. Run your `call` method
 

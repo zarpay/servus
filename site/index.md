@@ -15,13 +15,13 @@ hero:
 
 ## What a service looks like
 
-A Servus service is a Ruby class that inherits from `Servus::Base`, defines `initialize` and `call`, and returns a `Response`.
+A Servus service is a Ruby class that inherits from `Servus::Base`, declares its arguments in a schema, defines `call`, and returns a `Response`.
 
 ```ruby
 module Treasury
   module TransferGold
     class Service < Servus::Base
-      # Validate arguments before call, results after
+      # The arguments, checked before call, and the result, checked after
       schema(
         arguments: {
           type: "object",
@@ -50,25 +50,19 @@ module Treasury
       lazily :from_account, finds: Account
       lazily :to_account, finds: Account
 
-      def initialize(from_account:, to_account:, gold_dragons:)
-        @from_account = from_account
-        @to_account = to_account
-        @gold_dragons = gold_dragons
-      end
-
       def call
         # Business failure — ends the service with a Response the caller can handle
         failure(:"treasury.same_account") if transferring_to_self?
 
         # Guard — a rule other services share; ends the service with its failure
-        SufficientBalanceGuard.enforce!(account: from_account, amount: @gold_dragons)
+        SufficientBalanceGuard.enforce!(account: from_account, amount: gold_dragons)
 
-        from_account.withdraw!(@gold_dragons)
-        to_account.deposit!(@gold_dragons)
+        from_account.withdraw!(gold_dragons)
+        to_account.deposit!(gold_dragons)
 
         # Success — wrapped in a DataObject with accessor methods
         success(
-          transferred: @gold_dragons,
+          transferred: gold_dragons,
           from_balance: from_account.balance,
           to_balance: to_account.balance
         )
@@ -92,7 +86,7 @@ There's a lot on that page — here's what each piece does, with links to the re
 | --- | --- | --- |
 | `< Servus::Base` | The base class. Wraps your `call` method with validation, logging, event dispatch, and error handling. | [Service Objects](/core/service-objects) |
 | `lazily :from_account, finds: Account` | The argument accepts an `Account` instance or an id; the service resolves whichever is passed. | [Lazy Resolvers](/features/lazy-resolvers) |
-| `schema(arguments:, result:)` | Optional JSON Schema validation for arguments (before `call`) and results (after). Here it rejects decimals and amounts below 1. | [Schema Validation](/features/schema-validation) |
+| `schema(arguments:, result:)` | JSON Schema for the arguments (checked before `call`) and the result (after). The arguments schema is where a service declares what it takes: each property becomes a private reader, such as `gold_dragons`. Here it also rejects decimals and amounts below 1. | [Schema Validation](/features/schema-validation) |
 | `emits :gold_transferred_event, on: :success` | Fires an event on successful completion for Event classes to pick up. | [Event Bus](/features/event-bus) |
 | `SufficientBalanceGuard.enforce!(...)` | A guard: a precondition several services share, written once as a class. Ends the service with the guard's failure if it doesn't hold. | [Guards](/features/guards) |
 | `failure(...)` and `success(...)` | The two ways a service ends. `call` returns `success`; `failure` ends the service where it is called, with a code from the [error catalog](/features/error-catalog). Both produce a `Response` the caller can branch on. | [Responses](/core/responses) |
@@ -125,7 +119,7 @@ The handbook moves outward from the basics:
 - **Features** — schema validation, error handling and the error catalog, streaming, async, logging, instrumentation, events, guards, lazy resolvers
 - **Rails Integration** — controllers, generators, configuration, autoloading
 - **Testing** — testing services, guards, and events with the RSpec matchers
-- **Reference** — generators and dry-initializer
+- **Reference** — generators, the example error catalog, and the manifest
 
 ## The running example
 

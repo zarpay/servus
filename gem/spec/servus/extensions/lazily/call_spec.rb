@@ -60,9 +60,13 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       Class.new(Servus::Base) do
         lazily :user, finds: FakeModel
 
-        def initialize(user:)
-          @user = user
-        end
+        schema arguments: {
+          type: 'object',
+          required: %w[user],
+          properties: {
+            user: {}
+          }
+        }
 
         def call
           success(user: user)
@@ -105,9 +109,13 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       Class.new(Servus::Base) do
         lazily :user, finds: FakeModel
 
-        def initialize(user:)
-          @user = user
-        end
+        schema arguments: {
+          type: 'object',
+          required: %w[user],
+          properties: {
+            user: {}
+          }
+        }
 
         def call
           success(user: user)
@@ -137,9 +145,13 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       Class.new(Servus::Base) do
         lazily :account, finds: FakeAccount, by: :uuid
 
-        def initialize(account:)
-          @account = account
-        end
+        schema arguments: {
+          type: 'object',
+          required: %w[account],
+          properties: {
+            account: {}
+          }
+        }
 
         def call
           success(account: account)
@@ -172,9 +184,13 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       Class.new(Servus::Base) do
         lazily :user, finds: FakeModel
 
-        def initialize(user:)
-          @user = user
-        end
+        schema arguments: {
+          type: 'object',
+          required: %w[user],
+          properties: {
+            user: {}
+          }
+        }
 
         def call
           success(user: user)
@@ -206,9 +222,13 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       Class.new(Servus::Base) do
         lazily :users, finds: FakeModel
 
-        def initialize(users:)
-          @users = users
-        end
+        schema arguments: {
+          type: 'object',
+          required: %w[users],
+          properties: {
+            users: {}
+          }
+        }
 
         def call
           success(users: users)
@@ -232,9 +252,13 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       svc = Class.new(Servus::Base) do
         lazily :accounts, finds: FakeAccount, by: :uuid
 
-        def initialize(accounts:)
-          @accounts = accounts
-        end
+        schema arguments: {
+          type: 'object',
+          required: %w[accounts],
+          properties: {
+            accounts: {}
+          }
+        }
 
         def call
           success(accounts: accounts)
@@ -278,10 +302,14 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         lazily :user, finds: FakeModel
         lazily :account, finds: FakeAccount, by: :uuid
 
-        def initialize(user:, account:)
-          @user    = user
-          @account = account
-        end
+        schema arguments: {
+          type: 'object',
+          required: %w[user account],
+          properties: {
+            user: {},
+            account: {}
+          }
+        }
 
         def call
           success(user: user, account: account)
@@ -314,19 +342,25 @@ RSpec.describe Servus::Extensions::Lazily::Call do
     end
   end
 
-  describe 'dry-initializer compatibility' do
-    it 'works when ivar is set by an alternative initializer' do
+  describe 'the reader Servus defines from the schema' do
+    it 'does not replace the lazily reader' do
       service_class = Class.new(Servus::Base) do
         lazily :user, finds: FakeModel
 
-        # Simulating dry-initializer setting the ivar
-        def initialize(user:)
-          @user = user
+        schema arguments: {
+          type: 'object',
+          required: %w[user],
+          properties: {
+            user: {}
+          }
+        }
+
+        def call
+          success(user: user)
         end
       end
 
-      instance = service_class.send(:new, user: 42)
-      expect(instance.user).to a_record(FakeModel, id: 42)
+      expect(service_class.call(user: 42).data.user).to a_record(FakeModel, id: 42)
     end
   end
 
@@ -335,13 +369,17 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       class PaymentService < Servus::Base
         lazily :user, finds: FakeModel
 
-        def initialize(user:, amount:)
-          @user   = user
-          @amount = amount
-        end
+        schema arguments: {
+          type: 'object',
+          required: %w[user amount],
+          properties: {
+            user: {},
+            amount: {}
+          }
+        }
 
         def call
-          success(user: user, charged: @amount)
+          success(user: user, charged: amount)
         end
       end
     end
@@ -369,9 +407,13 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       service_class = Class.new(Servus::Base) do
         lazily :user, finds: FakeModel
 
-        def initialize(user:)
-          @user = user
-        end
+        schema arguments: {
+          type: 'object',
+          required: %w[user],
+          properties: {
+            user: {}
+          }
+        }
 
         def call
           success(skipped: true)
@@ -386,9 +428,13 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       service_class = Class.new(Servus::Base) do
         lazily :user, finds: FakeModel
 
-        def initialize(user:)
-          @user = user
-        end
+        schema arguments: {
+          type: 'object',
+          required: %w[user],
+          properties: {
+            user: {}
+          }
+        }
 
         def call
           success(user: user)
@@ -405,10 +451,13 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       Class.new(Servus::Base) do
         lazily name, finds: finds, by: by, optional: optional
 
-        # Equivalent to `def initialize(user: nil)`: an input that isn't passed is nil.
-        define_method(:initialize) do |**kwargs|
-          instance_variable_set(:"@#{name}", kwargs[name])
-        end
+        # An input that isn't passed is nil, as it has no default.
+        schema arguments: {
+          type: 'object',
+          properties: {
+            name => {}
+          }
+        }
 
         define_method(:call) { success(name => public_send(name)) }
       end

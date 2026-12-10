@@ -44,7 +44,16 @@ module Integration
     lazily :user, finds: User
     lazily :order, finds: Order
 
+    # The user and the order are each a record or its id.
     schema(
+      arguments: {
+        type: 'object',
+        required: %w[user order],
+        properties: {
+          user: {},
+          order: {}
+        }
+      },
       result: {
         type: 'object',
         required: %w[charged_amount],
@@ -67,11 +76,6 @@ module Integration
       }
     )
 
-    def initialize(user:, order:)
-      @user  = user
-      @order = order
-    end
-
     def call
       if user.balance < order.total
         failure(
@@ -89,17 +93,22 @@ module Integration
     lazily :sender, finds: User, by: :email
     lazily :recipients, finds: User
 
-    def initialize(sender:, recipients:, message:)
-      @sender     = sender
-      @recipients = recipients
-      @message    = message
-    end
+    # The sender is a user or its email, the recipients users or their ids.
+    schema arguments: {
+      type: 'object',
+      required: %w[sender recipients message],
+      properties: {
+        sender: {},
+        recipients: { type: 'array' },
+        message: { type: 'string' }
+      }
+    }
 
     def call
       success(
         from: sender.email,
         to_count: recipients.length,
-        message: @message
+        message: message
       )
     end
   end

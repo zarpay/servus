@@ -8,17 +8,21 @@ result, decide what happens next:
 module Treasury
   module TransferAndNotify
     class Service < Servus::Base
-      def initialize(from_account:, to_account:, gold_dragons:)
-        @from_account = from_account
-        @to_account = to_account
-        @gold_dragons = gold_dragons
-      end
+      schema arguments: {
+        type: "object",
+        required: ["from_account", "to_account", "gold_dragons"],
+        properties: {
+          from_account: { type: "object" },
+          to_account: { type: "object" },
+          gold_dragons: { type: "integer", minimum: 1 }
+        }
+      }
 
       def call
         transfer = Treasury::TransferGold::Service.call(
-          from_account: @from_account,
-          to_account: @to_account,
-          gold_dragons: @gold_dragons
+          from_account: from_account,
+          to_account: to_account,
+          gold_dragons: gold_dragons
         )
         return transfer unless transfer.success?
 
@@ -55,10 +59,10 @@ more try, with the backup card on file:
 
 ```ruby
 def call
-  result = Payments::ChargeCard::Service.call(card: @card, amount: @gold_dragons)
+  result = Payments::ChargeCard::Service.call(card: card, amount: gold_dragons)
 
-  if result.failure? && result.error.matches?(:"payments.card.expired") && @backup_card
-    result = Payments::ChargeCard::Service.call(card: @backup_card, amount: @gold_dragons)
+  if result.failure? && result.error.matches?(:"payments.card.expired") && backup_card
+    result = Payments::ChargeCard::Service.call(card: backup_card, amount: gold_dragons)
   end
   return success(charge_id: result.data.id) if result.success?
 

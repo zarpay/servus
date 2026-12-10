@@ -334,6 +334,14 @@ RSpec.describe Servus::Support::DataObject do
     module DataObjectTest
       class ValidResultService < Servus::Base
         schema(
+          arguments: {
+            type: 'object',
+            required: %w[name age],
+            properties: {
+              name: { type: 'string' },
+              age: { type: 'integer' }
+            }
+          },
           result: {
             type: 'object',
             required: %w[name age],
@@ -344,13 +352,8 @@ RSpec.describe Servus::Support::DataObject do
           }
         )
 
-        def initialize(name:, age:)
-          @name = name
-          @age  = age
-        end
-
         def call
-          success({ name: @name, age: @age })
+          success({ name: name, age: age })
         end
       end
 

@@ -1,20 +1,24 @@
 # frozen_string_literal: true
 
 require_relative '../namespacing'
+require_relative '../parameters'
 
 module Servus
   module Generators
     # Generates a guard and its spec.
     #
     # @example
-    #   rails g servus:guard treasury/sufficient_balance
+    #   rails g servus:guard treasury/sufficient_balance account amount:integer
     #
     #   app/guards/treasury/sufficient_balance_guard.rb
     #   spec/guards/treasury/sufficient_balance_guard_spec.rb
     class GuardGenerator < Rails::Generators::NamedBase
       include Namespacing
+      include Parameters
 
       source_root File.expand_path('templates', __dir__)
+
+      argument :parameters, type: :array, default: [], banner: 'name[:type]'
 
       class_option :no_docs,
                    type: :boolean,

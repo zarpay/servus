@@ -165,7 +165,6 @@ RSpec.describe Servus::Testing::Matchers do
         Class.new(Servus::Base) do
           schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
 
-          def initialize(id:); end
           def call = success({})
         end
       )
@@ -177,7 +176,6 @@ RSpec.describe Servus::Testing::Matchers do
       service_class = stub_const(
         'NoSchemaTestService',
         Class.new(Servus::Base) do
-          def initialize(id:); end
           def call = success({})
         end
       )
@@ -192,7 +190,6 @@ RSpec.describe Servus::Testing::Matchers do
           Class.new(Servus::Base) do
             schema result: { type: 'object', properties: { id: { type: 'integer' } } }
 
-            def initialize(id:); end
             def call = success({})
           end
         )

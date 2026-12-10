@@ -5,10 +5,10 @@ A guard is a rule that several services share, written once as a small class. It
 ```ruby
 def call
   OpenAccountGuard.enforce!(account: from_account)
-  SufficientBalanceGuard.enforce!(account: from_account, amount: @gold_dragons)
+  SufficientBalanceGuard.enforce!(account: from_account, amount: gold_dragons)
 
-  from_account.withdraw!(@gold_dragons)
-  to_account.deposit!(@gold_dragons)
+  from_account.withdraw!(gold_dragons)
+  to_account.deposit!(gold_dragons)
 
   success(from_balance: from_account.balance, to_balance: to_account.balance)
 end
@@ -18,20 +18,24 @@ end
 
 ## Writing a guard
 
-A guard inherits from `Servus::Guard`, takes its arguments in `initialize`, like any Ruby class, and implements `verify`. `verify` returns when the guard passes, and calls `failure` when it does not:
+A guard inherits from `Servus::Guard`, declares its arguments in an `arguments` schema, as a [service](/core/service-objects#arguments) does, and implements `verify`. `verify` returns when the guard passes, and calls `failure` when it does not:
 
 ```ruby
 # app/guards/sufficient_balance_guard.rb
 class SufficientBalanceGuard < Servus::Guard
-  def initialize(account:, amount:)
-    @account = account
-    @amount = amount
-  end
+  schema arguments: {
+    type: "object",
+    required: ["account", "amount"],
+    properties: {
+      account: { type: "object" },
+      amount: { type: "integer" }
+    }
+  }
 
   def verify
-    return if @account.balance >= @amount
+    return if account.balance >= amount
 
-    failure(:"treasury.insufficient_funds", data: { available: @account.balance })
+    failure(:"treasury.insufficient_funds", data: { available: account.balance })
   end
 end
 ```
@@ -60,22 +64,44 @@ Translations of the message go in your locale files under `servus.errors.treasur
 
 ```ruby
 class OpenAccountGuard < Servus::Guard
-  def initialize(account:)
-    @account = account
-  end
+  schema arguments: {
+    type: "object",
+    required: ["account"],
+    properties: {
+      account: { type: "object" }
+    }
+  }
 
   def verify
-    failure(:"treasury.account_closed", data: { number: @account.number }) if @account.closed?
-    failure(:"treasury.account_suspended", data: { number: @account.number }) if @account.suspended?
+    failure(:"treasury.account_closed", data: { number: account.number }) if account.closed?
+    failure(:"treasury.account_suspended", data: { number: account.number }) if account.suspended?
   end
 end
 ```
 
 `failure` is private to the guard. Callers use the class methods.
 
+## Arguments
+
+A guard's arguments follow the same rules as a [service's](/core/service-objects#arguments):
+
+- Each property in the schema's top-level `properties` becomes an instance variable and a private reader, set to the value passed, else the property's `default`, else `nil`.
+- An argument the schema does not list raises `ArgumentError`. A guard without an `arguments` schema takes no arguments.
+- A guard does not write `initialize`. One that does, or gets one from a module such as Dry::Initializer, raises `Servus::InitializerDefinedError` the first time it runs.
+- A property must be a valid Ruby name, and must not replace a public `Object` method such as `hash` or `class`.
+
+`enforce!` and `passes?` check the arguments against the schema before the guard runs. Arguments that break it raise `Servus::InvalidArgumentsError`, from both methods: a wrong argument is a bug in the caller, not an answer of `false`.
+
+```ruby
+SufficientBalanceGuard.passes?(account: from_account, amount: "fifty")
+# => raises Servus::InvalidArgumentsError: Invalid arguments for SufficientBalanceGuard: value at `/amount` is not an integer
+```
+
+`Guard.new` is private. A guard runs only through `enforce!` and `passes?`, so its arguments are always checked.
+
 ## `enforce!` and `passes?`
 
-Every guard has two class methods, which take the guard's arguments as keywords and pass them to `initialize`:
+Every guard has two class methods, which take the guard's arguments as keywords:
 
 | Method | When the guard passes | When it does not |
 | --- | --- | --- |
@@ -86,7 +112,7 @@ Every guard has two class methods, which take the guard's arguments as keywords 
 
 ```ruby
 def call
-  if SufficientBalanceGuard.passes?(account: from_account, amount: @gold_dragons)
+  if SufficientBalanceGuard.passes?(account: from_account, amount: gold_dragons)
     transfer_now
   else
     queue_for_review
@@ -94,7 +120,7 @@ def call
 end
 ```
 
-An argument the guard does not take, or one it needs and is not given, raises `ArgumentError`, as any Ruby method call does.
+An argument the guard's schema does not list raises `ArgumentError`. A missing required argument, or one of the wrong type, raises `Servus::InvalidArgumentsError` (see [Arguments](#arguments)).
 
 ### Where `enforce!` can be called
 
@@ -107,9 +133,9 @@ An argument the guard does not take, or one it needs and is not given, raises `A
 
 ```ruby
 def call
-  vouch_for_balance! if @opening_balance.positive?
+  vouch_for_balance! if opening_balance.positive?
 
-  account = Account.create!(owner: @owner, balance: @opening_balance)
+  account = Account.create!(owner: owner, balance: opening_balance)
   success(account_id: account.id)
 end
 
@@ -117,7 +143,7 @@ private
 
 # Nothing checks what this returns: a failed guard ends the service from here.
 def vouch_for_balance!
-  SufficientBalanceGuard.enforce!(account: @sponsor_account, amount: @opening_balance)
+  SufficientBalanceGuard.enforce!(account: sponsor_account, amount: opening_balance)
 end
 ```
 

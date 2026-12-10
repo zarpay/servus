@@ -473,16 +473,19 @@ RSpec.describe Servus::Base, 'event emission' do
     end
 
     context 'instance variable access in procs (regression: instance_exec binding)' do
-      context 'when a condition proc reads an instance variable set in initialize' do
+      context 'when a condition proc reads an instance variable set from its arguments' do
         let(:service_class) do
           stub_const(
             'IvarConditionService',
             Class.new(Servus::Base) do
               emits :ivar_event, on: :success, unless: ->(_result) { @suppress }
 
-              def initialize(suppress: false)
-                @suppress = suppress
-              end
+              schema arguments: {
+                type: 'object',
+                properties: {
+                  suppress: { type: 'boolean', default: false }
+                }
+              }
 
               def call
                 success({})
@@ -500,7 +503,7 @@ RSpec.describe Servus::Base, 'event emission' do
         end
       end
 
-      it 'payload builder block can read an instance variable set in initialize' do
+      it 'payload builder block can read an instance variable set from its arguments' do
         service_class = stub_const(
           'IvarPayloadService',
           Class.new(Servus::Base) do
@@ -508,9 +511,13 @@ RSpec.describe Servus::Base, 'event emission' do
               { label: @label }
             end
 
-            def initialize(label:)
-              @label = label
-            end
+            schema arguments: {
+              type: 'object',
+              required: %w[label],
+              properties: {
+                label: { type: 'string' }
+              }
+            }
 
             def call
               success({})
@@ -532,12 +539,16 @@ RSpec.describe Servus::Base, 'event emission' do
         Class.new(Servus::Base) do
           emits :success_emission, on: :success
 
-          def initialize(user_id:)
-            @user_id = user_id
-          end
+          schema arguments: {
+            type: 'object',
+            required: %w[user_id],
+            properties: {
+              user_id: { type: 'integer' }
+            }
+          }
 
           def call
-            success({ user_id: @user_id, email: 'test@example.com' })
+            success({ user_id: user_id, email: 'test@example.com' })
           end
         end
       )
@@ -569,12 +580,16 @@ RSpec.describe Servus::Base, 'event emission' do
         Class.new(Servus::Base) do
           emits :custom_payload_emission, on: :success, with: :custom_payload
 
-          def initialize(user_id:)
-            @user_id = user_id
-          end
+          schema arguments: {
+            type: 'object',
+            required: %w[user_id],
+            properties: {
+              user_id: { type: 'integer' }
+            }
+          }
 
           def call
-            success({ user_id: @user_id, email: 'test@example.com' })
+            success({ user_id: user_id, email: 'test@example.com' })
           end
 
           private

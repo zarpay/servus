@@ -8,27 +8,33 @@ Services often accept record IDs as arguments — especially for [async executio
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
+  schema arguments: {
+    type: "object",
+    required: ["from_account", "to_account", "gold_dragons"],
+    properties: {
+      from_account: { type: ["integer", "object"] },
+      to_account: { type: ["integer", "object"] },
+      gold_dragons: { type: "integer", minimum: 1 }
+    }
+  }
+
   lazily :from_account, finds: Account
   lazily :to_account, finds: Account
 
-  def initialize(from_account:, to_account:, gold_dragons:)
-    @from_account = from_account
-    @to_account = to_account
-    @gold_dragons = gold_dragons
-  end
-
   def call
-    from_account.withdraw!(@gold_dragons)
-    to_account.deposit!(@gold_dragons)
+    from_account.withdraw!(gold_dragons)
+    to_account.deposit!(gold_dragons)
 
     success(
-      transferred: @gold_dragons,
+      transferred: gold_dragons,
       from_balance: from_account.balance,
       to_balance: to_account.balance
     )
   end
 end
 ```
+
+Each argument `lazily` resolves is a property of the [arguments schema](/core/service-objects#arguments), like any other, and its type allows both an id and a record. `lazily` wraps the reader the schema gives the argument, so `from_account` returns the record.
 
 Callers pass whatever they have:
 
@@ -67,7 +73,7 @@ lazily :name, finds: ModelClass, optional: true # nil instead of raising when ni
 
 | Parameter | Description |
 | --- | --- |
-| `:name` | Must match the instance variable name set in `initialize` (e.g., `lazily :from_account` reads from `@from_account`) |
+| `:name` | The name of a property in the arguments schema (e.g., `lazily :from_account` reads from `@from_account`, which the `from_account` argument sets) |
 | `finds:` | The model class (e.g., `Account`, `User`) |
 | `by:` | Lookup column. Defaults to `:id`. When set, uses `.find_by!` instead of `.find` |
 | `optional:` | Defaults to `false`. When `true`, resolves to `nil` instead of raising — see [Optional records](#optional-records) |
@@ -160,7 +166,7 @@ With [`optional: true`](#optional-records) it resolves to `nil` instead.
 
 ### Lazy and memoized
 
-Resolution only happens when the accessor is first called inside `call`, not during `initialize`. If the service never calls the accessor, no query is made. Once resolved, the record is written back to the instance variable — subsequent calls return the same object without re-querying.
+Resolution only happens when the accessor is first called inside `call`, not when the service is built. If the service never calls the accessor, no query is made. Once resolved, the record is written back to the instance variable — subsequent calls return the same object without re-querying.
 
 ## Custom column lookup
 
@@ -182,13 +188,17 @@ By default a resolver raises when it has nothing to resolve. For a record the se
 
 ```ruby
 class Referrals::Credit::Service < Servus::Base
+  schema arguments: {
+    type: "object",
+    required: ["account"],
+    properties: {
+      account: { type: ["integer", "object"] },
+      referrer: { type: ["integer", "object", "null"] }
+    }
+  }
+
   lazily :account, finds: Account
   lazily :referrer, finds: User, optional: true
-
-  def initialize(account:, referrer: nil)
-    @account = account
-    @referrer = referrer
-  end
 
   def call
     return success(credited: false) unless referrer
@@ -202,7 +212,7 @@ end
 | Input | `optional: false` (default) | `optional: true` |
 | --- | --- | --- |
 | A record of the target class | Returned unchanged | Returned unchanged |
-| `nil`, or not passed (keyword defaults to `nil`) | Raises `NotFoundError` | `nil` |
+| `nil`, or not passed (an argument without a `default` is `nil`) | Raises `NotFoundError` | `nil` |
 | An id (or `by:` value) that finds no record | Raises `ActiveRecord::RecordNotFound` | `nil` |
 | An array of ids, some finding no record | The records found | The records found (empty if none) |
 
@@ -255,20 +265,20 @@ Without `lazily`, you either accept an ID (and always query, even when the calle
 
 ```ruby
 def call
-  from_account.withdraw!(@gold_dragons)
-  to_account.deposit!(@gold_dragons)
+  from_account.withdraw!(gold_dragons)
+  to_account.deposit!(gold_dragons)
 
-  success(transferred: @gold_dragons)
+  success(transferred: gold_dragons)
 end
 
 private
 
 def from_account
-  @from_account ||= Account.find(@from_account_id)
+  @from_account ||= Account.find(from_account_id)
 end
 
 def to_account
-  @to_account ||= Account.find(@to_account_id)
+  @to_account ||= Account.find(to_account_id)
 end
 ```
 

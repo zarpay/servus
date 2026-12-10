@@ -33,6 +33,10 @@ module Servus
       # A property name that can be an instance variable and a method name.
       NAME = /\A[a-z_][a-zA-Z0-9_]*\z/
 
+      # Where Ruby's own methods live. An argument's reader may replace one of
+      # their private methods (+format+, +print+...) inside the class.
+      RUBY_OWNERS = [Kernel, Object, BasicObject].freeze
+
       class << self
         # Builds an instance of +klass+ from +args+, after checking that
         # +klass+ uses Servus's +initialize+.
@@ -108,17 +112,29 @@ module Servus
         # $ref fragments that are registered later in boot.
         def define_readers(klass)
           properties(klass).each_key do |name|
-            next if klass.private_method_defined?(name, false)
-
             check_name!(klass, name)
+            next if reader_exists?(klass, name)
 
             klass.define_method(name) { instance_variable_get(:"@#{name}") }
             klass.send(:private, name)
           end
         end
 
-        # A property must be a valid Ruby name, and must not replace a public
-        # method every object has (+hash+, +class+, +send+...).
+        # True when the class, or a class it inherits from, already answers
+        # +name+: a reader defined earlier, a +lazily+ resolver, or the
+        # class's own method. Those win over a plain reader.
+        def reader_exists?(klass, name)
+          defined = klass.method_defined?(name) || klass.private_method_defined?(name)
+          return false unless defined
+
+          owner = klass.instance_method(name).owner
+          !RUBY_OWNERS.include?(owner)
+        end
+
+        # A property must be a valid Ruby name, must not replace a public
+        # method every object has (+hash+, +class+, +send+...), and must not
+        # replace a method Servus gives every service or guard (+failure+,
+        # +logger+...).
         def check_name!(klass, name)
           unless NAME.match?(name)
             raise ArgumentError,
@@ -126,11 +142,27 @@ module Servus
                   'name. Use snake_case letters, digits and underscores.'
           end
 
-          return unless Object.public_method_defined?(name)
+          replaced = replaced_method_owner(klass, name)
+          return if replaced.nil?
 
           raise ArgumentError,
                 "#{klass.name} has an argument named #{name.inspect}, which would replace " \
-                "Object##{name}. Rename the argument."
+                "#{replaced}##{name}. Rename the argument."
+        end
+
+        # The module whose method an argument named +name+ would replace, or
+        # nil when the name is free: a public Object method, or any method
+        # Servus itself defines.
+        def replaced_method_owner(klass, name)
+          return Object if Object.public_method_defined?(name)
+
+          defined = klass.method_defined?(name) || klass.private_method_defined?(name)
+          return nil unless defined
+
+          owner = klass.instance_method(name).owner
+          return owner if owner.name&.start_with?('Servus::')
+
+          nil
         end
       end
 

@@ -9,13 +9,10 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     stub_const(
       'SchemaValidationTest::Service',
       Class.new(Servus::Base) do
-        def initialize(name:, age:)
-          @name = name
-          @age  = age
-        end
-
+        # Each example declares the schemas it needs, including the
+        # arguments schema that gives this service its name and age.
         def call
-          success({ id: 123, name: @name, age: @age })
+          success({ id: 123, name: name, age: age })
         end
       end
     )
@@ -193,30 +190,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
 
   describe 'schema enforcement' do
     after do
-      Servus.config.require_service_arguments_schema = false
-      Servus.config.require_service_result_schema    = false
-    end
-
-    describe 'require_service_arguments_schema' do
-      it 'raises when enabled and no arguments schema is declared' do
-        Servus.config.require_service_arguments_schema = true
-
-        expect { described_class.validate_arguments!(service_class, { name: 'John' }) }
-          .to raise_error(Servus::SchemaRequiredError, /require_service_arguments_schema/)
-      end
-
-      it 'does not raise when disabled' do
-        Servus.config.require_service_arguments_schema = false
-
-        expect(described_class.validate_arguments!(service_class, { name: 'John' })).to be(true)
-      end
-
-      it 'does not raise when enabled and a schema is declared' do
-        Servus.config.require_service_arguments_schema = true
-        service_class.schema arguments: { type: 'object', properties: { name: { type: 'string' } } }
-
-        expect(described_class.validate_arguments!(service_class, { name: 'John' })).to be(true)
-      end
+      Servus.config.require_service_result_schema = false
     end
 
     describe 'require_service_result_schema' do

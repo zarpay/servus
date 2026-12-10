@@ -5,14 +5,18 @@ require 'spec_helper'
 RSpec.describe Servus::Base do
   # Example service for testing
   class TestServiceV2 < Servus::Base
-    def initialize(should_succeed: true, data: nil)
-      @should_succeed = should_succeed
-      @data           = data
-    end
+    # data is whatever the success should carry.
+    schema arguments: {
+      type: 'object',
+      properties: {
+        should_succeed: { type: 'boolean', default: true },
+        data: {}
+      }
+    }
 
     def call
-      if @should_succeed
-        success(@data)
+      if should_succeed
+        success(data)
       else
         failure(:'records.invalid', message: 'error message')
       end
@@ -31,7 +35,7 @@ RSpec.describe Servus::Base do
       expect(result).to be_success
     end
 
-    it 'passes arguments to initialize' do
+    it 'builds the service from its arguments' do
       result = TestServiceV2.call(should_succeed: true, data: custom_data)
       expect(result.data).to eq(custom_data)
     end

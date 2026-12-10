@@ -33,7 +33,7 @@ module Treasury
           properties: {
             house: { "description" => "A House or its id" },
             sponsor: { "type" => %w[string null], "description" => "The name of a sponsoring house" },
-            opening_balance: { "$ref" => "#/core/$defs/gold_dragons" }
+            opening_balance: { "$ref" => "#/core/$defs/gold_dragons", "default" => 0 }
           }
         },
         result: {
@@ -50,12 +50,6 @@ module Treasury
       lazily :house, finds: House
       lazily :sponsor, finds: House, by: :name, optional: true
 
-      def initialize(house:, sponsor: nil, opening_balance: 0)
-        @house = house
-        @sponsor = sponsor
-        @opening_balance = opening_balance
-      end
-
       def call
         Citadel::RecordedSigilGuard.enforce!(house: house)
         LoyalHouseGuard.enforce!(house: house)
@@ -65,9 +59,9 @@ module Treasury
         failure(:"treasury.house_attainted", data: { name: house.name }) if house.attainted?
         failure(:"treasury.vault_exists", data: { name: house.name }) if house.vault
 
-        vouch_for_balance! if @opening_balance.positive?
+        vouch_for_balance! if opening_balance.positive?
 
-        vault = Vault.create!(house: house, gold_dragons: @opening_balance)
+        vault = Vault.create!(house: house, gold_dragons: opening_balance)
 
         success(vault_id: vault.id, gold_dragons: vault.gold_dragons, sponsored_by: sponsor&.name)
       end
@@ -81,7 +75,7 @@ module Treasury
       def vouch_for_balance!
         failure(:"treasury.sponsor_unknown") unless sponsor
         failure(:"treasury.sponsor_without_vault", data: { sponsor: sponsor.name }) unless sponsor.vault
-        SponsorCanCoverGuard.enforce!(sponsor: sponsor, amount: @opening_balance)
+        SponsorCanCoverGuard.enforce!(sponsor: sponsor, amount: opening_balance)
       end
     end
   end

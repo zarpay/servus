@@ -151,12 +151,12 @@ The automatic logging covers the lifecycle — call, outcome, duration. Inside `
 
 ```ruby
 def call
-  logger.info("Transferring #{@gold_dragons} gold dragons from #{from_account.id} to #{to_account.id}")
+  logger.info("Transferring #{gold_dragons} gold dragons from #{from_account.id} to #{to_account.id}")
 
-  from_account.withdraw!(@gold_dragons)
-  to_account.deposit!(@gold_dragons)
+  from_account.withdraw!(gold_dragons)
+  to_account.deposit!(gold_dragons)
 
-  success(transferred: @gold_dragons, from_balance: from_account.balance, to_balance: to_account.balance)
+  success(transferred: gold_dragons, from_balance: from_account.balance, to_balance: to_account.balance)
 end
 ```
 

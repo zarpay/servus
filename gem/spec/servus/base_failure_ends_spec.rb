@@ -8,21 +8,24 @@ RSpec.describe Servus::Base, '#failure ending the service' do
 
   let(:service_class) do
     Class.new(described_class) do
-      def initialize(open: false, steps: [])
-        @open  = open
-        @steps = steps
-      end
+      schema arguments: {
+        type: 'object',
+        properties: {
+          open: { type: 'boolean', default: false },
+          steps: { type: 'array', default: [] }
+        }
+      }
 
       def call
         account_open!
-        @steps << :withdrew
+        steps << :withdrew
         success({ withdrawn: true })
       end
 
       private
 
       def account_open!
-        return if @open
+        return if open
 
         failure(:account_frozen, message: 'Account is closed', data: { reason: 'closed' })
       end

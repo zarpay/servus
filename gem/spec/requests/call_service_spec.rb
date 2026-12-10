@@ -16,15 +16,18 @@ RSpec.describe 'call_service', type: :request do
     stub_const(
       'Treasury::TransferGold',
       Class.new(Servus::Base) do
-        def initialize(amount: 50, failing_with: nil)
-          @amount       = amount.to_i
-          @failing_with = failing_with
-        end
+        schema arguments: {
+          type: 'object',
+          properties: {
+            amount: { type: 'integer', default: 50 },
+            failing_with: { type: 'string' }
+          }
+        }
 
         def call
-          return failure(@failing_with.to_sym, data: { available: 10 }) if @failing_with
+          return failure(failing_with.to_sym, data: { available: 10 }) if failing_with
 
-          success(transferred: @amount)
+          success(transferred: amount)
         end
       end
     )

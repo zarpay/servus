@@ -42,11 +42,6 @@ module Ledger
       # counted from the houses found and not from the names given.
       lazily :witnesses, finds: House, by: :name
 
-      def initialize(vault:, witnesses:)
-        @vault = vault
-        @witnesses = witnesses
-      end
-
       def call
         # Each guard ends the service with its failure if it does not pass.
         Ledger::UnsealedVaultGuard.enforce!(vault: vault)

@@ -13,11 +13,11 @@ class Treasury::TransferGold::Service < Servus::Base
   emits :transfer_error_event, on: :error!
 
   def call
-    from_account.withdraw!(@gold_dragons)
-    to_account.deposit!(@gold_dragons)
+    from_account.withdraw!(gold_dragons)
+    to_account.deposit!(gold_dragons)
 
     success(
-      transferred: @gold_dragons,
+      transferred: gold_dragons,
       from_balance: from_account.balance,
       to_balance: to_account.balance
     )
@@ -84,7 +84,7 @@ class Treasury::TransferGold::Service < Servus::Base
   private
 
   def audit_payload(result)
-    { vault: @from_account.vault_id, moved: result.data.transferred }
+    { vault: from_account.vault_id, moved: result.data.transferred }
   end
 end
 ```
@@ -122,9 +122,9 @@ class Treasury::TransferGold::Service < Servus::Base
   emits :large_transfer_event, on: :success, if: ->(result) { result.data.transferred > 100 }
 
   def call
-    from_account.withdraw!(@gold_dragons)
-    to_account.deposit!(@gold_dragons)
-    success(transferred: @gold_dragons, from_balance: from_account.balance, to_balance: to_account.balance)
+    from_account.withdraw!(gold_dragons)
+    to_account.deposit!(gold_dragons)
+    success(transferred: gold_dragons, from_balance: from_account.balance, to_balance: to_account.balance)
   end
 end
 ```
@@ -153,9 +153,9 @@ class Treasury::TransferGold::Service < Servus::Base
   emits :vip_transfer_event, on: :success, if: :vip_sender?
 
   def call
-    from_account.withdraw!(@gold_dragons)
-    to_account.deposit!(@gold_dragons)
-    success(transferred: @gold_dragons, account_tier: from_account.tier)
+    from_account.withdraw!(gold_dragons)
+    to_account.deposit!(gold_dragons)
+    success(transferred: gold_dragons, account_tier: from_account.tier)
   end
 
   private
@@ -201,7 +201,7 @@ class Treasury::TransferGold::Service < Servus::Base
   private
 
   def internal_transfer?(result)
-    @to_account.internal?
+    to_account.internal?
   end
 end
 ```

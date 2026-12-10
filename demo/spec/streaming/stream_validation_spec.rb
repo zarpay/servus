@@ -131,13 +131,11 @@ RSpec.describe "stream validation" do
       stub_const("Ravens::StreamSightings", Class.new(ApplicationService) do
         schema arguments: { type: "object", properties: { ending: { "type" => "string" } } }
 
-        def initialize(ending:) = @ending = ending
-
         def call
           stream do |out|
             out << "a raven over the Neck"
 
-            case @ending
+            case ending
             when "code" then failure(:"ravens.unreachable", data: { destination: "the Wall" })
             when "message" then failure(:upstream_timeout, message: "The rookery fell silent")
             when "bad_data" then failure(:"ravens.unreachable", data: {})

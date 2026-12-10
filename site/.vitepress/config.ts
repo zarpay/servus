@@ -103,7 +103,6 @@ export default defineConfig({
           { text: 'Generators', link: '/reference/generators' },
           { text: 'Example Error Catalog', link: '/reference/example-catalog' },
           { text: 'Manifest', link: '/reference/manifest' },
-          { text: 'Dry Initializer', link: '/reference/dry-initializer' },
         ],
       },
     ],

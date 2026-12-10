@@ -82,17 +82,11 @@ module IronBank
 
         lazily :house, finds: House
 
-        def initialize(house:, amount:, plea: nil)
-          @house = house
-          @amount = amount
-          @plea = plea
-        end
-
         def call
           failure(:"iron_bank.frozen", data: { house: house.name }) if house.attainted?
-          decline if @amount > LIMIT
+          decline if amount > LIMIT
 
-          success(house: house.name, lent: @amount)
+          success(house: house.name, lent: amount)
         end
 
         private
@@ -102,13 +96,13 @@ module IronBank
         # anyway. A plea gets an answer written here, and `message:` wins over
         # both.
         def decline
-          failure(:"iron_bank.loans.declined", data: refusal) unless @plea
+          failure(:"iron_bank.loans.declined", data: refusal) unless plea
 
-          failure(:"iron_bank.loans.declined", data: refusal, message: "The Iron Bank is unmoved by '#{@plea}'")
+          failure(:"iron_bank.loans.declined", data: refusal, message: "The Iron Bank is unmoved by '#{plea}'")
         end
 
         def refusal
-          { house: house.name, amount: @amount }
+          { house: house.name, amount: amount }
         end
       end
     end

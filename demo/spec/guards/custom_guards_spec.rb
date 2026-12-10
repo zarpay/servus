@@ -13,7 +13,8 @@ require "rails_helper"
 #   - Guard.enforce! outside a service, raising Servus::Failure
 #   - The catalog code and kind a failed guard carries out to the caller
 #   - A guard failure being an ordinary failure
-#   - `initialize` taking the guard's arguments, and `failure` being private
+#   - `schema arguments:` on a guard: arguments checked before it is built,
+#     and `failure` being private
 #
 # Guards are mostly tested through a service, because that is where they run:
 # `enforce!` ends the running service with the guard's failure, exactly as
@@ -23,31 +24,35 @@ RSpec.describe "guards" do
   # but a focused fixture keeps the assertions about the guard.
   let(:gold_service) do
     stub_const("GuardSpec::MoveGold", Class.new(Servus::Base) do
-      schema arguments: { type: "object", required: %w[vault amount] }
-
-      def initialize(vault:, amount:)
-        @vault = vault
-        @amount = amount
-      end
+      schema arguments: {
+        type: "object",
+        required: %w[vault amount],
+        properties: {
+          vault: { "type" => "object" },
+          amount: { "type" => "integer" }
+        }
+      }
 
       def call
-        SufficientGoldGuard.enforce!(vault: @vault, amount: @amount)
-        @vault.update!(gold_dragons: @vault.gold_dragons - @amount)
-        success(moved: @amount)
+        SufficientGoldGuard.enforce!(vault: vault, amount: amount)
+        vault.update!(gold_dragons: vault.gold_dragons - amount)
+        success(moved: amount)
       end
     end)
   end
 
   let(:house_service) do
     stub_const("GuardSpec::ActOnBehalf", Class.new(Servus::Base) do
-      schema arguments: { type: "object", required: %w[house] }
-
-      def initialize(house:)
-        @house = house
-      end
+      schema arguments: {
+        type: "object",
+        required: %w[house],
+        properties: {
+          house: { "type" => "object" }
+        }
+      }
 
       def call
-        LoyalHouseGuard.enforce!(house: @house)
+        LoyalHouseGuard.enforce!(house: house)
         success(acted: true)
       end
     end)
@@ -107,11 +112,13 @@ RSpec.describe "guards" do
   describe "enforce! from a private method" do
     let(:service) do
       stub_const("GuardSpec::Vouch", Class.new(Servus::Base) do
-        schema arguments: { type: "object", required: %w[house] }
-
-        def initialize(house:)
-          @house = house
-        end
+        schema arguments: {
+          type: "object",
+          required: %w[house],
+          properties: {
+            house: { "type" => "object" }
+          }
+        }
 
         def call
           vouch!
@@ -121,7 +128,7 @@ RSpec.describe "guards" do
         private
 
         def vouch!
-          LoyalHouseGuard.enforce!(house: @house)
+          LoyalHouseGuard.enforce!(house: house)
         end
       end)
     end
@@ -146,15 +153,17 @@ RSpec.describe "guards" do
 
     it "lets the service carry on either way" do
       checker = stub_const("GuardSpec::Checker", Class.new(Servus::Base) do
-        schema arguments: { type: "object", required: %w[vault] }
-
-        def initialize(vault:)
-          @vault = vault
-        end
+        schema arguments: {
+          type: "object",
+          required: %w[vault],
+          properties: {
+            vault: { "type" => "object" }
+          }
+        }
 
         def call
-          success(enough: SufficientGoldGuard.passes?(vault: @vault, amount: 1),
-                  plenty: SufficientGoldGuard.passes?(vault: @vault, amount: 10_000))
+          success(enough: SufficientGoldGuard.passes?(vault: vault, amount: 1),
+                  plenty: SufficientGoldGuard.passes?(vault: vault, amount: 10_000))
         end
       end)
 
@@ -220,23 +229,37 @@ RSpec.describe "guards" do
   describe "a guard's own methods" do
     let(:vault) { create(:vault, gold_dragons: 100) }
 
-    # `initialize` is the guard's own, so its arguments are Ruby keywords: a
-    # missing one is an ArgumentError, not a failure.
-    it "takes its arguments in initialize, and a missing one raises" do
-      expect { SufficientGoldGuard.passes?(vault: vault) }.to raise_error(ArgumentError, /amount/)
+    # The guard's arguments schema is checked before the guard is built. A
+    # missing argument is a caller bug, raised, not a failure.
+    it "raises Servus::InvalidArgumentsError for a missing argument" do
+      expect { SufficientGoldGuard.passes?(vault: vault) }
+        .to raise_error(Servus::InvalidArgumentsError, /SufficientGoldGuard.*amount/m)
     end
 
-    # A nil the guard reads is a caller bug, and it surfaces as one rather
-    # than being taken as a pass.
-    it "raises rather than silently passing when an argument is nil" do
-      expect { SufficientGoldGuard.passes?(vault: nil, amount: 1) }
-        .to raise_error(NoMethodError, /gold_dragons/)
+    # A nil the guard would read is refused by the schema, rather than being
+    # taken as a pass or surfacing as a NoMethodError inside `verify`.
+    it "raises Servus::InvalidArgumentsError when an argument is nil" do
+      expect { SufficientGoldGuard.enforce!(vault: nil, amount: 1) }
+        .to raise_error(Servus::InvalidArgumentsError, %r{SufficientGoldGuard.*`/vault`}m)
+    end
+
+    # The schema lists what the guard takes. An argument it does not list is
+    # refused, as a misspelt keyword would be.
+    it "raises ArgumentError for an argument its schema does not list" do
+      expect { SufficientGoldGuard.passes?(vault: vault, amount: 1, purse: 5) }
+        .to raise_error(ArgumentError, "unknown keyword: :purse")
+    end
+
+    # A guard is built only by enforce! and passes?, which check its
+    # arguments first.
+    it "keeps new private" do
+      expect { SufficientGoldGuard.new(vault: vault, amount: 1) }.to raise_error(NoMethodError, /private/)
     end
 
     # `verify` is what enforce! and passes? run; `failure` only ends `verify`,
     # so nothing outside the guard can call it.
     it "keeps failure private" do
-      guard = SufficientGoldGuard.new(vault: vault, amount: 1)
+      guard = SufficientGoldGuard.send(:new, vault: vault, amount: 1)
 
       expect(guard).to respond_to(:verify)
       expect(guard).not_to respond_to(:failure)

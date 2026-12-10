@@ -31,13 +31,13 @@ rails g servus:service treasury/transfer_gold from_account to_account gold_drago
 | Argument | Description |
 | --- | --- |
 | `name` | **Required.** The namespaced service name (e.g., `treasury/transfer_gold`) |
-| `parameters` | Optional. Keyword arguments for `initialize`, each `name` or `name:type` (e.g., `from_account gold_dragons:integer`) |
+| `parameters` | Optional. The service's arguments, each `name` or `name:type` (e.g., `from_account gold_dragons:integer`) |
 
 | Option | Description |
 | --- | --- |
 | `--no-docs` | Leave out the documentation comments and commented examples in generated files |
 
-When parameters are provided, the generated service includes `initialize` with kwargs, instance variable assignments, and `attr_reader` declarations. Each parameter is required in the arguments schema, and a `name:type` parameter gets that JSON Schema type.
+Each parameter becomes a required property of the generated arguments schema, and a `name:type` parameter gets that JSON Schema type. The service has no `initialize`: Servus builds it from the schema, with a private reader for each argument (see [Arguments](/core/service-objects#arguments)).
 
 ## `servus:event`
 
@@ -79,7 +79,7 @@ rails g servus:guard sufficient_balance
 | --- | --- |
 | `--no-docs` | Leave out the documentation comments and commented examples in generated files |
 
-The generated class inherits from `Servus::Guard` with an empty `verify`, and comments showing the `initialize` to write and the `failure` to call with a code from your [error catalog](/features/error-catalog). Services call it by name, as `SufficientBalanceGuard.enforce!(...)` or `SufficientBalanceGuard.passes?(...)`, and Rails autoloads it. See [Guards](/features/guards).
+The generated class inherits from `Servus::Guard` with an empty `verify`, and comments showing the `schema arguments:` to declare and the `failure` to call with a code from your [error catalog](/features/error-catalog). Services call it by name, as `SufficientBalanceGuard.enforce!(...)` or `SufficientBalanceGuard.passes?(...)`, and Rails autoloads it. See [Guards](/features/guards).
 
 ## Configuration
 

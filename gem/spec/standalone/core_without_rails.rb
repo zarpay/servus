@@ -9,32 +9,38 @@ Servus.config.logger      = Logger.new(nil)
 Servus.config.errors_path = File.expand_path('errors.yml', __dir__)
 
 class PositiveAmountGuard < Servus::Guard
-  def initialize(amount:)
-    @amount = amount
-  end
+  schema arguments: {
+    type: 'object',
+    required: %w[amount],
+    properties: {
+      amount: { type: 'integer' }
+    }
+  }
 
   def verify
-    failure(:'transfers.amount_not_positive') unless @amount.positive?
+    failure(:'transfers.amount_not_positive') unless amount.positive?
   end
 end
 
 class StandaloneTransfer < Servus::Base
-  schema arguments: { type: 'object', required: ['amount'], properties: { amount: { type: 'integer' } } },
+  schema arguments: {
+           type: 'object',
+           required: %w[amount],
+           properties: {
+             amount: { type: 'integer' },
+             mode: { type: 'string', default: 'transfer' }
+           }
+         },
          result: { type: 'object', required: ['transferred'] }
 
   rescue_from ZeroDivisionError, use: :'ledger.unavailable'
 
-  def initialize(amount:, mode: :transfer)
-    @amount = amount
-    @mode   = mode
-  end
-
   def call
-    PositiveAmountGuard.enforce!(amount: @amount)
-    failure(:'transfers.refused', data: { reason: 'closed' }) if @mode == :refuse
+    PositiveAmountGuard.enforce!(amount: amount)
+    failure(:'transfers.refused', data: { reason: 'closed' }) if mode == 'refuse'
 
-    1 / 0 if @mode == :crash
-    success(transferred: @amount)
+    1 / 0 if mode == 'crash'
+    success(transferred: amount)
   end
 end
 
@@ -62,7 +68,7 @@ RSpec.describe 'Servus without Rails' do
   end
 
   it 'returns a failure with data' do
-    response = StandaloneTransfer.call(amount: 5, mode: :refuse)
+    response = StandaloneTransfer.call(amount: 5, mode: 'refuse')
 
     expect(response).to be_failure
     expect(response.data).to be_nil
@@ -84,7 +90,7 @@ RSpec.describe 'Servus without Rails' do
   end
 
   it 'turns a declared exception into a failure' do
-    error = StandaloneTransfer.call(amount: 5, mode: :crash).error
+    error = StandaloneTransfer.call(amount: 5, mode: 'crash').error
 
     expect(error.kind).to eq(:unavailable)
     expect(error.cause).to be_a(ZeroDivisionError)
