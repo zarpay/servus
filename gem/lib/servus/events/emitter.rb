@@ -16,14 +16,16 @@ module Servus
       # the result. +:error!+ fires from {Servus::Base#error!} before it raises.
       EMISSION_TRIGGERS = %i[success failure error!].freeze
 
-      # Emits the events declared for the result's outcome. Called after +call+.
-      #
-      # @param instance [Servus::Base] the service instance
-      # @param result [Servus::Response] the service result
-      # @return [void]
-      def self.emit_result_events!(instance, result)
-        trigger = result.success? ? :success : :failure
-        instance.send(:emit_events_for, trigger, result)
+      class << self
+        # Emits the events declared for the result's outcome. Called after +call+.
+        #
+        # @param instance [Servus::Base] the service instance
+        # @param result [Servus::Response] the service result
+        # @return [void]
+        def emit_result_events!(instance, result)
+          trigger = result.success? ? :success : :failure
+          instance.send(:emit_events_for, trigger, result)
+        end
       end
 
       class_methods do

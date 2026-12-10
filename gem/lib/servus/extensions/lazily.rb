@@ -10,11 +10,13 @@ module Servus
       require 'servus/extensions/lazily/resolver'
       require 'servus/extensions/lazily/call'
 
-      # Adds +lazily+ to {Servus::Base}.
-      #
-      # @return [void]
-      def self.install!
-        Servus::Base.extend(Call)
+      class << self
+        # Adds +lazily+ to {Servus::Base}.
+        #
+        # @return [void]
+        def install!
+          Servus::Base.extend(Call)
+        end
       end
     end
   end

@@ -50,11 +50,11 @@ module Servus
     #     )
     declare_schemas :arguments, :result, :failure, :stream
 
-    class_attribute :stream_validation_mode, instance_accessor: false
-
     Logger    = Servus::Support::Logger
     Emitter   = Servus::Events::Emitter
     Validator = Servus::Schema::Validator
+
+    class_attribute :stream_validation_mode, instance_accessor: false
 
     class << self
       # Sets the logger for this class and every service below it. +nil+
@@ -85,6 +85,22 @@ module Servus
       # @return [void]
       def stream_validation(mode)
         self.stream_validation_mode = mode
+      end
+
+      # Runs the service and returns its response.
+      #
+      # @param args [Hash] the keyword arguments for the service's +initialize+
+      # @return [Servus::Response]
+      # @raise [Servus::ValidationError] when arguments or the response break their schema
+      # @raise [StandardError] whatever the service raises and does not rescue
+      #
+      # @example
+      #   result = Treasury::TransferGold::Service.call(from: a, to: b, gold_dragons: 50)
+      #   result.success? # => true
+      #
+      # @see Servus::Call the steps a call goes through
+      def call(**args)
+        Servus::Call.new(self, args).run
       end
     end
 
@@ -135,22 +151,6 @@ module Servus
       emit_events_for(:error!, response)
 
       raise Servus::Failure.for(response)
-    end
-
-    # Runs the service and returns its response.
-    #
-    # @param args [Hash] the keyword arguments for the service's +initialize+
-    # @return [Servus::Response]
-    # @raise [Servus::ValidationError] when arguments or the response break their schema
-    # @raise [StandardError] whatever the service raises and does not rescue
-    #
-    # @example
-    #   result = Treasury::TransferGold::Service.call(from: a, to: b, gold_dragons: 50)
-    #   result.success? # => true
-    #
-    # @see Servus::Call the steps a call goes through
-    def self.call(**args)
-      Servus::Call.new(self, args).run
     end
   end
 end

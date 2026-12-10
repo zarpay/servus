@@ -9,16 +9,18 @@ module Servus
       SUGGESTION = ' Did you mean %<suggestions>s?'
       KIND       = ' It is a kind: name a catalog code whose kind is %<name>s, or match it with kind:.'
 
-      # @param name [Object] what was named
-      # @param catalog [Catalog]
-      # @return [UnknownCodeError]
-      def self.for(name, catalog)
-        suggestions = catalog.suggestions(name)
-        message     = format(MESSAGE, name: name.inspect)
-        message += format(SUGGESTION, suggestions: suggestions.map(&:inspect).join(', ')) if suggestions.any?
-        message += format(KIND, name: name.inspect) if catalog.kinds.known?(name)
+      class << self
+        # @param name [Object] what was named
+        # @param catalog [Catalog]
+        # @return [UnknownCodeError]
+        def for(name, catalog)
+          suggestions = catalog.suggestions(name)
+          message     = format(MESSAGE, name: name.inspect)
+          message += format(SUGGESTION, suggestions: suggestions.map(&:inspect).join(', ')) if suggestions.any?
+          message += format(KIND, name: name.inspect) if catalog.kinds.known?(name)
 
-        new(message)
+          new(message)
+        end
       end
     end
 

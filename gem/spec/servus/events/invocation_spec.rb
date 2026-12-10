@@ -5,22 +5,22 @@ require 'spec_helper'
 RSpec.describe Servus::Events::Invocation do
   let(:service_class) do
     Class.new(Servus::Base) do
-      def self.call(**args)
-        @called_with = args
-        Servus::Response.new(data: args)
-      end
-
-      def self.set(**options)
-        @scheduled_with = options
-        self
-      end
-
-      def self.call_async(**args)
-        @async_called_with = args
-      end
-
       class << self
         attr_reader :called_with, :async_called_with, :scheduled_with
+
+        def call(**args)
+          @called_with = args
+          Servus::Response.new(data: args)
+        end
+
+        def set(**options)
+          @scheduled_with = options
+          self
+        end
+
+        def call_async(**args)
+          @async_called_with = args
+        end
       end
     end
   end

@@ -13,14 +13,16 @@ module Servus
     #   data.user.email # => "alice@example.com"
     #   data[:user]     # => { email: "alice@example.com" }
     class DataObject < SimpleDelegator
-      # @param data [Object]
-      # @return [DataObject, Array, Object] a Hash wrapped, an Array with its
-      #   Hashes wrapped, or anything else unchanged
-      def self.wrap(data)
-        case data
-        when Hash  then new(data)
-        when Array then data.map { |item| wrap(item) }
-        else data
+      class << self
+        # @param data [Object]
+        # @return [DataObject, Array, Object] a Hash wrapped, an Array with its
+        #   Hashes wrapped, or anything else unchanged
+        def wrap(data)
+          case data
+          when Hash  then new(data)
+          when Array then data.map { |item| wrap(item) }
+          else data
+          end
         end
       end
 

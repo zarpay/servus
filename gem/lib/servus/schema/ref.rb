@@ -39,20 +39,25 @@ module Servus
       # @return [Array<String>] the path within the fragment, empty for a whole fragment
       attr_reader :segments
 
-      # @param value [Object] the raw +$ref+ value
-      # @return [Ref]
-      # @raise [InvalidRefError] if the value is not a supported form
-      #
-      # @example
-      #   Servus::Schema::Ref.parse('#/core/$defs/amount').key # => "core"
-      def self.parse(value)
-        raise InvalidRefError, "$ref must be a String, got #{value.class}: #{value.inspect}" unless value.is_a?(String)
+      class << self
+        # @param value [Object] the raw +$ref+ value
+        # @return [Ref]
+        # @raise [InvalidRefError] if the value is not a supported form
+        #
+        # @example
+        #   Servus::Schema::Ref.parse('#/core/$defs/amount').key # => "core"
+        def parse(value)
+          unless value.is_a?(String)
+            raise InvalidRefError,
+                  "$ref must be a String, got #{value.class}: #{value.inspect}"
+          end
 
-        _, explanation = REJECTIONS.find { |rejects, _| rejects.call(value) }
+          _, explanation = REJECTIONS.find { |rejects, _| rejects.call(value) }
 
-        raise InvalidRefError, "#{value.inspect} is not a supported $ref — #{explanation}" if explanation
+          raise InvalidRefError, "#{value.inspect} is not a supported $ref — #{explanation}" if explanation
 
-        new(value)
+          new(value)
+        end
       end
 
       # @param value [String] a ref already known to be well formed

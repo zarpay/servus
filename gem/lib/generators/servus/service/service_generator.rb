@@ -12,14 +12,14 @@ module Servus
     #   app/services/treasury/transfer_gold/service.rb
     #   spec/services/treasury/transfer_gold/service_spec.rb
     class ServiceGenerator < Rails::Generators::NamedBase
+      include Namespacing
+
       # A keyword argument of the service, with the JSON Schema type it was given.
       Parameter = Struct.new(:name, :type) do
         def schema
           type ? "{ type: '#{type}' }" : '{}'
         end
       end
-
-      include Namespacing
 
       source_root File.expand_path('templates', __dir__)
 

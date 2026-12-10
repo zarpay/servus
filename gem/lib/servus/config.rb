@@ -10,6 +10,9 @@ module Servus
   #     config.require_service_arguments_schema = true
   #   end
   class Config
+    # Where the error catalog is read from, when no path is configured.
+    DEFAULT_ERRORS_PATH = 'config/servus/errors.yml'
+
     # Where event classes live. Defaults to +"app/events"+.
     #
     # @return [String]
@@ -84,17 +87,6 @@ module Servus
     # @return [Proc, nil]
     attr_accessor :default_context
 
-    # Where the error catalog is read from, when no path is configured.
-    DEFAULT_ERRORS_PATH = 'config/servus/errors.yml'
-
-    # The directory relative paths are taken from: the application root in
-    # Rails, and otherwise the working directory unless one is set.
-    #
-    # @return [String]
-    def root
-      (@root || Dir.pwd).to_s
-    end
-
     # @param value [String, Pathname]
     attr_writer :root
 
@@ -117,16 +109,35 @@ module Servus
     # @return [Array<Servus::Events::Router>]
     attr_writer :routers
 
-    # @return [Array<Servus::Events::Router>]
-    def routers
-      @routers || [Servus::Events::ClassRouter.new]
-    end
-
     # Keys whose values are logged as +[FILTERED]+ in service arguments, in
     # any notation ActiveSupport::ParameterFilter accepts. Defaults to +[]+.
     #
     # @return [Array]
     attr_reader :log_filter_parameters
+
+    def initialize
+      set_default_directories
+      @require_service_arguments_schema = false
+      @require_service_result_schema    = false
+      @require_event_payload_schema     = false
+      @log_filter_parameters            = [].freeze
+      @errors_path                      = DEFAULT_ERRORS_PATH
+      @stream_validation                = :first
+      @logging                          = true
+    end
+
+    # The directory relative paths are taken from: the application root in
+    # Rails, and otherwise the working directory unless one is set.
+    #
+    # @return [String]
+    def root
+      (@root || Dir.pwd).to_s
+    end
+
+    # @return [Array<Servus::Events::Router>]
+    def routers
+      @routers || [Servus::Events::ClassRouter.new]
+    end
 
     # The list is frozen on assignment: assign a new list to change it.
     #
@@ -139,17 +150,6 @@ module Servus
     # @return [ActiveSupport::ParameterFilter] built from {#log_filter_parameters}
     def parameter_filter
       @parameter_filter ||= ActiveSupport::ParameterFilter.new(log_filter_parameters)
-    end
-
-    def initialize
-      set_default_directories
-      @require_service_arguments_schema = false
-      @require_service_result_schema    = false
-      @require_event_payload_schema     = false
-      @log_filter_parameters            = [].freeze
-      @errors_path                      = DEFAULT_ERRORS_PATH
-      @stream_validation                = :first
-      @logging                          = true
     end
 
     def set_default_directories

@@ -15,19 +15,21 @@ module Servus
       require 'servus/extensions/async/configured_call'
       require 'servus/extensions/async/call'
 
-      # Adds async support to {Servus::Base} and generates job classes for the
-      # services already defined.
-      #
-      # Installation waits for ActiveJob to load, and services named by an
-      # event's +enqueue+ are often loaded before that. Without the backfill
-      # they would have no job constant for a worker to resolve.
-      #
-      # @return [void]
-      def self.install!
-        Servus::Base.extend(Call)
+      class << self
+        # Adds async support to {Servus::Base} and generates job classes for the
+        # services already defined.
+        #
+        # Installation waits for ActiveJob to load, and services named by an
+        # event's +enqueue+ are often loaded before that. Without the backfill
+        # they would have no job constant for a worker to resolve.
+        #
+        # @return [void]
+        def install!
+          Servus::Base.extend(Call)
 
-        Servus::Base.descendants.each do |service|
-          service.servus_job_class if service.name&.safe_constantize.equal?(service)
+          Servus::Base.descendants.each do |service|
+            service.servus_job_class if service.name&.safe_constantize.equal?(service)
+          end
         end
       end
     end
