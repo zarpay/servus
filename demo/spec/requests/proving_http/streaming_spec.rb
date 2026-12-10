@@ -123,8 +123,6 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
       end
 
       it "can be read back with sse_events" do
-        pending "gem bug: sse_events JSON-parses every data line, and keeps only the last line of an event"
-
         expect(sse_events(response).map(&:data)).to eq(["Night 1:\nall quiet", "Night 2:\nall quiet"])
       end
     end
@@ -141,8 +139,6 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
       end
 
       it "makes the call that returned the stream the cause of what the stream does" do
-        pending "gem bug: a Stream is produced outside the context of the call that made it"
-
         calls = notifications("call.servus") { get "/proving/http/watch", params: { nights: 1 }, headers: headers }
         reported = sse_events(response).first.data
 
@@ -216,8 +212,6 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
       before { get "/proving/http/watch_log", params: { nights: 2 }, headers: headers }
 
       it "reaches the stream's producer" do
-        pending "gem bug: a Stream read after the action (stream_body without Live) loses the request's context"
-
         reported = response.body.lines.map { |line| JSON.parse(line) }
 
         expect(reported).to all(include("correlation_id" => "req-the-wall", "actor" => house.to_global_id.to_s))

@@ -89,8 +89,9 @@ module Servus
       #
       # @param mode [Symbol] +:all+, +:first+ or +:off+
       # @return [void]
+      # @raise [ArgumentError] for any other value
       def stream_validation(mode)
-        self.stream_validation_mode = mode
+        self.stream_validation_mode = Stream.checked_validation_mode(mode)
       end
 
       # Runs the service and returns its response.

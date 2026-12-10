@@ -214,8 +214,6 @@ RSpec.describe "Proving::Async call_async" do
     # any other exception as JobEnqueueError: the job was enqueued and ran, and
     # the error says enqueueing failed.
     it "lets an exception the service raised through as it is" do
-      pending "gem bug: under the :inline adapter call_async wraps a service's own exception as JobEnqueueError"
-
       raiser = stub_const("Proving::Async::Raiser", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
         def call = raise(Proving::Async::StormAtSea, "a storm in the service")

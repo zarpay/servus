@@ -16,14 +16,34 @@ module Servus
   class Stream
     include Enumerable
 
+    # The ways a stream's values can be checked against its +stream+ schema.
+    VALIDATION_MODES = %i[first all off].freeze
+
     # @return [Servus::Error, nil] what the last read failed with, nil when it reached the end
     attr_reader :error
+
+    class << self
+      # @param mode [Object] a stream validation mode, as given
+      # @return [Symbol] the mode, when it is one of {VALIDATION_MODES}
+      # @raise [ArgumentError] for any other value
+      # @api private
+      def checked_validation_mode(mode)
+        return mode if VALIDATION_MODES.include?(mode)
+
+        raise ArgumentError, "stream validation must be one of #{VALIDATION_MODES.inspect}, not #{mode.inspect}"
+      end
+    end
 
     # @param service_class [Class] the service that streams
     # @yieldparam out [Servus::Stream::Writer]
     def initialize(service_class, &producer)
       @service_class = service_class
       @producer      = producer
+
+      # The context of the call that returned the stream. The block runs in
+      # it, however late the stream is read: after a controller action has
+      # returned, say.
+      @context = Context.current
     end
 
     # Runs the service's block, yielding each value it writes.
@@ -35,10 +55,10 @@ module Servus
       return enum_for(:each) unless consumer
 
       writer = Writer.new(@service_class, &consumer)
-      raised = reader_exception_while { read_into(writer) }
-      raise raised if raised
-
+      Context.within(**@context.to_h) { read_into(writer) }
       self
+    rescue Writer::ReaderRaised => e
+      raise e.cause
     end
 
     private
@@ -48,17 +68,6 @@ module Servus
         @error = produce(writer)
 
         payload.merge!(written: writer.written, error: error)
-      end
-    end
-
-    # Runs the block and returns the exception the reader's own block raised
-    # while consuming a value, or nil. See {Writer::READER_RAISED}.
-    #
-    # @return [StandardError, nil]
-    def reader_exception_while
-      catch(Writer::READER_RAISED) do
-        yield
-        nil
       end
     end
 

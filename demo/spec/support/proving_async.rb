@@ -44,6 +44,12 @@ module ProvingAsyncHelpers
     ActiveSupport::Notifications.unsubscribe(subscription)
   end
 
+  # The context a serialized job carries, read back as the worker reads it.
+  # It is serialized as ActiveJob serializes arguments.
+  def job_context(job_data)
+    ActiveJob::Arguments.deserialize([job_data["servus_context"]]).first.to_h
+  end
+
   # Runs a job the way a real queue backend does: its serialized form is
   # written to JSON and read back before ActiveJob executes it. The :test
   # adapter keeps the serialized Hash in memory, so a value that does not

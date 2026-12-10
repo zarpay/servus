@@ -213,28 +213,23 @@ RSpec.describe "Proving::Async causation tree" do
     end
 
     it "makes the event the cause of its reaction's call" do
-      pending "gem bug: the job carries no correlation id, so the worker drops the carried context and the event as cause"
-
       event, call = emit_and_run
 
       expect(call.causation_id).to eq(event.id)
     end
 
     it "keeps the event's correlation id in its reaction's call" do
-      pending "gem bug: Bus#enqueue_reactions sets only causation_id, not the event's correlation_id"
-
       event, call = emit_and_run
 
       expect(call.correlation_id).to eq(event.correlation_id)
     end
 
-    # What happens today: the job carries the event's id as its cause but no
-    # correlation id. The worker takes a context with no correlation id for
-    # none at all, and runs the default context instead.
-    it "enqueues the reaction with the event as its cause but no correlation id" do
+    # The job carries the event's id as its cause and the event's own
+    # correlation id, so the worker restores that context.
+    it "enqueues the reaction with the event as its cause and the event's correlation id" do
       Proving::Async::HostAssembledEvent.emit(house_id: house.id, message: "Assembled")
 
-      expect(enqueued_jobs.sole["servus_context"]).to include("correlation_id" => nil, "causation_id" => be_present)
+      expect(job_context(enqueued_jobs.sole)).to include("correlation_id" => be_present, "causation_id" => be_present)
     end
 
     # In a context, the same emit links up: the context gives the jobs a

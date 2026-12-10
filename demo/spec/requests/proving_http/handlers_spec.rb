@@ -274,8 +274,6 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
     # should fail before the service runs, as building the handlers first
     # would do.
     it "is found before the service runs" do
-      pending "gem bug: call_service declares the handlers only after the service has run"
-
       calls = notifications("call.servus") do
         expect { judge(:misspelt) }.to raise_error(Servus::Errors::UnknownCodeError)
       end

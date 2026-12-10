@@ -34,9 +34,12 @@ module Servus
     # @return [Object] the data of a success, or the value of the handler that ran
     # @raise [Servus::Failure] for a failure no handler matches
     def call_service(service_class, params = {}, &)
-      @result = service_class.call(**params.to_h.symbolize_keys)
+      # The handlers are built first, so a code they misname raises before
+      # the service runs and writes anything.
+      handlers = Handlers.new(&)
+      @result  = service_class.call(**params.to_h.symbolize_keys)
 
-      Dispatch.new(self, @result, Handlers.new(&)).call
+      Dispatch.new(self, @result, handlers).call
     end
 
     private

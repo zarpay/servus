@@ -103,7 +103,7 @@ RSpec.describe Servus::Extensions::Async::Call, '.call_async', type: :job do
   end
 
   it 'raises JobEnqueueError if job enqueueing fails' do
-    allow(job_class).to receive(:perform_later).and_raise(StandardError, 'Simulated failure')
+    allow(job_class).to receive(:perform_later).and_raise(ActiveJob::EnqueueError, 'Simulated failure')
 
     expect do
       AsyncEmailService.call_async(test: 'data')

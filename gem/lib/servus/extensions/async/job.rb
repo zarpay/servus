@@ -28,13 +28,18 @@ module Servus
 
         # @return [Hash]
         def serialize
-          super.merge('servus_context' => servus_context)
+          # Serialized as ActiveJob serializes arguments, so a Symbol or a
+          # Time in the context arrives on the worker as itself.
+          super.merge('servus_context' => ActiveJob::Arguments.serialize([servus_context]).first)
         end
 
         # @param job_data [Hash]
         def deserialize(job_data)
           super
-          self.servus_context = job_data['servus_context']
+          saved = job_data['servus_context']
+          return if saved.nil?
+
+          self.servus_context = ActiveJob::Arguments.deserialize([saved]).first.to_h
         end
 
         # @param args [Hash] keyword arguments for the service

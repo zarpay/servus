@@ -101,19 +101,8 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
     # HeraldHouse calls error! for a herald whose house does not match the
     # id. Its catch-all rescue_from StandardError then sees Servus::Failure.
     it "is not normalized away by a catch-all rescue_from" do
-      pending "gem bug: rescue_from StandardError catches the Servus::Failure that error! raises and turns it into a failure"
-
       expect { herald.call(id: stark.id, name: "Lannister", standing: "loyal") }
         .to raise_error(Servus::Failure::Internal)
-    end
-
-    # What the bug above does today, so a change to it is noticed.
-    it "is turned into the catch-all's failure today, with the Failure as its cause" do
-      result = herald.call(id: stark.id, name: "Lannister", standing: "loyal")
-
-      expect(result).to be_service_failure(:"proving_services.herald.voice_lost")
-      expect(result.error.cause).to be_a(Servus::Failure::Internal)
-      expect(result.error.data.exception).to eq("Servus::Failure::Internal")
     end
   end
 
@@ -256,32 +245,27 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
     end
 
     # A called service's invalid arguments are raised inside this service's
-    # `call`, so its rescue_from does see them.
-    it "but does catch a called service's validation error, raised inside call" do
+    # `call`, and still pass through: Servus's own errors are never rescued.
+    it "a called service's validation error, raised inside call" do
       klass = stub_const("ProvingSpec::Relay", Class.new(herald) do
         def call = Proving::Services::MusterHost::Service.call(banners: [])
       end)
 
-      result = klass.call(id: stark.id, name: "Stark", standing: "loyal")
-
-      expect(result).to be_service_failure(:"proving_services.herald.voice_lost")
-      expect(result.error.cause).to be_a(Servus::InvalidArgumentsError)
+      expect { klass.call(id: stark.id, name: "Stark", standing: "loyal") }.to raise_error(Servus::InvalidArgumentsError)
     end
   end
 
   describe "more than one declaration that covers the exception" do
-    it "answers with ApplicationService's own, declared first, over a subclass's catch-all" do
+    it "answers with a subclass's catch-all, declared last, over ApplicationService's own" do
       klass = stub_const("ProvingSpec::Lost", Class.new(herald) { def call = House.find(0) })
 
-      expect(klass.call(id: stark.id, name: "Stark", standing: "loyal")).to be_service_failure(:record_not_found)
+      expect(klass.call(id: stark.id, name: "Stark", standing: "loyal")).to be_service_failure(:"proving_services.herald.voice_lost")
     end
 
     # ActiveSupport::Rescuable, and so Rails controllers and jobs, try the
     # handler declared last first, so a subclass can be more specific than
     # its parent.
     it "lets a subclass's specific declaration win over its parent's broad one" do
-      pending "gem bug: rescue_from uses the first declaration that covers the exception, so a parent's broad one shadows a subclass's"
-
       parent = service { rescue_from StandardError, use: :upstream_timeout }
       child  = service(parent) do
         rescue_from KeyError, use: :record_not_found
@@ -291,14 +275,14 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
       expect(child.call).to be_service_failure(:record_not_found)
     end
 
-    it "uses the first that covers it within one class too" do
+    it "uses the last that covers it within one class too" do
       klass = service do
         rescue_from StandardError, use: :upstream_timeout
         rescue_from KeyError, use: :record_not_found
         def call = {}.fetch(:raven)
       end
 
-      expect(klass.call).to be_service_failure(:upstream_timeout)
+      expect(klass.call).to be_service_failure(:record_not_found)
     end
   end
 end

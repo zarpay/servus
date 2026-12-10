@@ -86,6 +86,40 @@ RSpec.describe Servus::Support::Rescuer do
     end
   end
 
+  describe 'which declaration answers' do
+    it 'is the last one that covers the exception' do
+      klass = service do
+        rescue_from StandardError, use: :account_frozen
+        rescue_from MixinService::CustomError1, use: :'ledger.unavailable'
+      end
+
+      expect(klass.call(error: 1)).to be_service_failure(:'ledger.unavailable')
+    end
+
+    it "is a subclass's before its parent's" do
+      parent = service { rescue_from StandardError, use: :account_frozen }
+      child  = Class.new(parent) { rescue_from MixinService::CustomError1, use: :'ledger.unavailable' }
+
+      expect(child.call(error: 1)).to be_service_failure(:'ledger.unavailable')
+    end
+  end
+
+  describe "Servus's own exceptions" do
+    let(:catch_all) { service { rescue_from StandardError, use: :account_frozen } }
+
+    it 'lets error! through' do
+      klass = Class.new(catch_all) { def call = error!(:account_frozen) }
+
+      expect { klass.call(error: 1) }.to raise_error(Servus::Failure)
+    end
+
+    it "lets a called service's invalid arguments through" do
+      klass = Class.new(catch_all) { def call = MixinService.call(error: 'one') }
+
+      expect { klass.call(error: 1) }.to raise_error(Servus::InvalidArgumentsError)
+    end
+  end
+
   describe 'rescue_from with a block' do
     it 'returns the failure the block chooses' do
       klass = service do

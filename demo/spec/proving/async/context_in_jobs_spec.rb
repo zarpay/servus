@@ -37,7 +37,7 @@ RSpec.describe "Proving::Async context in jobs" do
     it "carries the context in the job" do
       enqueue_herald
 
-      expect(enqueued_jobs.sole["servus_context"]).to eq(
+      expect(job_context(enqueued_jobs.sole)).to eq(
         "correlation_id" => "muster-1", "causation_id" => nil, "actor" => actor, "attributes" => { "reason" => "war" }
       )
     end
@@ -100,7 +100,7 @@ RSpec.describe "Proving::Async context in jobs" do
     it "makes a new id the correlation when with_context names none" do
       Servus.with_context(actor: actor) { Proving::Async::Herald::Service.call_async(house: house) }
 
-      expect(enqueued_jobs.sole["servus_context"]["correlation_id"]).to match(/\A\h{8}-/)
+      expect(job_context(enqueued_jobs.sole)["correlation_id"]).to match(/\A\h{8}-/)
     end
 
     it "carries the merged attributes of nested blocks, and the inner actor" do
@@ -110,7 +110,7 @@ RSpec.describe "Proving::Async context in jobs" do
         end
       end
 
-      expect(enqueued_jobs.sole["servus_context"])
+      expect(job_context(enqueued_jobs.sole))
         .to include("actor" => actor, "attributes" => { "realm" => "north", "reason" => "feast" })
     end
   end
@@ -141,7 +141,7 @@ RSpec.describe "Proving::Async context in jobs" do
     it "carries the enqueuing call's id as the job's causation_id" do
       calls = record_calls { Proving::Async::Herald::Service.call(house: house, onward: 1) }
 
-      expect(enqueued_jobs.sole["servus_context"]["causation_id"]).to eq(calls.sole.id)
+      expect(job_context(enqueued_jobs.sole)["causation_id"]).to eq(calls.sole.id)
     end
 
     # Inside a service, Servus.context.causation_id is the id of the call that
@@ -163,7 +163,7 @@ RSpec.describe "Proving::Async context in jobs" do
     it "carries an empty context" do
       Proving::Async::Herald::Service.call_async(house: house)
 
-      expect(enqueued_jobs.sole["servus_context"])
+      expect(job_context(enqueued_jobs.sole))
         .to eq("correlation_id" => nil, "causation_id" => nil, "actor" => nil, "attributes" => {})
     end
 
@@ -309,8 +309,6 @@ RSpec.describe "Proving::Async context in jobs" do
     # different value from the one the enqueuing code set, and from the one a
     # spec on the :test adapter sees.
     it "brings a Symbol back as a Symbol from JSON" do
-      pending "gem bug: Job#serialize writes servus_context as plain JSON, so a Symbol attribute comes back a String"
-
       Servus.with_context(via: :raven) { Proving::Async::Herald::Service.call_async(house: house) }
 
       contexts = herald_contexts { execute_as_a_worker_would(enqueued_jobs.sole) }
@@ -319,8 +317,6 @@ RSpec.describe "Proving::Async context in jobs" do
     end
 
     it "brings a Time back as a Time from JSON" do
-      pending "gem bug: Job#serialize writes servus_context as plain JSON, so a Time attribute comes back a String"
-
       sent_at = Time.zone.local(2026, 12, 10, 12)
       Servus.with_context(sent_at: sent_at) { Proving::Async::Herald::Service.call_async(house: house) }
 

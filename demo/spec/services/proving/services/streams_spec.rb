@@ -255,15 +255,11 @@ RSpec.describe "Proving::Services: streams" do
       end
 
       it "refuses a mode it does not know, rather than checking nothing" do
-        pending "gem bug: config.stream_validation takes any value, and one it does not know turns validation off"
-
         expect { Servus.config.stream_validation = :everything }.to raise_error(ArgumentError)
       end
     end
 
     it "refuses a stream_validation mode it does not know, rather than checking nothing" do
-      pending "gem bug: stream_validation takes any value, and one it does not know turns validation off"
-
       expect { careless(mode: :every_value).call.data.to_a }.to raise_error(ArgumentError)
     end
 
@@ -271,8 +267,6 @@ RSpec.describe "Proving::Services: streams" do
     # result raises, whatever its rescue_from declarations; a stream that
     # writes a wrong value should raise the same way.
     it "raises InvalidStreamError past a rescue_from StandardError" do
-      pending "gem bug: a rescue_from that covers InvalidStreamError turns a wrong stream value into a failure on stream.error"
-
       klass = careless(mode: :all)
       klass.rescue_from StandardError, use: :upstream_timeout
 
@@ -301,8 +295,6 @@ RSpec.describe "Proving::Services: streams" do
     # The reader's exception leaves the service's block by `throw`, which
     # commits a transaction it passes through.
     it "rolls back what it wrote when the reader raises" do
-      pending "gem bug: an exception raised by a stream's reader leaves the service's transaction by throw, which commits it"
-
       expect { recorder.call.data.each { |_value| raise IOError, "reader" } }.to raise_error(IOError)
       expect(Raven.count).to eq(0)
     end
