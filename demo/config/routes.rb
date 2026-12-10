@@ -38,5 +38,8 @@ Rails.application.routes.draw do
   get "iron_bank/terms", to: "iron_bank/loans#terms"
   post "iron_bank/loans", to: "iron_bank/loans#create"
 
+  # The controller layer, proven through real routes: config/routes/proving_http.rb.
+  draw(:proving_http)
+
   get "up" => "rails/health#show", as: :rails_health_check
 end
