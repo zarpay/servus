@@ -210,7 +210,7 @@ RSpec.describe Servus::Base, 'event emission' do
       service_class.call
 
       expect(logger).to have_received(:info)
-        .with(/\A\[[0-9a-f-]{36}\] Event :logged_event #{Regexp.escape({ user_id: 123 }.inspect)}\z/)
+        .with(/\A\[[0-9a-f-]{36}\] Event :logged_event \([\d.]+ms\) #{Regexp.escape({ user_id: 123 }.inspect)}\z/)
     end
   end
 

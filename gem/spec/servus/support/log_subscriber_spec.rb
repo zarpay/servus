@@ -40,16 +40,16 @@ RSpec.describe Servus::Support::LogSubscriber do
         .with("Calling Greeter with args: #{{ at: { x: 1, y: 2 }, password: '[FILTERED]' }.inspect}")
     end
 
-    it 'logs a success with its duration in milliseconds' do
+    it 'logs a success with its duration in seconds' do
       greeter.call
 
-      expect(logger).to have_received(:info).with(/\AGreeter succeeded in \d+(\.\d+)?ms\z/)
+      expect(logger).to have_received(:info).with(/\AGreeter succeeded in [\d.]+s\z/)
     end
 
     it 'logs a failure as a warning with its duration and error' do
       service('Refusing') { def call = failure(:'records.invalid', message: 'nope') }.call
 
-      expect(logger).to have_received(:warn).with(/\ARefusing failed in [\d.]+ms with error: records.invalid: nope\z/)
+      expect(logger).to have_received(:warn).with(/\ARefusing failed in [\d.]+s with error: records.invalid: nope\z/)
     end
 
     it 'logs a validation error' do
@@ -125,7 +125,9 @@ RSpec.describe Servus::Support::LogSubscriber do
 
       Servus::Events::Bus.send(:emit, :vault_opened, { vault_id: 7 })
 
-      expect(logger).to have_received(:info).with("[#{received.id}] Event :vault_opened #{{ vault_id: 7 }.inspect}")
+      payload = Regexp.escape({ vault_id: 7 }.inspect)
+      line = /\A#{Regexp.escape("[#{received.id}] Event :vault_opened")} \([\d.]+ms\) #{payload}\z/
+      expect(logger).to have_received(:info).with(line)
     ensure
       ActiveSupport::Notifications.unsubscribe(subscription)
     end

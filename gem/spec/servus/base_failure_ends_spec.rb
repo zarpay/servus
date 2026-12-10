@@ -63,7 +63,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
 
     service_class.call
 
-    expect(logger).to have_received(:warn).with(/failed in [\d.]+ms with error: account_frozen: Account is closed/)
+    expect(logger).to have_received(:warn).with(/failed in [\d.]+s with error: account_frozen: Account is closed/)
   end
 
   it 'emits the events declared on failure' do

@@ -45,6 +45,43 @@ RSpec.describe 'Servus Testing Matchers' do
         expect { service_class.call }.to emit_event(:user_created).with(hash_including(user_id: 123))
       end.to raise_error(RSpec::Expectations::ExpectationNotMetError)
     end
+
+    describe '.with_metadata' do
+      let(:service_class) do
+        stub_const('TestService', Class.new(Servus::Base) do
+          emits :user_created, on: :success
+
+          def call
+            success({ user_id: 123 })
+          end
+        end)
+      end
+
+      it 'passes when the metadata matches' do
+        expect { Servus.with_context(actor: 'gid://app/User/1', tenant: 'acme') { service_class.call } }
+          .to emit_event(:user_created)
+          .with(hash_including(user_id: 123))
+          .with_metadata(hash_including(actor: 'gid://app/User/1', service: 'TestService',
+                                        attributes: { tenant: 'acme' }))
+      end
+
+      it 'fails, showing the metadata, when it does not match' do
+        expect do
+          expect { service_class.call }.to emit_event(:user_created).with_metadata(hash_including(actor: 'someone'))
+        end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /metadata: \{.*"TestService"/)
+      end
+    end
+
+    it 'passes when any one of several events of that name matches' do
+      event = stub_const('UserCreatedEvent', Class.new(Servus::Event) do
+        event_name :user_created
+      end)
+
+      expect do
+        event.emit({ user_id: 1 })
+        event.emit({ user_id: 2 })
+      end.to emit_event(:user_created).with({ user_id: 2 })
+    end
   end
 
   describe 'call_service matcher' do

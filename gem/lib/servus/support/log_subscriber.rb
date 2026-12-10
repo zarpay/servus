@@ -21,7 +21,7 @@ module Servus
           subscriber = new
           ActiveSupport::Notifications.subscribe('call.servus', subscriber)
           ActiveSupport::Notifications.subscribe('stream.servus') { |*, payload| subscriber.stream(payload) }
-          ActiveSupport::Notifications.subscribe('emit.servus') { |*, payload| subscriber.emit(payload) }
+          ActiveSupport::Notifications.subscribe('emit.servus') { |event| subscriber.emit(event.payload, event.duration) }
           @attached = true
         end
       end
@@ -59,11 +59,12 @@ module Servus
       end
 
       # @param payload [Hash] the +emit.servus+ payload
-      def emit(payload)
+      def emit(payload, duration_ms)
         return unless logging?
 
         metadata = payload[:metadata]
-        Logger.logger.info("[#{metadata.id}] Event :#{metadata.name} #{payload[:payload].inspect}")
+        took = "#{duration_ms.round(1)}ms"
+        Logger.logger.info("[#{metadata.id}] Event :#{metadata.name} (#{took}) #{payload[:payload].inspect}")
       end
 
       private
@@ -74,7 +75,7 @@ module Servus
 
       def log_outcome(payload)
         service = payload[:service]
-        took = "#{payload[:duration_ms]}ms"
+        took = "#{(payload[:duration_ms] / 1000.0).round(3)}s"
         if payload[:outcome] == :success
           service.logger.info("#{service.name} succeeded in #{took}")
         else
