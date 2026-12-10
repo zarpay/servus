@@ -62,7 +62,7 @@ RSpec.describe Servus::Events::Metadata do
     end
 
     it 'names the emitting call as its cause' do
-      expect(metadata.causation_id).to eq(call_contexts.sole.call_id)
+      expect(metadata.causation_id).to eq(call_contexts.sole.causation_id)
     end
 
     it 'carries the actor and attributes' do

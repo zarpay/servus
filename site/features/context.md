@@ -9,20 +9,19 @@ Every service call runs in a context. The context says which chain of work the c
 | Reader | What it is |
 | --- | --- |
 | `correlation_id` | Shared by every call, event and job in one chain of work |
-| `call_id` | The service call running now |
-| `causation_id` | The call or event that enqueued the job this code runs in |
+| `causation_id` | The id of what is running now: the service call, or, outside a call in a job, the call or event that enqueued the job |
 | `actor` | Who is acting, as you set it with `with_context` |
 | `attributes` | Your own values, as you set them with `with_context` |
 
 Outside any call and any `with_context` block, every reader is `nil` and `attributes` is `{}`.
 
-The first service called outside a context starts a chain with a new correlation id. The services it calls share that id, each with its own `call_id`:
+The first service called outside a context starts a chain with a new correlation id. The services it calls share that id, and each call is the cause of what it does:
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   def call
     Servus.context.correlation_id  # => "9526b853-..."  the same in every call below
-    Servus.context.call_id         # => "d816980d-..."  this call's own
+    Servus.context.causation_id    # => "d816980d-..."  this call's own id
     Ledger::RecordEntry::Service.call(transfer_id: @transfer.id)
     # ...
   end
@@ -115,11 +114,11 @@ A job enqueued outside any context starts a correlation of its own when it runs.
 
 ## Events carry the context
 
-Each event's [metadata](/features/event-bus#metadata) records the context it was emitted in: its correlation id, the call that emitted it as its cause, the actor and the attributes. Subscribers get it beside the payload, so the payload holds only what the event is about.
+Each event's [metadata](/features/event-bus#metadata) records the context it was emitted in: its correlation id, its cause (the call that emitted it), the actor and the attributes. Subscribers get it beside the payload, so the payload holds only what the event is about.
 
 ## Where it shows
 
-- The [`call.servus`](/features/instrumentation#call-servus) notification carries each call's `call_id`, `parent_call_id` and `correlation_id`.
+- The [`call.servus`](/features/instrumentation#call-servus) notification carries each call's `id`, `causation_id` and `correlation_id`.
 - An event's [metadata](/features/event-bus#metadata) carries the correlation, cause, actor and attributes.
 - A job carries the context to the worker.
 

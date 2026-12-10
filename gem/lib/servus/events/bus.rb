@@ -79,7 +79,7 @@ module Servus
         def enqueue_reactions(metadata, payload)
           invocations = Servus.config.routers.flat_map { |router| router.resolve(metadata.name, payload) }
 
-          Context.within(call_id: nil, causation_id: metadata.id) do
+          Context.within(causation_id: metadata.id) do
             invocations.uniq(&:key).each(&:enqueue)
           end
         end

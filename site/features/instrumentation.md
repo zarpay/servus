@@ -18,9 +18,9 @@ Servus writes its own [log lines](/features/logging) from these notifications, s
 | Key | Value |
 | --- | --- |
 | `service` | The service class |
-| `args` | The arguments, with records shown as `"Account#1"` and filtered with `log_filter_parameters` when it is set |
-| `call_id` | This call's own id |
-| `parent_call_id` | The `call_id` of the call this one was made in, or `nil` for a top-level call |
+| `args` | The arguments, filtered with `log_filter_parameters` when it is set |
+| `id` | This call's own id |
+| `causation_id` | What started this call: the call it was made in, or the call or event that enqueued its job. `nil` for a call nothing started |
 | `correlation_id` | Shared by every call and event in the chain (see [Context](/features/context)) |
 | `outcome` | One symbol for how the call ended (see below) |
 | `response` | The `Servus::Response`, when the call returns one |
@@ -30,7 +30,7 @@ Servus writes its own [log lines](/features/logging) from these notifications, s
 | `db_runtime_ms` | How long those queries took, in milliseconds. Only with ActiveRecord |
 | `exception`, `exception_object` | Set by ActiveSupport when the call raises |
 
-`call_id`, `parent_call_id` and `correlation_id` are there from the start of the call, so a subscriber's `start` sees them. `outcome`, `response`, `code`, `kind`, `duration_ms` and the database figures are set when the call ends.
+`id`, `causation_id` and `correlation_id` are there from the start of the call, so a subscriber's `start` sees them. `outcome`, `response`, `code`, `kind`, `duration_ms` and the database figures are set when the call ends.
 
 The database figures come from ActiveRecord's own counters, the ones behind the `ActiveRecord: 1.8ms (5 queries, 1 cached)` part of Rails' request log line. They include the queries of the calls this call makes, so a caller's count is never lower than its nested calls'. Without ActiveRecord the keys are not set.
 
@@ -97,7 +97,7 @@ end
 
 ### A call tree
 
-`parent_call_id` links each call to the call it was made in, and `correlation_id` groups every call of one request or job. A subscriber can write one structured line per call and rebuild the tree from them:
+`causation_id` links each call to what started it, and `correlation_id` groups every call of one request or job. A subscriber can write one structured line per call and rebuild the tree from them:
 
 ```ruby
 # config/initializers/servus.rb
@@ -110,8 +110,8 @@ ActiveSupport::Notifications.subscribe('call.servus') do |event|
   Rails.logger.info(
     {
       service: payload[:service].name,
-      call_id: payload[:call_id],
-      parent_call_id: payload[:parent_call_id],
+      id: payload[:id],
+      causation_id: payload[:causation_id],
       correlation_id: payload[:correlation_id],
       outcome: payload[:outcome],
       code: payload[:code],
@@ -122,4 +122,4 @@ ActiveSupport::Notifications.subscribe('call.servus') do |event|
 end
 ```
 
-A nested call ends before the call around it, so its line comes first. A job carries the correlation to the worker (see [Context](/features/context#jobs-carry-the-context)), so the calls a job makes share the correlation of the code that enqueued it. Their `parent_call_id` is `nil`: they were not made inside a call on the worker.
+A nested call ends before the call around it, so its line comes first. A job carries the correlation to the worker (see [Context](/features/context#jobs-carry-the-context)), so the calls a job makes share the correlation of the code that enqueued it, and their `causation_id` is the call or event that enqueued the job. An event's `metadata.causation_id` and `metadata.id` fit the same tree.

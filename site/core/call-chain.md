@@ -24,7 +24,7 @@ Treasury::TransferGold::Service.new(from_account: crown_account, to_account: wal
 
 ### 1. Start the call
 
-The call gets its own `call_id` in the [context](/features/context), and the [`call.servus`](/features/instrumentation#call-servus) notification starts. Its log subscriber writes the service class name and arguments at `info` level before anything else runs. This means even calls that fail validation are recorded.
+The call gets its own id, the `causation_id` of the [context](/features/context) while it runs, and the [`call.servus`](/features/instrumentation#call-servus) notification starts. Its log subscriber writes the service class name and arguments at `info` level before anything else runs. This means even calls that fail validation are recorded.
 
 ```
 Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_account=>2, :gold_dragons=>50}

@@ -8,7 +8,9 @@ module Servus
     #
     # - +service+: the service class
     # - +args+: the arguments, filtered by +config.log_filter_parameters+
-    # - +call_id+, +parent_call_id+: this call, and the call it was made in
+    # - +id+: this call
+    # - +causation_id+: what started it: the call it was made in, or the call
+    #   or event that enqueued its job
     # - +correlation_id+: shared by every call and event in the chain
     # - +outcome+: +:success+, +:failure+ or +:exception+
     # - +response+: the {Servus::Response}, unless it raised
@@ -32,19 +34,19 @@ module Servus
       # @return [Servus::Response]
       def instrument_call(service_class, args, &)
         parent = Context.current
-        call_id = Context.new_id
+        id = Context.new_id
         correlation_id = parent.correlation_id || Context.new_id
 
         payload = {
           service: service_class,
           args: Logger.log_parameters(args),
-          call_id: call_id,
-          parent_call_id: parent.call_id,
+          id: id,
+          causation_id: parent.causation_id,
           correlation_id: correlation_id,
           outcome: :exception
         }
 
-        Context.within(call_id:, correlation_id:) { publish_call(payload, &) }
+        Context.within(causation_id: id, correlation_id:) { publish_call(payload, &) }
       end
 
       # @param service_class [Class]

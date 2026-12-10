@@ -373,8 +373,9 @@ Added:
   event they emit and every job they enqueue. Everything in the block shares
   one correlation id: the one given, the one around it, or a new one.
 - `Servus.context` returns the current `Servus::Context`: `correlation_id`,
-  `call_id`, `causation_id`, `actor` and `attributes`. Every service call has
-  its own `call_id`; a call made outside any context starts a new correlation.
+  `causation_id`, `actor` and `attributes`. `causation_id` is the id of what
+  is running now: the service call, or the call or event that enqueued the
+  job. A call made outside any context starts a new correlation.
 - A job enqueued with `call_async` or by an event carries the context, and
   runs its service in it again, with the call or event that enqueued it as its
   `causation_id`.
@@ -412,8 +413,9 @@ Added:
   measure services. `enqueue.servus` does no work until something subscribes
   to it.
   - `call.servus` around every service call, always sent. Its payload carries
-    the `service`, the filtered `args`, `call_id`, `parent_call_id` (the call
-    it was made in), `correlation_id`, an `outcome` (`:success`, `:failure`
+    the `service`, the filtered `args`, its `id`, its `causation_id` (the call
+    it was made in, or the call or event that enqueued its job),
+    `correlation_id`, an `outcome` (`:success`, `:failure`
     or `:exception`), the `response`, the failure's `code` and `kind`, and
     `duration_ms`. With ActiveRecord, it also carries `db_queries`,
     `db_cached_queries` and `db_runtime_ms`, nested calls included.

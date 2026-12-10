@@ -66,6 +66,14 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
 
   def probe_context = AsyncContext::Probe.seen.sole
 
+  # Runs the enqueued jobs and returns the call.servus payload of the call in the job.
+  def job_call_payload
+    payloads = []
+    callback = ->(event) { payloads << event.payload }
+    ActiveSupport::Notifications.subscribed(callback, 'call.servus') { perform_enqueued_jobs }
+    payloads.sole
+  end
+
   context 'when a service enqueues a job' do
     before do
       Servus.with_context(actor: 'User#1', tenant: 'acme') { AsyncContext::Enqueuer.call }
@@ -75,7 +83,7 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
 
     it 'serializes the context with the enqueuing call as its cause' do
       expect(adapter.enqueued_jobs.sole['servus_context'])
-        .to eq('correlation_id' => enqueuer_context.correlation_id, 'causation_id' => enqueuer_context.call_id,
+        .to eq('correlation_id' => enqueuer_context.correlation_id, 'causation_id' => enqueuer_context.causation_id,
                'actor' => 'User#1', 'attributes' => { 'tenant' => 'acme' })
     end
 
@@ -86,17 +94,15 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
                                                actor: 'User#1', attributes: { tenant: 'acme' })
     end
 
-    it 'names the enqueuing call as the cause' do
-      perform_enqueued_jobs
-
-      expect(probe_context.causation_id).to eq(enqueuer_context.call_id)
+    it 'names the enqueuing call as the cause of the call in the job' do
+      expect(job_call_payload[:causation_id]).to eq(enqueuer_context.causation_id)
     end
 
-    it 'gives the call in the job a fresh call id' do
+    it 'runs the call in the job as its own cause' do
       perform_enqueued_jobs
 
-      expect(probe_context.call_id).to be_a(String)
-      expect(probe_context.call_id).not_to eq(enqueuer_context.call_id)
+      expect(probe_context.causation_id).to be_a(String)
+      expect(probe_context.causation_id).not_to eq(enqueuer_context.causation_id)
     end
 
     it 'leaves the worker context as it was after the job' do
@@ -106,12 +112,7 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
     end
 
     it 'publishes call.servus for the job call under the same correlation' do
-      payloads = []
-      callback = ->(event) { payloads << event.payload }
-      ActiveSupport::Notifications.subscribed(callback, 'call.servus') { perform_enqueued_jobs }
-
-      expect(payloads.sole).to include(service: AsyncContext::Probe, correlation_id: enqueuer_context.correlation_id,
-                                       parent_call_id: nil)
+      expect(job_call_payload).to include(service: AsyncContext::Probe, correlation_id: enqueuer_context.correlation_id)
     end
   end
 
@@ -121,10 +122,8 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
         AsyncContext::Probe.call_async(from: 'outside')
       end
 
-      perform_enqueued_jobs
-
-      expect(probe_context).to have_attributes(actor: 'User#2', attributes: { tenant: 'acme' }, causation_id: nil,
-                                               correlation_id: 'req-9')
+      expect(job_call_payload).to include(correlation_id: 'req-9', causation_id: nil)
+      expect(probe_context).to have_attributes(actor: 'User#2', attributes: { tenant: 'acme' })
     end
 
     it 'starts a correlation when it runs, if it was enqueued with none' do
@@ -180,10 +179,8 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
     end
 
     it 'names the event as the cause' do
-      perform_enqueued_jobs
-
-      expect(probe_context.causation_id).to eq(metadata.sole.id)
-      expect(metadata.sole.causation_id).to eq(AsyncContext::Emitter.seen.sole.call_id)
+      expect(job_call_payload[:causation_id]).to eq(metadata.sole.id)
+      expect(metadata.sole.causation_id).to eq(AsyncContext::Emitter.seen.sole.causation_id)
     end
 
     it 'keeps the correlation and the actor of the emitting call' do
@@ -207,9 +204,11 @@ RSpec.describe 'Servus::Context through async jobs', type: :job do
     it 'reads back serialized data that has no servus_context' do
       data = AsyncContext::Probe.servus_job_class.new.serialize.except('servus_context')
 
-      ActiveJob::Base.execute(data)
+      payloads = []
+      callback = ->(event) { payloads << event.payload }
+      ActiveSupport::Notifications.subscribed(callback, 'call.servus') { ActiveJob::Base.execute(data) }
 
-      expect(probe_context.causation_id).to be_nil
+      expect(payloads.sole[:causation_id]).to be_nil
     end
   end
 end

@@ -107,9 +107,9 @@ RSpec.describe "notifications" do
       end
     end
 
-    # Every call gets an id, and names the call it was made in. They share
-    # one correlation id, so a subscriber can rebuild the call tree.
-    it "carries the call tree: call_id, parent_call_id and correlation_id" do
+    # Every call gets an id, and names what caused it: here, the call it was
+    # made in. They share one correlation id, so a subscriber can rebuild the tree.
+    it "carries the call tree: id, causation_id and correlation_id" do
       debtor = create(:vault, gold_dragons: 100)
       bank = create(:vault)
       payloads = payloads_of("call.servus") do
@@ -118,7 +118,7 @@ RSpec.describe "notifications" do
 
       expect(payloads.size).to be > 1
       outer = payloads.last
-      expect(payloads[0...-1].map { |payload| payload[:parent_call_id] }).to all(eq(outer[:call_id]))
+      expect(payloads[0...-1].map { |payload| payload[:causation_id] }).to all(eq(outer[:id]))
       expect(payloads.map { |payload| payload[:correlation_id] }.uniq.size).to eq(1)
     end
 

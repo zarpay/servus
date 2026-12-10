@@ -246,7 +246,7 @@ RSpec.describe 'Servus notifications' do
       end
     end
 
-    it 'carries the call id and correlation id the service runs with' do
+    it 'carries the id and correlation id the service runs with' do
       seen = nil
       probe = service('Probe') do
         define_method(:call) do
@@ -257,16 +257,16 @@ RSpec.describe 'Servus notifications' do
 
       payload = notifications('call.servus') { probe.call }.sole.payload
 
-      expect(payload).to include(call_id: seen.call_id, correlation_id: seen.correlation_id, parent_call_id: nil)
-      expect(payload[:call_id]).to match(uuid)
+      expect(payload).to include(id: seen.causation_id, correlation_id: seen.correlation_id, causation_id: nil)
+      expect(payload[:id]).to match(uuid)
     end
 
     it 'names the call a nested call was made in, sharing its correlation' do
       inner_event, outer_event = notifications('call.servus') { outer.call }
 
-      expect(inner_event.payload[:parent_call_id]).to eq(outer_event.payload[:call_id])
+      expect(inner_event.payload[:causation_id]).to eq(outer_event.payload[:id])
       expect(inner_event.payload[:correlation_id]).to eq(outer_event.payload[:correlation_id])
-      expect(inner_event.payload[:call_id]).not_to eq(outer_event.payload[:call_id])
+      expect(inner_event.payload[:id]).not_to eq(outer_event.payload[:id])
     end
 
     it 'gives separate top-level calls separate correlations' do

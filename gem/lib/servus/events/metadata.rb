@@ -32,7 +32,7 @@ module Servus
           name: name,
           occurred_at: Time.now.utc,
           correlation_id: context.correlation_id || Context.new_id,
-          causation_id: context.call_id || context.causation_id,
+          causation_id: context.causation_id,
           actor: context.actor,
           attributes: context.attributes,
           service: service&.name

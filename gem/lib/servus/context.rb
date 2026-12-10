@@ -4,8 +4,10 @@ require 'securerandom'
 
 # Servus namespace
 module Servus
-  # What a chain of calls shares: one correlation id, the call or event that
-  # led here, who is acting, and the application's own attributes.
+  # What a chain of calls shares: one correlation id, who is acting, and the
+  # application's own attributes. +causation_id+ is the id of what is running
+  # now: the current service call, or the call or event that enqueued the
+  # current job.
   #
   # The first service call outside any context starts one with a new
   # correlation id, and the calls and events it leads to share it. A job that
@@ -16,7 +18,6 @@ module Servus
   class Context < Data.define(
     :correlation_id,
     :causation_id,
-    :call_id,
     :actor,
     :attributes
   )
@@ -24,11 +25,10 @@ module Servus
     private_constant :KEY
 
     # @api private
-    def initialize(correlation_id: nil, causation_id: nil, call_id: nil, actor: nil, attributes: {})
+    def initialize(correlation_id: nil, causation_id: nil, actor: nil, attributes: {})
       super(
         correlation_id:,
         causation_id:,
-        call_id:,
         actor:,
         attributes: attributes.transform_keys(&:to_sym).freeze
       )
@@ -63,7 +63,6 @@ module Servus
         within(
           correlation_id: values[:correlation_id],
           causation_id: values[:causation_id],
-          call_id: nil,
           actor: values[:actor],
           attributes: (values[:attributes] || {}).transform_keys(&:to_sym),
           &
@@ -93,15 +92,14 @@ module Servus
       end
     end
 
-    # What a job carries: this chain, with the call or event that enqueued
-    # the job as its cause.
+    # What a job carries: this chain, with what enqueued the job as its cause.
     #
     # @api private
     # @return [Hash{String => Object}]
     def to_job
       {
         'correlation_id' => correlation_id,
-        'causation_id' => call_id || causation_id,
+        'causation_id' => causation_id,
         'actor' => actor,
         'attributes' => attributes.transform_keys(&:to_s)
       }

@@ -601,7 +601,7 @@ The app subscribes to none of these by nature: they are for tracers and metrics.
 | `call.servus` | `outcome: :failure` from `rescue_from` | `app/services/application_service.rb` | `spec/instrumentation/notifications_spec.rb` — "is :failure for an exception rescue_from turned into one" |
 | `call.servus` | `outcome: :exception`, no response | `app/services/treasury/transfer_gold/service.rb` (schema) | `spec/instrumentation/notifications_spec.rb` — "is :exception when the call raised" |
 | `call.servus` | arguments filtered | `config/initializers/servus.rb` (`log_filter_parameters`) | `spec/instrumentation/notifications_spec.rb` — "filters sensitive arguments" |
-| `call.servus` | `call_id`, `parent_call_id`, `correlation_id` | `app/services/iron_bank/collect_debt/service.rb` (nested calls) | `spec/instrumentation/notifications_spec.rb` — "carries the call tree: call_id, parent_call_id and correlation_id" |
+| `call.servus` | `id`, `causation_id`, `correlation_id` | `app/services/iron_bank/collect_debt/service.rb` (nested calls) | `spec/instrumentation/notifications_spec.rb` — "carries the call tree: id, causation_id and correlation_id" |
 | `call.servus` | `db_queries`, `db_cached_queries`, `db_runtime_ms`, `duration_ms` | `app/services/treasury/transfer_gold/service.rb` | `spec/instrumentation/notifications_spec.rb` — "carries the database work the call did" |
 | `stream.servus` | sent on read, not on call | `app/services/ledger/stream_entries/service.rb` | `spec/instrumentation/notifications_spec.rb` — "is not sent by the call" |
 | `stream.servus` | payload `service`, `written`, `error: nil` | same | `spec/instrumentation/notifications_spec.rb` — "carries the service and how many values were written" |
