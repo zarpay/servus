@@ -31,6 +31,7 @@ module Servus
     include Servus::Events::Emitter
 
     extend Servus::Schema::Declaration
+    extend Servus::Support::DeclaredFailures
 
     # @!method self.schema(arguments: nil, result: nil, failure: nil, stream: nil)
     #   Declares the JSON Schemas this service is validated against. A keyword

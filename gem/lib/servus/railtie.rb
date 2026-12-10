@@ -30,6 +30,10 @@ module Servus
       app.config.watchable_files.concat(Servus::Errors.files)
     end
 
+    rake_tasks do
+      load File.expand_path('tasks/servus.rake', __dir__)
+    end
+
     initializer 'servus.job_async' do
       ActiveSupport.on_load(:active_job) do
         require 'servus/extensions/async/ext'
@@ -51,10 +55,6 @@ module Servus
         require 'servus/extensions/lazily/ext'
         Servus::Base.extend Servus::Extensions::Lazily::Call
       end
-    end
-
-    initializer 'servus.event_logging' do
-      Servus::Events::Bus.enable_logging!
     end
 
     # Load event classes, clear caches on reload

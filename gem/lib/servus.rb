@@ -16,6 +16,8 @@ require_relative 'servus/railtie' if defined?(Rails::Railtie)
 
 # Config
 require_relative 'servus/config'
+require_relative 'servus/support/plain'
+require_relative 'servus/context'
 
 # Schema
 require_relative 'servus/schema/errors'
@@ -28,6 +30,8 @@ require_relative 'servus/schema'
 
 # Support
 require_relative 'servus/support/logger'
+require_relative 'servus/support/rendering'
+require_relative 'servus/support/log_subscriber'
 require_relative 'servus/support/data_object'
 require_relative 'servus/exceptions'
 require_relative 'servus/failure'
@@ -37,12 +41,14 @@ require_relative 'servus/stream'
 require_relative 'servus/support/outcomes'
 require_relative 'servus/schema/validator'
 require_relative 'servus/support/rescuer'
+require_relative 'servus/support/declared_failures'
 require_relative 'servus/support/instrumentation'
 require_relative 'servus/support/lockdown'
 
 # Events
 require_relative 'servus/events/errors'
 require_relative 'servus/events/bus'
+require_relative 'servus/events/metadata'
 require_relative 'servus/events/emitter'
 require_relative 'servus/event'
 
@@ -63,3 +69,6 @@ require_relative 'servus/extensions/lazily/errors'
 require_relative 'servus/version'
 require_relative 'servus/call'
 require_relative 'servus/base'
+require_relative 'servus/manifest'
+
+Servus::Support::LogSubscriber.attach!

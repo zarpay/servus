@@ -33,6 +33,8 @@ module Servus
   #   SufficientBalanceGuard.enforce!(account: from_account, amount: amount)
   #   SufficientBalanceGuard.passes?(account: from_account, amount: amount)
   class Guard
+    extend Servus::Support::DeclaredFailures
+
     FAILED = :servus_guard_failure
     private_constant :FAILED
 
@@ -100,6 +102,7 @@ module Servus
     # @raise [Servus::Errors::UnknownCodeError] for a code the catalog does not have
     def failure(code, message: nil, data: nil)
       error = Servus::Errors.build(code, message: message, data: data)
+      self.class.verify_declared_failure!(error)
       throw(FAILED, Servus::Response.new(error: error))
     end
   end

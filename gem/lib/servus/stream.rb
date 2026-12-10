@@ -38,7 +38,6 @@ module Servus
       raised = reader_exception_while { read_into(writer) }
       raise raised if raised
 
-      Support::Logger.log_stream(@service_class, writer.written, error)
       self
     end
 
@@ -75,11 +74,13 @@ module Servus
       rescued = Support::Rescuer.response_for(@service_class, e)
       raise unless rescued&.failure?
 
+      @service_class.verify_declared_failure!(rescued.error)
       rescued.error
     end
 
     # @raise [Servus::InvalidResultError] for data that breaks the catalog entry's schema
     def checked(error)
+      @service_class.verify_declared_failure!(error)
       Schema::Validator.validate_error!(@service_class, error)
       error
     end

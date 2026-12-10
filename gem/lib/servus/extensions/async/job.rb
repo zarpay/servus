@@ -6,6 +6,9 @@ module Servus
       # Abstract ActiveJob base class. {Call} generates one named subclass per
       # service; the job runs its service through {Servus::Base.call}.
       #
+      # A job carries the {Servus::Context} it was enqueued in, with the call
+      # or event that enqueued it as its cause, and runs its service in it.
+      #
       # @example
       #   Treasury::TransferGold::ServiceJob.servus_service
       #   # => Treasury::TransferGold::Service
@@ -13,10 +16,31 @@ module Servus
         # @return [Class<Servus::Base>, nil] the service this job runs
         class_attribute :servus_service
 
+        # @return [Hash, nil] the context the job was enqueued in, as {Servus::Context#to_job} wrote it
+        attr_accessor :servus_context
+
+        # Takes the context of the code that builds the job, which is the code
+        # that enqueues it.
+        def initialize(...)
+          super
+          @servus_context = Servus::Context.current.to_job
+        end
+
+        # @return [Hash]
+        def serialize
+          super.merge('servus_context' => servus_context)
+        end
+
+        # @param job_data [Hash]
+        def deserialize(job_data)
+          super
+          self.servus_context = job_data['servus_context']
+        end
+
         # @param args [Hash] keyword arguments for the service
         # @return [Servus::Response] the service's result
         def perform(**args)
-          self.class.servus_service.call(**args)
+          Servus::Context.restore(servus_context) { self.class.servus_service.call(**args) }
         end
       end
     end

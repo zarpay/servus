@@ -25,9 +25,8 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
   match do |block|
     @captured_events = []
 
-    subscription = ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |name, *_args, payload|
-      event_name = name.sub('servus.events.', '').to_sym
-      @captured_events << { name: event_name, payload: payload }
+    subscription = ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |*, data|
+      @captured_events << { name: data[:metadata].name, payload: data[:payload], metadata: data[:metadata] }
     end
 
     block.call

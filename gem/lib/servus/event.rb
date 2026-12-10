@@ -86,21 +86,34 @@ module Servus
         @invocations || []
       end
 
-      # Emits this event through the Bus. The payload is enriched by
-      # {Servus::Config#event_payload_enricher}, then validated.
+      # Names the payload key that says what the event is about, such as
+      # +:user_id+. Its value is the event's {Servus::Events::Metadata#subject}.
+      # Returns the key when called without one.
       #
-      # @param payload [Hash] the event payload
-      # @return [void]
-      # @raise [RuntimeError] if the event has no name
+      # @param key [Symbol, nil]
+      # @return [Symbol, nil]
       #
       # @example
-      #   UserCreated.emit({ user_id: user.id })
+      #   class GoldTransferred < Servus::Event
+      #     subject :from_vault_id
+      #   end
+      def subject(key = nil)
+        return @subject if key.nil?
+
+        @subject = key.to_sym
+      end
+
+      # Emits this event: validates the payload against its schema, then
+      # hands it to the Bus.
+      #
+      # @param payload [Hash]
+      # @return [void]
+      # @raise [Servus::ValidationError] for a payload that breaks the schema
+      # @raise [Servus::Events::Errors::InvalidPayloadError] for a payload that is not plain JSON data
       def emit(payload)
         raise 'No event configured. Call event_name :name first.' unless @event_name
 
-        payload = Servus.config.enrich_event_payload(payload, event_name: @event_name)
         Servus::Schema::Validator.validate_event_payload!(self, payload)
-
         Servus::Events::Bus.send(:emit, @event_name, payload)
       end
 
