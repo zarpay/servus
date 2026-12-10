@@ -40,6 +40,7 @@ Rails.application.routes.draw do
 
   # The controller layer, proven through real routes: config/routes/proving_http.rb.
   draw(:proving_http)
+  post "proving/services/tithes", to: "proving/services/tithes#create"
 
   get "up" => "rails/health#show", as: :rails_health_check
 end

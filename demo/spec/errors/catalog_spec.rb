@@ -33,13 +33,12 @@ RSpec.describe Servus::Errors do
       expect(Servus.config.root).to eq(Rails.root.to_s)
     end
 
+    # Compared with the directory rather than a fixed list, so a domain that
+    # adds its own file (as Proving::Services does) is counted too.
     it "are every match of the glob in config.errors_path" do
-      on_disk = Dir[Rails.root.join("config/servus/errors/*.yml")].map { |file| File.basename(file) }.sort
-      read = described_class.files.map { |file| File.basename(file) }
-
-      # Every file on disk, whichever areas of the app have added one.
-      expect(read).to eq(on_disk)
-      expect(read).to include(*%w[citadel.yml iron_bank.yml ledger.yml ravens.yml shared.yml treasury.yml])
+      expect(described_class.files.map { |file| File.basename(file) })
+        .to eq(Dir[Rails.root.join("config/servus/errors/*.yml")].map { |file| File.basename(file) }.sort)
+        .and include("citadel.yml", "iron_bank.yml", "ledger.yml", "ravens.yml", "shared.yml", "treasury.yml")
     end
 
     it "are read into one catalog, the codes the app's guards use among them" do
