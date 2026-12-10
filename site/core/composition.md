@@ -70,9 +70,9 @@ change rather than a switch between two different calling conventions.
 ## Preconditions belong in guards
 
 Composition is for invoking other services. When you're enforcing a
-precondition rather than calling something, reach for a
-[guard](/features/guards) instead — guards halt the service without the caller
-writing any branching at all.
+precondition rather than calling something, write `failure(...) unless ...`, or,
+for a rule several services share, a [guard](/features/guards):
+`SomeGuard.enforce!(...)` ends the service without any branching at all.
 
 ## Driving a service from outside
 

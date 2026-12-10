@@ -38,9 +38,9 @@ RSpec.describe Servus::Errors do
         .to eq(%w[citadel.yml iron_bank.yml ledger.yml ravens.yml shared.yml treasury.yml])
     end
 
-    it "are read into one catalog, with the codes Servus's own guards use" do
+    it "are read into one catalog, the codes the app's guards use among them" do
       expect(catalog.codes).to include(:record_not_found, :"treasury.insufficient_gold",
-                                       :"iron_bank.loans.declined", :"servus.guards.presence")
+                                       :"iron_bank.loans.declined", :disloyal_house)
     end
 
     it "remember which file each entry came from" do
@@ -104,7 +104,7 @@ RSpec.describe Servus::Errors do
   # ---------------------------------------------------------------------------
   #
   # A code is the full dotted path to its entry, wherever it is written: in
-  # `failure`, in a guard's `error`, in `rescue_from use:`. Nothing is looked
+  # `failure`, in a guard's `failure`, in `rescue_from use:`. Nothing is looked
   # up from the failing class's namespace.
   describe "looking up a code" do
     it "finds a full code from anywhere" do
@@ -215,12 +215,12 @@ RSpec.describe Servus::Errors do
       expect(described_class.catalog.codes).not_to include(:"treasury.insufficient_gold")
     end
 
-    # A path that matches nothing is not a mistake: the app has no catalog,
-    # and failures name kinds. Servus's own codes are always there.
-    it "is only Servus's own codes when no file matches" do
+    # A path that matches nothing is not a mistake: the app has no catalog.
+    # Servus ships no codes of its own, so the catalog is empty.
+    it "is empty when no file matches" do
       Servus.config.errors_path = File.join(directory, "*.yml")
 
-      expect(described_class.reload!.codes).to all(satisfy { |code| code.to_s.start_with?("servus.") })
+      expect(described_class.reload!.codes).to be_empty
     end
 
     # When two files give one kind a status, the later file wins. A new kind
@@ -268,29 +268,9 @@ RSpec.describe Servus::Errors do
   # Every failure has a code
   # ---------------------------------------------------------------------------
   #
-  # There is no failure without a catalog code. Where nothing names one,
-  # Servus's own catalog does.
+  # There is no failure without a catalog code. An exception has none of its
+  # own, so a rescue_from that turns it into a failure names one.
   describe "a failure with no code of its own" do
-    # A guard without `error` fails with :"servus.guards.failed".
-    let(:codeless_guard) do
-      Class.new(Servus::Guard) do
-        def test? = false
-      end
-    end
-
-    it "is servus.guards.failed for a guard that declares no code" do
-      error = codeless_guard.new.error
-
-      expect(error.code).to eq(:"servus.guards.failed")
-      expect(error.kind).to eq(:unprocessable)
-      expect(error.message).to eq("A precondition was not met")
-    end
-
-    it "is the declared code for a guard that declares one, and Servus's own" do
-      expect(LoyalHouseGuard.new(house: build(:house, :rebellious)).error.code).to eq(:disloyal_house)
-      expect(Servus::Guards::PresenceGuard.new(name: nil).error.code).to eq(:"servus.guards.presence")
-    end
-
     # ApplicationService maps Timeout::Error with `use: :upstream_timeout`,
     # a catalog code whose kind is timeout.
     it "is the catalogued code a rescue_from names" do

@@ -28,8 +28,7 @@ Servus sends an [ActiveSupport notification](https://guides.rubyonrails.org/acti
 | Outcome | When |
 | --- | --- |
 | `:success` | The response is a success |
-| `:failure` | A failure response that is not a guard: `failure`, or an exception that `rescue_from` handles |
-| `:guard` | A guard failed |
+| `:failure` | A failure response: `failure`, a guard's `enforce!`, or an exception that `rescue_from` handles |
 | `:exception` | An exception raised out of the call, or a `throw` through it |
 
 When a schema check fails, the outcome is `:exception` and `exception_object` tells you which check failed:

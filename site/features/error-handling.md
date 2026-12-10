@@ -68,6 +68,8 @@ def funds_available!
 end
 ```
 
+A [guard's](/features/guards) `enforce!` ends the service the same way, from anywhere `failure` can.
+
 From `call` or any method it calls, the response is validated against the catalog entry's data schema and the service's failure schema, logged, and emits `on: :failure` events.
 
 It is a `throw`, not an exception. `rescue` inside the service does not catch it, `ensure` still runs, and `rescue_from` never sees it. A `failure` in a nested service ends only that service; the outer one receives a failed `Response`.
@@ -127,7 +129,6 @@ error.code     # => :"treasury.insufficient_funds"
 error.kind     # => :unprocessable
 error.message  # => "Only 10 gold dragons available"
 error.data     # => { available: 10, required: 50 }, read as error.data.available
-error.guard?   # => false, true when a guard produced it
 error.cause    # => nil, or the exception rescue_from converted
 error.to_h     # => { code: ..., kind: ..., message: ..., data: { available: 10, required: 50 } }
 ```
@@ -232,6 +233,7 @@ A block that neither returns a `success` nor calls `failure` leaves the exceptio
 | Situation | Use | Why |
 | --- | --- | --- |
 | Business rule prevents the action | `failure(...)` | Caller can handle it — it's an expected outcome |
+| A rule several services share | A [guard](/features/guards) | Written once, enforced by name with `SomeGuard.enforce!(...)`, which fails like `failure` |
 | Input violates the schema | Schema validation | Caught before `call` runs — see [Schema Validation](/features/schema-validation) |
 | External dependency times out | `rescue_from` | Converts infrastructure exceptions into caller-friendly failures |
 | System invariant is broken | `error!()` or let it raise | The application is in a bad state — don't normalize it |

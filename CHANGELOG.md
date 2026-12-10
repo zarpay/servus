@@ -75,7 +75,7 @@ Added:
   reader's locale when the message is read.
 - `error.matches?` takes a full code or a group, or `kind:` as a keyword. A
   name that is neither a code nor a group raises `UnknownCodeError`.
-- `error.guard?` and `error.cause`.
+- `error.cause`.
 - `Servus::Errors.build(code, message:, data:)` builds the error a failure
   would carry.
 - `config.errors_path` (a path or a glob, relative to `config.root`) and
@@ -109,25 +109,45 @@ Changed:
 
 Breaking:
 
-- A guard declares the catalog code it fails with, `error :code`, in place of
-  `http_status` and `error_code`. Its message comes from the catalog entry,
-  and the `error` block returns the error's data. The `message` DSL,
-  `Guard.message` and `Servus::Support::MessageResolver` are removed.
-- A guard defines `test?` in place of `test`.
-- A guard that declares no code fails with `servus.guards.failed`, where 1.x
-  used `validation_failed`. The built-in guards fail with
-  `servus.guards.presence`, `.truthy`, `.falsey` and `.state`, with their
-  details on `error.data`.
+- A guard is a class with an `initialize`, taking its arguments as keywords,
+  and a `verify`, which returns when the guard passes and calls
+  `failure(code, message:, data:)` with the full code of a catalog entry when
+  it does not. The DSL is removed: `http_status`, `error_code`, `message`
+  (with `Servus::Support::MessageResolver`), `kwargs` and the readers for
+  each argument, `test` and the instance methods `message` and `error`.
+- Services call a guard by name, `SomeGuard.enforce!(...)` and
+  `SomeGuard.check?(...)`. The generated `enforce_<name>!` and
+  `check_<name>?` methods are removed, with the `Servus::Guards` module that
+  held them.
+- The built-in guards are removed: `PresenceGuard`, `TruthyGuard`,
+  `FalseyGuard` and `StateGuard`, with `enforce_presence!`, `enforce_truthy!`,
+  `enforce_falsey!`, `enforce_state!` and their `check_` versions. Write each
+  check as a `failure` with a code of your own.
+- `config.include_default_guards` is removed.
+- The Railtie no longer requires the files under `config.guards_dir`. Rails
+  autoloads guards like any other class, and `config.guards_dir` is only
+  where `rails g servus:guard` writes them.
 - A failed guard is an ordinary failure response: `GuardError` and the
-  `:guard_failure` throw are gone.
+  `:guard_failure` throw are gone, and nothing marks a failure as a guard's.
+  The `guard failed:` log line is gone; a failed guard is logged as any
+  failure is.
 
-Fixed:
+Added:
 
-- A guard argument that is `false` or `nil` is read as that value. 1.x raised
-  `NameError` for it.
-- `config.include_default_guards` takes effect whenever it is set, in an
-  initializer too. 1.x read it only when Servus was required, so setting it to
-  `false` in an initializer left the built-in guards defined.
+- `SomeGuard.enforce!(...)` ends the running service with the guard's
+  failure wherever it is called: in `call`, in a method it calls, inside a
+  `stream` block or in a `rescue_from` block. Outside a service it raises
+  `Servus::Failure`.
+- `SomeGuard.check?(...)` runs the same `verify` and returns `true` or
+  `false`, anywhere.
+- A guard's failure data is validated against its catalog entry's `data`
+  schema, as a service's is.
+- A guard can enforce another inside `verify`; it then fails with that
+  guard's failure, whether it was asked with `enforce!` or `check?`.
+- A guard enforced in a `rescue_from` block keeps the rescued exception as
+  its failure's `cause`, as `failure` there does.
+- `rails g servus:guard` suggests a placeholder code grouped by the guard's
+  namespace.
 
 ### Schemas and validation
 
@@ -194,8 +214,8 @@ Added:
 
 - `stream { |out| out << value }` in a service returns a success whose data
   is a `Servus::Stream`. The block runs when the stream is read.
-- `failure`, a guard, or an exception the service declares with `rescue_from`
-  ends a stream with a failure, found afterwards on `stream.error`. An
+- `failure`, a guard's `enforce!`, or an exception the service declares with
+  `rescue_from` ends a stream with a failure, found afterwards on `stream.error`. An
   exception raised by the code reading the stream reaches the reader.
 - A `stream` schema for the values of a stream, raising
   `Servus::InvalidStreamError`. The first value is checked by default;
@@ -253,7 +273,7 @@ Breaking:
 
 - `be_service_failure` and `raise_service_failure` take a full code or a
   group, or `kind:` as a keyword, in place of an error class.
-- `be_guard_failure` is removed. Use `be_service_failure(:"code").from_guard`.
+- `be_guard_failure` is removed. Use `be_service_failure(:"code")`.
 - The schema example fixtures are removed: `servus_arguments_example`,
   `servus_result_example`, `servus_failure_example` and
   `Servus::Testing::ExampleExtractor`.
@@ -266,7 +286,7 @@ Breaking:
 
 Added:
 
-- `be_service_failure(...).with_data(...)` and `.from_guard`.
+- `be_service_failure(...).with_data(...)`.
 - The `raise_service_failure` matcher, for request specs.
 - `Servus::Testing::StreamHelpers`: `sse_events`.
 
@@ -290,6 +310,8 @@ Breaking:
 - Generated classes are nested in a module for each part of their namespace
   (`module Treasury` / `module TransferGold`), in place of the compact
   `module Treasury::TransferGold`.
+- `servus:guard` writes a guard with an empty `verify`, and a spec that calls
+  `check?`.
 
 Added:
 
@@ -317,7 +339,7 @@ Added:
   something subscribes to them.
   - `call.servus` around every service call. Its payload carries the
     `service`, the filtered `args`, the `response` and an `outcome`:
-    `:success`, `:failure`, `:guard` or `:exception`.
+    `:success`, `:failure` or `:exception`.
   - `enqueue.servus` around every `call_async`, with the `service`, the
     filtered `args` and the `job`.
   - `emit.servus` around every event emitted, with the `event` and the

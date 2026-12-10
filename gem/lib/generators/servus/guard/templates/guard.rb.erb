@@ -28,7 +28,7 @@ class <%= guard_class_name.demodulize %> < Servus::Guard
   #
   #   return if @account.balance >= @amount
   #
-  #   failure(:"guards.<%= file_name %>", data: { balance: @account.balance, required: @amount })
+  #   failure(:"<%= example_code %>", data: { balance: @account.balance, required: @amount })
 <%- end -%>
   def verify
     # TODO: Return when the condition holds, and call failure when it does not

@@ -76,8 +76,8 @@ end
 ### Guard failures
 
 ```ruby
-describe "when the sender account is frozen" do
-  let(:from_account) { create(:account, balance: 1000, frozen: true) }
+describe "when the sender cannot cover the transfer" do
+  let(:from_account) { create(:account, balance: 10) }
 
   it "does not change any balances" do
     expect { result }
@@ -85,15 +85,14 @@ describe "when the sender account is frozen" do
       .and not_change { to_account.reload.balance }
   end
 
-  it "returns a guard failure" do
+  it "fails with the guard's code" do
     expect(result).to be_failure
-    expect(result.error).to be_guard
-    expect(result.error.code).to eq(:"treasury.ineligible_transfer")
+    expect(result.error.code).to eq(:"treasury.insufficient_funds")
   end
 end
 ```
 
-Guard failures produce the same `Response` shape as any other failure — you test them the same way.
+A failed [guard](/features/guards) produces the same `Response` as any other failure, so you test it the same way. Test the guard's rule itself in [its own spec](/testing/guards).
 
 ## What NOT to test
 
@@ -221,7 +220,7 @@ expect(result).to be_service_success
 
 ### `be_service_failure`
 
-Match any failure, or narrow it by a full code, a group or `kind:`, and by message, data and whether a guard produced it:
+Match any failure, or narrow it by a full code, a group or `kind:`, and by message and data:
 
 ```ruby
 expect(result).to be_service_failure
@@ -230,8 +229,6 @@ expect(result).to be_service_failure(:treasury)        # any code in the group
 expect(result).to be_service_failure(kind: :unprocessable)  # any failure of the kind
 expect(result).to be_service_failure(kind: :not_found).with_message("Account not found")
 expect(result).to be_service_failure(:"treasury.insufficient_funds").with_data(available: 10)
-expect(result).to be_service_failure.from_guard
-expect(result).to be_service_failure(:"treasury.ineligible_transfer").from_guard
 ```
 
 The name is matched with [`error.matches?`](/features/error-handling#the-error). A name that is neither a code nor a group in the catalog raises `Servus::Errors::UnknownCodeError`, so a typo fails the spec instead of passing it. `with_data` accepts RSpec matchers, such as `with_data(hash_including(available: 10))`.
@@ -241,11 +238,11 @@ These replace verbose multi-line assertions:
 ```ruby
 # Before
 expect(result).to be_failure
-expect(result.error).to be_guard
-expect(result.error.code).to eq(:"treasury.ineligible_transfer")
+expect(result.error.code).to eq(:"treasury.insufficient_funds")
+expect(result.error.data.available).to eq(10)
 
 # After
-expect(result).to be_service_failure(:"treasury.ineligible_transfer").from_guard
+expect(result).to be_service_failure(:"treasury.insufficient_funds").with_data(available: 10)
 ```
 
 ### `raise_service_failure`

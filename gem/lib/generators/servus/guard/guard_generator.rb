@@ -52,6 +52,12 @@ module Servus
       def modules
         class_path.map(&:camelize)
       end
+
+      # A placeholder catalog code, grouped by the guard's namespace:
+      # +treasury/sufficient_balance+ suggests +treasury.sufficient_balance+.
+      def example_code
+        [*class_path, file_name].join('.')
+      end
     end
   end
 end

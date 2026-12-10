@@ -241,92 +241,94 @@ rails d servus:event gold_transferred
 Generates a guard class and spec.
 
 ```bash
-rails g servus:guard eligible_transfer
+rails g servus:guard sufficient_balance
 
-=> create  app/guards/eligible_transfer_guard.rb
-=> create  spec/guards/eligible_transfer_guard_spec.rb
+=> create  app/guards/sufficient_balance_guard.rb
+=> create  spec/guards/sufficient_balance_guard_spec.rb
 ```
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `name` | Yes | Guard name in snake_case, optionally namespaced (e.g., `eligible_transfer`, `treasury/eligible_transfer`). A trailing `_guard` is optional: `eligible_transfer_guard` generates the same class. |
+| `name` | Yes | Guard name in snake_case, optionally namespaced (e.g., `sufficient_balance`, `treasury/sufficient_balance`). A trailing `_guard` is optional: `sufficient_balance_guard` generates the same class. |
 
 | Option | Description |
 | --- | --- |
-| `--no-docs` | Leave out the YARD documentation comments and commented examples, including the commented `error` declaration. The `test?` placeholder is still generated. |
+| `--no-docs` | Leave out the YARD documentation comments and the commented examples. The empty `verify` is still generated. |
 
 ### Generated guard
 
-Without `--no-docs` (the YARD comment above the class, with examples of `enforce_eligible_transfer!` and `check_eligible_transfer?`, and the comment above `test?` are left out here):
+Without `--no-docs`:
 
 ```ruby
-# app/guards/eligible_transfer_guard.rb
+# app/guards/sufficient_balance_guard.rb
 # frozen_string_literal: true
 
-class EligibleTransferGuard < Servus::Guard
-  # The full code of the catalog entry this guard fails with. Declare it in
-  # your error catalog (config/servus/errors.yml), then uncomment. The block
-  # returns the error's data, which the entry's message interpolates. Until
-  # then, the guard fails with servus.guards.failed.
+# A reusable precondition: passes, or fails with a code from the error catalog.
+#
+# @example In a service: ends the service with the guard's failure
+#   SufficientBalanceGuard.enforce!(account: account, amount: amount)
+#
+# @example Anywhere: true or false
+#   SufficientBalanceGuard.check?(account: account, amount: amount)
+#
+# @see Servus::Guard
+class SufficientBalanceGuard < Servus::Guard
+  # Take the guard's arguments as keywords, as `enforce!` and `check?` are
+  # given them:
   #
-  # error :"guards.eligible_transfer" do
-  #   { balance: account.balance, required: amount }
-  # end
-
-  def test?
-    # TODO: Implement the condition
-    true
+  #   def initialize(account:, amount:)
+  #     @account = account
+  #     @amount = amount
+  #   end
+  #
+  # Returns when the guard passes. When it does not, call `failure` with the
+  # full code of an entry in your error catalog (config/servus/errors.yml),
+  # and the data its message interpolates:
+  #
+  #   return if @account.balance >= @amount
+  #
+  #   failure(:"sufficient_balance", data: { balance: @account.balance, required: @amount })
+  def verify
+    # TODO: Return when the condition holds, and call failure when it does not
   end
 end
 ```
 
-With `--no-docs`, the class holds only `test?`.
+With `--no-docs`, the class holds only the empty `verify`. A namespaced name nests the class in a module for each part of the namespace: `treasury/sufficient_balance` generates `Treasury::SufficientBalanceGuard` in `app/guards/treasury/sufficient_balance_guard.rb`.
+
+The code in the commented example, `sufficient_balance`, is a placeholder made from the guard's name, grouped by its namespace (`treasury/sufficient_balance` suggests `treasury.sufficient_balance`): use a code from your catalog, such as `treasury.insufficient_funds`, and add the entry if it is new. See [Guards](/features/guards).
 
 ### Generated spec
 
-With `--no-docs`. Without it, the spec also has a commented example of testing `test?` with a stand-in object.
+With `--no-docs`. Without it, the spec also has a commented example of testing a failure with `enforce!` and [`raise_service_failure`](/testing/services#raise-service-failure).
 
 ```ruby
-# spec/guards/eligible_transfer_guard_spec.rb
+# spec/guards/sufficient_balance_guard_spec.rb
 # frozen_string_literal: true
 
 require 'rails_helper'
 
-RSpec.describe EligibleTransferGuard do
-  describe '#test?' do
-    it 'returns true when validation passes' do
-      guard = described_class.new
-      expect(guard.test?).to be true
-    end
-  end
+RSpec.describe SufficientBalanceGuard do
+  # TODO: Test both outcomes. A failing guard, outside a service, raises
+  # Servus::Failure from enforce!:
+  #
+  #   it 'fails when the balance is too low' do
+  #     expect { described_class.enforce!(account: account, amount: 1_000) }
+  #       .to raise_service_failure(:"sufficient_balance")
+  #   end
 
-  describe '#error' do
-    it 'fails as a guard, with the kind of its code' do
-      error = described_class.new.error
-
-      expect(error).to be_guard
-      expect(error.kind).to eq(:unprocessable)
-    end
-  end
-
-  describe 'method registration' do
-    it 'defines enforce_eligible_transfer! on Servus::Guards' do
-      expect(Servus::Guards.method_defined?(:enforce_eligible_transfer!)).to be true
-    end
-
-    it 'defines check_eligible_transfer? on Servus::Guards' do
-      expect(Servus::Guards.method_defined?(:check_eligible_transfer?)).to be true
-    end
+  it 'passes' do
+    expect(described_class.check?).to be true
   end
 end
 ```
 
-The generated spec passes as it stands: `servus.guards.failed` is an `unprocessable` failure. Once the guard declares its own code, change the expected kind to that entry's.
+The generated spec passes as it stands: the empty `verify` never fails. Once the guard takes arguments, the spec has to pass them, and it should test both outcomes. See [Testing Guards](/testing/guards).
 
 ### Destroy
 
 ```bash
-rails d servus:guard eligible_transfer
+rails d servus:guard sufficient_balance
 ```
 
 ---

@@ -44,7 +44,7 @@ RSpec.describe IronBank::CollectDebt::Service do
     it "returns that step's failure as its own" do
       result = collect(5_000)
 
-      expect(result).to be_service_failure(:"treasury.insufficient_gold").from_guard
+      expect(result).to be_service_failure(:"treasury.insufficient_gold")
     end
 
     it "runs none of the steps after it" do

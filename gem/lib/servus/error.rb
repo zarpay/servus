@@ -101,6 +101,15 @@ module Servus
       "#<#{self.class} #{code} (#{kind}) #{message.inspect}>"
     end
 
+    # A copy of this error with +cause+ as its cause.
+    #
+    # @api private
+    # @param cause [Exception]
+    # @return [Servus::Error]
+    def with_cause(cause)
+      self.class.new(code: code, kind: kind, message: @message, data: plain_data, entry: entry, cause: cause)
+    end
+
     private
 
     # {#data} without its {Servus::Support::DataObject} wrapper.

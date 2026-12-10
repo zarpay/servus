@@ -203,16 +203,16 @@ RSpec.describe "Servus generators" do
       expect(File).to exist(File.join(root, "app/guards/vault_unsealed_guard.rb"))
     end
 
-    # Load the generated guard and it is a working guard: it defines `test?`,
-    # passes until its condition is written, and gives every service
-    # enforce_ and check_ methods named after it.
+    # Load the generated guard and it is a working guard: it defines
+    # `verify`, and passes until its condition is written. Services call it
+    # by name, so it defines no methods anywhere else.
     it "generates a guard that works" do
       generate(Servus::Generators::GuardGenerator, "generated/ledger_balanced")
       load File.join(root, "app/guards/generated/ledger_balanced_guard.rb")
 
-      expect(Generated::LedgerBalancedGuard.new.test?).to be(true)
-      expect(Servus::Guards.method_defined?(:enforce_ledger_balanced!)).to be(true)
-      expect(Servus::Guards.method_defined?(:check_ledger_balanced?)).to be(true)
+      expect(Generated::LedgerBalancedGuard.instance_method(:verify).owner).to eq(Generated::LedgerBalancedGuard)
+      expect(Generated::LedgerBalancedGuard.check?).to be(true)
+      expect(Generated::LedgerBalancedGuard.enforce!).to be_nil
     end
   end
 

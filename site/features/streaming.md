@@ -48,7 +48,7 @@ def call
 end
 ```
 
-A failure **during** streaming happens after values have been read. [`failure`](/features/error-handling) inside the `stream` block ends the stream there. A failed `enforce_*!` [guard](/features/guards) in the block does the same:
+A failure **during** streaming happens after values have been read. [`failure`](/features/error-handling) inside the `stream` block ends the stream there. A [guard's](/features/guards) `enforce!` that fails in the block does the same:
 
 ```ruby
 stream do |out|

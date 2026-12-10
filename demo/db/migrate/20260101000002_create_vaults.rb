@@ -8,8 +8,8 @@
 # `{ type: 'integer', minimum: 0 }` and the reader's attention stays on the
 # service layer.
 #
-# `sealed` gives the Truthy/Falsey guards something to check that is not the
-# same attribute the StateGuard uses.
+# `sealed` gives Ledger::UnsealedVaultGuard and Treasury::TransferGold
+# something to check that is not the house's standing.
 class CreateVaults < ActiveRecord::Migration[8.1]
   def change
     create_table :vaults do |t|

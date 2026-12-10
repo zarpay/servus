@@ -3,16 +3,17 @@
 require "rails_helper"
 
 # =============================================================================
-# Treasury::OpenVault — halting guards and an optional lazy resolver
+# Treasury::OpenVault — guards, plain failures and an optional lazy resolver
 # =============================================================================
 #
 # Features exercised:
 #   - `schema(arguments:, result:)` declared in one call
 #   - `lazily` by id, a record passed straight through, and `optional: true`
-#   - enforce_presence! with several values
-#   - enforce_falsey! and enforce_truthy! with an array of attributes
-#   - A custom guard whose catalog message is translated in a locale file
-#   - A custom guard beside a built-in one in the same service
+#   - Guard.enforce! from `call`, and from a private method
+#   - `failure` from `call` and from a private method, with the catalog codes
+#     treasury.house_attainted, treasury.vault_exists,
+#     treasury.sponsor_unknown and treasury.sponsor_without_vault
+#   - A guard whose catalog message is translated in a locale file
 RSpec.describe Treasury::OpenVault::Service do
   let(:house) { create(:house, name: "Stark") }
 
@@ -52,72 +53,87 @@ RSpec.describe Treasury::OpenVault::Service do
     end
   end
 
-  describe "enforce_presence!" do
-    # Every value given must be present. The message names the first that is not.
-    it "halts for a house with no sigil" do
+  describe "Citadel::RecordedSigilGuard.enforce!" do
+    it "ends the service for a house with no sigil" do
       result = described_class.call(house: create(:house, :unmarked))
 
-      expect(result).to be_service_failure(:"servus.guards.presence").from_guard
-      expect(result.error.message).to include("sigil")
-    end
-
-    it "halts an opening balance with no sponsor to vouch for it" do
-      result = described_class.call(house: house, opening_balance: 50)
-
-      expect(result).to be_service_failure(:"servus.guards.presence").from_guard
-      expect(result.error.message).to include("sponsor")
+      expect(result).to be_service_failure(:"citadel.sigil_unrecorded")
+      expect(Vault.count).to eq(0)
     end
   end
 
-  describe "enforce_loyal_house!" do
-    it "halts for a rebellious house" do
+  describe "LoyalHouseGuard.enforce!" do
+    it "ends the service for a rebellious house" do
       result = described_class.call(house: create(:house, :rebellious))
 
-      expect(result).to be_service_failure(:disloyal_house).from_guard
+      expect(result).to be_service_failure(:disloyal_house, kind: :forbidden)
     end
   end
 
-  describe "enforce_falsey! with an array" do
-    # Every attribute listed must be falsey.
-    it "halts for an attainted house" do
-      result = described_class.call(house: create(:house, :attainted))
+  # The checks only this service makes are a `failure` each, with a code of
+  # their own in config/servus/errors/treasury.yml.
+  describe "failure in call" do
+    it "ends the service for an attainted house" do
+      result = described_class.call(house: create(:house, :attainted, name: "Reyne"))
 
-      expect(result).to be_service_failure(:"servus.guards.falsey").from_guard
-      expect(result.error.message).to include("attainted")
+      expect(result).to be_service_failure(:"treasury.house_attainted", kind: :attainted)
+        .with_data(name: "Reyne")
     end
 
-    it "halts for a house that already has a vault" do
-      result = described_class.call(house: create(:house, :with_vault))
+    it "ends the service for a house that already has a vault, with treasury.vault_exists" do
+      house = create(:house, :with_vault, name: "Arryn")
 
-      expect(result).to be_service_failure(:"servus.guards.falsey").from_guard
-      expect(result.error.message).to include("vault")
+      result = described_class.call(house: house)
+
+      expect(result).to be_service_failure(:"treasury.vault_exists", kind: :conflict)
+        .with_message("House Arryn already has a vault")
+        .with_data(name: "Arryn")
+      expect(Vault.where(house: house).count).to eq(1)
     end
   end
 
-  describe "enforce_truthy! with an array" do
-    # Every attribute listed must be truthy. This sponsor has no vault.
-    it "halts for a sponsor with no vault of its own" do
+  # vouch_for_balance! is private. Its failures end the service from there;
+  # `call` does not look at what it returns.
+  describe "failure in a private method" do
+    it "ends the service for an opening balance with no sponsor, with treasury.sponsor_unknown" do
+      result = described_class.call(house: house, opening_balance: 50)
+
+      expect(result).to be_service_failure(:"treasury.sponsor_unknown", kind: :not_found)
+        .with_message("No house of that name can sponsor the opening balance")
+      expect(house.reload.vault).to be_nil
+    end
+
+    # A name nobody bears resolves to nil, so it is unknown too.
+    it "is treasury.sponsor_unknown for a sponsor name no house bears" do
+      result = described_class.call(house: house, sponsor: "Reyne", opening_balance: 50)
+
+      expect(result).to be_service_failure(:"treasury.sponsor_unknown")
+    end
+
+    it "ends the service for a sponsor with no vault of its own, with treasury.sponsor_without_vault" do
       create(:house, name: "Frey")
 
       result = described_class.call(house: house, sponsor: "Frey", opening_balance: 50)
 
-      expect(result).to be_service_failure(:"servus.guards.truthy").from_guard
-      expect(result.error.message).to include("vault")
+      expect(result).to be_service_failure(:"treasury.sponsor_without_vault", kind: :unprocessable)
+        .with_message("House Frey has no vault to cover an opening balance")
+        .with_data(sponsor: "Frey")
     end
   end
 
-  describe "enforce_sponsor_can_cover!" do
+  # A guard enforced from the private method, after the two failures above.
+  describe "SponsorCanCoverGuard.enforce! from a private method" do
     subject(:result) { described_class.call(house: house, sponsor: "Tully", opening_balance: 5_000) }
 
     before { create(:house, :with_vault, name: "Tully") }
 
-    it "halts with the code the guard declares" do
-      expect(result).to be_service_failure(:"treasury.sponsor_cannot_cover").from_guard
+    it "ends the service with the code the guard gives failure" do
+      expect(result).to be_service_failure(:"treasury.sponsor_cannot_cover")
       expect(house.reload.vault).to be_nil
     end
 
-    # The message is the catalog entry's, filled with the data the guard's
-    # `error` block returns. config/locales/es.yml translates it, and the
+    # The message is the catalog entry's, filled with the data the guard
+    # gives `failure`. config/locales/es.yml translates it, and the
     # reader's locale picks.
     it "speaks the current locale" do
       expect(result.error.message).to eq("House Tully cannot cover an opening balance of 5000 dragons")

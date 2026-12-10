@@ -53,10 +53,24 @@ module Servus
         def respond_to(declaration)
           return failure_response(declaration.use) unless declaration.handler
 
-          catch(:service_failure) { instance_exec(@exception, &declaration.handler) }
+          ended = true
+          result = catch(:service_failure) do
+            value = instance_exec(@exception, &declaration.handler)
+            ended = false
+            value
+          end
+          ended ? with_cause(result) : result
         end
 
         private
+
+        # A failure a guard's +enforce!+ ended the block with was built
+        # without the exception; it keeps it as its cause like any other.
+        def with_cause(response)
+          return response unless response.error && response.error.cause.nil?
+
+          Response.new(error: response.error.with_cause(@exception))
+        end
 
         def failure_attributes
           { cause: @exception }

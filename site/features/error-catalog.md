@@ -180,22 +180,6 @@ With a glob, every matching file is read into one catalog. Each file may hold `k
 
 Outside Rails, relative paths are taken from `config.root`, which defaults to the working directory.
 
-## Built-in codes
-
-Servus's own guards fail with codes under the `servus` group. Their details are on `error.data`, and their messages interpolate them:
-
-| Code | Kind | Message |
-| --- | --- | --- |
-| `servus.guards.failed` | `unprocessable` | `A precondition was not met`, for a guard that declares no `error` |
-| `servus.guards.presence` | `unprocessable` | `%{key} must be present (got %{value})` |
-| `servus.guards.truthy` | `unprocessable` | `%{class_name}.%{failed_attr} must be truthy (got %{value})` |
-| `servus.guards.falsey` | `unprocessable` | `%{class_name}.%{failed_attr} must be falsey (got %{value})` |
-| `servus.guards.state` | `unprocessable` | `%{class_name}.%{attr} must be %{expected} (got %{actual})` |
-
-Translate them like any other code, under `servus.errors.servus.guards.<name>`.
-
-Leave the `servus` group to Servus.
-
 ## Validation
 
 The catalog does not load when:

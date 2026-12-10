@@ -104,7 +104,7 @@ end
 
 # With schemas — call only contains business logic
 def call
-  enforce_sufficient_balance!(account: from_account, amount: @gold_dragons)
+  SufficientBalanceGuard.enforce!(account: from_account, amount: @gold_dragons)
 
   from_account.withdraw!(@gold_dragons)
   to_account.deposit!(@gold_dragons)

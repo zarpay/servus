@@ -9,7 +9,8 @@ require "rails_helper"
 # Features exercised:
 #   - Argument and result schema validation, including $ref resolution
 #   - Sibling-merge tightening a shared fragment at one call site
-#   - Guards ending the service with a failure that carries a code and a kind
+#   - SufficientGoldGuard.enforce! and `failure` in private methods, ending the
+#     service with a failure that carries a code and a kind
 #   - failure with checked data and a custom kind
 #   - rescue_from converting an exception into a failure Response
 #   - Lockdown: .new and #call are unavailable
@@ -72,23 +73,33 @@ RSpec.describe Treasury::TransferGold::Service do
     end
   end
 
-  describe "guards" do
+  describe "preconditions" do
+    # Not a guard: a `failure` in the private refuse_rebellious_house!. It
+    # ends the service all the same.
     it "refuses to move gold for a rebellious house" do
       from_house.update!(standing: "rebellious")
 
-      # The built-in guards fail with codes under servus.guards. `from_guard`
-      # tells a guard's failure from one the service returned itself.
-      expect(transfer(10)).to be_service_failure(:"servus.guards.state").from_guard
+      expect(transfer(10)).to be_service_failure(:"treasury.house_rebellious", kind: :forbidden)
+        .with_data(name: from_house.name)
+    end
+
+    # A neutral house may move gold; only a rebellious one may not.
+    it "moves gold for a neutral house" do
+      from_house.update!(standing: "neutral")
+
+      expect(transfer(10)).to be_service_success
     end
 
     it "refuses to move gold out of a sealed vault" do
       from_vault.update!(sealed: true)
 
-      expect(transfer(10)).to be_service_failure(:"servus.guards.falsey").from_guard
+      expect(transfer(10)).to be_service_failure(:"treasury.vault_sealed", kind: :conflict)
+        .with_message("A sealed vault moves no gold")
     end
 
+    # SufficientGoldGuard.enforce!, a guard other services share.
     it "refuses to move more gold than the vault holds" do
-      expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold").from_guard
+      expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold")
     end
 
     # The matcher takes what `error.matches?` takes: the full code, the
@@ -102,7 +113,7 @@ RSpec.describe Treasury::TransferGold::Service do
     end
 
     # A guard's message comes from its catalog entry, filled with the data
-    # its `error` block returns.
+    # the guard gives `failure`.
     it "carries the catalog message, filled with the guard's data" do
       expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold")
         .with_message("Vault holds 1000 dragons, needs 99999")
@@ -121,9 +132,8 @@ RSpec.describe Treasury::TransferGold::Service do
 
     before { from_house.update!(attainted: true) }
 
-    it "fails with the catalog code, and is not a guard failure" do
+    it "fails with the catalog code" do
       expect(result).to be_service_failure(:"treasury.house_attainted")
-      expect(result.error).not_to be_guard
     end
 
     # The entry's data schema requires `name`, and its message interpolates it.

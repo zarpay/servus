@@ -26,17 +26,18 @@ RSpec.describe Servus.config do
   end
 
   describe "directory settings" do
-    # events_dir and guards_dir are eager-required by the railtie on every boot
-    # and reload — an Event or Guard outside them never registers.
-    it "points the railtie at where events and guards live" do
+    # events_dir is eager-required by the railtie on every boot and reload —
+    # an Event outside it never registers.
+    it "points the railtie at where events live" do
       expect(described_class.events_dir).to eq("app/events")
-      expect(described_class.guards_dir).to eq("app/guards")
     end
 
-    # services_dir and tests_dir are only read by the generators. Services are
-    # autoloaded by Rails like any other class.
-    it "points the generators at where services and specs go" do
+    # services_dir, guards_dir and tests_dir are only read by the generators.
+    # Services and guards are named where they are used, so Rails autoloads
+    # them like any other class.
+    it "points the generators at where services, guards and specs go" do
       expect(described_class.services_dir).to eq("app/services")
+      expect(described_class.guards_dir).to eq("app/guards")
       expect(described_class.tests_dir).to eq("spec")
     end
 
@@ -61,11 +62,6 @@ RSpec.describe Servus.config do
     it "registered every Event class at boot" do
       expect(Servus::Events::Bus.event_for(:gold_transferred_event)).to eq(GoldTransferredEvent)
       expect(Servus::Events::Bus.event_for(:raven_requested_event)).to eq(RavenRequestedEvent)
-    end
-
-    it "defined every guard's methods at boot" do
-      expect(Servus::Base.instance_methods).to include(:enforce_sufficient_gold!)
-      expect(Servus::Base.instance_methods).to include(:enforce_loyal_house!)
     end
   end
 
@@ -338,17 +334,6 @@ RSpec.describe Servus.config do
     # A service can choose for itself. The ledger checks every entry.
     it "is overridden per service with stream_validation" do
       expect(Ledger::StreamEntries::Service.stream_validation_mode).to eq(:all)
-    end
-  end
-
-  describe "include_default_guards" do
-    # True, which is why PresenceGuard and friends exist. Worth knowing this is
-    # read at REQUIRE time inside the gem, not when assigned — so setting it in
-    # an initializer would have no effect, because `require "servus"` has
-    # already happened by then.
-    it "is on, so the built-in guards are available" do
-      expect(described_class.include_default_guards).to be(true)
-      expect(Servus::Base.instance_methods).to include(:enforce_presence!)
     end
   end
 end

@@ -150,10 +150,7 @@ module Treasury
       private
 
       # `failure` ends the service wherever it is called, so a helper can use
-      # it as well as `call`. Its catalog entry has a data schema, so leaving out `name` raises, and its
-      # kind is `attainted`, which this app's catalog answers with a 451.
-      # A failure ends the service from a private method as well as from
-      # `call`.
+      # it as well as `call`, and `call` need not check what it returns.
       def refuse_rebellious_house!
         house = from_vault.house
         return if %w[loyal neutral].include?(house.standing)
@@ -161,6 +158,8 @@ module Treasury
         failure(:"treasury.house_rebellious", data: { name: house.name })
       end
 
+      # Its catalog entry has a data schema, so leaving out `name` raises, and
+      # its kind is `attainted`, which this app's catalog answers with a 451.
       def refuse_attainted_house!
         house = from_vault.house
 
