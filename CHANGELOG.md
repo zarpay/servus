@@ -26,9 +26,10 @@ Breaking:
 - `failure` ends the service wherever it is called: in `call`, in a method it
   calls, inside a `stream` block or in a `rescue_from` block. It is a `throw`,
   as `failure!` was. `failure!` is removed.
-- `error!` takes a code, as `failure` does, and raises `Servus::Failure`,
-  which carries the failed `response` and its `error`, in place of the error
-  class itself.
+- `error!` takes a code, as `failure` does, and an optional `message:`, and
+  raises `Servus::Failure`, which carries the failed `response` and its
+  `error`, in place of the error class itself. It takes no `data:`: an error is
+  an exception, carries no data, and no schema checks it.
 - `result.error` is a `Servus::Error`, not an exception. Failure data lives on
   the error: `result.error.data` holds it and `result.data` is `nil` for a
   failed response.

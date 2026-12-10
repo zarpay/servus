@@ -155,7 +155,7 @@ The message is resolved when it is read, so it follows the reader's locale.
 
 ## `error!()` — exceptional halts
 
-Use `error!` when something is genuinely broken and the service cannot continue. It takes the same arguments as `failure`, emits any `on: :error!` events, and raises `Servus::Failure`:
+Use `error!` when something is genuinely broken and the service cannot continue. It takes a code and an optional `message:`, emits any `on: :error!` events, and raises `Servus::Failure`:
 
 ```ruby
 def call
@@ -178,6 +178,8 @@ rescue Servus::Failure => e
   e.message      # => "treasury.ledger_unbalanced: Ledger integrity check failed"
 end
 ```
+
+An error is an exception, not an outcome. It carries no `data`, and no schema checks it: neither the catalog entry's `data` schema nor the service's failure schema. Choose a code whose catalog message needs no data, or pass `message:`.
 
 `failure` ends the service with a failed `Response`. `error!` raises. Use `failure` for business conditions the caller can handle. Use `error!` for invariants that should never be normalized away.
 

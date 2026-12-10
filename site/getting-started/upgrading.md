@@ -141,7 +141,7 @@ end
 
 ## 4. `error!`
 
-`error!` takes a code, as `failure` does, and raises `Servus::Failure`, which carries the failed `response` and its `error`. 1.x raised the error class itself.
+`error!` takes a code, as `failure` does, and an optional `message:`, and raises `Servus::Failure`, which carries the failed `response` and its `error`. 1.x raised the error class itself. It takes no `data:`: an error is an exception, so pick a code whose catalog message needs no data.
 
 ```ruby
 # 1.x

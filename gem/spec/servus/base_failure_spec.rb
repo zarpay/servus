@@ -61,6 +61,18 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
         expect(failure.response).to be_failure
       end
     end
+
+    it 'takes a message in place of the catalog one' do
+      klass = service { error!(:account_frozen, message: 'Frozen by the crown') }
+
+      expect { klass.call }.to raise_error(Servus::Failure, 'account_frozen: Frozen by the crown')
+    end
+
+    it 'carries no data' do
+      klass = service { error!(:account_frozen, data: { by: 'crown' }) }
+
+      expect { klass.call }.to raise_error(ArgumentError, /unknown keyword: :data/)
+    end
   end
 
   describe 'a guard' do

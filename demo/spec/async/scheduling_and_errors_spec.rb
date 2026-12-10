@@ -151,7 +151,7 @@ RSpec.describe "scheduling and refusing jobs" do
   describe "errors that pass through unchanged", :inline_jobs do
     it "re-raises a Servus::Failure from error!" do
       expect { Ravens::DispatchMessage::Service.call_async(house_id: house.id, message: "Hello", destination: "beyond_the_wall") }
-        .to raise_service_failure(:"ravens.unreachable")
+        .to raise_service_failure(:"ravens.beyond_the_wall")
     end
 
     it "re-raises a validation error" do

@@ -11,6 +11,10 @@ errors:
       kind: not_found
       message: "No house is left to hear the decree"
 
+    beyond_the_wall:
+      kind: unavailable
+      message: "No raven flies beyond the Wall"
+
     unreachable:
       kind: unavailable
       message: "No raven can reach %{destination}"
