@@ -8,28 +8,30 @@ module Servus
 
     # Raised when a +$ref+ names a fragment key that is not registered.
     class UnknownKeyError < Error
-      # @param key [String] the key that was not found
-      # @param available [Array<String>] the registered keys
-      # @return [UnknownKeyError] with the nearest key suggested
-      def self.for(key, available:)
-        return new(nothing_registered(key)) if available.empty?
+      class << self
+        # @param key [String] the key that was not found
+        # @param available [Array<String>] the registered keys
+        # @return [UnknownKeyError] with the nearest key suggested
+        def for(key, available:)
+          return new(nothing_registered(key)) if available.empty?
 
-        new("unknown schema key #{key.inspect}.#{suggestion(key, available)}")
+          new("unknown schema key #{key.inspect}.#{suggestion(key, available)}")
+        end
+
+        private
+
+        def nothing_registered(key)
+          "unknown schema key #{key.inspect}: no schema fragments are registered. " \
+            'Register one with Servus::Schema.register(key, fragment).'
+        end
+
+        def suggestion(key, available)
+          matches = DidYouMean::SpellChecker.new(dictionary: available).correct(key)
+          return '' if matches.empty?
+
+          " Did you mean: #{matches.map(&:inspect).join(', ')}?"
+        end
       end
-
-      def self.nothing_registered(key)
-        "unknown schema key #{key.inspect}: no schema fragments are registered. " \
-          'Register one with Servus::Schema.register(key, fragment).'
-      end
-
-      def self.suggestion(key, available)
-        matches = DidYouMean::SpellChecker.new(dictionary: available).correct(key)
-        return '' if matches.empty?
-
-        " Did you mean: #{matches.map(&:inspect).join(', ')}?"
-      end
-
-      private_class_method :nothing_registered, :suggestion
     end
 
     # Raised when a +$ref+ names a registered key but the path within it is absent.

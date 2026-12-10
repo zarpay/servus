@@ -5,10 +5,27 @@ module Servus
     # Turns exceptions a service declares with +rescue_from+ into responses,
     # so +call+ needs no begin/rescue blocks.
     module Rescuer
-      # @api private
-      def self.included(base)
-        base.class_attribute :rescuable_configs, default: []
-        base.extend(ClassMethods)
+      class << self
+        # @api private
+        def included(base)
+          base.class_attribute :rescuable_configs, default: []
+          base.extend(ClassMethods)
+        end
+
+        # The response +service_class+ declared for +exception+.
+        #
+        # @param service_class [Class]
+        # @param exception [StandardError]
+        # @return [Servus::Response, nil] nil when nothing was declared for it,
+        #   or its block returned neither a success nor a failure
+        # @api private
+        def response_for(service_class, exception)
+          declaration = service_class.rescuable_configs.find { |candidate| candidate.covers?(exception) }
+          return unless declaration
+
+          response = BlockContext.new(service_class, exception).respond_to(declaration)
+          response if response.is_a?(Response)
+        end
       end
 
       # One +rescue_from+ declaration: the exceptions it covers, and either
@@ -19,21 +36,6 @@ module Servus
         def covers?(exception)
           exceptions.any? { |exception_class| exception.is_a?(exception_class) }
         end
-      end
-
-      # The response +service_class+ declared for +exception+.
-      #
-      # @param service_class [Class]
-      # @param exception [StandardError]
-      # @return [Servus::Response, nil] nil when nothing was declared for it,
-      #   or its block returned neither a success nor a failure
-      # @api private
-      def self.response_for(service_class, exception)
-        declaration = service_class.rescuable_configs.find { |candidate| candidate.covers?(exception) }
-        return unless declaration
-
-        response = BlockContext.new(service_class, exception).respond_to(declaration)
-        response if response.is_a?(Response)
       end
 
       # What a +rescue_from+ block runs in: +success+ and +failure+ work as

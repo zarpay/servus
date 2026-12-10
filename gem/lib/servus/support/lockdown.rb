@@ -6,9 +6,11 @@ module Servus
     # the instance +#call+ are private, so nothing skips validation, logging,
     # guards and events.
     module Lockdown
-      def self.included(base)
-        base.singleton_class.send(:private, :new)
-        base.singleton_class.prepend(Inherited)
+      class << self
+        def included(base)
+          base.singleton_class.send(:private, :new)
+          base.singleton_class.prepend(Inherited)
+        end
       end
 
       # Gives every subclass the {PrivateCall} hook.

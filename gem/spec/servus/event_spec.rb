@@ -94,9 +94,11 @@ RSpec.describe Servus::Event, :inline_jobs do
 
     it 'passes the full payload when no block is given' do
       dummy_service = named_service do
-        def self.call(**args)
-          @called_with = args
-          Servus::Response.new(data: args)
+        class << self
+          def call(**args)
+            @called_with = args
+            Servus::Response.new(data: args)
+          end
         end
 
         class << self
@@ -144,9 +146,11 @@ RSpec.describe Servus::Event, :inline_jobs do
   describe '.handle' do
     it 'dispatches to the configured service' do
       dummy_service = named_service do
-        def self.call(**args)
-          @called_with = args
-          Servus::Response.new(data: { result: 'success' })
+        class << self
+          def call(**args)
+            @called_with = args
+            Servus::Response.new(data: { result: 'success' })
+          end
         end
 
         class << self
@@ -169,9 +173,11 @@ RSpec.describe Servus::Event, :inline_jobs do
 
     it 'respects :if condition - invokes when true' do
       dummy_service = named_service do
-        def self.call(**_args)
-          @call_count = 1
-          Servus::Response.new(data: nil)
+        class << self
+          def call(**_args)
+            @call_count = 1
+            Servus::Response.new(data: nil)
+          end
         end
 
         class << self
@@ -194,9 +200,11 @@ RSpec.describe Servus::Event, :inline_jobs do
 
     it 'respects :if condition - skips when false' do
       dummy_service = named_service do
-        def self.call(**_args)
-          @call_count = 1
-          Servus::Response.new(data: nil)
+        class << self
+          def call(**_args)
+            @call_count = 1
+            Servus::Response.new(data: nil)
+          end
         end
 
         class << self
@@ -219,9 +227,11 @@ RSpec.describe Servus::Event, :inline_jobs do
 
     it 'respects :unless condition - invokes when false' do
       dummy_service = named_service do
-        def self.call(**_args)
-          @call_count = 1
-          Servus::Response.new(data: nil)
+        class << self
+          def call(**_args)
+            @call_count = 1
+            Servus::Response.new(data: nil)
+          end
         end
 
         class << self
@@ -244,9 +254,11 @@ RSpec.describe Servus::Event, :inline_jobs do
 
     it 'respects :unless condition - skips when true' do
       dummy_service = named_service do
-        def self.call(**_args)
-          @call_count = 1
-          Servus::Response.new(data: nil)
+        class << self
+          def call(**_args)
+            @call_count = 1
+            Servus::Response.new(data: nil)
+          end
         end
 
         class << self
@@ -308,13 +320,15 @@ RSpec.describe Servus::Event, :inline_jobs do
 
     it 'enqueues the service' do
       dummy_service = named_service do
-        def self.set(**options)
-          @scheduled_with = options
-          self
-        end
+        class << self
+          def set(**options)
+            @scheduled_with = options
+            self
+          end
 
-        def self.call_async(**args)
-          @async_called_with = args
+          def call_async(**args)
+            @async_called_with = args
+          end
         end
 
         class << self
@@ -339,13 +353,15 @@ RSpec.describe Servus::Event, :inline_jobs do
       # A service that records what it was scheduled with and called with.
       let(:dummy_service) do
         named_service do
-          def self.set(**options)
-            @scheduled_with = options
-            self
-          end
+          class << self
+            def set(**options)
+              @scheduled_with = options
+              self
+            end
 
-          def self.call_async(**args)
-            @async_called_with = args
+            def call_async(**args)
+              @async_called_with = args
+            end
           end
 
           class << self

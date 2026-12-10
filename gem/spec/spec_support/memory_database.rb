@@ -7,10 +7,12 @@ require 'active_record'
 # connected on their own would drop each other's tables, depending on the
 # order the files load. Connect through here, then define tables.
 module MemoryDatabase
-  def self.connect!
-    return if @connected
+  class << self
+    def connect!
+      return if @connected
 
-    ActiveRecord::Base.establish_connection(adapter: 'sqlite3', database: ':memory:')
-    @connected = true
+      ActiveRecord::Base.establish_connection(adapter: 'sqlite3', database: ':memory:')
+      @connected = true
+    end
   end
 end

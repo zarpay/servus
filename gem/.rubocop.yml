@@ -108,3 +108,35 @@ Servus/MirroredSpecPath:
     - 'spec/requests/**/*'
     - 'spec/servus/integration/**/*'
     - 'spec/standalone/**/*'
+
+# Class methods live in `class << self`, or `extend self` in a module, never
+# `def self.`.
+Style/ClassMethodsDefinitions:
+  Enabled: true
+  EnforcedStyle: self_class
+
+# Every class and `class << self` body follows one order.
+Layout/ClassStructure:
+  Enabled: true
+  Categories:
+    module_inclusion:
+      - include
+      - prepend
+      - extend
+    attribute_macros:
+      - attr_accessor
+      - attr_reader
+      - attr_writer
+      - class_attribute
+      - delegate
+  ExpectedOrder:
+    - module_inclusion
+    - constants
+    - public_attribute_macros
+    - class_singleton
+    - initializer
+    - public_methods
+    - protected_attribute_macros
+    - protected_methods
+    - private_attribute_macros
+    - private_methods

@@ -9,21 +9,23 @@ module Servus
     # A service called with arguments that break its schema is the client's mistake.
     EXCEPTION_STATUSES = { 'Servus::InvalidArgumentsError' => 422 }.freeze
 
-    # Tells Rails the status of each exception Servus raises, so one that
-    # reaches Rails unhandled gets the right error page.
-    def self.register_statuses
-      ActionDispatch::ExceptionWrapper.rescue_responses.merge!(EXCEPTION_STATUSES, Servus::Failure.statuses)
-    end
+    class << self
+      # Tells Rails the status of each exception Servus raises, so one that
+      # reaches Rails unhandled gets the right error page.
+      def register_statuses
+        ActionDispatch::ExceptionWrapper.rescue_responses.merge!(EXCEPTION_STATUSES, Servus::Failure.statuses)
+      end
 
-    # Registers the event name of every loaded Event class that didn't call
-    # +event_name+. A class left over from before a reload still answers to
-    # its name, but no longer owns the constant, so it is skipped.
-    #
-    # @return [void]
-    def self.register_events
-      Servus::Event.descendants
-                   .select { |event| event.name&.safe_constantize.equal?(event) }
-                   .each(&:ensure_registered!)
+      # Registers the event name of every loaded Event class that didn't call
+      # +event_name+. A class left over from before a reload still answers to
+      # its name, but no longer owns the constant, so it is skipped.
+      #
+      # @return [void]
+      def register_events
+        Servus::Event.descendants
+                     .select { |event| event.name&.safe_constantize.equal?(event) }
+                     .each(&:ensure_registered!)
+      end
     end
 
     initializer 'servus.controller' do

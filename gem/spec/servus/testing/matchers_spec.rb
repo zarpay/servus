@@ -105,8 +105,10 @@ RSpec.describe Servus::Testing::Matchers do
   describe 'call_service matcher' do
     it 'passes when service is called with matching arguments' do
       service_class = Class.new(Servus::Base) do
-        def self.call(**args)
-          Servus::Response.new(data: args)
+        class << self
+          def call(**args)
+            Servus::Response.new(data: args)
+          end
         end
       end
 

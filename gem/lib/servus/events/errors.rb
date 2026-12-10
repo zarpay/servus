@@ -12,14 +12,16 @@ module Servus
       # Raised when an invocation cannot be enqueued because ActiveJob is not
       # loaded. Only +enqueue+ declarations need a job backend.
       class AsyncBackendMissingError < Error
-        # @param service [Class] the service that could not be enqueued
-        # @return [AsyncBackendMissingError]
-        def self.for(service)
-          new(
-            "Cannot enqueue #{service} from an event: ActiveJob is not loaded. " \
-            'Event invocation is always asynchronous and runs through ActiveJob. ' \
-            'Require active_job, or remove the enqueue declaration.'
-          )
+        class << self
+          # @param service [Class] the service that could not be enqueued
+          # @return [AsyncBackendMissingError]
+          def for(service)
+            new(
+              "Cannot enqueue #{service} from an event: ActiveJob is not loaded. " \
+              'Event invocation is always asynchronous and runs through ActiveJob. ' \
+              'Require active_job, or remove the enqueue declaration.'
+            )
+          end
         end
       end
 
@@ -27,14 +29,16 @@ module Servus
       # name, so a +Class.new(Servus::Base)+ must be assigned to a constant
       # before it can be enqueued.
       class AnonymousServiceError < Error
-        # @param service [Class] the anonymous service
-        # @return [AnonymousServiceError]
-        def self.for(service)
-          new(
-            "Cannot generate a job class for #{service.inspect}: it is anonymous. " \
-            'ActiveJob resolves jobs by class name, so a service must be assigned ' \
-            'to a constant before it can be enqueued.'
-          )
+        class << self
+          # @param service [Class] the anonymous service
+          # @return [AnonymousServiceError]
+          def for(service)
+            new(
+              "Cannot generate a job class for #{service.inspect}: it is anonymous. " \
+              'ActiveJob resolves jobs by class name, so a service must be assigned ' \
+              'to a constant before it can be enqueued.'
+            )
+          end
         end
       end
     end

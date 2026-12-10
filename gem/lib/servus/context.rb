@@ -24,20 +24,15 @@ module Servus
     KEY = :servus_context
     private_constant :KEY
 
-    # @api private
-    def initialize(correlation_id: nil, causation_id: nil, actor: nil, attributes: {})
-      super(
-        correlation_id:,
-        causation_id:,
-        actor:,
-        attributes: attributes.transform_keys(&:to_sym).freeze
-      )
-    end
-
     class << self
       # @return [Servus::Context] the context code runs in now
       def current
-        ActiveSupport::IsolatedExecutionState[KEY] || EMPTY
+        ActiveSupport::IsolatedExecutionState[KEY] || empty
+      end
+
+      # @return [Servus::Context] the context with nothing set
+      def empty
+        @empty ||= new
       end
 
       # Runs the block in the current context, changed by +changes+.
@@ -106,6 +101,16 @@ module Servus
       end
     end
 
+    # @api private
+    def initialize(correlation_id: nil, causation_id: nil, actor: nil, attributes: {})
+      super(
+        correlation_id:,
+        causation_id:,
+        actor:,
+        attributes: attributes.transform_keys(&:to_sym).freeze
+      )
+    end
+
     # What a job carries: this chain, with what enqueued the job as its cause.
     #
     # @api private
@@ -118,7 +123,5 @@ module Servus
         'attributes' => attributes.transform_keys(&:to_s)
       }
     end
-
-    EMPTY = new
   end
 end

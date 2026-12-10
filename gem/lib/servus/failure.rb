@@ -12,6 +12,9 @@ module Servus
   #     render json: { error: failure.error.to_h }, status: failure.status
   #   end
   class Failure < StandardError
+    # @return [Servus::Response] the failed response
+    attr_reader :response
+
     class << self
       # @param response [Servus::Response] a failed response
       # @return [Servus::Failure] an instance of the subclass for the error's kind
@@ -32,9 +35,6 @@ module Servus
         Errors.catalog.kinds.to_h.transform_keys { |kind| class_for(kind).name }
       end
     end
-
-    # @return [Servus::Response] the failed response
-    attr_reader :response
 
     # @param response [Servus::Response]
     def initialize(response)
