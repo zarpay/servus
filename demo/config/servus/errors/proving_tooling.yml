@@ -1,0 +1,48 @@
+# =============================================================================
+# The error catalog — Proving::Tooling
+# =============================================================================
+#
+# The codes the Proving::Tooling guards and services fail with. They exist to
+# prove guards, configuration, logging and the manifest in a real app, so each
+# one has the shape a spec needs: a data schema the guard's data is checked
+# against, a message filled from that data, and kinds with different statuses.
+#
+# Every code sits under the `proving.tooling` group, so `be_service_failure`
+# and `on.failure` can match the whole group at once.
+
+errors:
+  proving:
+    tooling:
+      # SealIntactGuard. The data schema is strict on purpose: a guard whose
+      # data breaks it raises Servus::InvalidResultError when a service
+      # validates its response.
+      seal_broken:
+        kind: conflict
+        message: "The seal on vault %{vault_id} is broken"
+        description: A vault was opened that should have stayed sealed.
+        data:
+          type: object
+          required: [vault_id]
+          additionalProperties: false
+          properties:
+            vault_id: { type: integer, minimum: 1 }
+
+      # PurseWeightGuard. Two keys fill the message.
+      purse_too_light:
+        kind: unprocessable
+        message: "The purse holds %{held} dragons, %{needed} are needed"
+        data:
+          type: object
+          required: [held, needed]
+          properties:
+            held: { type: integer }
+            needed: { type: integer }
+
+      # A raven that never came back, turned into a failure by rescue_from.
+      raven_lost:
+        kind: unavailable
+        message: "The raven to the Citadel never returned"
+
+      # No message anywhere: the kind in words is the message.
+      silent_refusal:
+        kind: forbidden

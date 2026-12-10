@@ -38,5 +38,15 @@ Rails.application.routes.draw do
   get "iron_bank/terms", to: "iron_bank/loans#terms"
   post "iron_bank/loans", to: "iron_bank/loans#create"
 
+  # Proving::Tooling: guards through real routes (see spec/proving/tooling).
+  namespace :proving do
+    namespace :tooling do
+      get "vaults/coins", to: "vaults#coins"
+      get "vaults/:vault_id", to: "vaults#show"
+      get "vaults/:vault_id/seal", to: "vaults#seal"
+      get "seals/:vault_id", to: "seals#show"
+    end
+  end
+
   get "up" => "rails/health#show", as: :rails_health_check
 end
