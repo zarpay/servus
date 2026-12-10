@@ -38,5 +38,7 @@ Rails.application.routes.draw do
   get "iron_bank/terms", to: "iron_bank/loans#terms"
   post "iron_bank/loans", to: "iron_bank/loans#create"
 
+  post "proving/services/tithes", to: "proving/services/tithes#create"
+
   get "up" => "rails/health#show", as: :rails_health_check
 end

@@ -1,0 +1,10 @@
+# Spanish for some of the codes in config/servus/errors/proving_services.yml.
+# A code with no translation here falls back to the catalog's English message.
+es:
+  servus:
+    errors:
+      proving_services:
+        host:
+          too_small: "La Casa %{house} reúne %{swords} espadas; una hueste necesita %{needed}"
+        throne:
+          claimant_attainted: "La Casa %{house} está proscrita y no puede reclamar el Trono de Hierro"

@@ -1,0 +1,121 @@
+# =============================================================================
+# Proving::Services — the codes of the services that prove a service's core
+# =============================================================================
+#
+# The services under app/services/proving/services exist to prove what a
+# service itself does: its arguments, `lazily`, `failure`, `error!`,
+# `rescue_from`, result and failure schemas, streams, composition and
+# transactions. Every way they can fail is written down here.
+#
+# Features exercised in this file:
+#   - Codes nested two groups deep (`proving_services.host.winter_march`), so a
+#     caller can match a whole group (`proving_services.tithe`) or one code
+#   - An entry with a message, an entry with none (its message is in
+#     config/locales/proving_services.en.yml), and an entry whose message is
+#     translated into Spanish in config/locales/proving_services.es.yml
+#   - `data` schemas a failure's data is checked against
+#   - Entries meant for `error!`, whose messages need no data
+
+errors:
+  proving_services:
+    host:
+      # No data, so `failure` gives the message as written.
+      winter_march:
+        kind: conflict
+        message: "No host marches in winter"
+
+      # No message here: it is in config/locales/proving_services.en.yml.
+      no_banners:
+        kind: unprocessable
+        data:
+          type: object
+          required: [house]
+          properties:
+            house: { type: string }
+
+      # English here, Spanish in config/locales/proving_services.es.yml.
+      too_small:
+        kind: unprocessable
+        message: "House %{house} musters %{swords} swords; a host needs %{needed}"
+        data:
+          type: object
+          required: [house, swords, needed]
+          properties:
+            house: { type: string }
+            swords: { type: integer }
+            needed: { type: integer }
+
+    siege:
+      no_war_chest:
+        kind: payment_required
+        message: "A siege of %{castle} costs %{gold_dragons} dragons, and there is no war chest"
+        data:
+          type: object
+          required: [castle, gold_dragons]
+          properties:
+            castle: { type: string }
+            gold_dragons: { type: integer }
+
+    herald:
+      # For `error!`: a herald who names a house that does not match its id
+      # is a bug in whoever sent him, not an outcome to show a client.
+      false_herald:
+        kind: internal
+        message: "The herald's house and its id do not match"
+
+      # What HeraldHouse's catch-all rescue_from fails with.
+      voice_lost:
+        kind: unavailable
+        message: "The herald lost his voice"
+        data:
+          type: object
+          required: [exception]
+          properties:
+            exception: { type: string }
+
+    throne:
+      # No message in the catalog; English and Spanish are in the locale files.
+      claimant_attainted:
+        kind: forbidden
+        data:
+          type: object
+          required: [house]
+          properties:
+            house: { type: string }
+
+      # The catalog asks only for the house. ClaimThrone's failure schema asks
+      # for the rival too: a service may be stricter than the catalog.
+      claim_contested:
+        kind: conflict
+        message: "House %{house}'s claim is contested"
+        data:
+          type: object
+          required: [house]
+          properties:
+            house: { type: string }
+            rival: { type: string }
+
+    tithe:
+      vault_sealed:
+        kind: conflict
+        message: "The vault of House %{house} is sealed; no tithe can leave it"
+        data:
+          type: object
+          required: [house]
+          properties:
+            house: { type: string }
+
+      # For `error!`.
+      crown_vault_sealed:
+        kind: internal
+        message: "The crown's vault is sealed; the tithe was not taken"
+
+    roll_call:
+      deserter:
+        kind: conflict
+        message: "House %{house} did not answer the roll"
+        data:
+          type: object
+          required: [house]
+          properties:
+            house: { type: string }
