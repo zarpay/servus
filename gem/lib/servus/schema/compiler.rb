@@ -50,11 +50,20 @@ module Servus
         node.transform_values { |value| resolve(value, depth + 1) }
       end
 
-      # Sibling keys are merged over the ref's target.
+      # Sibling keys are merged over the ref's target, which must then be a
+      # schema (a Hash) to merge them into.
       def resolve_ref_node(node, depth)
-        target   = resolve_ref(node['$ref'] || node[:$ref])
+        ref      = node['$ref'] || node[:$ref]
+        target   = resolve_ref(ref)
         siblings = node.reject { |key, _| key.to_s == '$ref' }
         return target if siblings.empty?
+
+        unless target.is_a?(Hash)
+          message = "#{ref.inspect} points at #{target.inspect}, which is not a schema, " \
+                    'so the keys beside the $ref cannot be merged into it.'
+
+          raise InvalidRefError, contextualize(message)
+        end
 
         target.merge(resolve_hash(siblings, depth))
       end

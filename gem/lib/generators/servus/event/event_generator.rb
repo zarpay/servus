@@ -21,6 +21,9 @@ module Servus
                    default: false,
                    desc: 'Skip documentation comments in generated files'
 
+      # Writes the event class and its spec.
+      #
+      # @return [void]
       def create_event_file
         template 'event.rb.erb', event_path
         template 'event_spec.rb.erb', event_spec_path
@@ -50,6 +53,7 @@ module Servus
         "#{class_name}Event"
       end
 
+      # The modules the class is written inside, one per folder of the name.
       def modules
         class_path.map(&:camelize)
       end

@@ -38,6 +38,17 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       expect(service_class.lazy_resolvers.keys).to eq(%i[user account])
     end
 
+    it 'includes the resolvers a subclass inherits' do
+      parent = Class.new(Servus::Base) do
+        lazily :user, finds: FakeModel
+      end
+      child = Class.new(parent) do
+        lazily :account, finds: FakeAccount, by: :uuid
+      end
+
+      expect(child.lazy_resolvers.keys).to eq(%i[user account])
+    end
+
     it 'returns empty hash when none defined' do
       service_class = Class.new(Servus::Base)
       expect(service_class.lazy_resolvers).to eq({})

@@ -34,9 +34,15 @@ module Servus
           define_resolver_method(name, finds, by, optional)
         end
 
+        # The resolvers declared on this service and the services it inherits
+        # from. A subclass's own declaration of a name wins.
+        #
         # @return [Hash{Symbol => Hash}] the declared resolvers, by name
         def lazy_resolvers
-          @lazy_resolvers || {}
+          inherited = {}
+          inherited = superclass.lazy_resolvers if superclass.respond_to?(:lazy_resolvers)
+
+          inherited.merge(@lazy_resolvers || {})
         end
 
         private

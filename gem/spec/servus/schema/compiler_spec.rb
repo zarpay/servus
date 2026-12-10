@@ -132,6 +132,13 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
 
       expect(result.dig('properties', 'extra')).to be(true)
     end
+
+    it 'refuses keys beside a ref whose target is not a schema' do
+      schema = { '$ref' => '#/lists/$defs/statuses', 'description' => 'Statuses' }
+
+      expect { described_class.new.compile(schema) }
+        .to raise_error(Servus::Schema::InvalidRefError, /is not a schema/)
+    end
   end
 
   describe 'sibling properties' do

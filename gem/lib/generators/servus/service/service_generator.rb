@@ -16,6 +16,7 @@ module Servus
 
       # A keyword argument of the service, with the JSON Schema type it was given.
       Parameter = Struct.new(:name, :type) do
+        # The parameter's JSON Schema, as Ruby source for the template.
         def schema
           type ? "{ type: '#{type}' }" : '{}'
         end
@@ -30,6 +31,9 @@ module Servus
                    default: false,
                    desc: 'Skip documentation comments in generated files'
 
+      # Writes the service class and its spec.
+      #
+      # @return [void]
       def create_service_file
         template 'service.rb.erb', service_path
         template 'service_spec.rb.erb', service_spec_path
@@ -53,10 +57,13 @@ module Servus
         "#{class_name}::Service"
       end
 
+      # The modules the class is written inside: the namespace and the
+      # service's own module, as the class is always named +Service+.
       def modules
         class_name.split('::')
       end
 
+      # The +name[:type]+ arguments, as {Parameter}s.
       def service_parameters
         @service_parameters ||= parameters.map { |parameter| Parameter.new(*parameter.split(':')) }
       end
@@ -65,16 +72,30 @@ module Servus
         service_parameters.map(&:name)
       end
 
+      # The parameter list of the service's +initialize+, or nil when the
+      # service takes no arguments.
+      #
       # @example
       #   keyword_parameters # => "(user:, amount:)"
       def keyword_parameters
-        "(#{parameter_names.map { |name| "#{name}:" }.join(', ')})" if parameters.any?
+        return if parameters.empty?
+
+        keywords = parameter_names.map { |name| "#{name}:" }
+        "(#{keywords.join(', ')})"
       end
 
+      # The argument list of an example call, or nil when the service takes no
+      # arguments. Each argument is passed +value+, or a variable of its own
+      # name when no value is given.
+      #
       # @example
       #   call_arguments('value') # => "(user: value, amount: value)"
+      #   call_arguments          # => "(user: user, amount: amount)"
       def call_arguments(value = nil)
-        "(#{parameter_names.map { |name| "#{name}: #{value || name}" }.join(', ')})" if parameters.any?
+        return if parameters.empty?
+
+        arguments = parameter_names.map { |name| "#{name}: #{value || name}" }
+        "(#{arguments.join(', ')})"
       end
     end
   end

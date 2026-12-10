@@ -21,6 +21,9 @@ module Servus
                    default: false,
                    desc: 'Skip documentation comments in generated files'
 
+      # Writes the guard class and its spec.
+      #
+      # @return [void]
       def create_guard_file
         template 'guard.rb.erb', guard_path
         template 'guard_spec.rb.erb', guard_spec_path
@@ -50,6 +53,7 @@ module Servus
         "#{class_name}Guard"
       end
 
+      # The modules the class is written inside, one per folder of the name.
       def modules
         class_path.map(&:camelize)
       end
