@@ -55,8 +55,10 @@ RSpec.describe "logging" do
       expect(log).to match(/gold_dragons(: |=>)10/)
     end
 
-    it "logs the outcome with a duration" do
-      expect(log).to match(/Treasury::TransferGold::Service succeeded in [\d.]+s/)
+    # The queries the call ran, and their time, come from the same counters
+    # as Rails' own "ActiveRecord: 1.2ms (5 queries)" request line.
+    it "logs the outcome with a duration and the database work" do
+      expect(log).to match(/Treasury::TransferGold::Service succeeded in [\d.]+ms \(\d+ queries, [\d.]+ms db\)/)
     end
   end
 
@@ -73,7 +75,7 @@ RSpec.describe "logging" do
     # warn, naming the code and the guard's message.
     it "logs the failure line, with the guard's code and message" do
       expect(log).to match(
-        /Treasury::TransferGold::Service failed in [\d.]+s with error: treasury\.insufficient_gold: Vault holds 1000 dragons, needs 99999/
+        /Treasury::TransferGold::Service failed in [\d.]+ms \(\d+ quer(?:y|ies), [\d.]+ms db\) with error: treasury\.insufficient_gold: Vault holds 1000 dragons, needs 99999/
       )
       expect(log).not_to include("guard failed")
     end
@@ -137,8 +139,8 @@ RSpec.describe "logging" do
   end
 
   describe "event logging" do
-    # Bus.enable_logging! is called by the railtie at boot, so every emission
-    # is logged with its name, payload, and how long the dispatch took.
+    # Servus's log subscriber writes a line for every emission, with the
+    # event's id, its name, how long the dispatch took, and the payload.
     it "logs each event with its timing" do
       log = captured_log { RavenRequestedEvent.emit(house_id: house.id, message: "Observed") }
 
@@ -152,7 +154,7 @@ RSpec.describe "logging" do
       log = captured_log { Citadel::ConsultRecords::Service.call(house_id: house.id, depth: "forbidden") }
 
       expect(log).to match(
-        /Citadel::ConsultRecords::Service failed in [\d.]+s with error: citadel\.stacks_forbidden: The forbidden stacks are closed/
+        /Citadel::ConsultRecords::Service failed in [\d.]+ms \(\d+ quer(?:y|ies), [\d.]+ms db\) with error: citadel\.stacks_forbidden: The forbidden stacks are closed/
       )
     end
   end

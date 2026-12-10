@@ -106,23 +106,32 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     before do
       service_class.schema failure: {
         type: 'object',
-        required: %w[reason],
-        properties: { reason: { type: 'string' }, code: { type: 'integer' } }
+        properties: {
+          code: { enum: %w[records.invalid] },
+          data: { type: %w[object null], properties: { reason: { type: 'string' } } }
+        }
       }
     end
 
-    it 'validates failure data against the failure schema' do
+    it 'validates the whole error against the failure schema' do
       valid = failed({ reason: 'declined' })
 
       expect(described_class.validate_result!(service_class, valid)).to eq(valid)
     end
 
-    it 'raises when failure data does not match' do
+    it 'raises when the data does not match' do
       expect { described_class.validate_result!(service_class, failed({ reason: 123 })) }
-        .to raise_error(Servus::ValidationError, /Invalid failure structure/)
+        .to raise_error(Servus::InvalidResultError, /Invalid failure records.invalid from/)
     end
 
-    it 'skips failures that carry no data' do
+    it 'raises for a code the schema does not list' do
+      other = Servus::Response.new(error: Servus::Errors.build(:account_frozen))
+
+      expect { described_class.validate_result!(service_class, other) }
+        .to raise_error(Servus::InvalidResultError, %r{Invalid failure account_frozen from .*`/code` is not one of})
+    end
+
+    it 'checks failures that carry no data too' do
       no_data = failed(nil)
 
       expect(described_class.validate_result!(service_class, no_data)).to eq(no_data)
@@ -258,7 +267,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
       expect(validate(digits, { code: '123' })).to be(true)
     end
 
-    it 'reads items given as a list as Draft 6 does, one schema per position' do
+    it 'reads items given as a list as draft-07 does, one schema per position' do
       expect { validate({ pair: { type: 'array', items: [{ type: 'integer' }] } }, { pair: ['one'] }) }
         .to raise_error(Servus::ValidationError, /integer/)
     end
@@ -285,6 +294,30 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     it 'checks the date-time format' do
       expect { validate({ at: { type: 'string', format: 'date-time' } }, { at: 'yesterday' }) }
         .to raise_error(Servus::ValidationError, /format: date-time/)
+    end
+
+    # Schemas are read as draft-07. What draft-07 added over draft-06 that
+    # could refuse a value draft-06 accepted is left unchecked.
+    it 'applies if and then' do
+      schema = { kind: { type: 'string' }, reason: { type: 'string' } }
+      service_class.schema arguments: { type: 'object', properties: schema,
+                                        if: { properties: { kind: { const: 'refund' } } },
+                                        then: { required: %w[reason] } }
+
+      expect { described_class.validate_arguments!(service_class, { kind: 'refund' }) }
+        .to raise_error(Servus::ValidationError, /reason/)
+      expect(described_class.validate_arguments!(service_class, { kind: 'sale' })).to be(true)
+    end
+
+    it 'leaves the formats draft-07 added unchecked' do
+      expect(validate({ on: { type: 'string', format: 'date' } }, { on: 'someday' })).to be(true)
+    end
+
+    it 'keeps contentEncoding and contentMediaType as annotations' do
+      blob = { type: 'string', contentEncoding: 'base64', contentMediaType: 'application/json' }
+
+      expect(validate({ blob: blob }, { blob: 'not base64 !!' })).to be(true)
+      expect(validate({ blob: { type: 'string', contentEncoding: 'quoted-printable' } }, { blob: 'x' })).to be(true)
     end
   end
 end

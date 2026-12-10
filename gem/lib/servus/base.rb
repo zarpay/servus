@@ -38,7 +38,7 @@ module Servus
     #
     #   @param arguments [Hash] schema for the service's arguments
     #   @param result [Hash] schema for a success's data
-    #   @param failure [Hash] schema for a failure's data
+    #   @param failure [Hash] schema for the error: its +code+, +kind+ and +data+
     #   @param stream [Hash] schema for each value of a stream
     #   @return [void]
     #   @raise [ArgumentError] on an unknown keyword or an explicit nil
@@ -117,16 +117,21 @@ module Servus
 
     # Emits +on: :error!+ events and raises {Servus::Failure}.
     #
-    # Takes the same arguments as {#failure}. Use it for a broken invariant
-    # the caller cannot handle; use {#failure} for a condition the domain expects.
+    # Use it for a broken invariant the caller cannot handle; use {#failure}
+    # for a condition the domain expects. An error is an exception, not an
+    # outcome: it carries a code and a message, but no data, and no schema
+    # checks it. Choose a code whose catalog message needs no data, or pass
+    # +message:+.
     #
+    # @param code [Symbol] the full code of a catalog entry
+    # @param message [String, nil] replaces the catalog's message
     # @return [void] never returns
     # @raise [Servus::Failure] carrying the failed response
     #
     # @example
     #   error!(:"ledger.unbalanced") unless ledger.balanced?
-    def error!(code, message: nil, data: nil)
-      response = failure_response(code, message:, data:)
+    def error!(code, message: nil)
+      response = failure_response(code, message:)
       emit_events_for(:error!, response)
 
       raise Servus::Failure.for(response)

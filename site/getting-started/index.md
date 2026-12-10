@@ -85,7 +85,7 @@ Servus automatically logs every call with timing:
 
 ```
 Calling Treasury::TransferGold::Service with args: {:from_account=>#<Account id: 1>, :to_account=>#<Account id: 2>, :gold_dragons=>50}
-Treasury::TransferGold::Service succeeded in 0.013s
+Treasury::TransferGold::Service succeeded in 13.2ms
 ```
 
 ## Reading the result

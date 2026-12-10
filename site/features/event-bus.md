@@ -30,8 +30,10 @@ end
 | Trigger | Payload |
 | --- | --- |
 | `:success` | `result.data` — the hash you passed to `success(...)` |
-| `:failure` | `result.error` — the `Servus::Error` |
-| `:error!` | `result.error` — emitted synchronously before the exception is raised |
+| `:failure` | `result.error` — the [`Servus::Error`](/features/error-handling) |
+| `:error!` | `result.error` — emitted before the exception is raised |
+
+A payload is handed to jobs as well as subscribers, so keep it to ids and values ActiveJob can serialize, not records.
 
 ### Custom payloads
 
@@ -233,7 +235,7 @@ class GoldTransferredEvent < Servus::Event
   # event name inferred as :gold_transferred_event from class name
 
   enqueue Ledger::RecordEntry::Service do |payload|
-    { transfer: payload[:transfer] }
+    { transfer_id: payload[:transfer_id] }
   end
 
   enqueue Ravens::SendReceipt::Service do |payload|
@@ -341,193 +343,79 @@ file that doesn't match — or a non-Rails host that never requires it — will 
 unregistered and trip the raise even though it has a perfectly good schema.
 :::
 
-## Adding the same metadata to every event
+## Metadata
 
-Some things every event should say the same way: who caused it, the tenant it
-happened in, when. Rather than have each service build them into its own
-payloads, configure an enricher. It is given every payload as built, with the
-event's name and the service emitting it, and returns the payload to validate
-and dispatch:
+Servus records what every event needs to say the same way, beside its payload: when it happened, what caused it and who was acting. The payload holds only what the event is about.
 
-```ruby
-# config/initializers/servus.rb
-Servus.configure do |config|
-  config.event_payload_enricher = lambda do |payload, event_name:, service:|
-    payload.merge(meta: { actor: Current.user&.id, occurred_at: Time.current.iso8601 })
-  end
-end
-```
+Each emission has a `Servus::Events::Metadata`:
 
-It runs on both emission paths — the `emits` DSL and `Event.emit`, where
-`service` is `nil` — and **before** the payload is validated, so an Event's
-schema can require what it adds:
+| Member | Value |
+| --- | --- |
+| `id` | This emission's own id |
+| `name` | The event name, a symbol |
+| `occurred_at` | When it was emitted, in UTC |
+| `correlation_id` | The correlation of the code that emitted it (see [Context](/features/context)) |
+| `causation_id` | The call that emitted it, or the call or event that enqueued the job it was emitted in |
+| `actor` | The actor from [`Servus.with_context`](/features/context#servus-with-context) |
+| `attributes` | The attributes from `Servus.with_context` |
+| `service` | The name of the service that emitted it, or `nil` for `SomeEvent.emit` |
 
-```ruby
-class GoldTransferredEvent < Servus::Event
-  schema payload: {
-    type: "object",
-    required: ["transferred", "meta"],
-    properties: {
-      transferred: { type: "number" },
-      meta: { type: "object" }
-    }
-  }
-end
-```
+Subscribers get the metadata as a third argument (see [Subscribing](#subscribing)). It is taken when the event is emitted, in the emitter's context. The payload schema never sees it, and `enqueue` blocks are given the payload alone.
 
-The enricher runs in the emitting process, so it can read request or job state
-(`Current`, a thread-local) as it stood when the event was emitted. With no
-enricher configured, payloads are emitted as built.
-
-## Emitting events without a service
-
-Event classes provide an `emit` class method for triggering events from controllers, jobs, or other code that isn't a Servus service:
+To say who is acting, set it once with [`Servus.with_context`](/features/context) rather than in each payload:
 
 ```ruby
-class TransfersController < ApplicationController
-  after_action :emit_transfer_event, only: :create
-
-  def create
-    @transfer = Transfer.create!(transfer_params)
-    render json: @transfer, status: :created
-  end
-
-  private
-
-  def emit_transfer_event
-    GoldTransferredEvent.emit({
-      transferred: @transfer.amount,
-      from_balance: @transfer.from_account.balance,
-      to_balance: @transfer.to_account.balance
-    })
-  end
+Servus.with_context(actor: "gid://treasury/User/7", tenant: "acme") do
+  Treasury::TransferGold::Service.call(**transfer_params)
 end
+# Every event the transfer emits has metadata.actor "gid://treasury/User/7"
+# and metadata.attributes { tenant: "acme" }.
 ```
 
-When a payload schema is defined on the Event class, `emit` validates the payload before dispatching.
+## Subscribing
 
-A service's `emits` and an Event class's `emit` are the two ways to emit an event. Both enrich and validate the payload first. The bus has no public `emit`.
-
-## Event name inference
-
-The event name is inferred from the class name by default — `GoldTransferredEvent` becomes `:gold_transferred_event`. You can override this with an explicit `event_name` call:
-
-```ruby
-class GoldTransferredEvent < Servus::Event
-  event_name :custom_gold_event  # overrides inference
-end
-```
-
-Each event name maps to exactly one Event class. Attempting to register a second class for the same name raises an error.
-
-## Routing
-
-When an event is emitted, the bus delegates to configured routers to resolve which services to invoke. Each router returns a list of `Invocation` objects; the Bus deduplicates by key (first wins) and executes.
-
-Servus ships with `ClassRouter` as the default — it reads `enqueue` declarations from Event classes. Applications can add additional routers (e.g. a data-driven router backed by a database) via configuration:
-
-```ruby
-Servus.configure do |config|
-  config.routers = [
-    Servus::Events::ClassRouter.new,
-    MyApp::DataDrivenRouter.new
-  ]
-end
-```
-
-A router subclasses `Servus::Events::Router` and implements `resolve(event_name, payload)`, returning one `Invocation` per service to enqueue. An invocation's `options` take the same scheduling options as `enqueue`: `queue:`, `wait:`, `wait_until:`, and `priority:`. Evaluate any conditions inside `resolve` — the Bus does no further filtering:
-
-```ruby
-class MyApp::DataDrivenRouter < Servus::Events::Router
-  def resolve(event_name, payload)
-    Subscription.where(event: event_name.to_s).map do |subscription|
-      Servus::Events::Invocation.new(
-        service: subscription.service_class,
-        params: { amount: payload[:transferred] },
-        options: { queue: subscription.queue }
-      )
-    end
-  end
-end
-```
-
-Routers are processed in array order. Invocations within each router preserve declaration order. This ordering is a guarantee, not an implementation detail. The deduplication key is the service and its params, not the options, so when two routers return the same service with the same params, the first router's invocation — and its scheduling — wins.
-
-## Conventions
-
-### Location and namespacing
-
-Event classes live in `app/events/` and should always stay top-level — no namespacing. Events are global by design. They exist as an orchestration layer across decoupled domains, not within any single one.
-
-This is intentional. A service inside one Rails engine can emit an event, and an Event class at the project root can subscribe to it and invoke services in a completely different engine. Namespacing Event classes inside a domain would defeat that purpose.
-
-```
-app/events/
-├── gold_transferred_event.rb
-├── message_dispatched_event.rb
-└── account_closed_event.rb
-```
-
-### Naming
-
-- **Files**: `_event.rb` suffix — `gold_transferred_event.rb`, `message_dispatched_event.rb`
-- **Classes**: PascalCase with `Event` suffix — `GoldTransferredEvent`, `MessageDispatchedEvent`
-- **Event names**: inferred from class name — `:gold_transferred_event`, `:message_dispatched_event`
-
-## Instrumentation
-
-Every event is dispatched through `ActiveSupport::Notifications` with the prefix `servus.events.`. This means Servus events automatically appear in Rails logs with timing and payload data — and you can subscribe to them programmatically for monitoring, metrics, or debugging.
+Every event is published through `ActiveSupport::Notifications` as `servus.events.<event name>`, inside an `emit.servus` notification (see [Instrumentation](/features/instrumentation#emit-servus)). Both carry `{ payload:, metadata: }`.
 
 ### Subscribe to all Servus events
 
-`Bus.subscribe_all` yields every emission with clean arguments — no regex or prefix stripping needed:
+`Bus.subscribe_all` yields every event with its name, payload and [metadata](#metadata):
 
 ```ruby
-Servus::Events::Bus.subscribe_all do |event_name, payload, started_at:, finished_at:, **|
-  duration = ((finished_at - started_at) * 1000).round(1)
-  Rails.logger.info "[Servus Event] #{event_name} (#{duration}ms) #{payload}"
-end
-```
-
-```
-[Servus Event] gold_transferred_event (1.2ms) {:transferred=>50, :from_balance=>950, :to_balance=>550}
-```
-
-The block receives `event_name` and `payload` as positional args, plus `started_at:`, `finished_at:`, and `id:` as keyword args. The `id` is a unique identifier per emission — use it for log correlation. Use `**` to ignore keywords you don't need.
-
-```ruby
-# Forward all events to an external system
-Servus::Events::Bus.subscribe_all do |event_name, payload, started_at:, **|
-  EventusForwardJob.perform_later(
+Servus::Events::Bus.subscribe_all do |event_name, payload, metadata|
+  ForwardEventJob.perform_later(
     event: event_name.to_s,
     payload: payload.as_json,
-    occurred_at: started_at.utc.iso8601(6)
+    metadata: metadata.to_h.as_json
   )
 end
 ```
 
-The method returns the subscription object for manual unsubscribe:
+A subscriber that raises does not reach the code that emitted the event. Its error is logged as `Servus event subscriber raised ArgumentError: …` and reported through ActiveSupport's error reporter (`Rails.error`) with the source `"servus.events"`, so an error tracker subscribed there sees it. The other subscribers still run.
+
+`subscribe_all` returns the subscription, for unsubscribing:
 
 ```ruby
-subscription = Servus::Events::Bus.subscribe_all { |event_name, payload, **| ... }
+subscription = Servus::Events::Bus.subscribe_all { |event_name, payload, metadata| ... }
 ActiveSupport::Notifications.unsubscribe(subscription)
 ```
 
 ### Subscribe to a specific event
 
-For subscribing to a single event, use `ActiveSupport::Notifications` directly:
+For one event, subscribe to its notification directly:
 
 ```ruby
-ActiveSupport::Notifications.subscribe("servus.events.gold_transferred_event") do |*args|
-  event = ActiveSupport::Notifications::Event.new(*args)
+ActiveSupport::Notifications.subscribe("servus.events.gold_transferred_event") do |event|
   StatsD.increment("transfers.completed")
-  StatsD.measure("transfers.amount", event.payload[:transferred])
+  StatsD.measure("transfers.amount", event.payload[:payload][:transferred])
 end
 ```
 
+A subscriber made this way is an ordinary `ActiveSupport::Notifications` subscriber: an error it raises reaches the emitting code. Use `subscribe_all` and check the name when that matters.
+
 ### Common uses
 
-- **Metrics** — count events, measure payload values, track invocation duration
+- **Metrics** — count events, measure payload values
 - **Alerting** — trigger alerts on specific events or unusual patterns
-- **Audit logging** — write event payloads to an audit trail outside the Event class
+- **Audit logging** — write each event with its actor to an audit trail
+- **Forwarding** — send every event, with its metadata, to another system
 - **Debugging** — temporarily subscribe to see what's flowing through the bus

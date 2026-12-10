@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require 'active_record'
-require 'servus/extensions/lazily/ext'
+require 'spec_support/memory_database'
+require 'servus/extensions/lazily'
 
 # ── Database Setup ───────────────────────────────────────────────────────────
 
-ActiveRecord::Base.establish_connection(adapter: 'sqlite3', database: ':memory:')
+MemoryDatabase.connect!
 
 ActiveRecord::Schema.define do
   create_table :users, force: true do |t|
@@ -36,7 +36,7 @@ end
 
 # ── Load Extension ───────────────────────────────────────────────────────────
 
-Servus::Base.extend Servus::Extensions::Lazily::Call unless Servus::Base.respond_to?(:lazily)
+Servus::Extensions::Lazily.install! unless Servus::Base.respond_to?(:lazily)
 
 # ── Services ─────────────────────────────────────────────────────────────────
 
@@ -55,10 +55,15 @@ module Integration
       },
       failure: {
         type: 'object',
-        required: %w[reason],
         properties: {
-          reason: { type: 'string' },
-          balance: { type: 'number' }
+          data: {
+            type: 'object',
+            required: %w[reason],
+            properties: {
+              reason: { type: 'string' },
+              balance: { type: 'number' }
+            }
+          }
         }
       }
     )

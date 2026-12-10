@@ -44,9 +44,11 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
 
     it 'applies alongside the failure schema of the service' do
       klass = service { failure(:'treasury.insufficient_funds', data: { available: 10 }) }
-      klass.schema failure: { type: 'object', required: ['requested'] }
+      klass.schema failure: { type: 'object', properties: { data: { required: ['requested'] } } }
 
-      expect { klass.call }.to raise_error(Servus::InvalidResultError, /Invalid failure structure.*requested/)
+      expect do
+        klass.call
+      end.to raise_error(Servus::InvalidResultError, /Invalid failure treasury.insufficient_funds.*requested/)
     end
   end
 
@@ -58,6 +60,18 @@ RSpec.describe Servus::Base, 'failing with catalog codes' do
         expect(failure.error.code).to eq(:account_frozen)
         expect(failure.response).to be_failure
       end
+    end
+
+    it 'takes a message in place of the catalog one' do
+      klass = service { error!(:account_frozen, message: 'Frozen by the crown') }
+
+      expect { klass.call }.to raise_error(Servus::Failure, 'account_frozen: Frozen by the crown')
+    end
+
+    it 'carries no data' do
+      klass = service { error!(:account_frozen, data: { by: 'crown' }) }
+
+      expect { klass.call }.to raise_error(ArgumentError, /unknown keyword: :data/)
     end
   end
 

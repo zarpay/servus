@@ -171,7 +171,7 @@ failure(:"treasury.insufficient_funds", data: { available: "ten" })
 #    value at `/available` is not an integer
 ```
 
-Clients can then rely on the shape of an error's data as they rely on a result's. A service's own `failure:` schema, if it declares one, is checked as well.
+Clients can then rely on the shape of an error's data as they rely on a result's. A service's own [`failure:` schema](/features/schema-validation#failure-schemas), if it declares one, is checked as well, against the error's code, kind and data.
 
 ## Where the catalog lives
 

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-require 'servus/extensions/async/ext'
+require 'servus/extensions/async'
 
 RSpec.describe '.call_async extension', type: :job do
   # Make sure the extension is loaded and applied.

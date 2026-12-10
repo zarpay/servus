@@ -45,6 +45,24 @@ expect {
 }.to emit_event(GoldTransferredEvent)
 ```
 
+### Matching the metadata
+
+`with_metadata` matches the event's [metadata](/features/event-bus#metadata), as a hash (`Metadata#to_h`): `actor`, `attributes`, `service`, `correlation_id` and the rest:
+
+```ruby
+it "records who made the transfer" do
+  expect {
+    Servus.with_context(actor: "gid://treasury/User/7") do
+      described_class.call(from_account: from_account, to_account: to_account, gold_dragons: 50)
+    end
+  }.to emit_event(:gold_transferred_event)
+    .with(hash_including(transferred: 50))
+    .with_metadata(hash_including(actor: "gid://treasury/User/7", service: "Treasury::TransferGold::Service"))
+end
+```
+
+With both, the matcher passes when one emitted event of that name matches `with` and `with_metadata` together. `service` is the service's name, a String.
+
 ## Testing Event classes
 
 Event classes are tested by calling their `handle` class method with a payload. `handle` runs the class's own `enqueue` declarations directly: it does not validate the payload or ask the other routers. Services declared with `enqueue` are always enqueued, so assert with the `.async` chain — `call_service` without it asserts a synchronous `.call`, which an Event class never makes:

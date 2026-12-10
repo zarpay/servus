@@ -22,9 +22,9 @@ Treasury::TransferGold::Service.new(from_account: crown_account, to_account: wal
 
 ## The chain, step by step
 
-### 1. Log the call
+### 1. Start the call
 
-The framework logs the service class name and arguments at `info` level before anything else runs. This means even calls that fail validation are recorded.
+The call gets its own id, the `causation_id` of the [context](/features/context) while it runs, and the [`call.servus`](/features/instrumentation#call-servus) notification starts. Its log subscriber writes the service class name and arguments at `info` level before anything else runs. This means even calls that fail validation are recorded.
 
 ```
 Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_account=>2, :gold_dragons=>50}
@@ -60,7 +60,7 @@ The framework calls `new(**args)`, which runs your `initialize`. Instance variab
 
 Your `call` method runs inside two wrappers:
 
-- **A timer** that records how long execution takes.
+- **The `call.servus` notification**, which times the whole call.
 - **A catch block** — a `failure`, or a [guard's](/features/guards) `enforce!` that fails, throws a failure `Response` to it, which ends the service there.
 
 This is the only step you write. Everything else is handled by the framework.
@@ -88,40 +88,23 @@ A schema violation raises `Servus::InvalidResultError`, a `Servus::ValidationErr
 Just like argument validation gives you confidence inside `call`, result validation gives callers confidence in what they receive. The response shape is guaranteed, not assumed.
 
 ::: tip Failure schemas
-Failure responses skip result validation. A failure's data is validated instead against the `data` schema of its [catalog entry](/features/error-catalog#data-schema), and, if a `schema(failure: ...)` is defined, against that schema too. A violation raises `Servus::InvalidResultError`. The failure schema is less commonly used, but useful when callers depend on structured failure data.
+Failure responses skip result validation. A failure's data is validated instead against the `data` schema of its [catalog entry](/features/error-catalog#data-schema), and, if a `schema(failure: ...)` is defined, the error is validated against that schema as `{ code:, kind:, data: }`. A violation raises `Servus::InvalidResultError`. A failure schema is the place to list the codes a service can fail with:
 
 ```ruby
 schema(
   failure: {
     type: "object",
     properties: {
-      reason: { type: "string" }
+      code: { enum: ["payments.card.declined", "payments.card.expired"] }
     }
   }
 )
-
-# In your call method:
-failure(:"payments.card.declined", data: { reason: "insufficient_funds" })
 ```
+
+See [Failure schemas](/features/schema-validation#failure-schemas).
 :::
 
-### 6. Log the result
-
-The framework logs the outcome with the duration from the timer. A response that broke its schema never gets here: it is logged as a validation error instead.
-
-```
-Treasury::TransferGold::Service succeeded in 0.013s
-```
-
-On failure, the line carries the error's code and message:
-
-```
-Treasury::TransferGold::Service failed in 0.008s with error: treasury.insufficient_funds: Only 50 gold dragons available
-```
-
-A failed guard is logged the same way, with its code and message.
-
-### 7. Emit events
+### 6. Emit events
 
 If the service declares events, the framework fires them after validation passes.
 
@@ -136,10 +119,26 @@ end
 The payload depends on the trigger:
 
 - **On success** — the payload is `result.data` (the hash you passed to `success(...)`)
-- **On failure** — the payload is `result.error` (the `Servus::Error`)
-- **On error!** — the payload is `result.error`. The event is emitted synchronously *before* the exception is raised, so handlers can enqueue async work (like alerting) before the error propagates
+- **On failure** — the payload is `result.error.to_h`: `{ code:, kind:, message:, data: }`
+- **On error!** — the payload is `result.error.to_h`. The event is emitted *before* the exception is raised, so handlers can enqueue async work (like alerting) before the error propagates
 
 Success and failure events only fire after result validation, so handlers never receive invalid data. How handlers subscribe to these events is covered in [Event Bus](/features/event-bus).
+
+### 7. Log the result
+
+The `call.servus` notification ends, and its log subscriber writes the outcome with the call's duration. A response that broke its schema never gets here: it is logged as a validation error instead.
+
+```
+Treasury::TransferGold::Service succeeded in 13.2ms
+```
+
+On failure, the line carries the error's code and message:
+
+```
+Treasury::TransferGold::Service failed in 8.1ms with error: treasury.insufficient_funds: Only 50 gold dragons available
+```
+
+A failed guard is logged the same way, with its code and message.
 
 ## Exception handling
 

@@ -15,6 +15,11 @@ end
 #
 # @example
 #   expect { service.call }.to emit_event(:gold_transferred).with(hash_including(amount: 50))
+#
+# @example Checking the event's metadata
+#   expect { service.call }
+#     .to emit_event(:gold_transferred)
+#     .with_metadata(hash_including(actor: "gid://app/User/1", subject: 42))
 RSpec::Matchers.define :emit_event do |event_class_or_symbol|
   supports_block_expectations
 
@@ -22,12 +27,17 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
     @expected_payload = payload
   end
 
+  # Matches the event's metadata (Servus::Events::Metadata#to_h): actor,
+  # attributes, subject, service, correlation_id and the rest.
+  chain :with_metadata do |metadata|
+    @expected_metadata = metadata
+  end
+
   match do |block|
     @captured_events = []
 
-    subscription = ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |name, *_args, payload|
-      event_name = name.sub('servus.events.', '').to_sym
-      @captured_events << { name: event_name, payload: payload }
+    subscription = ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |*, data|
+      @captured_events << { name: data[:metadata].name, payload: data[:payload], metadata: data[:metadata] }
     end
 
     block.call
@@ -38,23 +48,27 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
                     event_class_or_symbol.event_name
                   end
 
-    @matching_event = @captured_events.find { |e| e[:name] == @event_name }
-
-    return false unless @matching_event
-    return true unless @expected_payload
-
-    RSpec::Matchers::BuiltIn::Match.new(@expected_payload).matches?(@matching_event[:payload])
+    @named_events = @captured_events.select { |e| e[:name] == @event_name }
+    @matching_event = @named_events.find { |e| servus_event_matches?(e) }
   ensure
     ActiveSupport::Notifications.unsubscribe(subscription) if subscription
   end
 
+  define_method(:servus_event_matches?) do |event|
+    (@expected_payload.nil? ||
+      RSpec::Matchers::BuiltIn::Match.new(@expected_payload).matches?(event[:payload])) &&
+      (@expected_metadata.nil? ||
+        RSpec::Matchers::BuiltIn::Match.new(@expected_metadata).matches?(event[:metadata].to_h))
+  end
+
   failure_message do
-    if @matching_event.nil?
+    if @named_events.empty?
       "expected event :#{@event_name} to be emitted, but it was not.\n" \
         "Emitted: #{@captured_events.map { |e| e[:name] }}"
     else
-      "expected event :#{@event_name} payload to match #{@expected_payload.inspect}, " \
-        "got: #{@matching_event[:payload].inspect}"
+      expected = { payload: @expected_payload, metadata: @expected_metadata }.compact
+      "expected event :#{@event_name} to match #{expected.inspect}, got:\n" +
+        @named_events.map { |e| "  payload: #{e[:payload].inspect}, metadata: #{e[:metadata].to_h.inspect}" }.join("\n")
     end
   end
 

@@ -26,7 +26,7 @@ class TransferErrorEvent < Servus::Event
     properties: {
       from_vault_id: { "$ref" => "#/core/$defs/record_id" },
       reason: { "type" => "string", "example" => "error" },
-      detail: { "type" => "string", "example" => "No raven can reach beyond_the_wall" }
+      detail: { "type" => "string", "example" => "No raven flies beyond the Wall" }
     }
   }
 end

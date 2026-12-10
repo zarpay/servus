@@ -12,8 +12,8 @@ module IronBank
       #   - A message that comes from I18n, interpolated with the failure's data
       #   - `message:` given to `failure`, which wins over every other source
       #   - A code with no message anywhere, which reads as its kind in words
-      #   - A `failure:` schema on the service, checked alongside the catalog
-      #     entry's data schema
+      #   - A `failure:` schema on the service: the codes it may fail with, and
+      #     data rules of its own, checked alongside the catalog entry's
       #
       # -----------------------------------------------------------------------
       # Codes are written in full
@@ -29,12 +29,18 @@ module IronBank
       #
       # The catalog entry for iron_bank.loans.declined says its data has an
       # `amount`. That holds wherever the code is used. This service adds a
-      # contract of its own with `schema failure:`: whatever it fails with,
-      # the data names the `house`. A failure's data is checked against both,
-      # and breaking either raises Servus::InvalidResultError.
+      # contract of its own with `schema failure:`, which describes the whole
+      # error as a client receives it: its `code`, `kind` and `data`.
       #
-      # A failure that carries no data, such as a rescue_from's, is not held to
-      # the service's failure schema.
+      # - The `code` enum lists every code the service may fail with,
+      #   including the ones ApplicationService's rescue_from produces. A
+      #   failure with any other code raises Servus::InvalidResultError.
+      # - `if`/`then` on the code says the Iron Bank's own failures name the
+      #   `house`. The shared failures carry no house, so the rule is only for
+      #   the Iron Bank's codes.
+      #
+      # A failure is checked against both schemas, and breaking either raises
+      # Servus::InvalidResultError.
       class Service < ApplicationService
         LIMIT = 10_000
 
@@ -58,9 +64,18 @@ module IronBank
           },
           failure: {
             type: "object",
-            required: %w[house],
             properties: {
-              house: { "type" => "string", "example" => "Stark" }
+              code: { "enum" => %w[iron_bank.frozen iron_bank.loans.declined record_not_found upstream_timeout record_invalid] }
+            },
+            if: { properties: { code: { "enum" => %w[iron_bank.frozen iron_bank.loans.declined] } } },
+            then: {
+              properties: {
+                data: {
+                  type: "object",
+                  required: %w[house],
+                  properties: { house: { "type" => "string", "example" => "Stark" } }
+                }
+              }
             }
           }
         )

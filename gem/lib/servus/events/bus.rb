@@ -26,39 +26,25 @@ module Servus
           events[name]
         end
 
-        # Subscribes to every Servus event emission.
+        # Subscribes to every event. A subscriber that raises is logged and
+        # reported to +Rails.error+, and does not reach the code that emitted
+        # the event.
         #
-        # @yield [event_name, payload, started_at:, finished_at:, id:]
         # @yieldparam event_name [Symbol]
         # @yieldparam payload [Hash]
-        # @yieldparam started_at [Time]
-        # @yieldparam finished_at [Time]
-        # @yieldparam id [String] the notification id
+        # @yieldparam metadata [Servus::Events::Metadata]
         # @return [Object] the subscription, for unsubscribing
         #
         # @example
-        #   Servus::Events::Bus.subscribe_all do |event_name, payload, started_at:, **|
-        #     ForwardEventJob.perform_later(event: event_name.to_s, payload: payload.as_json)
+        #   Servus::Events::Bus.subscribe_all do |event_name, payload, metadata|
+        #     AuditLog.record(event_name, payload, actor: metadata.actor)
         #   end
         def subscribe_all(&block)
-          ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |name, started, finished, id, payload|
-            event_name = name.delete_prefix('servus.events.').to_sym
-            block.call(event_name, payload, started_at: started, finished_at: finished, id: id)
+          ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |*, data|
+            block.call(data[:metadata].name, data[:payload], data[:metadata])
+          rescue StandardError => e
+            report_subscriber_error(e)
           end
-        end
-
-        # Logs every event emission. Called once at boot by the Railtie.
-        #
-        # @return [void]
-        def enable_logging!
-          return if @logging_enabled
-
-          subscribe_all do |event_name, payload, **meta|
-            duration_ms = (meta[:finished_at] - meta[:started_at]) * 1000
-            Servus::Support::Logger.log_event(event_name, payload, event_id: meta[:id], duration_ms:)
-          end
-
-          @logging_enabled = true
         end
 
         # Forgets every registered event. For tests and development reloading.
@@ -70,36 +56,42 @@ module Servus
 
         private
 
-        # Collects invocations from every router, drops duplicates by key (the
-        # first wins) and enqueues the rest, inside an
-        # ActiveSupport::Notifications event. Private: an event is emitted
-        # through its Event class or a service's +emits+, which enrich and
-        # validate the payload first.
+        # Emits an event whose payload its Event class or a service's +emits+
+        # has validated. Private: those are the ways to emit.
         #
-        # @param event_name [Symbol] the event to emit
-        # @param payload [Hash] the event payload
+        # @param event_name [Symbol]
+        # @param payload [Hash]
+        # @param service [Class, nil] the service emitting it, if one is
         # @return [void]
-        def emit(event_name, payload)
-          ActiveSupport::Notifications.instrument('emit.servus', { event: event_name, payload: }) do
-            ActiveSupport::Notifications.instrument(notification_name(event_name), payload) do
-              resolve_invocations(event_name, payload)
-                .uniq(&:key)
-                .each(&:enqueue)
+        def emit(event_name, payload, service: nil)
+          metadata = Metadata.build(event_name, service:)
+          notification = { payload:, metadata: }
+
+          ActiveSupport::Notifications.instrument('emit.servus', notification) do
+            ActiveSupport::Notifications.instrument("servus.events.#{event_name}", notification) do
+              enqueue_reactions(metadata, payload)
             end
           end
         end
 
-        def resolve_invocations(event_name, payload)
-          Servus.config.routers.flat_map { |router| router.resolve(event_name, payload) }
+        # Enqueues the jobs the routers resolve for the event, each once,
+        # with the event as their cause.
+        def enqueue_reactions(metadata, payload)
+          invocations = Servus.config.routers.flat_map { |router| router.resolve(metadata.name, payload) }
+
+          Context.within(causation_id: metadata.id) do
+            invocations.uniq(&:key).each(&:enqueue)
+          end
+        end
+
+        def report_subscriber_error(error)
+          Servus::Support::Logger.logger.error("Servus event subscriber raised #{error.class}: #{error.message}")
+          ActiveSupport.error_reporter&.report(error, handled: true, source: 'servus.events')
         end
 
         # @return [Hash{Symbol => Class}] event name to Event class
         def events
           @events ||= {}
-        end
-
-        def notification_name(event_name)
-          "servus.events.#{event_name}"
         end
       end
     end

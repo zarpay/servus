@@ -343,9 +343,8 @@ RSpec.describe Servus::Support::DataObject do
         schema(
           failure: {
             type: 'object',
-            required: %w[reason],
             properties: {
-              reason: { type: 'string' }
+              data: { type: 'object', required: %w[reason], properties: { reason: { type: 'string' } } }
             }
           }
         )

@@ -83,7 +83,7 @@ From `call` or any method it calls, the response is validated against the catalo
 It is a `throw`, not an exception. `rescue` inside the service does not catch it, `ensure` still runs, and `rescue_from` never sees it. A `failure` in a nested service ends only that service; the outer one receives a failed `Response`.
 
 ::: warning Inside a database transaction
-Leaving an ActiveRecord `transaction` or `with_lock` block with `failure` **commits** it, because no exception was raised. Run checks before the first write, or raise (for example `ActiveRecord::Rollback`) when the writes must be undone.
+`failure` and a guard's `enforce!` are control flow, not exceptions. Leaving an ActiveRecord `transaction` or `with_lock` block with one **commits** it, as leaving it with `throw`, `return` or `break` does. Run checks before the first write. When writes must be undone, raise: `error!`, or `ActiveRecord::Rollback`.
 :::
 
 ### Kinds
@@ -155,7 +155,7 @@ The message is resolved when it is read, so it follows the reader's locale.
 
 ## `error!()` — exceptional halts
 
-Use `error!` when something is genuinely broken and the service cannot continue. It takes the same arguments as `failure`, emits any `on: :error!` events, and raises `Servus::Failure`:
+Use `error!` when something is genuinely broken and the service cannot continue. It takes a code and an optional `message:`, emits any `on: :error!` events, and raises `Servus::Failure`:
 
 ```ruby
 def call
@@ -178,6 +178,8 @@ rescue Servus::Failure => e
   e.message      # => "treasury.ledger_unbalanced: Ledger integrity check failed"
 end
 ```
+
+An error is an exception, not an outcome. It carries no `data`, and no schema checks it: neither the catalog entry's `data` schema nor the service's failure schema. Choose a code whose catalog message needs no data, or pass `message:`.
 
 `failure` ends the service with a failed `Response`. `error!` raises. Use `failure` for business conditions the caller can handle. Use `error!` for invariants that should never be normalized away.
 
@@ -235,6 +237,27 @@ end
 A block that neither returns a `success` nor calls `failure` leaves the exception to propagate.
 
 `rescue_from` needs either `use:` or a block.
+
+## Listing the codes a service fails with
+
+A service's [failure schema](/features/schema-validation#failure-schemas) describes the error's `code`, `kind` and `data`, so a `code` enum lists the codes the service can fail with:
+
+```ruby
+class Treasury::TransferGold::Service < Servus::Base
+  schema(
+    failure: {
+      type: "object",
+      properties: {
+        code: { enum: ["treasury.same_account", "treasury.insufficient_funds", "treasury.ledger_unavailable"] }
+      }
+    }
+  )
+
+  rescue_from Net::OpenTimeout, Timeout::Error, use: :"treasury.ledger_unavailable"
+end
+```
+
+A failure with a code the enum does not list raises `Servus::InvalidResultError`, whether it comes from `failure`, a guard or `rescue_from`. List the codes the service's guards and `rescue_from` declarations use too.
 
 ## When to use what
 

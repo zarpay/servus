@@ -76,7 +76,7 @@ module Servus
         end
       end
 
-      # Builds, enriches, validates and dispatches each event declared for the
+      # Builds, validates and dispatches each event declared for the
       # trigger.
       #
       # @param trigger [Symbol] +:success+, +:failure+ or +:error!+
@@ -86,11 +86,9 @@ module Servus
         self.class.emissions_for(trigger).each do |emission|
           next unless emission_condition_met?(emission, result)
 
-          payload = Servus.config.enrich_event_payload(build_event_payload(emission, result),
-                                                       event_name: emission[:event_name],
-                                                       service: self)
+          payload = build_event_payload(emission, result)
           validate_event_payload!(emission[:event_name], payload)
-          Servus::Events::Bus.send(:emit, emission[:event_name], payload)
+          Servus::Events::Bus.send(:emit, emission[:event_name], payload, service: self.class)
         end
       end
 

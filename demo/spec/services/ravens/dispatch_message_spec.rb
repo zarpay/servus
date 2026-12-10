@@ -29,11 +29,11 @@ RSpec.describe Ravens::DispatchMessage::Service do
       expect { dispatch }.to raise_error(Servus::Failure)
     end
 
-    # The exception carries what `failure` would have returned.
-    it "carries the failed response and its error" do
-      expect { dispatch }.to raise_error(Servus::Failure) do |failure|
-        expect(failure.response).to be_service_failure(:"ravens.unreachable")
-        expect(failure.error.data).to eq(destination: "beyond_the_wall")
+    # The exception carries a failed response: a code and a message, no data.
+    it "carries the failed response and its error, without data" do
+      expect { dispatch }.to raise_error(Servus::Failure, "ravens.beyond_the_wall: No raven flies beyond the Wall") do |failure|
+        expect(failure.response).to be_service_failure(:"ravens.beyond_the_wall")
+        expect(failure.error.data).to be_nil
       end
     end
 

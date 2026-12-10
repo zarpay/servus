@@ -56,9 +56,10 @@ module Ravens
         #
         # Note it also fires any `on: :error!` emissions before raising.
         #
-        # It raises Servus::Failure, which carries the failed response. The
-        # catalog entry interpolates `destination` into its message.
-        error!(:"ravens.unreachable", data: { destination: @destination }) if unreachable?
+        # It raises Servus::Failure, which carries the failed response. An
+        # error is an exception, not an outcome: it has a code and a message,
+        # and no data, so its catalog entry's message needs none.
+        error!(:"ravens.beyond_the_wall") if unreachable?
 
         raven = Raven.create!(
           house: House.find(@house_id),

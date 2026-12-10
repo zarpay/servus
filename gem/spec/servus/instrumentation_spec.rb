@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require 'servus/extensions/async/ext'
+require 'servus/extensions/async'
 
 RSpec.describe 'Servus notifications' do
   def notifications(pattern)
@@ -216,12 +216,104 @@ RSpec.describe 'Servus notifications' do
     end
   end
 
-  describe 'without a subscriber' do
-    it 'does not send call.servus' do
-      allow(ActiveSupport::Notifications).to receive(:instrument).and_call_original
-      service('Unwatched') { def call = success({}) }.call
+  describe 'call.servus context and timing' do
+    it "counts the call's database queries and their time, nested calls included" do
+      MemoryDatabase.connect!
+      inner = service('CountedInner') { def call = success(n: ActiveRecord::Base.connection.select_value('SELECT 1')) }
+      outer = service('CountedOuter') do
+        define_method(:call) do
+          ActiveRecord::Base.connection.select_value('SELECT 1')
+          success(n: inner.call.data[:n])
+        end
+      end
 
-      expect(ActiveSupport::Notifications).not_to have_received(:instrument).with('call.servus', anything)
+      events = notifications('call.servus') { outer.call }
+
+      expect(events.map { |event| event.payload[:db_queries] }).to eq([1, 2])
+      expect(events.last.payload).to include(db_cached_queries: 0, db_runtime_ms: a_value >= 0)
+    end
+
+    let(:uuid) { /\A[0-9a-f-]{36}\z/ }
+
+    let(:inner) { service('InnerCall') { def call = success({}) } }
+    let(:outer) do
+      called = inner
+      service('OuterCall') do
+        define_method(:call) do
+          called.call
+          success({})
+        end
+      end
+    end
+
+    it 'carries the id and correlation id the service runs with' do
+      seen = nil
+      probe = service('Probe') do
+        define_method(:call) do
+          seen = Servus.context
+          success({})
+        end
+      end
+
+      payload = notifications('call.servus') { probe.call }.sole.payload
+
+      expect(payload).to include(id: seen.causation_id, correlation_id: seen.correlation_id, causation_id: nil)
+      expect(payload[:id]).to match(uuid)
+    end
+
+    it 'names the call a nested call was made in, sharing its correlation' do
+      inner_event, outer_event = notifications('call.servus') { outer.call }
+
+      expect(inner_event.payload[:causation_id]).to eq(outer_event.payload[:id])
+      expect(inner_event.payload[:correlation_id]).to eq(outer_event.payload[:correlation_id])
+      expect(inner_event.payload[:id]).not_to eq(outer_event.payload[:id])
+    end
+
+    it 'gives separate top-level calls separate correlations' do
+      events = notifications('call.servus') { 2.times { inner.call } }
+
+      expect(events.map { |event| event.payload[:correlation_id] }.uniq.size).to eq(2)
+    end
+
+    it 'carries the code and kind of a failure' do
+      failing = service('KindFailing') { def call = failure(:account_frozen) }
+
+      payload = notifications('call.servus') { failing.call }.sole.payload
+
+      expect(payload).to include(outcome: :failure, code: :account_frozen, kind: :conflict)
+    end
+
+    it 'has no code or kind for a success' do
+      payload = notifications('call.servus') { inner.call }.sole.payload
+
+      expect(payload).to include(code: nil, kind: nil)
+    end
+
+    it 'reports the duration in milliseconds' do
+      slow = service('Slow') do
+        def call
+          sleep 0.02
+          success({})
+        end
+      end
+
+      payload = notifications('call.servus') { slow.call }.sole.payload
+
+      expect(payload[:duration_ms]).to be_a(Float).and(be >= 20)
+    end
+
+    it 'reports the duration of a call that raised' do
+      raising = service('RaisingTimed') { def call = raise(ArgumentError) }
+
+      expect(notifications('call.servus') { raising.call }.sole.payload[:duration_ms]).to be_a(Float)
+    end
+
+    it 'is published even with logging turned off' do
+      Servus.config.logging = false
+
+      expect(notifications('call.servus') { inner.call }.size).to eq(1)
+    ensure
+      Servus.config.logging = true
     end
   end
 
@@ -257,7 +349,9 @@ RSpec.describe 'Servus notifications' do
     it 'reports the event and the payload' do
       event = notifications('emit.servus') { Servus::Events::Bus.send(:emit, :direct, { id: 1 }) }.sole
 
-      expect(event.payload).to eq(event: :direct, payload: { id: 1 })
+      expect(event.payload.keys).to eq(%i[payload metadata])
+      expect(event.payload[:payload]).to eq({ id: 1 })
+      expect(event.payload[:metadata]).to be_a(Servus::Events::Metadata).and(have_attributes(name: :direct))
     end
 
     it 'is sent inside the call.servus of the emitting service' do

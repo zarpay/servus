@@ -168,6 +168,8 @@ result.error.message  # => "Only 50 gold dragons available"
 result.error.data     # => { available: 50 }
 ```
 
+A service that lists its codes in a [failure schema](/features/schema-validation#failure-schemas) lists the codes of the guards it enforces too: a guard's failure is checked against the service's schema as any failure is, and a code the schema does not list raises `Servus::InvalidResultError`.
+
 Everything downstream treats it the same way too: it is [logged](/features/logging) as a `failed` line, its [`call.servus`](/features/instrumentation) outcome is `:failure`, the service's `on: :failure` [events](/features/event-bus) fire, a controller's `on.failure(:"treasury.insufficient_funds")` handles it, and specs match it with `be_service_failure(:"treasury.insufficient_funds")`.
 
 ## How it works

@@ -15,9 +15,6 @@ module Servus
       require 'servus/extensions/async/configured_call'
       require 'servus/extensions/async/call'
 
-      # Namespace marker for the async extension.
-      module Ext; end
-
       # Adds async support to {Servus::Base} and generates job classes for the
       # services already defined.
       #

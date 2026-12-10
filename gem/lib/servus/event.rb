@@ -86,21 +86,19 @@ module Servus
         @invocations || []
       end
 
-      # Emits this event through the Bus. The payload is enriched by
-      # {Servus::Config#event_payload_enricher}, then validated.
+      # Emits this event: validates the payload against its schema, then
+      # hands it to the Bus.
       #
-      # @param payload [Hash] the event payload
+      # @param payload [Hash]
       # @return [void]
-      # @raise [RuntimeError] if the event has no name
+      # @raise [Servus::ValidationError] for a payload that breaks the schema
       #
       # @example
       #   UserCreated.emit({ user_id: user.id })
       def emit(payload)
         raise 'No event configured. Call event_name :name first.' unless @event_name
 
-        payload = Servus.config.enrich_event_payload(payload, event_name: @event_name)
         Servus::Schema::Validator.validate_event_payload!(self, payload)
-
         Servus::Events::Bus.send(:emit, @event_name, payload)
       end
 

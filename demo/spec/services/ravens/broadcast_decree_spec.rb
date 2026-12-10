@@ -10,7 +10,7 @@ require "rails_helper"
 #   - .call_async from inside a service, with each scheduling option
 #   - emits ..., if: and unless: as a Symbol; unless: as a lambda
 #   - emits ..., on: :failure with the default payload
-#   - config.event_payload_enricher, as the initializer sets it
+#   - Event metadata: the emitting service, actor and correlation id
 #   - A result schema and async settings inherited from a base service
 #
 # The service enqueues; it sends nothing itself. So most examples here assert
@@ -138,55 +138,56 @@ RSpec.describe Ravens::BroadcastDecree::Service do
 
   # With no `with:` and no block, a failure's payload is its error.
   describe "the default failure payload" do
-    it "is the error's code, kind, message and data" do
+    it "is the error" do
       House.where.not(id: issuer.id).destroy_all
 
       expect { broadcast }
         .to emit_event(DecreeUnheardEvent)
-        .with(hash_including(code: :"ravens.no_recipients", kind: :not_found,
-                             message: "No house is left to hear the decree"))
+        .with(have_attributes(code: :"ravens.no_recipients", kind: :not_found,
+                               message: "No house is left to hear the decree"))
     end
   end
 
   # ---------------------------------------------------------------------------
-  # The payload enricher
+  # Event metadata
   # ---------------------------------------------------------------------------
   #
-  # config/initializers/servus.rb adds `emitted_by` to every payload a service
-  # emits. The result of this service has no such key.
-  describe "config.event_payload_enricher" do
-    it "adds a field to the payload before it is validated" do
-      expect(broadcast.data).not_to have_key(:emitted_by)
+  # Who acted and which service emitted the event travel as
+  # metadata beside the payload. The payload stays the decree's own data.
+  describe "event metadata" do
+    let(:lord) { "gid://demo/House/#{issuer.id}" }
 
+    it "names the service that emitted the event" do
       expect { broadcast }
         .to emit_event(:decree_broadcast_event)
-        .with(hash_including(emitted_by: "Ravens::BroadcastDecree::Service"))
+        .with(hash_excluding(:emitted_by))
+        .with_metadata(hash_including(service: described_class.name))
     end
 
-    it "is given the event's name and the service instance" do
-      seen = []
-      enricher = lambda do |payload, event_name:, service:|
-        seen << [event_name, service.class]
-        payload.merge(emitted_by: "the spec")
+    it "carries the actor and attributes set by Servus.with_context" do
+      expect { Servus.with_context(actor: lord, request_id: "req-1") { broadcast } }
+        .to emit_event(:decree_broadcast_event)
+        .with_metadata(hash_including(actor: lord, attributes: { request_id: "req-1" }))
+    end
+
+    it "shares one correlation id between the call and the events it emits" do
+      correlation_ids = []
+      subscriber = ActiveSupport::Notifications.subscribe("call.servus") do |event|
+        correlation_ids << event.payload[:correlation_id]
       end
-      allow(Servus.config).to receive(:event_payload_enricher).and_return(enricher)
 
-      broadcast(urgent: true)
-
-      expect(seen).to include([:urgent_decree_event, described_class])
+      expect { broadcast(urgent: true) }
+        .to emit_event(:urgent_decree_event)
+        .with_metadata(hash_including(correlation_id: satisfy { |id| id == correlation_ids.first }))
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
     end
 
-    # DecreeBroadcastEvent requires `emitted_by`, so without the enricher the
-    # payload is refused.
-    it "can be what makes a payload valid" do
-      allow(Servus.config).to receive(:event_payload_enricher).and_return(nil)
-
-      expect { broadcast }.to raise_error(Servus::InvalidEventError, /emitted_by/)
-    end
-
-    it "leaves an Event.emit payload as built, because no service emitted it" do
+    it "is absent from an Event.emit payload too, which stays as built" do
       expect { RavenRequestedEvent.emit(house_id: issuer.id, message: "Hello") }
-        .to emit_event(:raven_requested_event).with(house_id: issuer.id, message: "Hello")
+        .to emit_event(:raven_requested_event)
+        .with(house_id: issuer.id, message: "Hello")
+        .with_metadata(hash_including(service: nil))
     end
   end
 

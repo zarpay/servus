@@ -141,7 +141,7 @@ end
 
 ## 4. `error!`
 
-`error!` takes a code, as `failure` does, and raises `Servus::Failure`, which carries the failed `response` and its `error`. 1.x raised the error class itself.
+`error!` takes a code, as `failure` does, and an optional `message:`, and raises `Servus::Failure`, which carries the failed `response` and its `error`. 1.x raised the error class itself. It takes no `data:`: an error is an exception, so pick a code whose catalog message needs no data.
 
 ```ruby
 # 1.x
@@ -305,7 +305,7 @@ The built-in guards failed with the codes `must_be_present`, `must_be_truthy`, `
 
 A failed guard is an ordinary failure response, and nothing marks it as a guard's. `GuardError` and the `:guard_failure` throw are gone, so `result.error.is_a?(Servus::Support::Errors::GuardError)` has no replacement: match the code instead, with `result.error.matches?(:"treasury.insufficient_funds")`.
 
-- The `guard failed: <message>` log line is gone. A failed guard is logged as any failure is: `failed in 0.008s with error: treasury.insufficient_funds: <message>`.
+- The `guard failed: <message>` log line is gone. A failed guard is logged as any failure is: `failed in 8.1ms with error: treasury.insufficient_funds: <message>`.
 - The [`call.servus`](/features/instrumentation) outcome of a failed guard is `:failure`.
 - `be_guard_failure` is removed; match the code with `be_service_failure`. See [step 12](#_12-specs).
 - A guard's spec calls `passes?` and `enforce!`, in place of `guard.test` and `guard.error`. See [Testing Guards](/testing/guards).
@@ -390,7 +390,44 @@ GoldTransferredEvent.schema_for(:payload)
 { "$ref" => "#/core/$defs/amount" }
 ```
 
-`result_schema` and `failure_schema` become `schema_for(:result)` and `schema_for(:failure)`. A `failure` schema checks `error.data`, where the failure's data now lives.
+`result_schema` and `failure_schema` become `schema_for(:result)` and `schema_for(:failure)`.
+
+### Failure schemas describe the error
+
+A `failure` schema describes the error, checked as `{ code:, kind:, data: }`, where 1.x checked the failure's data alone. Move each rule under `properties.data`:
+
+```ruby
+# 1.x
+schema failure: {
+  type: "object",
+  required: ["reason"],
+  properties: { reason: { type: "string" } }
+}
+
+# 2.0
+schema failure: {
+  type: "object",
+  properties: {
+    data: {
+      type: "object",
+      required: ["reason"],
+      properties: { reason: { type: "string" } }
+    }
+  }
+}
+```
+
+1.x skipped the schema for a failure without data. 2.0 checks every failure, and `data` is `null` for one without data, so the schema above raises `Servus::InvalidResultError` for those. When only some failures carry the data, say which with `if` and `then` on the code:
+
+```ruby
+schema failure: {
+  type: "object",
+  if: { properties: { code: { const: "payments.card.declined" } } },
+  then: { properties: { data: { type: "object", required: ["reason"] } } }
+}
+```
+
+A rule about one code's data, wherever it is used, can move to that code's catalog entry instead, as its `data` schema. The failure schema can now list the codes the service fails with, in a `code` enum. See [Failure schemas](/features/schema-validation#failure-schemas).
 
 ## 9. Background jobs
 
@@ -457,7 +494,7 @@ See [Async Execution](/features/async-execution).
   Servus::Events::Invocation.new(service: SendReceipt::Service, params: { transfer_id: 1 },
                                  options: { queue: :mailers, priority: 5 })
   ```
-- `Servus::Events::Bus.emit` is private. Emit an event with a service's `emits` declaration or with its Event class, which enrich and validate the payload first:
+- `Servus::Events::Bus.emit` is private. Emit an event with a service's `emits` declaration or with its Event class, which validate the payload first:
 
   ```ruby
   # 1.x
@@ -469,7 +506,75 @@ See [Async Execution](/features/async-execution).
 
 - The 1.0 shims are removed. `invoke` on an Event class is an ordinary `NoMethodError`, and `async:` on `enqueue` is refused as any unknown option is.
 
-`Bus.subscribe_all` is unchanged.
+### Move the enricher to the context
+
+`config.event_payload_enricher` is removed. What it added to every payload is now each event's [metadata](/features/event-bus#metadata), kept beside the payload: who acted, when, and the chain of calls it came from. Set the actor and your own attributes for every request, and for jobs enqueued outside a request, with [`config.default_context`](/features/context#the-default-context), or with [`Servus.with_context`](/features/context) elsewhere, and read them from the metadata in a subscriber.
+
+```ruby
+# 1.x
+Servus.configure do |config|
+  config.event_payload_enricher = lambda do |payload, event_name:, service:|
+    payload.merge(meta: { actor: Current.user&.id })
+  end
+end
+
+# 2.0
+Servus.configure do |config|
+  config.default_context = -> { { actor: Current.user&.id } }
+end
+
+Servus::Events::Bus.subscribe_all do |event_name, payload, metadata|
+  metadata.actor       # => what the enricher put under :meta
+  metadata.occurred_at
+end
+```
+
+The setting raises `NoMethodError` in your initializer until you remove it. Then:
+
+- Remove what the enricher added from each Event's payload `schema`, such as a required `meta` key. Payloads no longer carry it, so a schema that requires it raises `Servus::InvalidEventError`.
+- An `enqueue` block that read the added keys gets the payload alone. A service a handler enqueues runs in the context of the code that emitted the event, so it reads the actor from `Servus.context.actor`.
+- Pass `with_context` an id or a GlobalID string, not a record: its values travel with jobs.
+
+### `subscribe_all` yields the metadata
+
+The block takes the event name, the payload and the metadata, all positional. The `started_at:`, `finished_at:` and `id:` keywords are gone.
+
+```ruby
+# 1.x
+Servus::Events::Bus.subscribe_all do |event_name, payload, started_at:, id:, **|
+  EventusForwardJob.perform_later(event: event_name.to_s, payload: payload.as_json,
+                                  occurred_at: started_at.utc.iso8601(6), event_id: id)
+end
+
+# 2.0
+Servus::Events::Bus.subscribe_all do |event_name, payload, metadata|
+  EventusForwardJob.perform_later(event: event_name.to_s, payload: payload.as_json,
+                                  occurred_at: metadata.occurred_at.iso8601(6), event_id: metadata.id)
+end
+```
+
+`metadata.id` is the event's own id, where `id:` was the notification's. A subscriber that raises no longer reaches the code that emitted the event: its error goes to `Rails.error`, and the other subscribers still run.
+
+### Notification payloads
+
+The `servus.events.<event name>` notification carries `{ payload:, metadata: }`, where 1.x sent the payload alone. A subscriber of your own reads the payload one level down:
+
+```ruby
+# 1.x
+ActiveSupport::Notifications.subscribe("servus.events.gold_transferred_event") do |*args|
+  event = ActiveSupport::Notifications::Event.new(*args)
+  StatsD.measure("transfers.amount", event.payload[:transferred])
+end
+
+# 2.0
+ActiveSupport::Notifications.subscribe("servus.events.gold_transferred_event") do |event|
+  StatsD.measure("transfers.amount", event.payload[:payload][:transferred])
+end
+```
+
+The new `emit.servus` notification carries the same `{ payload:, metadata: }`.
+
+See [Events](/features/event-bus).
 
 ## 11. Lockdown
 
@@ -499,6 +604,20 @@ The schema example fixtures are removed: `servus_arguments_example`, `servus_res
 - Namespaced events and guards keep the namespace in the path: `app/events/treasury/gold_transferred_event.rb`.
 - `servus:guard` writes a guard with an empty `verify`, and a spec that calls `passes?`.
 
+## Log lines
+
+Servus's log lines come from a subscriber to its [notifications](/features/instrumentation), and read much as they did in 1.x. What changes:
+
+- A call's duration is in milliseconds: `succeeded in 12.4ms`, where 1.x logged `succeeded in 0.012s`. Update any log search or alert that matches the seconds.
+- A call that ran database queries adds them: `succeeded in 12.4ms (5 queries, 1.8ms db)`.
+
+- `Servus::Events::Bus.enable_logging!` is removed. The event line is always written; delete any call to it.
+- `config.logging = false` turns every Servus line off, for an application that logs from the notifications itself.
+- The bracketed value in an event line is the event's id, `metadata.id`, where 1.x showed the notification id.
+- A record in a service's arguments is logged as its class and id, such as `"Account#1"`, where 1.x logged its `inspect`.
+
+See [Logging](/features/logging).
+
 ## Smaller changes
 
 - The failure log line reads `<code>: <message>`.
@@ -512,4 +631,6 @@ Nothing here needs a change on upgrade.
 - [Streaming](/features/streaming): a service returns a stream of values, and a controller sends it as a response body or as server-sent events.
 - Messages from [I18n](/features/error-catalog#i18n), resolved in the reader's locale.
 - `call_service` returns the data and sets `@result`, so one action can [call several services](/rails/controllers#several-services-in-one-action).
-- [Instrumentation](/features/instrumentation): `call.servus`, `enqueue.servus` and `emit.servus` notifications.
+- [Instrumentation](/features/instrumentation): `call.servus`, `enqueue.servus` and `emit.servus` notifications. `call.servus` carries each call's id, the id of the call it was made in, its correlation id, outcome, failure code and duration.
+- [Context](/features/context): `Servus.with_context` sets who is acting for every service, event and job a block leads to, and one correlation id ties them together. `config.default_context` sets it for every controller action, with the request id as the correlation id, and for jobs enqueued outside any context.
+- The [manifest](/reference/manifest): `Servus.manifest`, `rails servus:manifest` and `rails "servus:describe[Name]"`.

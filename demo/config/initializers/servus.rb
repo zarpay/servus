@@ -86,21 +86,37 @@ Servus.configure do |config|
   config.log_filter_parameters = Rails.application.config.filter_parameters
 
   # ---------------------------------------------------------------------------
-  # Event payload enricher
+  # Default context
   # ---------------------------------------------------------------------------
   #
-  # A callable that every event payload passes through before it is validated,
-  # for the fields every event should carry. It is given the payload as built,
-  # the event's name and the service instance emitting it.
+  # The context work runs in when none was carried. Servus runs this lambda
+  # in two places:
   #
-  # `service` is nil when the event comes from `Event.emit` rather than an
-  # `emits` declaration; those payloads go out as built. A failure's default
-  # payload is the error, hence `to_h`.
+  #   - around every controller action, after the before_action callbacks,
+  #     so it can read Current, which ApiController sets. The request id is
+  #     the correlation id.
+  #   - around a Servus job that was enqueued outside any context, such as
+  #     one a scheduler or the console enqueued. The job id is the
+  #     correlation id. Current is empty there, so the actor is nil.
   #
-  # DecreeBroadcastEvent requires `emitted_by` in its schema.
-  config.event_payload_enricher = lambda do |payload, event_name:, service:|
-    service ? payload.to_h.merge(emitted_by: service.class.name) : payload
+  # The lambda runs inside the controller or the job, so `is_a?` tells them
+  # apart. A job enqueued during a request carries that request's context,
+  # and the lambda does not run for it. Each key other than `actor` and
+  # `correlation_id` becomes an attribute. The actor is plain data, a
+  # string, so jobs and events can carry it.
+  config.default_context = lambda do
+    { actor: Current.house&.to_global_id&.to_s, via: is_a?(ActionController::Metal) ? "api" : "job" }
   end
+
+  # ---------------------------------------------------------------------------
+  # Logging
+  # ---------------------------------------------------------------------------
+  #
+  # On by default: one line as a call starts, one as it succeeds or fails
+  # (with the queries it ran), and one per stream and event. Set it to false
+  # when the app logs or traces from the call.servus and emit.servus
+  # notifications itself.
+  config.logging = true
 
   # ---------------------------------------------------------------------------
   # Logger

@@ -94,6 +94,23 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
     end
   end
 
+  describe 'notifications' do
+    it 'publishes servus.events.<name> and emit.servus with the payload and the metadata' do
+      events = []
+      callback = ->(event) { events << event }
+
+      ActiveSupport::Notifications.subscribed(callback, /\Aservus\.events\.|\Aemit\.servus\z/) do
+        described_class.send(:emit, :noted_event, { id: 1 })
+      end
+
+      expect(events.map(&:name)).to eq(%w[servus.events.noted_event emit.servus])
+      expect(events.map { |event| event.payload.keys }).to all(eq(%i[payload metadata]))
+      expect(events.first.payload[:payload]).to eq({ id: 1 })
+      expect(events.first.payload[:metadata]).to have_attributes(name: :noted_event)
+      expect(events.first.payload[:metadata]).to be(events.last.payload[:metadata])
+    end
+  end
+
   describe '.subscribe_all' do
     it 'yields event_name and payload as positional args' do
       received = []
@@ -110,18 +127,59 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
       expect(received[1]).to eq(event_name: :user_created, payload: { user_id: 1 })
     end
 
-    it 'yields started_at, finished_at, and id as keyword args' do
+    it 'yields the event metadata as the third argument' do
       received = nil
-
-      described_class.subscribe_all do |_event_name, _payload, started_at:, finished_at:, id:|
-        received = { started_at: started_at, finished_at: finished_at, id: id }
-      end
+      subscription = described_class.subscribe_all { |*args| received = args }
 
       described_class.send(:emit, :test_event, { foo: 'bar' })
 
-      expect(received[:started_at]).to be_a(Time)
-      expect(received[:finished_at]).to be_a(Time)
-      expect(received[:id]).to be_a(String)
+      event_name, payload, metadata = received
+      expect(event_name).to eq(:test_event)
+      expect(payload).to eq({ foo: 'bar' })
+      expect(metadata).to be_a(Servus::Events::Metadata)
+      expect(metadata).to have_attributes(name: :test_event, id: a_string_matching(/\A[0-9a-f-]{36}\z/))
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscription)
+    end
+
+    context 'when a subscriber raises' do
+      let!(:subscription) { described_class.subscribe_all { |*| raise ArgumentError, 'subscriber broke' } }
+
+      after { ActiveSupport::Notifications.unsubscribe(subscription) }
+
+      it 'does not reach the code that emitted the event' do
+        expect { described_class.send(:emit, :test_event, {}) }.not_to raise_error
+      end
+
+      it 'reports the error as handled through the ActiveSupport error reporter' do
+        allow(ActiveSupport.error_reporter).to receive(:report)
+
+        described_class.send(:emit, :test_event, {})
+
+        expect(ActiveSupport.error_reporter).to have_received(:report)
+          .with(an_instance_of(ArgumentError).and(having_attributes(message: 'subscriber broke')),
+                handled: true, source: 'servus.events')
+      end
+
+      it 'logs the error, so it is seen even when no error tracker is subscribed' do
+        logger = instance_double(Logger, error: nil, info: nil)
+        allow(Servus::Support::Logger).to receive(:logger).and_return(logger)
+
+        described_class.send(:emit, :test_event, {})
+
+        expect(logger).to have_received(:error).with('Servus event subscriber raised ArgumentError: subscriber broke')
+      end
+
+      it 'still runs the other subscribers' do
+        received = []
+        other = described_class.subscribe_all { |event_name, *| received << event_name }
+
+        described_class.send(:emit, :test_event, {})
+
+        expect(received).to eq([:test_event])
+      ensure
+        ActiveSupport::Notifications.unsubscribe(other)
+      end
     end
 
     it 'returns the subscription for manual unsubscribe' do

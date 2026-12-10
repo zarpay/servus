@@ -5,29 +5,26 @@
 # =============================================================================
 #
 # Features exercised:
-#   - A payload schema that requires what the payload enricher adds
 #   - enqueue ..., unless: a reaction skipped when the lambda is true
 #
 # -----------------------------------------------------------------------------
-# `emitted_by`
+# Payload and metadata
 # -----------------------------------------------------------------------------
 #
-# Ravens::BroadcastDecree does not put `emitted_by` in its result. The
-# `event_payload_enricher` in config/initializers/servus.rb adds it to every
-# payload a service emits, before the payload is validated — so this schema
-# can require it.
+# The payload is the decree's own data. Who issued the call, which service
+# emitted the event, and when, travel beside it as metadata, so the schema
+# never has to declare them.
 #
 # The issuer gets a receipt, unless the decree was urgent: UrgentDecreeEvent
 # sends its own.
 class DecreeBroadcastEvent < Servus::Event
   schema payload: {
     type: "object",
-    required: %w[ravens_sent issued_by emitted_by],
+    required: %w[ravens_sent issued_by],
     properties: {
       ravens_sent: { "type" => "integer", "example" => 3 },
       issued_by: { "$ref" => "#/core/$defs/record_id" },
-      urgent: { "type" => "boolean", "example" => false },
-      emitted_by: { "type" => "string", "example" => "Ravens::BroadcastDecree::Service" }
+      urgent: { "type" => "boolean", "example" => false }
     }
   }
 

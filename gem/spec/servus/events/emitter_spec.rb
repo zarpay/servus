@@ -36,42 +36,50 @@ RSpec.describe Servus::Events::Emitter do
     end
   end
 
-  describe 'payload enrichment' do
-    let(:service_class) do
-      stub_const('EnrichedEmitService', Class.new(Servus::Base) do
-        emits :enriched_emission, on: :success
-
-        def call = success({ user_id: 7 })
-      end)
+  describe 'default payloads' do
+    def payload_of(service_class)
+      payloads = []
+      subscription = Servus::Events::Bus.subscribe_all { |_name, payload, _metadata| payloads << payload }
+      service_class.call
+      payloads.sole
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscription)
     end
 
-    before do
-      stub_const('EnrichedEmission', Class.new(Servus::Event) do
-        event_name :enriched_emission
+    it "emits a success's data" do
+      klass = stub_const('DefaultSuccessEmitter', Class.new(Servus::Base) do
+        emits :default_success, on: :success
 
-        schema payload: {
-          type: 'object',
-          required: %w[user_id meta],
-          properties: { user_id: { type: 'integer' }, meta: { type: 'object' } }
-        }
+        def call = success({ user_id: 7, tags: ['a'] })
       end)
 
-      Servus.config.event_payload_enricher = lambda do |payload, event_name:, service:|
-        payload.merge(meta: { event: event_name.to_s, service: service.class.name })
-      end
+      expect(payload_of(klass)).to eq({ user_id: 7, tags: ['a'] })
     end
 
-    after { Servus.config.event_payload_enricher = nil }
+    it "emits a failure's error" do
+      klass = stub_const('DefaultFailureEmitter', Class.new(Servus::Base) do
+        emits :default_failure, on: :failure
 
-    it 'adds what the enricher returns to the payload it dispatches' do
-      expect { service_class.call }
-        .to emit_event(:enriched_emission)
-        .with(hash_including(user_id: 7, meta: { event: 'enriched_emission', service: 'EnrichedEmitService' }))
+        def call = failure(:'records.invalid', message: 'refused')
+      end)
+
+      expect(payload_of(klass)).to have_attributes(code: :'records.invalid', message: 'refused')
     end
 
-    # The enricher runs first, so an Event's schema may require what it adds.
-    it 'enriches before validating' do
-      expect { service_class.call }.not_to raise_error
+    it 'names the emitting service in the metadata' do
+      klass = stub_const('NamedEmitter', Class.new(Servus::Base) do
+        emits :named_emission, on: :success
+
+        def call = success({})
+      end)
+      services = []
+      subscription = Servus::Events::Bus.subscribe_all { |*, metadata| services << metadata.service }
+
+      klass.call
+
+      expect(services).to eq(['NamedEmitter'])
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscription)
     end
   end
 

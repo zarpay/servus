@@ -54,30 +54,35 @@ module Servus
     # @return [::Logger, nil]
     attr_accessor :logger
 
-    # A callable that adds to every event payload before it is validated,
-    # such as who caused the event. Defaults to +nil+: payloads are emitted
-    # as built.
+    # Whether Servus writes its log lines: one as a call starts, one as it
+    # succeeds or fails, and one for each stream and event. Defaults to
+    # +true+. Turn it off when the application logs or traces from the
+    # +call.servus+, +stream.servus+ and +emit.servus+ notifications itself.
     #
-    # @return [#call, nil]
+    # @return [Boolean]
+    attr_accessor :logging
+
+    # The context to run in where none was carried: a lambda that takes no
+    # arguments and returns a Hash for {Servus.with_context}: +actor+, an
+    # optional +correlation_id+, and any other attributes.
+    #
+    # It runs at the two places work starts:
+    #
+    # - around a controller action, after the +before_action+ callbacks. The
+    #   request id is the correlation id.
+    # - around a Servus job's +perform+, when the job was enqueued outside any
+    #   context, as a scheduled job or one enqueued from a console is. The
+    #   job id is the correlation id.
+    #
+    # It runs inside the controller or the job, so it can use that object's
+    # methods as well as +Current+. A job enqueued in a context carries it,
+    # and the lambda does not run for it. Unset by default.
     #
     # @example
-    #   config.event_payload_enricher = lambda do |payload, event_name:, service:|
-    #     payload.merge(meta: { actor: Current.user&.id })
-    #   end
-    attr_accessor :event_payload_enricher
-
-    # The payload an event is emitted with: as built, or as the
-    # {#event_payload_enricher} returns it.
+    #   config.default_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
     #
-    # @param payload [Hash] the payload as built
-    # @param event_name [Symbol] the event being emitted
-    # @param service [Servus::Base, nil] the service emitting it, if one is
-    # @return [Hash]
-    def enrich_event_payload(payload, event_name:, service: nil)
-      return payload unless event_payload_enricher
-
-      event_payload_enricher.call(payload, event_name:, service:)
-    end
+    # @return [Proc, nil]
+    attr_accessor :default_context
 
     # Where the error catalog is read from, when no path is configured.
     DEFAULT_ERRORS_PATH = 'config/servus/errors.yml'
@@ -144,6 +149,7 @@ module Servus
       @log_filter_parameters            = [].freeze
       @errors_path                      = DEFAULT_ERRORS_PATH
       @stream_validation                = :first
+      @logging                          = true
     end
 
     def set_default_directories
@@ -152,28 +158,5 @@ module Servus
       @services_dir = 'app/services'
       @tests_dir    = 'spec'
     end
-  end
-
-  # @return [Servus::Config] the global configuration
-  def self.config
-    @config ||= Config.new
-  end
-
-  # The logger Servus writes through: {Config#logger}, +Rails.logger+, or a
-  # +$stdout+ logger.
-  #
-  # @return [::Logger]
-  def self.logger
-    Servus::Support::Logger.logger
-  end
-
-  # @yieldparam config [Servus::Config]
-  #
-  # @example
-  #   Servus.configure do |config|
-  #     config.require_service_result_schema = true
-  #   end
-  def self.configure
-    yield(config)
   end
 end

@@ -227,7 +227,7 @@ RSpec.describe "POST /treasury/tributes" do
 
     it "is answered with the status of its kind" do
       expect(response).to have_http_status(:service_unavailable)
-      expect(response.parsed_body.dig("error", "message")).to eq("No raven can reach beyond_the_wall")
+      expect(response.parsed_body.dig("error", "message")).to eq("No raven flies beyond the Wall")
     end
 
     # The controller rescues Servus::Failure::Unavailable itself. That handler

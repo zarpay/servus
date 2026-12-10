@@ -1,6 +1,6 @@
 # Schema Validation
 
-Servus can validate a service's arguments before execution and its result after execution using [JSON Schema](https://json-schema.org/understanding-json-schema). Validation is opt-in — services work without schemas. Servus validates with the [`json_schemer`](https://github.com/davishmcclurg/json_schemer) gem, reading schemas as draft-06.
+Servus can validate a service's arguments before execution and its result after execution using [JSON Schema](https://json-schema.org/understanding-json-schema). Validation is opt-in — services work without schemas. Servus validates with the [`json_schemer`](https://github.com/davishmcclurg/json_schemer) gem, reading schemas as draft-07.
 
 ## Defining schemas
 
@@ -127,27 +127,72 @@ Adding `description` values to your schema properties also makes the schema a us
 
 ## Failure schemas
 
-Services can validate structured data attached to failure responses. This is less common, but useful when callers depend on a specific failure shape:
+A failure schema describes the error a service fails with: its `code`, `kind` and `data`, checked as `{ code:, kind:, data: }`. The message is left out: it is prose for people, and resolving it can need the data being checked. Every failure of the service is checked against it, also one with no `data:`. Its main use is to list the codes the service can fail with:
+
+```ruby
+class Treasury::TransferGold::Service < Servus::Base
+  schema(
+    failure: {
+      type: "object",
+      properties: {
+        code: { enum: ["treasury.same_account", "treasury.insufficient_funds", "treasury.ledger_unavailable"] }
+      }
+    }
+  )
+end
+```
+
+A failure with any other code raises `Servus::InvalidResultError`, as a result that breaks its schema does:
+
+```ruby
+failure(:"treasury.account_not_found")
+# => raises Servus::InvalidResultError:
+#    Invalid failure treasury.account_not_found from Treasury::TransferGold::Service:
+#    value at `/code` is not one of: ["treasury.same_account", "treasury.insufficient_funds", "treasury.ledger_unavailable"]
+```
+
+That covers every way the service fails: `failure`, a [guard's](/features/guards) `enforce!`, a [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling), and a failure that ends a [stream](/features/streaming). `error!` is not checked: it raises `Servus::Failure` rather than returning a response. So the enum is a list a client can rely on, and the schema says it in one place for the people and agents calling the service.
+
+The error is checked as JSON, so the codes in the enum are strings.
+
+### Rules for the data
+
+The shape of one code's data belongs in its [catalog entry](/features/error-catalog#data-schema), which every service failing with the code is checked against. A service's own rules for the data go under `properties.data`. They apply to every failure of the service, and `data` is `null` for a failure without data, so allow `null` when some of its failures carry none:
 
 ```ruby
 schema(
   failure: {
     type: "object",
-    required: ["reason"],
     properties: {
-      reason: { type: "string" },
-      decline_code: { type: "string" }
+      code: { enum: ["payments.card.declined", "payments.card.expired"] },
+      data: {
+        type: ["object", "null"],
+        properties: {
+          reason: { type: "string" },
+          decline_code: { type: "string" }
+        }
+      }
     }
   }
 )
-
-# In your call method:
-failure(:"payments.card.declined", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
 ```
 
-The service's failure schema is skipped when it is not defined or when the failure has no `data:`.
+A rule for one code's data only, in the service's schema, is written with `if` and `then`:
 
-A schema can also be attached to one error code in the [error catalog](/features/error-catalog#data-schema). That one applies to every service that fails with the code; the service's `failure:` schema applies to every failure of the service. Both are checked.
+```ruby
+schema(
+  failure: {
+    type: "object",
+    properties: {
+      code: { enum: ["payments.card.declined", "payments.card.expired"] }
+    },
+    if: { properties: { code: { const: "payments.card.declined" } } },
+    then: { properties: { data: { type: "object", required: ["decline_code"] } } }
+  }
+)
+```
+
+The service's failure schema is skipped when it is not defined. The catalog entry's `data` schema and the service's failure schema are both checked.
 
 ## What happens on validation failure
 
@@ -171,7 +216,7 @@ MyService.call(code: "123\nDROP")
 # => raises Servus::InvalidArgumentsError: Invalid arguments for MyService: string at `/code` does not match pattern: ^[0-9]+$
 ```
 
-Schemas are read as draft-06, and the `date-time`, `ipv4`, `ipv6` and `uri` formats are checked. A `uri` may be relative: only a value that does not parse is refused. Other formats, such as `email`, are accepted without a check.
+Schemas are read as draft-07, and the `date-time`, `ipv4`, `ipv6` and `uri` formats are checked. A `uri` may be relative: only a value that does not parse is refused. Other formats, such as `email` and `date`, are accepted without a check, and `contentEncoding` and `contentMediaType` are annotations only.
 
 A pattern must be valid ECMAScript. Ruby-only syntax such as `\A`, `\z` or `\h` raises `JSONSchemer::InvalidEcmaRegexp` when the schema is used; write `^`, `$` and `[0-9a-fA-F]`.
 

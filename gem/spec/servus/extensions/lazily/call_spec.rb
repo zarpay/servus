@@ -72,8 +72,8 @@ class FakeAccount
 end
 
 # Load the extension manually since we don't have a Railtie in tests
-require 'servus/extensions/lazily/ext'
-Servus::Base.extend Servus::Extensions::Lazily::Call
+require 'servus/extensions/lazily'
+Servus::Extensions::Lazily.install!
 
 RSpec.describe Servus::Extensions::Lazily::Call do
   describe 'DSL registration' do
