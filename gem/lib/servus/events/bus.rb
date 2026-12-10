@@ -26,6 +26,14 @@ module Servus
           events[name]
         end
 
+        # Every registered Event class, once each, in the order they were
+        # registered.
+        #
+        # @return [Array<Class>]
+        def registered_events
+          events.values.uniq
+        end
+
         # Subscribes to every event. A subscriber that raises is logged and
         # reported to +Rails.error+, and does not reach the code that emitted
         # the event.

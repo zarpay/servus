@@ -152,7 +152,7 @@ module Servus
 
     # Every event class the bus knows, once each, sorted by event name.
     def registered_events
-      Servus::Events::Bus.send(:events).values.uniq.sort_by { |event| event.event_name.to_s }
+      Servus::Events::Bus.registered_events.sort_by { |event| event.event_name.to_s }
     end
 
     def event_entry(event, emitters)

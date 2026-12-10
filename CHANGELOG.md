@@ -274,6 +274,7 @@ Breaking:
   `emission_condition_met?`, `evaluate_emission_condition`,
   `build_event_payload`, `validate_event_payload!`) are private. They were
   marked `@api private` in 1.x; Servus calls them itself.
+- `Bus.registered_events` lists every registered Event class.
 - `config.event_payload_enricher` is removed. What it added to every payload
   is the event's metadata, kept beside the payload; set the actor and your own
   attributes with `Servus.with_context`.
