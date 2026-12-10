@@ -18,42 +18,73 @@ RSpec.describe 'Feature integration' do
 
   describe 'ProcessPayment' do
     context 'with IDs (async-compatible)' do
-      it 'resolves records lazily, validates result schema, and returns DataObject' do
-        result = Integration::ProcessPayment.call(user: alice.id, order: order.id)
+      subject(:result) { Integration::ProcessPayment.call(user: alice.id, order: order.id) }
 
+      it 'resolves the records lazily and succeeds' do
         expect(result).to be_success
+      end
+
+      it 'returns its validated result as a DataObject' do
         expect(result.data).to be_a(Servus::Support::DataObject)
-        expect(result.data.charged_amount).to eq(99.99)
-        expect(result.data.user_name).to eq('Alice')
+      end
+
+      it 'exposes the result through accessors' do
+        expect(result.data).to have_attributes(charged_amount: 99.99, user_name: 'Alice')
+      end
+
+      it 'exposes the result by key' do
         expect(result.data[:charged_amount]).to eq(99.99)
       end
     end
 
     context 'with loaded instances (sync, no extra queries)' do
-      it 'skips database queries and uses the instances directly' do
-        loaded_user  = alice
-        loaded_order = order
+      subject(:result) { Integration::ProcessPayment.call(user: loaded_user, order: loaded_order) }
 
-        expect(User).not_to receive(:find)
-        expect(Order).not_to receive(:find)
+      let!(:loaded_user) { alice }
+      let!(:loaded_order) { order }
 
-        result = Integration::ProcessPayment.call(user: loaded_user, order: loaded_order)
+      before do
+        allow(User).to receive(:find).and_call_original
+        allow(Order).to receive(:find).and_call_original
+      end
 
-        expect(result).to be_success
-        expect(result.data.charged_amount).to eq(99.99)
+      it 'does not query for the user' do
+        result
+
+        expect(User).not_to have_received(:find)
+      end
+
+      it 'does not query for the order' do
+        result
+
+        expect(Order).not_to have_received(:find)
+      end
+
+      it 'uses the instances directly' do
+        expect(result).to have_attributes(success?: true, data: have_attributes(charged_amount: 99.99))
       end
     end
 
     context 'with insufficient balance' do
-      it 'returns failure with validated data, correct error kind, and DataObject accessors' do
-        result = Integration::ProcessPayment.call(user: bob.id, order: order.id)
+      subject(:result) { Integration::ProcessPayment.call(user: bob.id, order: order.id) }
 
-        expect(result).to be_failure
+      it 'fails with the unprocessable kind and its message' do
         expect(result).to be_service_failure(kind: :unprocessable).with_message('Insufficient funds')
+      end
+
+      it 'has no result data' do
         expect(result.data).to be_nil
+      end
+
+      it 'returns its validated failure data as a DataObject' do
         expect(result.error.data).to be_a(Servus::Support::DataObject)
-        expect(result.error.data.reason).to eq('insufficient_balance')
-        expect(result.error.data.balance).to eq(10.0)
+      end
+
+      it 'exposes the failure data through accessors' do
+        expect(result.error.data).to have_attributes(reason: 'insufficient_balance', balance: 10.0)
+      end
+
+      it 'exposes the failure data by key' do
         expect(result.error.data[:reason]).to eq('insufficient_balance')
       end
     end
@@ -87,28 +118,37 @@ RSpec.describe 'Feature integration' do
           message: 'Hello everyone'
         )
 
-        expect(result).to be_success
-        expect(result.data.from).to eq('alice@example.com')
-        expect(result.data.to_count).to eq(2)
-        expect(result.data.message).to eq('Hello everyone')
+        expect(result).to have_attributes(
+          success?: true,
+          data: have_attributes(from: 'alice@example.com', to_count: 2, message: 'Hello everyone')
+        )
       end
     end
 
     context 'with loaded sender instance (skips find_by!)' do
-      it 'uses the instance directly without querying' do
-        loaded_alice = alice
-        bob
-
-        expect(User).not_to receive(:find_by!)
-
-        result = Integration::NotifyUsers.call(
+      subject(:result) do
+        Integration::NotifyUsers.call(
           sender: loaded_alice,
           recipients: [loaded_alice.id, bob.id],
           message: 'Hello'
         )
+      end
 
-        expect(result).to be_success
-        expect(result.data.from).to eq('alice@example.com')
+      let!(:loaded_alice) { alice }
+
+      before do
+        bob
+        allow(User).to receive(:find_by!).and_call_original
+      end
+
+      it 'does not query for the sender' do
+        result
+
+        expect(User).not_to have_received(:find_by!)
+      end
+
+      it 'uses the instance directly' do
+        expect(result).to have_attributes(success?: true, data: have_attributes(from: 'alice@example.com'))
       end
     end
 
@@ -120,8 +160,7 @@ RSpec.describe 'Feature integration' do
           message: 'Hello'
         )
 
-        expect(result).to be_success
-        expect(result.data.to_count).to eq(0)
+        expect(result).to have_attributes(success?: true, data: have_attributes(to_count: 0))
       end
     end
   end

@@ -6,10 +6,12 @@ RSpec.describe Servus::Error do
   describe 'from a catalog code' do
     subject(:error) { build(:'treasury.insufficient_funds', data: { available: 10 }) }
 
-    it 'takes its code and kind from the entry' do
-      expect(error.code).to eq(:'treasury.insufficient_funds')
-      expect(error.kind).to eq(:unprocessable)
-      expect(error.entry.description).to eq('The source account cannot cover the transfer amount.')
+    it 'takes its code, kind and entry from the catalog' do
+      expect(error).to have_attributes(
+        code: :'treasury.insufficient_funds',
+        kind: :unprocessable,
+        entry: have_attributes(description: 'The source account cannot cover the transfer amount.')
+      )
     end
 
     it 'wraps its data for accessor access' do
@@ -41,8 +43,9 @@ RSpec.describe Servus::Error do
       )
       error = build(:'treasury.insufficient_funds', data: { available: 10 })
 
-      I18n.with_locale(:es) { expect(error.message).to eq('Solo quedan 10 dragones de oro') }
-      expect(error.message).to eq('Only 10 gold dragons available')
+      messages = [I18n.with_locale(:es) { error.message }, error.message]
+
+      expect(messages).to eq(['Solo quedan 10 dragones de oro', 'Only 10 gold dragons available'])
     ensure
       I18n.backend.reload!
     end
@@ -50,7 +53,7 @@ RSpec.describe Servus::Error do
     it 'uses the catalog message for a locale with no translation' do
       error = build(:'treasury.insufficient_funds', data: { available: 10 })
 
-      I18n.with_locale(:fr) { expect(error.message).to eq('Only 10 gold dragons available') }
+      expect(I18n.with_locale(:fr) { error.message }).to eq('Only 10 gold dragons available')
     end
 
     it 'prefers the message given where the failure was made' do
@@ -95,29 +98,47 @@ RSpec.describe Servus::Error do
       expect(error.matches?(:'payments.card.declined')).to be(true)
     end
 
-    it 'matches any group its code sits under' do
+    it 'matches the group directly above its code' do
       expect(error.matches?(:'payments.card')).to be(true)
+    end
+
+    it 'matches the top-level group its code sits under' do
       expect(error.matches?(:payments)).to be(true)
     end
 
-    it 'matches its kind, given as kind:' do
+    it 'matches its own kind, given as kind:' do
       expect(error.matches?(kind: :payment_required)).to be(true)
+    end
+
+    it 'does not match another kind' do
       expect(error.matches?(kind: :conflict)).to be(false)
     end
 
-    it 'does not match a sibling or another group' do
+    it 'does not match a sibling code' do
       expect(error.matches?(:'payments.card.expired')).to be(false)
+    end
+
+    it 'does not match another group' do
       expect(error.matches?(:ledger)).to be(false)
     end
 
-    it 'refuses the last part of a code, a partial segment and a kind given as a name' do
+    it 'refuses the last part of a code on its own' do
       expect { error.matches?(:declined) }.to raise_error(Servus::Errors::UnknownCodeError)
+    end
+
+    it 'refuses a partial segment' do
       expect { error.matches?(:'payments.car') }.to raise_error(Servus::Errors::UnknownCodeError)
+    end
+
+    it 'refuses a kind given as a name, and says it is a kind' do
       expect { error.matches?(:payment_required) }.to raise_error(Servus::Errors::UnknownCodeError, /It is a kind/)
     end
 
-    it 'takes a name or a kind, and not both' do
+    it 'needs a name or a kind' do
       expect { error.matches? }.to raise_error(ArgumentError)
+    end
+
+    it 'refuses a name and a kind together' do
       expect { error.matches?(:payments, kind: :payment_required) }.to raise_error(ArgumentError)
     end
   end

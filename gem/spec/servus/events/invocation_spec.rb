@@ -30,11 +30,15 @@ RSpec.describe Servus::Events::Invocation do
   end
 
   describe '#enqueue' do
-    it 'enqueues the service' do
-      invocation.enqueue
+    # Enqueues an invocation with the options given, and returns what the
+    # service was asked to run and how it was scheduled.
+    def enqueue(**options)
+      invocation(options: options).enqueue
+      { async: service_class.async_called_with, scheduling: service_class.scheduled_with }
+    end
 
-      expect(service_class.async_called_with).to eq({ user_id: 123 })
-      expect(service_class.scheduled_with).to eq({})
+    it 'enqueues the service' do
+      expect(enqueue).to eq(async: { user_id: 123 }, scheduling: {})
     end
 
     # Sync invocation is gone entirely — there is no option that brings it back.
@@ -45,31 +49,20 @@ RSpec.describe Servus::Events::Invocation do
     end
 
     it 'passes the queue option through' do
-      invocation(options: { queue: :mailers }).enqueue
-
-      expect(service_class.async_called_with).to eq({ user_id: 123 })
-      expect(service_class.scheduled_with).to eq({ queue: :mailers })
+      expect(enqueue(queue: :mailers)).to eq(async: { user_id: 123 }, scheduling: { queue: :mailers })
     end
 
     it 'passes the wait option through' do
-      invocation(options: { wait: 300 }).enqueue
-
-      expect(service_class.async_called_with).to eq({ user_id: 123 })
-      expect(service_class.scheduled_with).to eq({ wait: 300 })
+      expect(enqueue(wait: 300)).to eq(async: { user_id: 123 }, scheduling: { wait: 300 })
     end
 
     it 'passes the priority option through' do
-      invocation(options: { priority: 10 }).enqueue
-
-      expect(service_class.async_called_with).to eq({ user_id: 123 })
-      expect(service_class.scheduled_with).to eq({ priority: 10 })
+      expect(enqueue(priority: 10)).to eq(async: { user_id: 123 }, scheduling: { priority: 10 })
     end
 
     it 'passes multiple scheduling options through' do
-      invocation(options: { queue: :critical, wait: 600, priority: 5 }).enqueue
-
-      expect(service_class.async_called_with).to eq({ user_id: 123 })
-      expect(service_class.scheduled_with).to eq({ queue: :critical, wait: 600, priority: 5 })
+      expect(enqueue(queue: :critical, wait: 600, priority: 5))
+        .to eq(async: { user_id: 123 }, scheduling: { queue: :critical, wait: 600, priority: 5 })
     end
 
     it 'refuses an option that is not a scheduling option' do
@@ -86,10 +79,10 @@ RSpec.describe Servus::Events::Invocation do
       # the emitting service's after_call.
       it 'raises naming the service and what to do' do
         expect { invocation.enqueue }
-          .to raise_error(Servus::Events::Errors::AsyncBackendMissingError) { |error|
-            expect(error.message).to include('ActiveJob is not loaded')
-            expect(error.message).to include('Require active_job')
-          }
+          .to raise_error(
+            Servus::Events::Errors::AsyncBackendMissingError,
+            a_string_including('ActiveJob is not loaded', 'Require active_job')
+          )
       end
     end
   end

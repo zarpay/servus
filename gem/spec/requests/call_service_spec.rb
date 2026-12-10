@@ -56,17 +56,24 @@ RSpec.describe 'call_service', type: :request do
   end
 
   describe 'a success' do
-    it 'runs the success handler with the data' do
-      action do
-        call_service Treasury::TransferGold, transfer_params do |on|
-          on.success { |data| render json: data, status: :created }
+    context 'with a success handler' do
+      before do
+        action do
+          call_service Treasury::TransferGold, transfer_params do |on|
+            on.success { |data| render json: data, status: :created }
+          end
         end
+
+        transfer(amount: 75)
       end
 
-      transfer(amount: 75)
+      it 'answers with the status the success handler renders' do
+        expect(response).to have_http_status(:created)
+      end
 
-      expect(response).to have_http_status(:created)
-      expect(response.parsed_body).to eq('transferred' => 75)
+      it 'passes the data to the success handler' do
+        expect(response.parsed_body).to eq('transferred' => 75)
+      end
     end
 
     it 'returns the data to an action that declares no success handler' do
@@ -93,57 +100,93 @@ RSpec.describe 'call_service', type: :request do
   end
 
   describe 'a failure with a handler' do
-    it 'runs the handler with the error' do
-      action do
-        call_service Treasury::TransferGold, transfer_params do |on|
-          on.failure(:'treasury.insufficient_funds') { |error| render json: error.to_h, status: :unprocessable_entity }
+    context 'when the handler renders the error' do
+      before do
+        action do
+          call_service Treasury::TransferGold, transfer_params do |on|
+            on.failure(:'treasury.insufficient_funds') do |error|
+              render json: error.to_h, status: :unprocessable_entity
+            end
+          end
         end
+
+        transfer(failing_with: 'treasury.insufficient_funds')
       end
 
-      transfer(failing_with: 'treasury.insufficient_funds')
+      it 'answers with the status the handler renders' do
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
 
-      expect(response).to have_http_status(:unprocessable_entity)
-      expect(response.parsed_body).to include('code' => 'treasury.insufficient_funds', 'data' => { 'available' => 10 })
+      it 'passes the error to the handler' do
+        expect(response.parsed_body).to include(
+          'code' => 'treasury.insufficient_funds',
+          'data' => { 'available' => 10 }
+        )
+      end
     end
 
-    it 'matches a handler by full code, by group and by kind' do
-      action do
-        call_service Treasury::TransferGold, transfer_params do |on|
-          on.failure(:'payments.card.expired') { render plain: 'code' }
-          on.failure(:payments) { render plain: 'group' }
-          on.failure(kind: :conflict) { render plain: 'kind' }
+    context 'with handlers for a full code, a group and a kind' do
+      before do
+        action do
+          call_service Treasury::TransferGold, transfer_params do |on|
+            on.failure(:'payments.card.expired') { render plain: 'code' }
+            on.failure(:payments) { render plain: 'group' }
+            on.failure(kind: :conflict) { render plain: 'kind' }
+          end
         end
       end
 
-      expect(body_after_transfer(failing_with: 'payments.card.expired')).to eq('code')
-      expect(body_after_transfer(failing_with: 'payments.card.declined')).to eq('group')
-      expect(body_after_transfer(failing_with: 'account_frozen')).to eq('kind')
+      it 'matches a handler by full code' do
+        expect(body_after_transfer(failing_with: 'payments.card.expired')).to eq('code')
+      end
+
+      it 'matches a handler by group' do
+        expect(body_after_transfer(failing_with: 'payments.card.declined')).to eq('group')
+      end
+
+      it 'matches a handler by kind' do
+        expect(body_after_transfer(failing_with: 'account_frozen')).to eq('kind')
+      end
     end
 
-    it 'uses the first handler that matches, and a handler with no name matches any failure' do
-      action do
-        call_service Treasury::TransferGold, transfer_params do |on|
-          on.failure(kind: :not_found) { render plain: 'not found' }
-          on.failure { render plain: 'anything else' }
+    context 'with a kind handler followed by a handler with no name' do
+      before do
+        action do
+          call_service Treasury::TransferGold, transfer_params do |on|
+            on.failure(kind: :not_found) { render plain: 'not found' }
+            on.failure { render plain: 'anything else' }
+          end
         end
       end
 
-      expect(body_after_transfer(failing_with: 'treasury.account_not_found')).to eq('not found')
-      expect(body_after_transfer(failing_with: 'account_frozen')).to eq('anything else')
+      it 'uses the first handler that matches' do
+        expect(body_after_transfer(failing_with: 'treasury.account_not_found')).to eq('not found')
+      end
+
+      it 'lets the handler with no name match any other failure' do
+        expect(body_after_transfer(failing_with: 'account_frozen')).to eq('anything else')
+      end
     end
 
-    it 'ends the action once the handler has rendered, and still runs after_action callbacks' do
-      action do
-        call_service Treasury::TransferGold, transfer_params do |on|
-          on.failure { head :conflict }
+    context 'when the handler renders and the action would go on' do
+      before do
+        action do
+          call_service Treasury::TransferGold, transfer_params do |on|
+            on.failure { head :conflict }
+          end
+          raise 'the action went on after the handler rendered'
         end
-        raise 'the action went on after the handler rendered'
+
+        transfer(failing_with: 'account_frozen')
       end
 
-      transfer(failing_with: 'account_frozen')
+      it 'ends the action once the handler has rendered' do
+        expect(response).to have_http_status(:conflict)
+      end
 
-      expect(response).to have_http_status(:conflict)
-      expect(response.headers['X-After-Action']).to eq('ran')
+      it 'still runs after_action callbacks' do
+        expect(response.headers['X-After-Action']).to eq('ran')
+      end
     end
 
     it 'gives the action the value of a handler that does not render' do
@@ -186,16 +229,23 @@ RSpec.describe 'call_service', type: :request do
       expect { transfer(failing_with: 'account_frozen') }.to raise_service_failure(:account_frozen)
     end
 
-    it 'is rendered by a rescue_from the application declares' do
-      action { call_service Treasury::TransferGold, transfer_params }
-      CallServiceSpecTransfersController.rescue_from(Servus::Failure) do |failure|
-        render json: { error: failure.error.to_h }, status: failure.status
+    context 'when the application declares a rescue_from' do
+      before do
+        action { call_service Treasury::TransferGold, transfer_params }
+        CallServiceSpecTransfersController.rescue_from(Servus::Failure) do |failure|
+          render json: { error: failure.error.to_h }, status: failure.status
+        end
+
+        transfer(failing_with: 'treasury.account_not_found')
       end
 
-      transfer(failing_with: 'treasury.account_not_found')
+      it 'is rendered with the status of its kind' do
+        expect(response).to have_http_status(:not_found)
+      end
 
-      expect(response).to have_http_status(:not_found)
-      expect(response.parsed_body.dig('error', 'code')).to eq('treasury.account_not_found')
+      it 'gives the rescue_from the error' do
+        expect(response.parsed_body.dig('error', 'code')).to eq('treasury.account_not_found')
+      end
     end
   end
 
@@ -225,8 +275,11 @@ RSpec.describe 'call_service', type: :request do
       ActionDispatch::ExceptionWrapper.status_code_for_exception(exception_class.name)
     end
 
-    it 'gives a failure the status of its kind' do
+    it 'gives a not_found failure 404' do
       expect(status_for(Servus::Failure::NotFound)).to eq(404)
+    end
+
+    it 'gives a conflict failure 409' do
       expect(status_for(Servus::Failure::Conflict)).to eq(409)
     end
 
