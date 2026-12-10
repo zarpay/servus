@@ -308,17 +308,6 @@ RSpec.describe 'Servus notifications' do
       expect(notifications('call.servus') { raising.call }.sole.payload[:duration_ms]).to be_a(Float)
     end
 
-    it 'renders value objects in args as hashes' do
-      point = Data.define(:x, :y)
-      taking = service('TakesPoint') do
-        def initialize(at:) = @at = at
-        def call = success({})
-      end
-
-      expect(notifications('call.servus') { taking.call(at: point.new(x: 1, y: 2)) }.sole.payload[:args])
-        .to eq({ at: { x: 1, y: 2 } })
-    end
-
     it 'is published even with logging turned off' do
       Servus.config.logging = false
 

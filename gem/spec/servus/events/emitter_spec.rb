@@ -46,27 +46,24 @@ RSpec.describe Servus::Events::Emitter do
       ActiveSupport::Notifications.unsubscribe(subscription)
     end
 
-    it "emits a success's data as a plain Hash" do
+    it "emits a success's data" do
       klass = stub_const('DefaultSuccessEmitter', Class.new(Servus::Base) do
         emits :default_success, on: :success
 
         def call = success({ user_id: 7, tags: ['a'] })
       end)
 
-      payload = payload_of(klass)
-
-      expect(payload).to eq({ user_id: 7, tags: ['a'] })
-      expect(payload).to be_an_instance_of(Hash)
+      expect(payload_of(klass)).to eq({ user_id: 7, tags: ['a'] })
     end
 
-    it "emits a failure's error as a Hash" do
+    it "emits a failure's error" do
       klass = stub_const('DefaultFailureEmitter', Class.new(Servus::Base) do
         emits :default_failure, on: :failure
 
         def call = failure(:'records.invalid', message: 'refused')
       end)
 
-      expect(payload_of(klass)).to eq(code: :'records.invalid', kind: :unprocessable, message: 'refused', data: nil)
+      expect(payload_of(klass)).to have_attributes(code: :'records.invalid', message: 'refused')
     end
 
     it 'names the emitting service in the metadata' do
@@ -83,16 +80,6 @@ RSpec.describe Servus::Events::Emitter do
       expect(services).to eq(['NamedEmitter'])
     ensure
       ActiveSupport::Notifications.unsubscribe(subscription)
-    end
-
-    it 'raises for a built payload that is not plain data' do
-      klass = stub_const('UnplainEmitter', Class.new(Servus::Base) do
-        emits(:unplain_emission, on: :success) { |_result| { at: Object.new } }
-
-        def call = success({})
-      end)
-
-      expect { klass.call }.to raise_error(Servus::Events::Errors::InvalidPayloadError, %r{/at is Object})
     end
   end
 

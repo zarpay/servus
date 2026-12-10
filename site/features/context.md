@@ -92,16 +92,9 @@ end
 
 A service called from a `before_action` or `after_action` callback runs outside it. Code that starts work anywhere else, a script for example, uses `with_context` itself. See [Controllers](/rails/controllers#default-context) for the controller side.
 
-## Values are plain data
+## Values travel with jobs
 
-The actor and the attributes travel with jobs, so they must be plain data: strings, numbers, booleans, `nil`, symbols, and arrays and hashes of them. Anything else raises `ArgumentError`, naming where it sits:
-
-```ruby
-Servus.with_context(actor: current_user) { ... }
-# => ArgumentError: Servus.with_context takes plain JSON data; /actor is User: #<User id: 7 ...>
-```
-
-Pass an id or a GlobalID string, and find the record where you need it.
+The actor and the attributes are serialized into every job a block enqueues, so keep them to values ActiveJob can serialize: an id or a GlobalID string, not a record.
 
 ## Jobs carry the context
 

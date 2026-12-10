@@ -139,11 +139,11 @@ module Servus
           # Method-based payload builder
           send(builder, result)
         elsif result.success?
-          # Default for success: the response's data, as a Hash
-          result.data.is_a?(Servus::Support::DataObject) ? result.data.to_h : result.data
+          # Default for success: return data
+          result.data
         else
-          # Default for failure: the error, as a Hash
-          result.error.to_h
+          # Default for failure/error: return error
+          result.error
         end
       end
     end

@@ -48,7 +48,7 @@ ERROR Treasury::TransferGold::Service validation error: Invalid arguments for Tr
 INFO  [0870c262-e622-4256-bc18-b17d57915365] Event :gold_transferred_event (0.4ms) {:transferred=>50, :from_balance=>950, :to_balance=>550}
 ```
 
-The bracketed value is the event's id, `metadata.id`, for finding the event in other subscribers (see [Metadata](/features/event-bus#metadata)). The duration is how long the event took to dispatch. Inside a database transaction the line is written when the event is dispatched, once the transaction [commits](/features/event-bus#events-wait-for-the-commit).
+The bracketed value is the event's id, `metadata.id`, for finding the event in other subscribers (see [Metadata](/features/event-bus#metadata)). The duration is how long the event took to dispatch.
 
 ### Stream
 

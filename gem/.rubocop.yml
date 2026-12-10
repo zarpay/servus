@@ -28,3 +28,16 @@ Naming/PredicateMethod:
 # Catalog messages use I18n's %{name} interpolation, not format strings.
 Style/FormatStringToken:
   Enabled: false
+
+# Count a multiline hash, array or call as one line, so writing each key or
+# argument on its own line doesn't push a method over the limit.
+Metrics/MethodLength:
+  CountAsOne: ['array', 'hash', 'heredoc', 'method_call']
+
+Metrics/ClassLength:
+  CountAsOne: ['array', 'hash', 'heredoc', 'method_call']
+
+# Context and Event Metadata subclass Data.define so their members read one
+# per line and their constants and docs stay inside the class.
+Style/DataInheritance:
+  Enabled: false

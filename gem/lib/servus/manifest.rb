@@ -18,6 +18,15 @@ module Servus
       { services: services, events: events, guards: guards, errors: errors }
     end
 
+    # Finds the entry for a service, event or guard by class name, an event
+    # by its name, or a catalog code.
+    #
+    # @param name [String]
+    # @return [Hash, nil]
+    def find(name)
+      find_service(name) || find_event(name) || find_guard(name) || find_code(name)
+    end
+
     # @return [Array<Hash>] one entry per named service
     def services
       named(Servus::Base.descendants).map { |service| service_entry(service) }
@@ -31,9 +40,7 @@ module Servus
 
     # @return [Array<Hash>] one entry per named guard
     def guards
-      named(Servus::Guard.descendants).map do |guard|
-        { name: guard.name }
-      end
+      named(Servus::Guard.descendants).map { |guard| { name: guard.name } }
     end
 
     # @return [Hash] the catalog's +kinds+ and +codes+
@@ -44,6 +51,22 @@ module Servus
     end
 
     private
+
+    def find_service(name)
+      services.find { |service| service[:name] == name }
+    end
+
+    def find_event(name)
+      events.find { |event| event[:class] == name || event[:name].to_s == name }
+    end
+
+    def find_guard(name)
+      guards.find { |guard| guard[:name] == name }
+    end
+
+    def find_code(name)
+      errors[:codes].find { |code| code[:code].to_s == name }
+    end
 
     # Classes reachable by their name. Leaves out anonymous classes, and
     # classes that code reloading has replaced under the same name.
@@ -106,7 +129,6 @@ module Servus
         name: event.event_name,
         class: event.name,
         schema: event.schema_for(:payload),
-        subject: event.subject,
         enqueues: event.invocations.map { |invocation| invocation_entry(invocation) },
         emitted_by: emitters.fetch(event.event_name, [])
       }

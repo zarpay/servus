@@ -17,7 +17,6 @@ require_relative 'servus/railtie' if defined?(Rails::Railtie)
 
 # Config
 require_relative 'servus/config'
-require_relative 'servus/support/plain'
 require_relative 'servus/context'
 
 # Schema
@@ -31,7 +30,6 @@ require_relative 'servus/schema'
 
 # Support
 require_relative 'servus/support/logger'
-require_relative 'servus/support/rendering'
 require_relative 'servus/support/log_subscriber'
 require_relative 'servus/support/data_object'
 require_relative 'servus/exceptions'

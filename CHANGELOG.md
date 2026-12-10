@@ -275,16 +275,8 @@ Breaking:
   `metadata.occurred_at` and `metadata.id`.
 - The `servus.events.<name>` notification carries `{ payload:, metadata: }`,
   where it carried the payload alone.
-- A payload must be plain data: strings, numbers, booleans, `nil`, symbols,
-  and arrays and hashes of them. Anything else, a record or a `Time` included,
-  raises `Servus::Events::Errors::InvalidPayloadError` when the event is
-  emitted.
-- An event emitted inside an ActiveRecord transaction is dispatched once the
-  outermost transaction commits, and never if it rolls back. Its payload is
-  validated and its metadata taken when it is emitted.
-- The default `on: :failure` and `on: :error!` payload is
-  `result.error.to_h`, `{ code:, kind:, message:, data: }`, in place of the
-  error object.
+- The default `on: :failure` and `on: :error!` payload is `result.error`,
+  now a `Servus::Error` in place of an exception.
 - `enqueue` raises `ArgumentError`, when the Event class loads, for any option
   other than `queue:`, `wait:`, `wait_until:`, `priority:`, `if:` and
   `unless:`.
@@ -298,10 +290,8 @@ Added:
 
 - Event metadata, `Servus::Events::Metadata`, beside every payload: `id`,
   `name`, `occurred_at`, `correlation_id`, `causation_id`, `actor`,
-  `attributes`, `subject` and `service`. Subscribers get it; the payload schema
-  and `enqueue` blocks do not.
-- `subject :key` on an Event class names the payload key the event is about.
-  Its value is `metadata.subject`.
+  `attributes` and `service`. Subscribers get it; the payload schema and
+  `enqueue` blocks do not.
 
 Changed:
 
@@ -380,9 +370,8 @@ Added:
 
 - `Servus.with_context(actor:, correlation_id:, **attributes) { ... }` sets who
   is acting, and your own attributes, for every service the block calls, every
-  event they emit and every job they enqueue. The values must be plain data,
-  or it raises `ArgumentError`. Everything in the block shares one correlation
-  id: the one given, the one around it, or a new one.
+  event they emit and every job they enqueue. Everything in the block shares
+  one correlation id: the one given, the one around it, or a new one.
 - `Servus.context` returns the current `Servus::Context`: `correlation_id`,
   `call_id`, `causation_id`, `actor` and `attributes`. Every service call has
   its own `call_id`; a call made outside any context starts a new correlation.
@@ -402,7 +391,7 @@ Added:
 
 - `Servus.manifest` describes the loaded services, events, guards and error
   catalog as plain data: a service's schemas, `rescue_from`, `emits`, lazy
-  resolvers and job; an event's schema, subject, `enqueue` declarations and
+  resolvers and job; an event's schema, `enqueue` declarations and
   the services that emit it; every catalog code with its kind and status.
 - `rails servus:manifest` prints it as JSON, and
   `rails "servus:describe[Name]"` prints one service, event, guard or code as

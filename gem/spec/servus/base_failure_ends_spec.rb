@@ -77,7 +77,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
     klass.call
 
     expect(Servus::Events::Bus).to have_received(:emit)
-      .with(:account_refused, hash_including(code: :'records.invalid', message: 'refused'), service: klass)
+      .with(:account_refused, have_attributes(code: :'records.invalid', message: 'refused'), service: klass)
   end
 
   it 'validates the error against the failure schema' do

@@ -208,7 +208,7 @@ a setting the app keeps at one value), the cell says why.
 | Feature | Option / form | Used in | Proven by |
 | --- | --- | --- | --- |
 | `emits` | `on: :success`, default payload (`result.data`) | TG (`:gold_transferred_event`) | spec/events/emission_spec.rb — "emits the event whose payload defaults to result.data" |
-| `emits` | `on: :failure`, default payload (the error) | BD (`:decree_unheard_event`) | spec/services/ravens/broadcast_decree_spec.rb — "is the error's code, kind, message and data" |
+| `emits` | `on: :failure`, default payload (the error) | BD (`:decree_unheard_event`) | spec/services/ravens/broadcast_decree_spec.rb — "is the error" |
 | `emits` | `on: :failure, with: :method` | TG (`:transfer_failed_event`) | spec/events/emission_spec.rb — "emits on a guard failure" |
 | `emits` | `on: :error!` | TG (`:transfer_error_event`) | spec/events/emission_spec.rb — "emits before raising" |
 | `emits` | several events on one trigger | TG (three on `:success`), BD (two on `:success`) | spec/events/emission_spec.rb — "emits every event declared on the trigger, not just the first" |
@@ -227,11 +227,11 @@ a setting the app keeps at one value), the cell says why.
 
 | Feature | Option / form | Used in | Proven by |
 | --- | --- | --- | --- |
-| Metadata | `service` and `subject` | app/events/decree_broadcast_event.rb (`subject :issued_by`) | spec/services/ravens/broadcast_decree_spec.rb — "names the service that emitted the event, and its subject" |
+| Metadata | `service` | app/services/ravens/broadcast_decree/service.rb (`emits :decree_broadcast_event`) | spec/services/ravens/broadcast_decree_spec.rb — "names the service that emitted the event" |
 | Metadata | actor and attributes from `Servus.with_context` | none by nature outside requests: see `default_context` | spec/services/ravens/broadcast_decree_spec.rb — "carries the actor and attributes set by Servus.with_context" |
 | Metadata | one correlation id for the call and its events | every service call | spec/services/ravens/broadcast_decree_spec.rb — "shares one correlation id between the call and the events it emits" |
 | Metadata | `Event.emit`: no service | app/jobs/audit_vaults_job.rb | spec/services/ravens/broadcast_decree_spec.rb — "is absent from an Event.emit payload too, which stays as built" |
-| Default failure payload | the error's `to_h` | app/services/ravens/broadcast_decree/service.rb (`emits :decree_unheard_event, on: :failure`) | spec/services/ravens/broadcast_decree_spec.rb — "is the error's code, kind, message and data" |
+| Default failure payload | the error | app/services/ravens/broadcast_decree/service.rb (`emits :decree_unheard_event, on: :failure`) | spec/services/ravens/broadcast_decree_spec.rb — "is the error" |
 
 ### `Servus::Event`
 

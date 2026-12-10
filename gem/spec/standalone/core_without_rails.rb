@@ -40,7 +40,6 @@ end
 
 class StandaloneTransferred < Servus::Event
   event_name :standalone_transferred
-  subject :amount
 
   schema payload: { type: 'object', required: ['transferred'] }
 end
@@ -101,7 +100,7 @@ RSpec.describe 'Servus without Rails' do
     name, payload, metadata = received.first
     expect(name).to eq(:standalone_transferred)
     expect(payload).to eq({ transferred: 5, amount: 5 })
-    expect(metadata).to have_attributes(name: :standalone_transferred, subject: 5, actor: 'User#1',
+    expect(metadata).to have_attributes(name: :standalone_transferred, actor: 'User#1',
                                         attributes: { tenant: 'acme' }, service: 'StandaloneEmittingTransfer',
                                         correlation_id: a_kind_of(String), causation_id: a_kind_of(String))
   ensure

@@ -47,7 +47,7 @@ expect {
 
 ### Matching the metadata
 
-`with_metadata` matches the event's [metadata](/features/event-bus#metadata), as a hash (`Metadata#to_h`): `actor`, `attributes`, `subject`, `service`, `correlation_id` and the rest:
+`with_metadata` matches the event's [metadata](/features/event-bus#metadata), as a hash (`Metadata#to_h`): `actor`, `attributes`, `service`, `correlation_id` and the rest:
 
 ```ruby
 it "records who made the transfer" do
@@ -62,8 +62,6 @@ end
 ```
 
 With both, the matcher passes when one emitted event of that name matches `with` and `with_metadata` together. `service` is the service's name, a String.
-
-An event emitted inside a database transaction is dispatched when the transaction [commits](/features/event-bus#events-wait-for-the-commit), so the block must commit it for the matcher to see it. The transaction Rails wraps each test in does not delay it.
 
 ## Testing Event classes
 

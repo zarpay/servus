@@ -533,7 +533,7 @@ The setting raises `NoMethodError` in your initializer until you remove it. Then
 
 - Remove what the enricher added from each Event's payload `schema`, such as a required `meta` key. Payloads no longer carry it, so a schema that requires it raises `Servus::InvalidEventError`.
 - An `enqueue` block that read the added keys gets the payload alone. A service a handler enqueues runs in the context of the code that emitted the event, so it reads the actor from `Servus.context.actor`.
-- `with_context` takes plain data only (see below), so pass an id or a GlobalID string, not a record.
+- Pass `with_context` an id or a GlobalID string, not a record: its values travel with jobs.
 
 ### `subscribe_all` yields the metadata
 
@@ -573,32 +573,6 @@ end
 ```
 
 The new `emit.servus` notification carries the same `{ payload:, metadata: }`.
-
-### Payloads are plain data
-
-A payload that holds anything but strings, numbers, booleans, `nil`, symbols, and arrays and hashes of them raises `Servus::Events::Errors::InvalidPayloadError` when the event is emitted. 1.x sent a record or a `Time` along as it was. Emit ids and strings:
-
-```ruby
-# 1.x
-emits :gold_transferred_event, on: :success do |result|
-  { transfer: result.data.transfer, at: Time.current }
-end
-
-# 2.0
-emits :gold_transferred_event, on: :success do |result|
-  { transfer_id: result.data.transfer.id }
-end
-```
-
-When the event happened is `metadata.occurred_at`.
-
-The default `on: :failure` and `on: :error!` payload is `result.error.to_h`, `{ code:, kind:, message:, data: }`. In 1.x it was the error object itself, so a handler that called methods on it reads keys instead: `payload[:message]` for `payload.message`, and `payload[:code]` for the code.
-
-### Events wait for the commit
-
-An event emitted inside an ActiveRecord transaction is dispatched once the outermost transaction commits, and never if it rolls back. 1.x dispatched it at once, so its handlers could run, and its jobs be enqueued, for a change that was then rolled back. The payload is still validated when the event is emitted.
-
-A service called inside a transaction now dispatches its events after it has returned. A spec that opens a transaction and checks for an event inside it must commit first. Rails' transactional tests are not affected.
 
 See [Events](/features/event-bus).
 
@@ -659,5 +633,4 @@ Nothing here needs a change on upgrade.
 - `call_service` returns the data and sets `@result`, so one action can [call several services](/rails/controllers#several-services-in-one-action).
 - [Instrumentation](/features/instrumentation): `call.servus`, `enqueue.servus` and `emit.servus` notifications. `call.servus` carries each call's id, the id of the call it was made in, its correlation id, outcome, failure code and duration.
 - [Context](/features/context): `Servus.with_context` sets who is acting for every service, event and job a block leads to, and one correlation id ties them together. `config.default_context` sets it for every controller action, with the request id as the correlation id, and for jobs enqueued outside any context.
-- Each event's [subject](/features/event-bus#the-subject), named on its Event class.
 - The [manifest](/reference/manifest): `Servus.manifest`, `rails servus:manifest` and `rails "servus:describe[Name]"`.

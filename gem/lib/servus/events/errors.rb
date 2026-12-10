@@ -37,20 +37,6 @@ module Servus
           )
         end
       end
-
-      # An event payload that is not plain JSON data. Payloads are handed to
-      # jobs and subscribers, so they hold only strings, numbers, booleans,
-      # nil, arrays and hashes: an id, not a record.
-      class InvalidPayloadError < Error
-        # @param event_name [Symbol]
-        # @param path [String] where the value sits in the payload
-        # @param value [Object]
-        # @return [InvalidPayloadError]
-        def self.for(event_name, path, value)
-          new("Event :#{event_name} payload must be plain JSON data; #{path} is " \
-              "#{value.class}: #{value.inspect[0, 80]}. Emit an id or a string in its place.")
-        end
-      end
     end
   end
 end

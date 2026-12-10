@@ -10,7 +10,7 @@ require "rails_helper"
 #   - .call_async from inside a service, with each scheduling option
 #   - emits ..., if: and unless: as a Symbol; unless: as a lambda
 #   - emits ..., on: :failure with the default payload
-#   - Event metadata: the emitting service, subject, actor and correlation id
+#   - Event metadata: the emitting service, actor and correlation id
 #   - A result schema and async settings inherited from a base service
 #
 # The service enqueues; it sends nothing itself. So most examples here assert
@@ -138,13 +138,13 @@ RSpec.describe Ravens::BroadcastDecree::Service do
 
   # With no `with:` and no block, a failure's payload is its error.
   describe "the default failure payload" do
-    it "is the error's code, kind, message and data" do
+    it "is the error" do
       House.where.not(id: issuer.id).destroy_all
 
       expect { broadcast }
         .to emit_event(DecreeUnheardEvent)
-        .with(hash_including(code: :"ravens.no_recipients", kind: :not_found,
-                             message: "No house is left to hear the decree"))
+        .with(have_attributes(code: :"ravens.no_recipients", kind: :not_found,
+                               message: "No house is left to hear the decree"))
     end
   end
 
@@ -152,16 +152,16 @@ RSpec.describe Ravens::BroadcastDecree::Service do
   # Event metadata
   # ---------------------------------------------------------------------------
   #
-  # Who acted, which service emitted the event and what it is about travel as
+  # Who acted and which service emitted the event travel as
   # metadata beside the payload. The payload stays the decree's own data.
   describe "event metadata" do
     let(:lord) { "gid://demo/House/#{issuer.id}" }
 
-    it "names the service that emitted the event, and its subject" do
+    it "names the service that emitted the event" do
       expect { broadcast }
         .to emit_event(:decree_broadcast_event)
         .with(hash_excluding(:emitted_by))
-        .with_metadata(hash_including(service: described_class.name, subject: issuer.id))
+        .with_metadata(hash_including(service: described_class.name))
     end
 
     it "carries the actor and attributes set by Servus.with_context" do

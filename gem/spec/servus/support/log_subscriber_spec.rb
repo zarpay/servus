@@ -30,14 +30,13 @@ RSpec.describe Servus::Support::LogSubscriber do
       expect(logger).to have_received(:info).with("Calling Greeter with args: #{{ name: 'Ada' }.inspect}")
     end
 
-    it 'logs the arguments rendered and filtered' do
+    it 'logs the arguments filtered' do
       Servus.config.log_filter_parameters = %i[password]
-      point = Data.define(:x, :y)
 
-      greeter.call(at: point.new(x: 1, y: 2), password: 'secret')
+      greeter.call(name: 'Ada', password: 'secret')
 
       expect(logger).to have_received(:info)
-        .with("Calling Greeter with args: #{{ at: { x: 1, y: 2 }, password: '[FILTERED]' }.inspect}")
+        .with("Calling Greeter with args: #{{ name: 'Ada', password: '[FILTERED]' }.inspect}")
     end
 
     it 'adds the queries the call ran, with their time' do

@@ -21,7 +21,6 @@ RSpec.describe Servus::Manifest do
 
     stub_const('ManifestTransferred', Class.new(Servus::Event) do
       event_name :manifest_transferred
-      subject :amount
       schema payload: { type: 'object' }
     end)
   end
@@ -48,11 +47,10 @@ RSpec.describe Servus::Manifest do
     expect(manifest[:services].map { |entry| entry[:name] }).to all(be_a(String))
   end
 
-  it 'describes an event: its schema, subject and the services that emit it' do
+  it 'describes an event: its schema and the services that emit it' do
     event = manifest[:events].find { |entry| entry[:name] == :manifest_transferred }
 
-    expect(event).to include(class: 'ManifestTransferred', subject: :amount,
-                             emitted_by: ['Manifest::Transfer::Service'], enqueues: [])
+    expect(event).to include(class: 'ManifestTransferred', emitted_by: ['Manifest::Transfer::Service'], enqueues: [])
     expect(event[:schema]['type']).to eq('object')
   end
 
@@ -66,6 +64,22 @@ RSpec.describe Servus::Manifest do
     expect(code).to include(kind: :unprocessable, status: 422, message: 'Only %{available} gold dragons available')
     expect(code[:data]['required']).to eq(['available'])
     expect(manifest[:errors][:kinds]).to include(legal_hold: 451)
+  end
+
+  describe '#find' do
+    it 'finds a service, an event, a guard or a code by name' do
+      finder = described_class.new
+
+      expect(finder.find('Manifest::Transfer::Service')).to include(name: 'Manifest::Transfer::Service')
+      expect(finder.find('ManifestTransferred')).to include(name: :manifest_transferred)
+      expect(finder.find('manifest_transferred')).to include(name: :manifest_transferred)
+      expect(finder.find('ManifestFrozenGuard')).to eq({ name: 'ManifestFrozenGuard' })
+      expect(finder.find('treasury.insufficient_funds')).to include(code: :'treasury.insufficient_funds')
+    end
+
+    it 'returns nil for a name it does not know' do
+      expect(described_class.new.find('Nope')).to be_nil
+    end
   end
 
   it 'is plain data that turns into JSON' do

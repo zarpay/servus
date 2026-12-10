@@ -71,31 +71,6 @@ RSpec.describe Servus::Context do
       end
     end
 
-    it 'accepts plain JSON data' do
-      expect do
-        Servus.with_context(actor: { 'type' => 'User', id: 1 }, tags: ['a', :b], score: 1.5, ok: true, none: nil) do
-          :ran
-        end
-      end.not_to raise_error
-    end
-
-    it 'rejects an actor that is not plain data' do
-      expect { Servus.with_context(actor: Object.new) { :ran } }
-        .to raise_error(ArgumentError, %r{plain JSON data; /actor is Object})
-    end
-
-    it 'rejects an attribute that is not plain data, naming where it sits' do
-      expect { Servus.with_context(request: { at: Time.now }) { :ran } }
-        .to raise_error(ArgumentError, %r{/attributes/request/at is Time})
-    end
-
-    it 'leaves the context untouched when it rejects a value' do
-      Servus.with_context(actor: 'User#1') do
-        expect { Servus.with_context(actor: Object.new) { :ran } }.to raise_error(ArgumentError)
-        expect(Servus.context.actor).to eq('User#1')
-      end
-    end
-
     it 'starts a correlation for its block' do
       Servus.with_context(actor: 'a') do
         expect(Servus.context.correlation_id).to match(uuid)
@@ -133,10 +108,6 @@ RSpec.describe Servus::Context do
       Servus.with_context(correlation_id: 'req-1') { probe('Probe').call }
 
       expect(contexts.sole.correlation_id).to eq('req-1')
-    end
-
-    it 'requires a block' do
-      expect { Servus.with_context(actor: 'a') }.to raise_error(ArgumentError, /block/)
     end
 
     it 'does not reach another thread' do
@@ -194,7 +165,7 @@ RSpec.describe Servus::Context do
     end
 
     it 'keep a correlation that is already set' do
-      described_class.with(correlation_id: 'corr-1') { probe('Probe').call }
+      described_class.within(correlation_id: 'corr-1') { probe('Probe').call }
 
       expect(contexts.sole.correlation_id).to eq('corr-1')
     end
@@ -219,7 +190,7 @@ RSpec.describe Servus::Context do
       data = { 'correlation_id' => 'c', 'causation_id' => 'cause', 'actor' => 'User#1',
                'attributes' => { 'tenant' => 'acme' } }
 
-      described_class.with(call_id: 'stale') do
+      described_class.within(call_id: 'stale') do
         described_class.restore(data) do
           expect(Servus.context).to have_attributes(correlation_id: 'c', causation_id: 'cause', call_id: nil,
                                                     actor: 'User#1', attributes: { tenant: 'acme' })

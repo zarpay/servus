@@ -38,16 +38,15 @@ module Servus
         )
       end
 
-      # Parameters as logs and notifications show them: records by class and
-      # id (see {Rendering}), then filtered by +config.log_filter_parameters+.
+      # Parameters as logs and notifications show them: filtered by
+      # +config.log_filter_parameters+.
       #
       # @param params [Hash]
       # @return [Hash]
       def self.log_parameters(params)
-        rendered = Rendering.render(params)
-        return rendered if Servus.config.log_filter_parameters.empty?
+        return params if Servus.config.log_filter_parameters.empty?
 
-        Servus.config.parameter_filter.filter(rendered)
+        Servus.config.parameter_filter.filter(params)
       end
 
       # @return [::Logger, nil] Rails' logger, when Rails is loaded and has one

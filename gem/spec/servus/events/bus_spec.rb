@@ -94,60 +94,6 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
     end
   end
 
-  describe 'payload checks' do
-    let(:emit) { ->(payload) { described_class.send(:emit, :checked_event, payload) } }
-
-    it 'accepts strings, numbers, booleans, nil, symbols, and arrays and hashes of them' do
-      payload = { 'name' => 'Ada', count: 1, ratio: 0.5, ok: true, gone: false, none: nil, kind: :admin,
-                  tags: ['a', :b, 3], nested: { list: [{ deep: 'yes' }] } }
-
-      expect { emit.call(payload) }.not_to raise_error
-    end
-
-    it 'rejects an object, naming where it sits' do
-      expect { emit.call({ user: { record: Object.new } }) }
-        .to raise_error(Servus::Events::Errors::InvalidPayloadError,
-                        %r{:checked_event payload .*/user/record is Object})
-    end
-
-    it 'rejects an object inside an array, naming its index' do
-      expect { emit.call({ items: [1, Time.now] }) }
-        .to raise_error(Servus::Events::Errors::InvalidPayloadError, %r{/items/1 is Time})
-    end
-
-    it 'rejects a Hash key that is neither a String nor a Symbol' do
-      expect { emit.call({ 1 => 'one' }) }
-        .to raise_error(Servus::Events::Errors::InvalidPayloadError, %r{/1 is Integer})
-    end
-
-    it 'rejects a payload that is itself an object' do
-      expect { emit.call(Object.new) }
-        .to raise_error(Servus::Events::Errors::InvalidPayloadError, %r{ / is Object})
-    end
-
-    it 'dispatches nothing for a rejected payload' do
-      received = []
-      subscription = described_class.subscribe_all { |name, *| received << name }
-
-      expect { emit.call({ at: Time.now }) }.to raise_error(Servus::Events::Errors::InvalidPayloadError)
-      expect(received).to be_empty
-    ensure
-      ActiveSupport::Notifications.unsubscribe(subscription)
-    end
-
-    it 'unwraps a DataObject payload into its Hash' do
-      received = nil
-      subscription = described_class.subscribe_all { |_name, payload, _metadata| received = payload }
-
-      emit.call(Servus::Support::DataObject.new({ user_id: 5 }))
-
-      expect(received).to eq({ user_id: 5 })
-      expect(received).to be_an_instance_of(Hash)
-    ensure
-      ActiveSupport::Notifications.unsubscribe(subscription)
-    end
-  end
-
   describe 'notifications' do
     it 'publishes servus.events.<name> and emit.servus with the payload and the metadata' do
       events = []

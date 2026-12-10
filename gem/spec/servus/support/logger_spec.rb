@@ -61,16 +61,6 @@ RSpec.describe Servus::Support::Logger do
         .to eq({ token: 'ps_supersecret', name: 'ok' })
     end
 
-    it 'renders value objects before filtering' do
-      point = Data.define(:x, :token)
-      Servus.config.log_filter_parameters = %i[token]
-
-      expect(described_class.log_parameters({ at: point.new(x: 1, token: 'hide') }))
-        .to eq({ at: { x: 1, token: '[FILTERED]' } })
-    ensure
-      Servus.config.log_filter_parameters = []
-    end
-
     context 'with log_filter_parameters configured' do
       before { Servus.config.log_filter_parameters = %i[passw token auth] }
       after { Servus.config.log_filter_parameters = [] }

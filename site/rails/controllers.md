@@ -187,7 +187,7 @@ end
 
 The lambda takes no arguments and runs inside the controller, so it can call the controller's methods and read `Current`. It returns a Hash for [`Servus.with_context`](/features/context#servus-with-context): `actor:`, an optional `correlation_id:`, and any other keys as attributes. The request id (`request.request_id`) is the correlation id unless the Hash names one, so a request's log lines, its services and their events share it.
 
-It runs around the action alone, after the `before_action` callbacks, which is where `Current.user` is usually set. A service called from a `before_action` or an `after_action` runs outside it. The values must be plain data, as for `with_context`: a record raises `ArgumentError` on every request.
+It runs around the action alone, after the `before_action` callbacks, which is where `Current.user` is usually set. A service called from a `before_action` or an `after_action` runs outside it. Return ids or GlobalID strings, not records: the values travel with jobs.
 
 The same lambda runs for a Servus job enqueued outside any context. See [The default context](/features/context#the-default-context).
 

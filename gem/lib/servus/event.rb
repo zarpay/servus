@@ -86,30 +86,15 @@ module Servus
         @invocations || []
       end
 
-      # Names the payload key that says what the event is about, such as
-      # +:user_id+. Its value is the event's {Servus::Events::Metadata#subject}.
-      # Returns the key when called without one.
-      #
-      # @param key [Symbol, nil]
-      # @return [Symbol, nil]
-      #
-      # @example
-      #   class GoldTransferred < Servus::Event
-      #     subject :from_vault_id
-      #   end
-      def subject(key = nil)
-        return @subject if key.nil?
-
-        @subject = key.to_sym
-      end
-
       # Emits this event: validates the payload against its schema, then
       # hands it to the Bus.
       #
       # @param payload [Hash]
       # @return [void]
       # @raise [Servus::ValidationError] for a payload that breaks the schema
-      # @raise [Servus::Events::Errors::InvalidPayloadError] for a payload that is not plain JSON data
+      #
+      # @example
+      #   UserCreated.emit({ user_id: user.id })
       def emit(payload)
         raise 'No event configured. Call event_name :name first.' unless @event_name
 

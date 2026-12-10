@@ -83,7 +83,6 @@ Servus.configure do |config|
   # filtering keeps one list rather than two.
   #
   # Note this covers *service arguments* only — event payloads are not filtered.
-  # Records among the arguments are logged as `House#3`, not every column.
   config.log_filter_parameters = Rails.application.config.filter_parameters
 
   # ---------------------------------------------------------------------------

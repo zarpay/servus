@@ -30,10 +30,10 @@ end
 | Trigger | Payload |
 | --- | --- |
 | `:success` | `result.data` — the hash you passed to `success(...)` |
-| `:failure` | `result.error.to_h` — `{ code:, kind:, message:, data: }` |
-| `:error!` | `result.error.to_h` — emitted before the exception is raised |
+| `:failure` | `result.error` — the [`Servus::Error`](/features/error-handling) |
+| `:error!` | `result.error` — emitted before the exception is raised |
 
-A payload is [plain data](#payloads-are-plain-data), so a success payload holds ids and values, not records.
+A payload is handed to jobs as well as subscribers, so keep it to ids and values ActiveJob can serialize, not records.
 
 ### Custom payloads
 
@@ -358,7 +358,6 @@ Each emission has a `Servus::Events::Metadata`:
 | `causation_id` | The call that emitted it, or the call or event that enqueued the job it was emitted in |
 | `actor` | The actor from [`Servus.with_context`](/features/context#servus-with-context) |
 | `attributes` | The attributes from `Servus.with_context` |
-| `subject` | The payload value the Event class's `subject` names |
 | `service` | The name of the service that emitted it, or `nil` for `SomeEvent.emit` |
 
 Subscribers get the metadata as a third argument (see [Subscribing](#subscribing)). It is taken when the event is emitted, in the emitter's context. The payload schema never sees it, and `enqueue` blocks are given the payload alone.
@@ -372,146 +371,6 @@ end
 # Every event the transfer emits has metadata.actor "gid://treasury/User/7"
 # and metadata.attributes { tenant: "acme" }.
 ```
-
-### The subject
-
-`subject` names the payload key that says what the event is about. Its value is the event's `metadata.subject`, so a subscriber can file every event under the record it concerns without knowing each payload's shape:
-
-```ruby
-class GoldTransferredEvent < Servus::Event
-  subject :from_account_id
-end
-
-# emitted with { transferred: 50, from_account_id: 1, to_account_id: 2 }
-metadata.subject # => 1
-```
-
-An event that declares no subject, or a payload without the key, has a `nil` subject.
-
-## Payloads are plain data
-
-A payload is handed to jobs and to subscribers, so it holds only plain data: strings, numbers, booleans, `nil`, symbols, and arrays and hashes of them. An id, not a record. Anything else raises `Servus::Events::Errors::InvalidPayloadError` when the event is emitted, naming where it sits:
-
-```ruby
-GoldTransferredEvent.emit({ transfer: transfer })
-# => Servus::Events::Errors::InvalidPayloadError: Event :gold_transferred_event payload must be plain
-#    JSON data; /transfer is Transfer: #<Transfer id: 12 ...>. Emit an id or a string in its place.
-```
-
-A `Time` is not plain data either: emit `time.iso8601`, or read `metadata.occurred_at`.
-
-## Events wait for the commit
-
-An event emitted inside an ActiveRecord transaction goes out once the outermost transaction commits. One that rolls back never goes out, so no handler runs for a change that was never saved:
-
-```ruby
-ActiveRecord::Base.transaction do
-  transfer = Transfer.create!(amount: 50)
-  GoldTransferredEvent.emit({ transfer_id: transfer.id })  # validated now, dispatched at the commit
-  raise ActiveRecord::Rollback                              # so it is never dispatched
-end
-```
-
-The payload is validated and the metadata taken when the event is emitted. Only the dispatch waits: the subscribers, the `emit.servus` notification and the jobs `enqueue` declares. A service called inside a transaction therefore dispatches its events after the call has returned, once the caller's transaction commits.
-
-A [`failure`](/features/error-handling) that leaves a transaction commits it, so an event emitted before the failure in that block still goes out.
-
-Rails' transactional tests run each test in a transaction that does not count here, so a spec sees events dispatched at once. Outside ActiveRecord, events are dispatched at once.
-
-## Emitting events without a service
-
-Event classes provide an `emit` class method for triggering events from controllers, jobs, or other code that isn't a Servus service:
-
-```ruby
-class TransfersController < ApplicationController
-  after_action :emit_transfer_event, only: :create
-
-  def create
-    @transfer = Transfer.create!(transfer_params)
-    render json: @transfer, status: :created
-  end
-
-  private
-
-  def emit_transfer_event
-    GoldTransferredEvent.emit({
-      transferred: @transfer.amount,
-      from_balance: @transfer.from_account.balance,
-      to_balance: @transfer.to_account.balance
-    })
-  end
-end
-```
-
-When a payload schema is defined on the Event class, `emit` validates the payload before dispatching.
-
-A service's `emits` and an Event class's `emit` are the two ways to emit an event. Both validate the payload first. The bus has no public `emit`.
-
-## Event name inference
-
-The event name is inferred from the class name by default — `GoldTransferredEvent` becomes `:gold_transferred_event`. You can override this with an explicit `event_name` call:
-
-```ruby
-class GoldTransferredEvent < Servus::Event
-  event_name :custom_gold_event  # overrides inference
-end
-```
-
-Each event name maps to exactly one Event class. Attempting to register a second class for the same name raises an error.
-
-## Routing
-
-When an event is emitted, the bus delegates to configured routers to resolve which services to invoke. Each router returns a list of `Invocation` objects; the Bus deduplicates by key (first wins) and executes.
-
-Servus ships with `ClassRouter` as the default — it reads `enqueue` declarations from Event classes. Applications can add additional routers (e.g. a data-driven router backed by a database) via configuration:
-
-```ruby
-Servus.configure do |config|
-  config.routers = [
-    Servus::Events::ClassRouter.new,
-    MyApp::DataDrivenRouter.new
-  ]
-end
-```
-
-A router subclasses `Servus::Events::Router` and implements `resolve(event_name, payload)`, returning one `Invocation` per service to enqueue. An invocation's `options` take the same scheduling options as `enqueue`: `queue:`, `wait:`, `wait_until:`, and `priority:`. Evaluate any conditions inside `resolve` — the Bus does no further filtering:
-
-```ruby
-class MyApp::DataDrivenRouter < Servus::Events::Router
-  def resolve(event_name, payload)
-    Subscription.where(event: event_name.to_s).map do |subscription|
-      Servus::Events::Invocation.new(
-        service: subscription.service_class,
-        params: { amount: payload[:transferred] },
-        options: { queue: subscription.queue }
-      )
-    end
-  end
-end
-```
-
-Routers are processed in array order. Invocations within each router preserve declaration order. This ordering is a guarantee, not an implementation detail. The deduplication key is the service and its params, not the options, so when two routers return the same service with the same params, the first router's invocation — and its scheduling — wins.
-
-## Conventions
-
-### Location and namespacing
-
-Event classes live in `app/events/` and should always stay top-level — no namespacing. Events are global by design. They exist as an orchestration layer across decoupled domains, not within any single one.
-
-This is intentional. A service inside one Rails engine can emit an event, and an Event class at the project root can subscribe to it and invoke services in a completely different engine. Namespacing Event classes inside a domain would defeat that purpose.
-
-```
-app/events/
-├── gold_transferred_event.rb
-├── message_dispatched_event.rb
-└── account_closed_event.rb
-```
-
-### Naming
-
-- **Files**: `_event.rb` suffix — `gold_transferred_event.rb`, `message_dispatched_event.rb`
-- **Classes**: PascalCase with `Event` suffix — `GoldTransferredEvent`, `MessageDispatchedEvent`
-- **Event names**: inferred from class name — `:gold_transferred_event`, `:message_dispatched_event`
 
 ## Subscribing
 
@@ -557,6 +416,6 @@ A subscriber made this way is an ordinary `ActiveSupport::Notifications` subscri
 
 - **Metrics** — count events, measure payload values
 - **Alerting** — trigger alerts on specific events or unusual patterns
-- **Audit logging** — write each event with its actor and subject to an audit trail
+- **Audit logging** — write each event with its actor to an audit trail
 - **Forwarding** — send every event, with its metadata, to another system
 - **Debugging** — temporarily subscribe to see what's flowing through the bus

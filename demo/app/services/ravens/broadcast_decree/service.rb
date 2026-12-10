@@ -33,8 +33,7 @@
 # A lambda is run on the service instance and given the result too.
 #
 # `emits :decree_unheard_event, on: :failure` builds no payload: on a failure
-# the default payload is the error, which reaches the event as
-# `{ code:, kind:, message:, data: }`.
+# the default payload is the response's error.
 module Ravens
   module BroadcastDecree
     class Service < Ravens::CourierService

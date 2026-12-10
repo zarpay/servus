@@ -35,13 +35,12 @@ RSpec.describe Servus::Events::Metadata do
   before do
     stub_const('VaultOpened', Class.new(Servus::Event) do
       event_name :vault_opened
-      subject :vault_id
     end)
   end
 
   it 'is a Data with the documented members' do
     expect(described_class.members)
-      .to eq(%i[id name occurred_at correlation_id causation_id actor attributes subject service])
+      .to eq(%i[id name occurred_at correlation_id causation_id actor attributes service])
   end
 
   context 'when a service emits the event' do
@@ -70,10 +69,6 @@ RSpec.describe Servus::Events::Metadata do
       expect(metadata).to have_attributes(actor: 'User#9', attributes: { tenant: 'acme' })
     end
 
-    it "takes the subject from the payload key the event's subject names" do
-      expect(metadata.subject).to eq(42)
-    end
-
     it 'names the emitting service' do
       expect(metadata.service).to eq('OpenVault')
     end
@@ -91,27 +86,9 @@ RSpec.describe Servus::Events::Metadata do
       expect(metadata.correlation_id).not_to eq(metadata.id)
     end
 
-    it 'reads the subject from a String key too' do
-      expect(metadata.subject).to eq('v-1')
-    end
-
     it 'has no actor and empty attributes' do
       expect(metadata).to have_attributes(actor: nil, attributes: {})
     end
-  end
-
-  it 'has no subject when the event declares none' do
-    stub_const('Plain', Class.new(Servus::Event) { event_name :plain_event })
-
-    Plain.emit({ vault_id: 1 })
-
-    expect(metadata.subject).to be_nil
-  end
-
-  it 'has no subject when the payload lacks the key' do
-    VaultOpened.emit({ other: 1 })
-
-    expect(metadata.subject).to be_nil
   end
 
   it 'gives every emission its own id' do

@@ -40,7 +40,6 @@ schema:
   properties:
     transferred:
       type: integer
-subject: from_account_id
 enqueues:
 - service: Ravens::SendReceipt::Service
   conditional: false
@@ -96,7 +95,6 @@ One entry per registered event:
 | `name` | The event name |
 | `class` | The Event class name |
 | `schema` | The payload schema, or `nil` |
-| `subject` | The payload key its [`subject`](/features/event-bus#the-subject) names, or `nil` |
 | `enqueues` | Each `enqueue`: the `service`, whether it is `conditional`, and its scheduling options |
 | `emitted_by` | The services that declare `emits` for it |
 

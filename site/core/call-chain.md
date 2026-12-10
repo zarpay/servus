@@ -122,7 +122,7 @@ The payload depends on the trigger:
 - **On failure** — the payload is `result.error.to_h`: `{ code:, kind:, message:, data: }`
 - **On error!** — the payload is `result.error.to_h`. The event is emitted *before* the exception is raised, so handlers can enqueue async work (like alerting) before the error propagates
 
-Success and failure events only fire after result validation, so handlers never receive invalid data. How handlers subscribe to these events is covered in [Event Bus](/features/event-bus). Inside a database transaction, an event is dispatched once the transaction [commits](/features/event-bus#events-wait-for-the-commit).
+Success and failure events only fire after result validation, so handlers never receive invalid data. How handlers subscribe to these events is covered in [Event Bus](/features/event-bus).
 
 ### 7. Log the result
 
