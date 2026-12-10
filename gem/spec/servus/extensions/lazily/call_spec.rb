@@ -7,6 +7,11 @@ require 'active_record'
 require 'spec_support/lazily_models'
 
 RSpec.describe Servus::Extensions::Lazily::Call do
+  # Matches an instance of klass whose readers return the given values.
+  def a_record(klass, **attributes)
+    a_kind_of(klass).and(an_object_having_attributes(**attributes))
+  end
+
   describe 'DSL registration' do
     it 'stores resolver config in lazy_resolvers' do
       service_class = Class.new(Servus::Base) do
@@ -55,38 +60,32 @@ RSpec.describe Servus::Extensions::Lazily::Call do
     end
 
     it 'resolves an integer ID to a record via .find' do
-      instance = service_class.send(:new, user: 42)
-      resolved = instance.user
-
-      expect(resolved).to be_a(FakeModel)
-      expect(resolved.id).to eq(42)
+      expect(service_class.send(:new, user: 42).user).to a_record(FakeModel, id: 42)
     end
 
     it 'resolves a string ID to a record via .find' do
-      instance = service_class.send(:new, user: '42')
-      resolved = instance.user
-
-      expect(resolved).to be_a(FakeModel)
-      expect(resolved.id).to eq('42')
+      expect(service_class.send(:new, user: '42').user).to a_record(FakeModel, id: '42')
     end
 
-    it 'memoizes the result — .find is only called once' do
+    it 'calls .find only once across repeated reads' do
       expect(FakeModel).to receive(:find).with(42).once.and_call_original
 
-      instance    = service_class.send(:new, user: 42)
-      first_call  = instance.user
-      second_call = instance.user
+      instance = service_class.send(:new, user: 42)
+      2.times { instance.user }
+    end
 
-      expect(first_call).to equal(second_call)
+    it 'returns the same record on repeated reads' do
+      instance   = service_class.send(:new, user: 42)
+      first_call = instance.user
+
+      expect(instance.user).to equal(first_call)
     end
 
     it 'writes resolved record back to the ivar' do
       instance = service_class.send(:new, user: 42)
       instance.user
 
-      raw = instance.instance_variable_get(:@user)
-      expect(raw).to be_a(FakeModel)
-      expect(raw.id).to eq(42)
+      expect(instance.instance_variable_get(:@user)).to a_record(FakeModel, id: 42)
     end
   end
 
@@ -139,10 +138,8 @@ RSpec.describe Servus::Extensions::Lazily::Call do
 
     it 'resolves via .find_by! with a string value' do
       instance = service_class.send(:new, account: 'abc-def-123')
-      resolved = instance.account
 
-      expect(resolved).to be_a(FakeAccount)
-      expect(resolved.uuid).to eq('abc-def-123')
+      expect(instance.account).to a_record(FakeAccount, uuid: 'abc-def-123')
     end
 
     it 'resolves via .find_by! with an integer value' do
@@ -210,11 +207,14 @@ RSpec.describe Servus::Extensions::Lazily::Call do
 
     it 'resolves array of IDs via .where' do
       instance = service_class.send(:new, users: [1, 2, 3])
-      resolved = instance.users
 
-      expect(resolved).to be_a(Array)
-      expect(resolved.length).to eq(3)
-      expect(resolved.first).to be_a(FakeModel)
+      expect(instance.users).to match(
+        [
+          a_record(FakeModel, id: 1),
+          a_record(FakeModel, id: 2),
+          a_record(FakeModel, id: 3)
+        ]
+      )
     end
 
     it 'resolves array with custom column via .where' do
@@ -231,28 +231,33 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       end
 
       instance = svc.send(:new, accounts: %w[uuid-1 uuid-2])
-      resolved = instance.accounts
 
-      expect(resolved).to be_a(Array)
-      expect(resolved.length).to eq(2)
+      expect(instance.accounts).to match(
+        [
+          a_record(FakeAccount, uuid: 'uuid-1'),
+          a_record(FakeAccount, uuid: 'uuid-2')
+        ]
+      )
     end
 
-    it 'returns empty result for empty array (no raise)' do
+    it 'returns an empty array for an empty array (no raise)' do
       instance = service_class.send(:new, users: [])
-      resolved = instance.users
 
-      expect(resolved).to be_a(Array)
-      expect(resolved).to be_empty
+      expect(instance.users).to eq([])
     end
 
-    it 'memoizes the result — .where is only called once' do
+    it 'calls .where only once across repeated reads' do
       expect(FakeModel).to receive(:where).once.and_call_original
 
-      instance    = service_class.send(:new, users: [1, 2])
-      first_call  = instance.users
-      second_call = instance.users
+      instance = service_class.send(:new, users: [1, 2])
+      2.times { instance.users }
+    end
 
-      expect(first_call).to equal(second_call)
+    it 'returns the same array on repeated reads' do
+      instance   = service_class.send(:new, users: [1, 2])
+      first_call = instance.users
+
+      expect(instance.users).to equal(first_call)
     end
   end
 
@@ -273,25 +278,28 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       end
     end
 
-    it 'resolves each independently' do
-      instance = service_class.send(:new, user: 1, account: 'abc-123')
+    let(:instance) { service_class.send(:new, user: 1, account: 'abc-123') }
 
-      expect(instance.user).to be_a(FakeModel)
-      expect(instance.user.id).to eq(1)
-      expect(instance.account).to be_a(FakeAccount)
-      expect(instance.account.uuid).to eq('abc-123')
+    it 'resolves the user by id' do
+      expect(instance.user).to a_record(FakeModel, id: 1)
     end
 
-    it 'memoizes each separately' do
-      instance = service_class.send(:new, user: 1, account: 'abc-123')
+    it 'resolves the account by uuid' do
+      expect(instance.account).to a_record(FakeAccount, uuid: 'abc-123')
+    end
 
-      user1    = instance.user
-      account1 = instance.account
-      user2    = instance.user
-      account2 = instance.account
+    it 'memoizes the user separately from the account' do
+      user = instance.user
+      instance.account
 
-      expect(user1).to equal(user2)
-      expect(account1).to equal(account2)
+      expect(instance.user).to equal(user)
+    end
+
+    it 'memoizes the account separately from the user' do
+      account = instance.account
+      instance.user
+
+      expect(instance.account).to equal(account)
     end
   end
 
@@ -307,8 +315,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       end
 
       instance = service_class.send(:new, user: 42)
-      expect(instance.user).to be_a(FakeModel)
-      expect(instance.user.id).to eq(42)
+      expect(instance.user).to a_record(FakeModel, id: 42)
     end
   end
 
@@ -331,17 +338,18 @@ RSpec.describe Servus::Extensions::Lazily::Call do
     it 'resolves lazily during call with an ID' do
       result = LazilyTest::PaymentService.call(user: 42, amount: 100)
 
-      expect(result).to be_success
-      expect(result.data[:user]).to be_a(FakeModel)
-      expect(result.data[:user].id).to eq(42)
+      expect(result).to be_success.and have_attributes(
+        data: an_object_having_attributes(user: a_record(FakeModel, id: 42))
+      )
     end
 
     it 'passes through an already-loaded instance' do
       existing = FakeModel.new(id: 7, email: 'test@example.com')
       result   = LazilyTest::PaymentService.call(user: existing, amount: 100)
 
-      expect(result).to be_success
-      expect(result.data[:user]).to equal(existing)
+      expect(result).to be_success.and have_attributes(
+        data: an_object_having_attributes(user: equal(existing))
+      )
     end
   end
 
@@ -417,23 +425,24 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       end
 
       it 'resolves an id that finds a record' do
-        resolved = service_class.send(:new, user: 42).user
-
-        expect(resolved).to be_a(FakeModel)
-        expect(resolved.id).to eq(42)
+        expect(service_class.send(:new, user: 42).user).to a_record(FakeModel, id: 42)
       end
 
       it 'resolves a by: value that finds a record' do
-        svc      = build_service(:account, optional: true, finds: FakeAccount, by: :uuid)
-        resolved = svc.send(:new, account: 'abc-123').account
+        svc = build_service(:account, optional: true, finds: FakeAccount, by: :uuid)
 
-        expect(resolved).to be_a(FakeAccount)
-        expect(resolved.uuid).to eq('abc-123')
+        expect(svc.send(:new, account: 'abc-123').account).to a_record(FakeAccount, uuid: 'abc-123')
+      end
+
+      it 'does not query for a record of the right class' do
+        existing = FakeModel.new(id: 7)
+        expect(FakeModel).not_to receive(:find_by)
+
+        service_class.send(:new, user: existing).user
       end
 
       it 'returns a record of the right class unchanged' do
         existing = FakeModel.new(id: 7)
-        expect(FakeModel).not_to receive(:find_by)
 
         expect(service_class.send(:new, user: existing).user).to equal(existing)
       end
@@ -450,9 +459,14 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         expect(svc.send(:new, users: [999]).users).to eq([])
       end
 
-      it 'memoizes a nil result' do
+      it 'queries only once for a record that is not found' do
         expect(FakeModel).to receive(:find_by).once.and_call_original
 
+        instance = service_class.send(:new, user: 999)
+        2.times { instance.user }
+      end
+
+      it 'keeps returning nil after a record is not found' do
         instance = service_class.send(:new, user: 999)
         instance.user
 
@@ -462,8 +476,9 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       it 'returns a successful result with nil through .call' do
         result = service_class.call(user: nil)
 
-        expect(result).to be_success
-        expect(result.data[:user]).to be_nil
+        expect(result).to be_success.and have_attributes(
+          data: an_object_having_attributes(user: nil)
+        )
       end
     end
 

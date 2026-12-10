@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'servus/extensions/async'
+require 'spec_support/memory_database'
 
 RSpec.describe Servus::Support::Instrumentation do
   def notifications(pattern)
@@ -40,8 +41,12 @@ RSpec.describe Servus::Support::Instrumentation do
 
       event = notifications('call.servus') { greeter.call(name: 'Ada') }.sole
 
-      expect(event.payload).to include(service: greeter, args: { name: 'Ada' }, outcome: :success)
-      expect(event.payload[:response].data).to eq({ greeting: 'Hi Ada' })
+      expect(event.payload).to include(
+        service: greeter,
+        args: { name: 'Ada' },
+        outcome: :success,
+        response: an_object_having_attributes(data: { greeting: 'Hi Ada' })
+      )
     end
 
     it 'reports a failure response as :failure' do
@@ -49,8 +54,10 @@ RSpec.describe Servus::Support::Instrumentation do
 
       event = notifications('call.servus') { failing.call }.sole
 
-      expect(event.payload).to include(outcome: :failure)
-      expect(event.payload[:response].error.message).to eq('nope')
+      expect(event.payload).to include(
+        outcome: :failure,
+        response: an_object_having_attributes(error: an_object_having_attributes(message: 'nope'))
+      )
     end
 
     it 'reports failure! as :failure' do
@@ -70,8 +77,10 @@ RSpec.describe Servus::Support::Instrumentation do
 
       event = notifications('call.servus') { guarded.call }.sole
 
-      expect(event.payload).to include(outcome: :failure)
-      expect(event.payload[:response].error.code).to eq(:account_frozen)
+      expect(event.payload).to include(
+        outcome: :failure,
+        response: an_object_having_attributes(error: an_object_having_attributes(code: :account_frozen))
+      )
     end
 
     it 'reports arguments that fail their schema as an InvalidArgumentsError' do
@@ -84,8 +93,7 @@ RSpec.describe Servus::Support::Instrumentation do
 
       event = notifications('call.servus') { strict.call(id: 'x') }.sole
 
-      expect(event.payload).to include(outcome: :exception)
-      expect(event.payload[:exception_object]).to be_a(Servus::InvalidArgumentsError)
+      expect(event.payload).to include(outcome: :exception, exception_object: a_kind_of(Servus::InvalidArgumentsError))
     end
 
     it 'reports a result that fails its schema as an InvalidResultError' do
@@ -97,8 +105,7 @@ RSpec.describe Servus::Support::Instrumentation do
 
       event = notifications('call.servus') { strict.call }.sole
 
-      expect(event.payload).to include(outcome: :exception)
-      expect(event.payload[:exception_object]).to be_a(Servus::InvalidResultError)
+      expect(event.payload).to include(outcome: :exception, exception_object: a_kind_of(Servus::InvalidResultError))
     end
 
     it 'reports an emitted event payload that fails its schema as an InvalidEventError' do
@@ -111,8 +118,7 @@ RSpec.describe Servus::Support::Instrumentation do
 
       event = notifications('call.servus') { emitting.call }.sole
 
-      expect(event.payload).to include(outcome: :exception)
-      expect(event.payload[:exception_object]).to be_a(Servus::InvalidEventError)
+      expect(event.payload).to include(outcome: :exception, exception_object: a_kind_of(Servus::InvalidEventError))
     end
 
     it 'reports an event emitted from the body with a payload that fails its schema as an InvalidEventError' do
@@ -126,18 +132,23 @@ RSpec.describe Servus::Support::Instrumentation do
 
       event = notifications('call.servus') { emitting.call }.sole
 
-      expect(event.payload).to include(outcome: :exception)
-      expect(event.payload[:exception_object]).to be_a(Servus::InvalidEventError)
+      expect(event.payload).to include(outcome: :exception, exception_object: a_kind_of(Servus::InvalidEventError))
     end
 
-    it 'reports any other raised error as :exception' do
-      raising = service('Raising') { def call = raise(ArgumentError, 'boom') }
+    context 'when the call raises any other error' do
+      let(:payload) do
+        raising = service('Raising') { def call = raise(ArgumentError, 'boom') }
 
-      event = notifications('call.servus') { raising.call }.sole
+        notifications('call.servus') { raising.call }.sole.payload
+      end
 
-      expect(event.payload).to include(outcome: :exception)
-      expect(event.payload[:exception_object]).to be_a(ArgumentError)
-      expect(event.payload).not_to have_key(:response)
+      it 'reports it as :exception with the error' do
+        expect(payload).to include(outcome: :exception, exception_object: a_kind_of(ArgumentError))
+      end
+
+      it 'carries no response' do
+        expect(payload).not_to have_key(:response)
+      end
     end
 
     it 'reports a throw out of the call as :exception' do
@@ -155,36 +166,57 @@ RSpec.describe Servus::Support::Instrumentation do
       expect(notifications('call.servus') { raising.call }.sole.payload).to include(outcome: :exception)
     end
 
-    it 'reports an exception that rescue_from handles as the failure the caller gets' do
-      rescued = service('Rescued') do
-        rescue_from ArgumentError, use: :'ledger.unbalanced'
+    context 'when rescue_from handles the raised exception' do
+      let(:payload) do
+        rescued = service('Rescued') do
+          rescue_from ArgumentError, use: :'ledger.unbalanced'
 
-        def call = raise(ArgumentError, 'boom')
+          def call = raise(ArgumentError, 'boom')
+        end
+
+        notifications('call.servus') { rescued.call }.sole.payload
       end
 
-      event = notifications('call.servus') { rescued.call }.sole
+      it 'reports the failure the caller gets' do
+        expect(payload).to include(
+          outcome: :failure,
+          response: an_object_having_attributes(
+            error: an_object_having_attributes(
+              kind: :internal,
+              cause: an_object_having_attributes(message: 'boom')
+            )
+          )
+        )
+      end
 
-      expect(event.payload).to include(outcome: :failure)
-      expect(event.payload).not_to have_key(:exception_object)
-      expect(event.payload[:response].error.kind).to eq(:internal)
-      expect(event.payload[:response].error.cause.message).to eq('boom')
+      it 'carries no exception object' do
+        expect(payload).not_to have_key(:exception_object)
+      end
     end
 
     # rescue_from answers what the service's own code raises. Arguments that
     # break the schema are the caller's mistake, and still raise.
-    it 'reports invalid arguments as :exception, even with a rescue_from for them' do
-      rescued = service('RescuedValidation') do
-        schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
-        rescue_from Servus::ValidationError, use: :'records.invalid'
+    context 'with invalid arguments and a rescue_from for them' do
+      let(:rescued) do
+        service('RescuedValidation') do
+          schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
+          rescue_from Servus::ValidationError, use: :'records.invalid'
 
-        def initialize(id:) = @id = id
-        def call = success({})
+          def initialize(id:) = @id = id
+          def call = success({})
+        end
       end
 
-      events = notifications('call.servus') do
+      it 'still raises to the caller' do
         expect { rescued.call(id: 'x') }.to raise_error(Servus::InvalidArgumentsError)
       end
-      expect(events.sole.payload).to include(outcome: :exception)
+
+      it 'reports them as :exception' do
+        expect(notifications('call.servus') { rescued.call(id: 'x') }.sole.payload).to include(
+          outcome: :exception,
+          exception_object: a_kind_of(Servus::InvalidArgumentsError)
+        )
+      end
     end
 
     it 'filters args with the configured log filter' do
@@ -232,8 +264,12 @@ RSpec.describe Servus::Support::Instrumentation do
 
       events = notifications('call.servus') { outer.call }
 
-      expect(events.map { |event| event.payload[:db_queries] }).to eq([1, 2])
-      expect(events.last.payload).to include(db_cached_queries: 0, db_runtime_ms: a_value >= 0)
+      expect(events.map(&:payload)).to match(
+        [
+          include(db_queries: 1),
+          include(db_queries: 2, db_cached_queries: 0, db_runtime_ms: a_value >= 0)
+        ]
+      )
     end
 
     let(:uuid) { /\A[0-9a-f-]{36}\z/ }
@@ -260,16 +296,30 @@ RSpec.describe Servus::Support::Instrumentation do
 
       payload = notifications('call.servus') { probe.call }.sole.payload
 
-      expect(payload).to include(id: seen.causation_id, correlation_id: seen.correlation_id, causation_id: nil)
-      expect(payload[:id]).to match(uuid)
+      expect(payload).to include(
+        id: a_string_matching(uuid).and(eq(seen.causation_id)),
+        correlation_id: seen.correlation_id,
+        causation_id: nil
+      )
     end
 
-    it 'names the call a nested call was made in, sharing its correlation' do
-      inner_event, outer_event = notifications('call.servus') { outer.call }
+    context 'with a nested call' do
+      let(:payloads) { notifications('call.servus') { outer.call }.map(&:payload) }
 
-      expect(inner_event.payload[:causation_id]).to eq(outer_event.payload[:id])
-      expect(inner_event.payload[:correlation_id]).to eq(outer_event.payload[:correlation_id])
-      expect(inner_event.payload[:id]).not_to eq(outer_event.payload[:id])
+      it 'names the call it was made in, sharing its correlation' do
+        inner_payload, outer_payload = payloads
+
+        expect(inner_payload).to include(
+          causation_id: outer_payload[:id],
+          correlation_id: outer_payload[:correlation_id]
+        )
+      end
+
+      it 'gives it an id of its own' do
+        inner_payload, outer_payload = payloads
+
+        expect(inner_payload[:id]).not_to eq(outer_payload[:id])
+      end
     end
 
     it 'gives separate top-level calls separate correlations' do
@@ -326,8 +376,11 @@ RSpec.describe Servus::Support::Instrumentation do
     it 'reports the service, its args and the job' do
       event = notifications('enqueue.servus') { AsyncEmailService.set(queue: :low).call_async(to: 'ada') }.sole
 
-      expect(event.payload).to include(service: AsyncEmailService, args: { to: 'ada' })
-      expect(event.payload[:job]).to be_a(AsyncEmailServiceJob)
+      expect(event.payload).to include(
+        service: AsyncEmailService,
+        args: { to: 'ada' },
+        job: a_kind_of(AsyncEmailServiceJob)
+      )
     end
 
     it 'filters args with the configured log filter' do
@@ -343,8 +396,15 @@ RSpec.describe Servus::Support::Instrumentation do
     it 'wraps the call when the job runs inline', :inline_jobs do
       events = notifications(/\.servus\z/) { AsyncEmailService.call_async(to: 'ada') }
 
-      expect(events.map(&:name)).to eq(%w[call.servus enqueue.servus])
-      expect(events.first.payload).to include(service: AsyncEmailService, outcome: :success)
+      expect(events).to match(
+        [
+          an_object_having_attributes(
+            name: 'call.servus',
+            payload: include(service: AsyncEmailService, outcome: :success)
+          ),
+          an_object_having_attributes(name: 'enqueue.servus')
+        ]
+      )
     end
   end
 
@@ -352,9 +412,10 @@ RSpec.describe Servus::Support::Instrumentation do
     it 'reports the event and the payload' do
       event = notifications('emit.servus') { Servus::Events::Bus.send(:emit, :direct, { id: 1 }) }.sole
 
-      expect(event.payload.keys).to eq(%i[payload metadata])
-      expect(event.payload[:payload]).to eq({ id: 1 })
-      expect(event.payload[:metadata]).to be_a(Servus::Events::Metadata).and(have_attributes(name: :direct))
+      expect(event.payload).to match(
+        payload: { id: 1 },
+        metadata: a_kind_of(Servus::Events::Metadata).and(an_object_having_attributes(name: :direct))
+      ).and(have_attributes(keys: %i[payload metadata]))
     end
 
     it 'is sent inside the call.servus of the emitting service' do
