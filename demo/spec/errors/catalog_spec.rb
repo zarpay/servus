@@ -34,8 +34,12 @@ RSpec.describe Servus::Errors do
     end
 
     it "are every match of the glob in config.errors_path" do
+      # Compared with the directory, not a fixed list: each area of the app
+      # adds its own catalog file there.
+      on_disk = Dir[Rails.root.join("config/servus/errors/*.yml")].map { |file| File.basename(file) }.sort
+
       expect(described_class.files.map { |file| File.basename(file) })
-        .to eq(%w[citadel.yml iron_bank.yml ledger.yml ravens.yml shared.yml treasury.yml])
+        .to eq(on_disk).and include(*%w[citadel.yml iron_bank.yml ledger.yml ravens.yml shared.yml treasury.yml])
     end
 
     it "are read into one catalog, the codes the app's guards use among them" do

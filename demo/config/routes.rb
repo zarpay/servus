@@ -38,5 +38,9 @@ Rails.application.routes.draw do
   get "iron_bank/terms", to: "iron_bank/loans#terms"
   post "iron_bank/loans", to: "iron_bank/loans#create"
 
+  # Proving::Async: a request whose work goes on in jobs.
+  post "proving/async/musters", to: "proving/async/musters#create"
+  post "proving/async/heralds", to: "proving/async/musters#herald"
+
   get "up" => "rails/health#show", as: :rails_health_check
 end
