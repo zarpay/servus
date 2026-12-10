@@ -141,9 +141,11 @@ module Servus
           end
         end
 
+        # The declared schema, or nil when there is none and the config allows that.
         def required_schema(klass, type, config_flag)
           schema = klass.schema_for(type)
-          return schema if schema || !Servus.config.public_send(config_flag)
+          return schema if schema
+          return nil unless Servus.config.public_send(config_flag)
 
           raise Servus::SchemaRequiredError, "#{klass.name} schema missing! #{config_flag} is set to true."
         end

@@ -55,9 +55,13 @@ module Servus
         def respond(declaration)
           return failure_response(declaration.use) unless declaration.handler
 
+          # The block either returns a value, or ends early by throwing a
+          # failure (+failure+ or a guard's +enforce!+). The flag tells which.
           block_returned = false
+
           result = catch(:service_failure) do
             value = instance_exec(@exception, &declaration.handler)
+
             block_returned = true
             value
           end

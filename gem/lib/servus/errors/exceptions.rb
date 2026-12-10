@@ -19,6 +19,7 @@ module Servus
 
           if suggestions.any?
             suggestion_list = suggestions.map(&:inspect).join(', ')
+
             message += format(SUGGESTION, suggestions: suggestion_list)
           end
 

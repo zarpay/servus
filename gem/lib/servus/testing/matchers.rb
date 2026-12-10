@@ -36,8 +36,14 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
   match do |block|
     @captured_events = []
 
+    # Every emitted event publishes a +servus.events.<name>+ notification.
     subscription = ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |*, data|
-      @captured_events << { name: data[:metadata].name, payload: data[:payload], metadata: data[:metadata] }
+      metadata = data[:metadata]
+      @captured_events << {
+        name: metadata.name,
+        payload: data[:payload],
+        metadata: metadata
+      }
     end
 
     block.call
@@ -48,27 +54,41 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
                     event_class_or_symbol.event_name
                   end
 
-    @named_events   = @captured_events.select { |e| e[:name] == @event_name }
-    @matching_event = @named_events.find { |e| servus_event_matches?(e) }
+    @named_events   = @captured_events.select { |event| event[:name] == @event_name }
+    @matching_event = @named_events.find { |event| servus_event_matches?(event) }
   ensure
     ActiveSupport::Notifications.unsubscribe(subscription) if subscription
   end
 
-  define_method(:servus_event_matches?) do |event|
-    (@expected_payload.nil? ||
-      RSpec::Matchers::BuiltIn::Match.new(@expected_payload).matches?(event[:payload])) &&
-      (@expected_metadata.nil? ||
-        RSpec::Matchers::BuiltIn::Match.new(@expected_metadata).matches?(event[:metadata].to_h))
+  # True when the event matches both +with+ and +with_metadata+, each only
+  # when it was given.
+  def servus_event_matches?(event)
+    unless @expected_payload.nil?
+      payload_matcher = RSpec::Matchers::BuiltIn::Match.new(@expected_payload)
+      return false unless payload_matcher.matches?(event[:payload])
+    end
+
+    unless @expected_metadata.nil?
+      metadata_matcher = RSpec::Matchers::BuiltIn::Match.new(@expected_metadata)
+      return false unless metadata_matcher.matches?(event[:metadata].to_h)
+    end
+
+    true
   end
 
   failure_message do
     if @named_events.empty?
+      emitted_names = @captured_events.map { |event| event[:name] }
+
       "expected event :#{@event_name} to be emitted, but it was not.\n" \
-        "Emitted: #{@captured_events.map { |e| e[:name] }}"
+        "Emitted: #{emitted_names}"
     else
       expected = { payload: @expected_payload, metadata: @expected_metadata }.compact
-      "expected event :#{@event_name} to match #{expected.inspect}, got:\n" +
-        @named_events.map { |e| "  payload: #{e[:payload].inspect}, metadata: #{e[:metadata].to_h.inspect}" }.join("\n")
+      got      = @named_events.map do |event|
+        "  payload: #{event[:payload].inspect}, metadata: #{event[:metadata].to_h.inspect}"
+      end
+
+      "expected event :#{@event_name} to match #{expected.inspect}, got:\n#{got.join("\n")}"
     end
   end
 
@@ -112,20 +132,32 @@ RSpec::Matchers.define :call_service do |service_class|
   def record_calls(service_class)
     calls = []
     if @expect_async
-      allow(service_class).to receive(:enqueue_async) { |args, _options| calls << args and nil }
+      allow(service_class).to receive(:enqueue_async) { |args, _options| record_call(calls, args) }
     else
-      allow(service_class).to receive(:call) { |**args| calls << args and nil }
+      allow(service_class).to receive(:call) { |**args| record_call(calls, args) }
     end
+
     calls
   end
 
+  # Adds the arguments to +calls+. Returns nil, which the stubbed call returns.
+  def record_call(calls, args)
+    calls << args
+    nil
+  end
+
+  # "call_async with {user_id: 1}", for the failure message.
   def call_description
     method = @expect_async ? 'call_async' : 'call'
-    @expected_args ? "#{method} with #{@expected_args.inspect}" : method
+    return method unless @expected_args
+
+    "#{method} with #{@expected_args.inspect}"
   end
 
   def received_description
-    @calls.empty? ? 'was not called' : "was called with #{@calls.map(&:inspect).join(', ')}"
+    return 'was not called' if @calls.empty?
+
+    "was called with #{@calls.map(&:inspect).join(', ')}"
   end
 end
 
@@ -183,6 +215,8 @@ RSpec::Matchers.define :be_service_failure do |expected_name = nil, kind: nil|
 
   failure_message { @problem }
 
+  # The first thing about the response that doesn't match, as a failure
+  # message, or nil when it all matches.
   def problem_with(result, expected_name, kind)
     return "expected a Servus::Response, got #{result.class}" unless result.is_a?(Servus::Response)
     return 'expected a failure response, but got success' if result.success?
@@ -191,6 +225,7 @@ RSpec::Matchers.define :be_service_failure do |expected_name = nil, kind: nil|
     identity_problem(error, expected_name, kind) || content_problem(error)
   end
 
+  # Checks the error's code and kind.
   def identity_problem(error, expected_name, kind)
     actual = "got code #{error.code.inspect} (kind #{error.kind.inspect})"
 
@@ -201,6 +236,8 @@ RSpec::Matchers.define :be_service_failure do |expected_name = nil, kind: nil|
     end
   end
 
+  # Checks the error's message and data, when +with_message+ or +with_data+
+  # was given.
   def content_problem(error)
     if @expected_message && error.message != @expected_message
       "expected error message #{@expected_message.inspect}, got #{error.message.inspect}"
@@ -224,12 +261,22 @@ RSpec::Matchers.define :raise_service_failure do |expected_name = nil, kind: nil
     false
   rescue Servus::Failure => e
     @error = e.error
-    (expected_name.nil? || @error.matches?(expected_name)) && (kind.nil? || @error.matches?(kind:))
+    next false if expected_name && !@error.matches?(expected_name)
+    next false if kind && !@error.matches?(kind:)
+
+    true
   end
 
   failure_message do
-    expected = [(" matching #{expected_name.inspect}" if expected_name), (" of kind #{kind.inspect}" if kind)].join
-    actual   = @error ? "#{@error.code.inspect} (kind #{@error.kind.inspect}) was raised" : 'nothing was raised'
+    expected = +''
+    expected << " matching #{expected_name.inspect}" if expected_name
+    expected << " of kind #{kind.inspect}" if kind
+
+    actual = if @error
+               "#{@error.code.inspect} (kind #{@error.kind.inspect}) was raised"
+             else
+               'nothing was raised'
+             end
 
     "expected a Servus::Failure#{expected} to be raised, but #{actual}"
   end

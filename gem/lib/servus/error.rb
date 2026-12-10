@@ -73,9 +73,7 @@ module Servus
     def matches?(name = nil, kind: nil)
       given_name = !name.nil?
       given_kind = !kind.nil?
-      if given_name == given_kind
-        raise ArgumentError, 'matches? takes a code or group, or kind:, and not both'
-      end
+      raise ArgumentError, 'matches? takes a code or group, or kind:, and not both' if given_name == given_kind
 
       return self.kind == Errors.verify_kind!(kind) if kind
 

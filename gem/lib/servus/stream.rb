@@ -51,7 +51,10 @@ module Servus
       end
     end
 
-    # @return [Servus::Error, nil] the error the block was failed with
+    # Runs the block and returns the exception the reader's own block raised
+    # while consuming a value, or nil. See {Writer::READER_RAISED}.
+    #
+    # @return [StandardError, nil]
     def reader_exception_while
       catch(Writer::READER_RAISED) do
         yield
@@ -69,7 +72,9 @@ module Servus
         @producer.call(writer)
         nil
       end
-      failed && checked(failed.error)
+      return nil unless failed
+
+      checked(failed.error)
     rescue StandardError => e
       rescued = Support::Rescuer.response_for(@service_class, e)
       raise unless rescued&.failure?
