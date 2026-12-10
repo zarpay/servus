@@ -83,7 +83,7 @@ From `call` or any method it calls, the response is validated against the catalo
 It is a `throw`, not an exception. `rescue` inside the service does not catch it, `ensure` still runs, and `rescue_from` never sees it. A `failure` in a nested service ends only that service; the outer one receives a failed `Response`.
 
 ::: warning Inside a database transaction
-Leaving an ActiveRecord `transaction` or `with_lock` block with `failure` **commits** it, because no exception was raised. Run checks before the first write, or raise (for example `ActiveRecord::Rollback`) when the writes must be undone.
+`failure` and a guard's `enforce!` are control flow, not exceptions. Leaving an ActiveRecord `transaction` or `with_lock` block with one **commits** it, as leaving it with `throw`, `return` or `break` does. Run checks before the first write. When writes must be undone, raise: `error!`, or `ActiveRecord::Rollback`.
 :::
 
 ### Kinds
