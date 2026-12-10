@@ -132,26 +132,9 @@ class WithdrawalsController < ApplicationController
 end
 ```
 
-### Guards that use other guards
+### One guard, one rule
 
-Inside `verify`, enforce another guard to fail with its failure:
-
-```ruby
-def verify
-  OpenAccountGuard.enforce!(account: @account)
-  failure(:"treasury.cannot_cover_fee", data: { fee: @fee }) if @account.balance < @amount + @fee
-end
-```
-
-The outer guard then fails with the inner guard's failure, whether it was asked with `enforce!` or `check?`. To fail with a code of your own instead, ask the other guard with `check?`:
-
-```ruby
-def verify
-  return if SufficientBalanceGuard.check?(account: @account, amount: @amount + @fee)
-
-  failure(:"treasury.cannot_cover_fee", data: { fee: @fee })
-end
-```
+A guard never calls another guard. Each guard is one rule with its own failure, and the service is where rules are combined: it enforces each guard it needs, in order. A rule that needs another guard's answer belongs in the service, not inside `verify`.
 
 ## A guard or a `failure`?
 

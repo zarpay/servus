@@ -89,16 +89,6 @@ RSpec.describe Servus::Guard do
       expect(result.error.cause).to be_a(ArgumentError)
     end
 
-    it "fails a guard that enforces another inside verify with the inner guard's failure" do
-      inner = funds_guard
-      outer = Class.new(described_class) do
-        define_method(:verify) { inner.enforce!(balance: 1, amount: 5) }
-      end
-
-      expect(outer.check?).to be(false)
-      expect(service_using(outer) { guard.enforce! }.call).to be_service_failure(:'treasury.insufficient_funds')
-    end
-
     it 'raises Servus::Failure outside a service, where there is nothing to end' do
       expect { funds_guard.enforce!(balance: 1, amount: 5) }
         .to raise_service_failure(:'treasury.insufficient_funds')

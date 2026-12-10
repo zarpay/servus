@@ -142,8 +142,6 @@ Added:
   `false`, anywhere.
 - A guard's failure data is validated against its catalog entry's `data`
   schema, as a service's is.
-- A guard can enforce another inside `verify`; it then fails with that
-  guard's failure, whether it was asked with `enforce!` or `check?`.
 - A guard enforced in a `rescue_from` block keeps the rescued exception as
   its failure's `cause`, as `failure` there does.
 - `rails g servus:guard` suggests a placeholder code grouped by the guard's

@@ -71,12 +71,8 @@ module Servus
       # @return [Servus::Response, nil] the failure, or nil when the guard passes
       def run(**)
         catch(FAILED) do
-          # A guard that enforces another inside +verify+ fails with that
-          # guard's failure, rather than ending the service from under it.
-          catch(:service_failure) do
-            new(**).verify
-            nil
-          end
+          new(**).verify
+          nil
         end
       end
     end
