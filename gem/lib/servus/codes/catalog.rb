@@ -6,7 +6,7 @@ module Servus
     #
     #   kinds:
     #     payment_required: 402
-    #   errors:
+    #   codes:
     #     account_frozen:
     #       kind: conflict
     #     treasury:

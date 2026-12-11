@@ -10,17 +10,17 @@ RSpec.describe RuboCop::Cop::Servus::OneAssertionPerExample, :config do
   it 'accepts an example with one expect' do
     expect_no_offenses(<<~RUBY)
       it 'has the code' do
-        expect(error.code).to eq(:not_found)
+        expect(reason.code).to eq(:not_found)
       end
     RUBY
   end
 
   it 'registers an example with two expects' do
     expect_offense(<<~RUBY)
-      it 'builds the error' do
+      it 'builds the reason' do
       ^^ Make exactly one assertion per example (found 2).
-        expect(error.code).to eq(:not_found)
-        expect(error.kind).to eq(:not_found)
+        expect(reason.code).to eq(:not_found)
+        expect(reason.kind).to eq(:not_found)
       end
     RUBY
   end
@@ -44,7 +44,7 @@ RSpec.describe RuboCop::Cop::Servus::OneAssertionPerExample, :config do
 
   it 'counts is_expected' do
     expect_no_offenses(<<~RUBY)
-      it { is_expected.to be_success }
+      it { is_expected.to be_completed }
     RUBY
   end
 

@@ -1,5 +1,5 @@
 # The catalog the standalone spec runs with.
-errors:
+codes:
   transfers:
     refused:
       kind: conflict

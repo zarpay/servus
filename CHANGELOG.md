@@ -3,9 +3,38 @@
 Servus 2.0. [Upgrading to 2.0](https://zarpay.github.io/servus/getting-started/upgrading)
 walks through the breaking changes in the order to make them.
 
-A failure is now a value with a code and a kind, declared in a YAML catalog,
-where 1.x used an exception class that carried an HTTP status. Controllers say
-what each outcome renders; Servus no longer renders anything.
+A service now completes or declines. A decline is a value with a code and a
+kind, declared in a YAML catalog, where 1.x's failure used an exception class
+that carried an HTTP status. "Error" means only an exception, raised by
+`error!`. Controllers say what each outcome renders; Servus no longer renders
+anything.
+
+### Complete and decline
+
+Breaking:
+
+- A service's two outcomes are renamed, so that an ordinary outcome no longer
+  reads as something that broke. From 1.4.1's names:
+  - `success(data)` is `complete(data)`, and `failure(...)` and `failure!(...)`
+    are `decline(:"code", message:, data:)`.
+  - `result.success?` and `result.failure?` are `result.completed?` and
+    `result.declined?`.
+  - `result.error` is `result.reason`, a `Servus::Reason` value in place of a
+    `Servus::Support::Errors::ServiceError`. `Response.new(error:)` is
+    `Response.new(reason:)`.
+  - The `Servus::Support::Errors` classes are gone. A decline names a code from
+    the code catalog, and `error!` raises `Servus::Error`, one subclass per
+    kind, such as `Servus::Error::NotFound`.
+  - `emits ..., on: :success` and `on: :failure` are `on: :complete` and
+    `on: :decline`. `on: :error!` is unchanged.
+  - `be_service_success` and `be_service_failure` are `be_completed` and
+    `be_declined`; `servus_success_response` and `servus_failure_response` are
+    `servus_completed_response` and `servus_declined_response`.
+  - `schema failure:` is `schema decline:`.
+  - Log lines read `completed in ...` and `declined in ... with reason: ...`,
+    where they read `succeeded in ...` and `failed in ... with error: ...`.
+- The code catalog is read from `config/servus/codes/**/*.yml` by default, set
+  with `config.codes_path`.
 
 ### Requirements
 
@@ -20,21 +49,21 @@ Breaking:
 
 Breaking:
 
-- `failure` takes the full code of a catalog entry, not a message and an
-  error class: `failure(:"treasury.insufficient_funds", data: { available: 10 })`.
-  `message:` overrides the entry's message for that failure.
-- `failure` ends the service wherever it is called: in `call`, in a method it
+- `decline` takes the full code of a catalog entry, not a message and an
+  error class: `decline(:"treasury.insufficient_funds", data: { available: 10 })`.
+  `message:` overrides the entry's message for that decline.
+- `decline` ends the service wherever it is called: in `call`, in a method it
   calls, inside a `stream` block or in a `rescue_from` block. It is a `throw`,
   as `failure!` was. `failure!` is removed.
-- `error!` takes a code, as `failure` does, and an optional `message:`, and
-  raises `Servus::Failure`, which carries the failed `response` and its
-  `error`, in place of the error class itself. It takes no `data:`: an error is
+- `error!` takes a code, as `decline` does, and an optional `message:`, and
+  raises `Servus::Error`, which carries the declined `response` and its
+  `reason`, in place of the error class itself. It takes no `data:`: an error is
   an exception, carries no data, and no schema checks it.
-- `result.error` is a `Servus::Error`, not an exception. Failure data lives on
-  the error: `result.error.data` holds it and `result.data` is `nil` for a
-  failed response.
+- `result.reason` is a `Servus::Reason`, not an exception. Decline data lives
+  on the reason: `result.reason.data` holds it and `result.data` is `nil` for a
+  declined response.
 - `Servus::Support::Response` is now `Servus::Response`, built with
-  `Response.new(data:)` or `Response.new(error:)`.
+  `Response.new(data:)` or `Response.new(reason:)`.
 - `Servus::Base.before_call`, `.after_call` and `.benchmark` are removed. The
   steps of a call live in `Servus::Call`.
 - Lockdown is always on and `config.lockdown_enabled` is removed: `.new` and
@@ -57,63 +86,63 @@ Breaking:
 - Each argument has a private reader, so `call` reads `gold_dragons` in place
   of `@gold_dragons` and needs no `attr_reader`. A property whose name is not
   a valid Ruby name, or that would replace a public `Object` method such as
-  `hash` or `class`, or a Servus method such as `failure` or `logger`, raises
+  `hash` or `class`, or a Servus method such as `decline` or `logger`, raises
   `ArgumentError` the first time the service is called.
 - `config.require_service_arguments_schema` is removed: a service either has
   an arguments schema or takes no arguments.
 
-### Errors and the catalog
+### Codes and the catalog
 
 Breaking:
 
 - The `Servus::Support::Errors` hierarchy is removed: `ServiceError`,
   `NotFoundError`, `GuardError` and every other HTTP-named class.
   `error.http_status` and `error.api_error` are gone; the status belongs to
-  the kind (`Servus::Errors.catalog.kinds.status(error.kind)`), and
-  `error.to_h` is `{ code:, kind:, message:, data: }`.
+  the kind (`Servus::Codes.catalog.kinds.status(reason.kind)`), and
+  `reason.to_h` is `{ code:, kind:, message:, data: }`.
 - Anything but the full code of a catalog entry, a 1.x message String or a
-  kind included, raises `Servus::Errors::UnknownCodeError`, naming the nearest
+  kind included, raises `Servus::Codes::UnknownCodeError`, naming the nearest
   codes the catalog has.
 - The validation exceptions moved out of `Servus::Support::Errors`:
   `Servus::ValidationError` and `Servus::SchemaRequiredError`.
 
 Added:
 
-- The error catalog, `config/servus/errors.yml`: `kinds:` to add a kind or
-  change a status, and `errors:` holding entries, flat or nested in groups. An
-  entry's code is the dotted path to it. An entry has a `kind` and may have a
-  `message` (a String in the default language, interpolated with the
-  failure's data), a `description` for the team and a `data` schema the
-  failure's data is validated against.
+- The code catalog, the YAML files under `config/servus/codes/`: `kinds:` to
+  add a kind or change a status, and `errors:` holding entries, flat or nested
+  in groups. An entry's code is the dotted path to it. An entry has a `kind`
+  and may have a `message` (a String in the default language, interpolated
+  with the decline's data), a `description` for the team and a `data` schema
+  the decline's data is validated against.
 - A catalog that cannot be used as written raises
-  `Servus::Errors::InvalidCatalogError` naming the file and the code: an entry
+  `Servus::Codes::InvalidCatalogError` naming the file and the code: an entry
   without a kind, an empty entry or group, a key an entry does not take, a kind
   that is not a name, a message that is not a String, two entries with one
   code (`DuplicateCodeError`) or a kind no file defines (`UnknownKindError`).
 - Default kinds for the common HTTP statuses, from `bad_request` (400) to
   `gateway_timeout` (504), including `not_found`, `conflict`, `unprocessable`,
   `rate_limited`, `internal` and `unavailable`.
-- Translations from I18n under `servus.errors.<code>`, resolved in the
+- Translations from I18n under `servus.codes.<code>`, resolved in the
   reader's locale when the message is read.
-- `error.matches?` takes a full code or a group, or `kind:` as a keyword. A
+- `reason.matches?` takes a full code or a group, or `kind:` as a keyword. A
   name that is neither a code nor a group raises `UnknownCodeError`.
-- `error.cause`.
-- `Servus::Errors.build(code, message:, data:)` builds the error a failure
+- `reason.cause`.
+- `Servus::Codes.build(code, message:, data:)` builds the reason a decline
   would carry.
-- `config.errors_path` (a path or a glob, relative to `config.root`) and
+- `config.codes_path` (a path or a glob, relative to `config.root`) and
   `config.root`.
-- One `Servus::Failure` subclass per kind, such as `Servus::Failure::NotFound`,
-  with `failure.status`.
+- One `Servus::Error` subclass per kind, such as `Servus::Error::NotFound`,
+  with `error.status` and `error.reason`.
 
 ### `rescue_from`
 
 Breaking:
 
-- `use:` takes a code, and `failure` in a block takes one too. The failure's
+- `use:` takes a code, and `decline` in a block takes one too. The decline's
   message comes from the catalog and no longer embeds the exception's class
-  and text; the exception is kept as `error.cause`.
+  and text; the exception is kept as `reason.cause`.
 - `rescue_from` without a block requires `use:`. 1.x used `ServiceError`.
-- A block's response is what it returns, or the `failure` it calls. 1.x took
+- A block's response is what it returns, or the `decline` it calls. 1.x took
   the last `success` or `failure` called.
 - A response from `rescue_from` is validated, logged and emits events like any
   other. 1.x returned it unchecked, logged the exception as uncaught and
@@ -121,9 +150,9 @@ Breaking:
 - `rescue_from` covers what the service's `call` raises, and nothing else.
   Invalid arguments, an exception from `initialize` and a response that breaks
   its schema raise to the caller, where 1.x let a `rescue_from` for
-  `ValidationError` or `StandardError` turn them into a failure.
+  `ValidationError` or `StandardError` turn them into a failure response.
 - `rescue_from` never rescues Servus's own exceptions, even
-  `rescue_from StandardError`: `Servus::Failure`, from `error!`, and
+  `rescue_from StandardError`: `Servus::Error`, from `error!`, and
   `Servus::ValidationError`, from invalid arguments, results and stream
   values. A called service's are not rescued either. 1.x turned them into
   failures. The list is `Servus::Support::Rescuer::NEVER_RESCUED`.
@@ -132,14 +161,14 @@ Breaking:
 
 Changed:
 
-- `failure` inside a `rescue_from` block accepts `data:` and `message:`.
+- `decline` inside a `rescue_from` block accepts `data:` and `message:`.
 
 ### Guards
 
 Breaking:
 
 - A guard is a class with a `schema arguments:` and a `verify`, which returns
-  when the guard passes and calls `failure(code, message:, data:)` with the
+  when the guard passes and calls `decline(code, message:, data:)` with the
   full code of a catalog entry when it does not. Its arguments follow a
   service's rules: each property of the schema gets an instance variable and
   a private reader, an argument the schema does not list raises
@@ -159,30 +188,30 @@ Breaking:
 - The built-in guards are removed: `PresenceGuard`, `TruthyGuard`,
   `FalseyGuard` and `StateGuard`, with `enforce_presence!`, `enforce_truthy!`,
   `enforce_falsey!`, `enforce_state!` and their `check_` versions. Write each
-  check as a `failure` with a code of your own.
+  check as a `decline` with a code of your own.
 - `config.include_default_guards` is removed.
 - The Railtie no longer requires the files under `config.guards_dir`. Rails
   autoloads guards like any other class, and `config.guards_dir` is only
   where `rails g servus:guard` writes them.
-- A failed guard is an ordinary failure response: `GuardError` and the
-  `:guard_failure` throw are gone, and nothing marks a failure as a guard's.
-  The `guard failed:` log line is gone; a failed guard is logged as any
-  failure is.
+- A guard's decline is an ordinary declined response: `GuardError` and the
+  `:guard_failure` throw are gone, and nothing marks a decline as a guard's.
+  The `guard failed:` log line is gone; a guard's decline is logged as any
+  decline is.
 
 Added:
 
 - `SomeGuard.enforce!(...)` ends the running service with the guard's
-  failure wherever it is called: in `call`, in a method it calls, inside a
+  decline wherever it is called: in `call`, in a method it calls, inside a
   `stream` block or in a `rescue_from` block. Outside a service it raises
-  `Servus::Failure`.
+  `Servus::Error`.
 - `SomeGuard.passes?(...)` runs the same `verify` and returns `true` or
   `false`, anywhere.
-- A guard's failure data is validated against its catalog entry's `data`
-  schema when a service, or its stream, ends with the guard's failure, as a
+- A guard's decline data is validated against its catalog entry's `data`
+  schema when a service, or its stream, ends with the guard's decline, as a
   service's own is. `enforce!` outside a service raises with the data
   unchecked.
 - A guard enforced in a `rescue_from` block keeps the rescued exception as
-  its failure's `cause`, as `failure` there does.
+  its reason's `cause`, as `decline` there does.
 - `rails g servus:guard` suggests a placeholder code grouped by the guard's
   namespace.
 
@@ -196,15 +225,17 @@ Breaking:
   `load_schema`, `cache` and `clear_cache!` are removed.
 - `schema_for(:arguments)` and its siblings are the only schema readers.
   `arguments_schema`, `result_schema`, `failure_schema`, `payload_schema` and
-  `Servus::Schema.ref` are removed; a reference is written as
+  `Servus::Schema.ref` are removed; `failure_schema` is
+  `schema_for(:decline)`, and a reference is written as
   `{ "$ref" => "#/key/path" }`.
-- A `failure` schema describes the error, checked as `{ code:, kind:, data: }`,
-  where 1.x checked the failure's data alone: rules for the data move under
-  `properties.data`. It checks every failure, where 1.x skipped one without
-  data, so a data rule such as `required` now applies to failures whose
-  `data` is `null` too; use `anyOf` on the code to limit it. A `code` enum
-  lists the codes a service can fail with, and a failure with any other code
-  raises `Servus::InvalidResultError`: `Invalid failure <code> from <Service>`.
+- A `failure` schema is a `decline` schema. It describes the reason, checked
+  as `{ code:, kind:, data: }`, where 1.x checked the failure's data alone:
+  rules for the data move under `properties.data`. It checks every decline,
+  where 1.x skipped a failure without data, so a data rule such as `required`
+  now applies to declines whose `data` is `null` too; use `anyOf` on the code
+  to limit it. A `code` enum lists the codes a service can decline with, and a
+  decline with any other code raises `Servus::InvalidResultError`:
+  `Invalid decline <code> from <Service>`.
 
 Added:
 
@@ -212,7 +243,7 @@ Added:
   names the check: `InvalidArgumentsError`, `InvalidResultError`,
   `InvalidStreamError` or `InvalidEventError`. `rescue Servus::ValidationError`
   still catches them all.
-- A failure's data is validated against its catalog entry's `data` schema,
+- A decline's data is validated against its catalog entry's `data` schema,
   raising `InvalidResultError`.
 
 Changed:
@@ -231,40 +262,40 @@ Breaking:
 - `run_service` and `render_service_error` are removed, with
   `Servus::Helpers::ControllerHelpers`. The Railtie includes `Servus::Controller`
   in every controller. Use `call_service` with a block:
-  `on.success { |data| ... }` and `on.failure(:"code") { |error| ... }`.
-- A failure the action has no handler for raises `Servus::Failure`, where 1.x
-  rendered JSON. To keep one JSON shape for every failure, rescue
-  `Servus::Failure` in a base controller and render `failure.error.to_h` with
-  `failure.status`.
+  `on.complete { |data| ... }` and `on.decline(:"code") { |reason| ... }`.
+- A decline the action has no handler for raises `Servus::Error`, where 1.x
+  rendered JSON. To keep one JSON shape for every decline, rescue
+  `Servus::Error` in a base controller and render `error.reason.to_h` with
+  `error.status`.
 - A handler that renders or redirects ends the action: code after
   `call_service` does not run. `after_action` callbacks still do.
 
 Added:
 
-- `call_service` returns the data of a success, or the value of the handler
-  that ran, and sets `@result`, so one action can call several services in
-  order. Without a block it returns the data of a success and raises for a
-  failure.
-- `on.failure` takes full codes, groups or `kind:`, tried in the order the
-  handlers are written. With no name it matches every failure. A name that is
+- `call_service` returns the data of a completed call, or the value of the
+  handler that ran, and sets `@result`, so one action can call several
+  services in order. Without a block it returns the data of a completed call
+  and raises for a decline.
+- `on.decline` takes full codes, groups or `kind:`, tried in the order the
+  handlers are written. With no name it matches every decline. A name that is
   neither a code nor a group raises when the handler is declared, before the
   service runs. A handler that does not render makes the step optional.
-- A failure handler whose `respond_to` has no branch for the request's format
-  raises the failure.
-- Rails is told the status of each `Servus::Failure` subclass, so an unhandled
-  failure gets the right error page. `Servus::InvalidArgumentsError` is
+- A decline handler whose `respond_to` has no branch for the request's format
+  raises the decline as `Servus::Error`.
+- Rails is told the status of each `Servus::Error` subclass, so an unhandled
+  decline gets the right error page. `Servus::InvalidArgumentsError` is
   answered with a 422, where 1.x's `ValidationError` was a 500.
 
 ### Streaming
 
 Added:
 
-- `stream { |out| out << value }` in a service returns a success whose data
-  is a `Servus::Stream`. The block runs when the stream is read.
-- `failure`, a guard's `enforce!`, or an exception the service declares with
-  `rescue_from` ends a stream with a failure, found afterwards on `stream.error`. A
-  `rescue_from` block that returns a `success` cannot end a stream, so the
-  exception is raised to the reader.
+- `stream { |out| out << value }` in a service completes with data that is a
+  `Servus::Stream`. The block runs when the stream is read.
+- `decline`, a guard's `enforce!`, or an exception the service declares with
+  `rescue_from` ends a stream with a decline, found afterwards on
+  `stream.reason`. A `rescue_from` block that returns a `complete` cannot end a
+  stream, so the exception is raised to the reader.
 - An exception raised by the code reading the stream reaches the reader as
   itself. It leaves the service's block as an exception, so a transaction
   around the writes rolls back.
@@ -279,10 +310,12 @@ Added:
   any other value.
 - `stream_body` in controllers sends a stream as the response body, written by
   a block. `stream_sse` sends it as server-sent events: a String as it is, any
-  other value as JSON. It ends a stream that failed with a catalog failure
-  with an `error` event. An exception the service does not declare ends the
-  events with no `error` event.
-- A log line and a `stream.servus` notification when a read ends. A read
+  other value as JSON. It ends a stream that declined with a `decline` event,
+  carrying the reason; the name does not clash with EventSource's own `error`
+  event. An exception the service does not declare ends the events with no
+  `decline` event.
+- A log line and a `stream.servus` notification, with the `written` count and
+  the `reason`, when a read ends. A read
   stopped by the reader's own exception writes no log line, and
   `stream.servus` carries that exception as its `exception_object`.
 
@@ -334,8 +367,8 @@ Breaking:
   `metadata.occurred_at` and `metadata.id`.
 - The `servus.events.<name>` notification carries `{ payload:, metadata: }`,
   where it carried the payload alone.
-- The default `on: :failure` and `on: :error!` payload is `result.error`,
-  now a `Servus::Error` in place of an exception.
+- The default `on: :decline` and `on: :error!` payload is `result.reason`, a
+  `Servus::Reason` in place of an exception.
 - `enqueue` raises `ArgumentError`, when the Event class loads, for any option
   other than `queue:`, `wait:`, `wait_until:`, `priority:`, `if:` and
   `unless:`.
@@ -363,15 +396,15 @@ Changed:
 
 Breaking:
 
-- `be_service_failure` and `raise_service_failure` take a full code or a
-  group, or `kind:` as a keyword, in place of an error class.
-- `be_guard_failure` is removed. Use `be_service_failure(:"code")`.
+- `be_declined` (1.x: `be_service_failure`) and `raise_service_error` take a
+  full code or a group, or `kind:` as a keyword, in place of an error class.
+- `be_guard_failure` is removed. Use `be_declined(:"code")`.
 - The schema example fixtures are removed: `servus_arguments_example`,
   `servus_result_example`, `servus_failure_example` and
   `Servus::Testing::ExampleExtractor`.
 - `Servus::Testing::ExampleBuilders` is now `Servus::Testing::ResponseBuilders`,
-  with `servus_success_response(data)` and
-  `servus_failure_response(code, message:, data:)`.
+  with `servus_completed_response(data)` and
+  `servus_declined_response(code, message:, data:)`.
 - `call_service(...)` without `.async` runs the service and records the
   call, so the caller gets the real response. 1.x stubbed `.call` to return
   `nil`.
@@ -381,10 +414,10 @@ Breaking:
 
 Added:
 
-- `be_service_failure(...).with_data(...)`.
+- `be_declined(...).with_data(...)`.
 - `emit_event(...).with_metadata(...)` matches the event's metadata as a hash.
   With `.with`, one emitted event must match both.
-- The `raise_service_failure` matcher, for request specs. Like `raise_error`,
+- The `raise_service_error` matcher, for request specs. Like `raise_error`,
   it cannot be combined with `.and`.
 - `Servus::Testing::StreamHelpers`: `sse_events`. Each event's data is parsed
   from JSON when it is JSON, else kept as the text sent, its `data:` lines
@@ -419,8 +452,8 @@ Breaking:
 
 Added:
 
-- `rails g servus:install` writes a starter `config/servus/errors.yml` and
-  `config/initializers/servus.rb`.
+- `rails g servus:install` writes a starter `config/servus/codes/codes.yml`
+  and `config/initializers/servus.rb`.
 
 Fixed:
 
@@ -464,7 +497,7 @@ Added:
 
 Added:
 
-- `Servus.manifest` describes the loaded services, events, guards and error
+- `Servus.manifest` describes the loaded services, events, guards and code
   catalog as plain data: a service's schemas, `rescue_from`, `emits`, lazy
   resolvers and job; an event's schema, `enqueue` declarations and
   the services that emit it; every catalog code with its kind and status. A
@@ -490,8 +523,8 @@ Added:
   - `call.servus` around every service call, always sent. Its payload carries
     the `service`, the filtered `args`, its `id`, its `causation_id` (the call
     it was made in, or the call or event that enqueued its job),
-    `correlation_id`, an `outcome` (`:success`, `:failure`
-    or `:exception`), the `response`, the failure's `code` and `kind`, and
+    `correlation_id`, an `outcome` (`:complete`, `:decline`
+    or `:exception`), the `response`, the decline's `code` and `kind`, and
     `duration_ms`. For an `:exception` outcome, `response`, `code` and `kind`
     are not set. With ActiveRecord, it also carries `db_queries`,
     `db_cached_queries` and `db_runtime_ms`, nested calls included.
@@ -503,7 +536,7 @@ Added:
 
   ```ruby
   ActiveSupport::Notifications.subscribe('call.servus') do |event|
-    event.payload.values_at(:service, :outcome) # => [Treasury::TransferGold::Service, :success]
+    event.payload.values_at(:service, :outcome) # => [Treasury::TransferGold::Service, :complete]
   end
   ```
 
@@ -516,12 +549,12 @@ Changed:
 - Servus's log lines are written by a subscriber to `call.servus`,
   `stream.servus` and `emit.servus`. A call left by a `throw` from outside
   Servus, such as Warden's, writes no finishing line.
-- The failure log line reads `<code>: <message>`.
-- A call's duration is logged in milliseconds (`succeeded in 12.4ms`), where
+- The decline log line names the reason as `<code>: <message>`.
+- A call's duration is logged in milliseconds (`completed in 12.4ms`), where
   1.x logged seconds (`succeeded in 0.012s`), which showed fast calls as
   `0.0s`.
 - A call that ran database queries logs how many and how long they took:
-  `succeeded in 12.4ms (5 queries, 1.8ms db)`.
+  `completed in 12.4ms (5 queries, 1.8ms db)`.
 - Service durations are measured on the monotonic clock.
 
 ### Loading and Rails
@@ -530,7 +563,7 @@ Changed:
 
 - `require 'servus'` no longer loads the controller helpers. The Railtie loads
   them.
-- In Rails the error catalog is loaded at boot and reloaded in development
+- In Rails the code catalog is loaded at boot and reloaded in development
   when a catalog file changes.
 
 Fixed:

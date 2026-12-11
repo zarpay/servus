@@ -45,19 +45,19 @@ RSpec.describe Servus::Support::Rescuer do
     context 'when the listed exception is raised' do
       subject(:result) { service { rescue_from MixinService::CustomError1, use: :account_frozen }.call(error: 1) }
 
-      it 'fails with the catalog code it names' do
-        expect(result).to be_service_failure(:account_frozen).with_message('Account is frozen')
+      it 'declines with the catalog code it names' do
+        expect(result).to be_declined(:account_frozen).with_message('Account is frozen')
       end
 
       it 'keeps the exception as the cause' do
-        expect(result.error.cause).to be_a(MixinService::CustomError1)
+        expect(result.reason.cause).to be_a(MixinService::CustomError1)
       end
     end
 
     it 'uses the kind in words for an entry with no message' do
       result = service { rescue_from MixinService::CustomError1, use: :'ledger.unavailable' }.call(error: 1)
 
-      expect(result.error).to have_attributes(kind: :unavailable, message: 'Unavailable')
+      expect(result.reason).to have_attributes(kind: :unavailable, message: 'Unavailable')
     end
 
     context 'when it lists several exception classes' do
@@ -66,11 +66,11 @@ RSpec.describe Servus::Support::Rescuer do
       end
 
       it 'rescues the first class it lists' do
-        expect(klass.call(error: 1)).to be_service_failure(:account_frozen)
+        expect(klass.call(error: 1)).to be_declined(:account_frozen)
       end
 
       it 'rescues the second class it lists' do
-        expect(klass.call(error: 2)).to be_service_failure(:account_frozen)
+        expect(klass.call(error: 2)).to be_declined(:account_frozen)
       end
     end
 
@@ -93,14 +93,14 @@ RSpec.describe Servus::Support::Rescuer do
         rescue_from MixinService::CustomError1, use: :'ledger.unavailable'
       end
 
-      expect(klass.call(error: 1)).to be_service_failure(:'ledger.unavailable')
+      expect(klass.call(error: 1)).to be_declined(:'ledger.unavailable')
     end
 
     it "is a subclass's before its parent's" do
       parent = service { rescue_from StandardError, use: :account_frozen }
       child  = Class.new(parent) { rescue_from MixinService::CustomError1, use: :'ledger.unavailable' }
 
-      expect(child.call(error: 1)).to be_service_failure(:'ledger.unavailable')
+      expect(child.call(error: 1)).to be_declined(:'ledger.unavailable')
     end
   end
 
@@ -110,7 +110,7 @@ RSpec.describe Servus::Support::Rescuer do
     it 'lets error! through' do
       klass = Class.new(catch_all) { def call = error!(:account_frozen) }
 
-      expect { klass.call(error: 1) }.to raise_error(Servus::Failure)
+      expect { klass.call(error: 1) }.to raise_error(Servus::Error)
     end
 
     it "lets a called service's invalid arguments through" do
@@ -121,28 +121,28 @@ RSpec.describe Servus::Support::Rescuer do
   end
 
   describe 'rescue_from with a block' do
-    it 'returns the failure the block chooses' do
+    it 'returns the decline the block chooses' do
       klass = service do
-        rescue_from(MixinService::CustomError1) { |e| failure(:'records.invalid', message: "Custom failure: #{e.message}") }
+        rescue_from(MixinService::CustomError1) { |e| decline(:'records.invalid', message: "Custom decline: #{e.message}") }
       end
 
       expect(klass.call(error: 1))
-        .to be_service_failure(:'records.invalid').with_message('Custom failure: custom error 1')
+        .to be_declined(:'records.invalid').with_message('Custom decline: custom error 1')
     end
 
-    it 'keeps the exception as the cause of the failure' do
-      klass = service { rescue_from(MixinService::CustomError1) { failure(:'records.invalid') } }
+    it 'keeps the exception as the cause of the decline' do
+      klass = service { rescue_from(MixinService::CustomError1) { decline(:'records.invalid') } }
 
-      expect(klass.call(error: 1).error.cause).to be_a(MixinService::CustomError1)
+      expect(klass.call(error: 1).reason.cause).to be_a(MixinService::CustomError1)
     end
 
-    it 'can recover with a success' do
+    it 'can recover with a completion' do
       klass = service do
-        rescue_from(MixinService::CustomError1) { |e| success({ recovered: true, original_error: e.message }) }
+        rescue_from(MixinService::CustomError1) { |e| complete({ recovered: true, original_error: e.message }) }
       end
 
       expect(klass.call(error: 1)).to have_attributes(
-        success?: true,
+        completed?: true,
         data: { recovered: true, original_error: 'custom error 1' }
       )
     end
@@ -150,53 +150,53 @@ RSpec.describe Servus::Support::Rescuer do
     context 'with a declaration for each exception' do
       let(:klass) do
         service do
-          rescue_from(MixinService::CustomError1) { |e| failure(:'records.invalid', message: "Error 1: #{e.message}") }
-          rescue_from(MixinService::CustomError2) { |e| failure(:'records.invalid', message: "Error 2: #{e.message}") }
+          rescue_from(MixinService::CustomError1) { |e| decline(:'records.invalid', message: "Error 1: #{e.message}") }
+          rescue_from(MixinService::CustomError2) { |e| decline(:'records.invalid', message: "Error 2: #{e.message}") }
         end
       end
 
       it 'uses the declaration for the first exception' do
-        expect(klass.call(error: 1).error.message).to eq('Error 1: custom error 1')
+        expect(klass.call(error: 1).reason.message).to eq('Error 1: custom error 1')
       end
 
       it 'uses the declaration for the second exception' do
-        expect(klass.call(error: 2).error.message).to eq('Error 2: custom error 2')
+        expect(klass.call(error: 2).reason.message).to eq('Error 2: custom error 2')
       end
     end
 
-    it 'carries data on the error, as failure does inside call' do
+    it 'carries data on the reason, as decline does inside call' do
       klass = service do
-        rescue_from(MixinService::CustomError1) { |e| failure(:account_frozen, data: { reason: e.message }) }
+        rescue_from(MixinService::CustomError1) { |e| decline(:account_frozen, data: { reason: e.message }) }
       end
 
-      expect(klass.call(error: 1).error.data.reason).to eq('custom error 1')
+      expect(klass.call(error: 1).reason.data.reason).to eq('custom error 1')
     end
 
-    context 'when the block calls failure and goes on' do
+    context 'when the block calls decline and goes on' do
       let(:reached) { [] }
       let(:klass) do
         reached = self.reached
         service do
           rescue_from(MixinService::CustomError1) do |_e|
-            failure(:account_frozen)
+            decline(:account_frozen)
             reached << :after
-            success({})
+            complete({})
           end
         end
       end
 
-      it 'returns the failure' do
-        expect(klass.call(error: 1)).to be_service_failure(:account_frozen)
+      it 'returns the decline' do
+        expect(klass.call(error: 1)).to be_declined(:account_frozen)
       end
 
-      it 'ends the block where failure is called, as it ends call' do
+      it 'ends the block where decline is called, as it ends call' do
         klass.call(error: 1)
 
         expect(reached).to be_empty
       end
     end
 
-    it 'lets the exception propagate when the block chooses neither success nor failure' do
+    it 'lets the exception propagate when the block chooses neither complete nor decline' do
       klass = service { rescue_from(MixinService::CustomError1) { |_exception| :ignored } }
 
       expect { klass.call(error: 1) }.to raise_error(MixinService::CustomError1)

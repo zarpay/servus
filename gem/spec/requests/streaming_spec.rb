@@ -30,7 +30,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
           stream do |out|
             out << { id: 1, memo: 'Tax, harvest' }
             out << { id: 2, memo: 'Tolls' }
-            failure(:account_frozen, message: 'Ledger locked') if locked
+            decline(:account_frozen, message: 'Ledger locked') if locked
           end
         end
       end
@@ -41,7 +41,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
       Class.new(ActionController::Base) do
         def body
           call_service Reports::LedgerExport do |on|
-            on.success do |stream|
+            on.complete do |stream|
               stream_body(stream, content_type: 'application/x-ndjson') do |row|
                 "#{row.to_json}\n"
               end
@@ -58,7 +58,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
 
         def events
           call_service Reports::LedgerExport, locked: params[:locked].present? do |on|
-            on.success { |stream| stream_sse stream, event: 'row' }
+            on.complete { |stream| stream_sse stream, event: 'row' }
           end
         end
       end
@@ -80,7 +80,7 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
   end
 
   describe 'stream_sse' do
-    context 'with a stream that succeeds' do
+    context 'with a stream that completes' do
       before { get '/ledger/events' }
 
       it 'sends the event-stream content type' do
@@ -97,12 +97,12 @@ RSpec.describe 'Streaming a service from a controller', type: :request do
       end
     end
 
-    it 'ends a stream that fails with an error event carrying the error' do
+    it 'ends a stream that declines with a decline event carrying the reason' do
       get '/ledger/events', params: { locked: true }
 
       expect(sse_events(response).last).to eq(
         described_event(
-          'error',
+          'decline',
           {
             'code' => 'account_frozen',
             'kind' => 'conflict',

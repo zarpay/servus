@@ -12,7 +12,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
         # Each example declares the schemas it needs, including the
         # arguments schema that gives this service its name and age.
         def call
-          success({ id: 123, name: name, age: age })
+          complete({ id: 123, name: name, age: age })
         end
       end
     )
@@ -61,8 +61,8 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
   end
 
   describe '.validate_result!' do
-    let(:success_result) { Servus::Response.new(data: { id: 123 }) }
-    let(:error_result) { Servus::Response.new(error: Servus::Errors.build(:'records.invalid')) }
+    let(:completed_result) { Servus::Response.new(data: { id: 123 }) }
+    let(:declined_result) { Servus::Response.new(reason: Servus::Codes.build(:'records.invalid')) }
 
     before do
       service_class.schema result: {
@@ -72,22 +72,22 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
       }
     end
 
-    it 'returns a valid success result unchanged' do
+    it 'returns a valid completed result unchanged' do
       valid = Servus::Response.new(data: { id: 123, status: 'complete' })
 
       expect(described_class.validate_result!(service_class, valid)).to eq(valid)
     end
 
-    it 'returns failure results without validating them' do
-      expect(described_class.validate_result!(service_class, error_result)).to eq(error_result)
+    it 'returns declined results without validating them' do
+      expect(described_class.validate_result!(service_class, declined_result)).to eq(declined_result)
     end
 
-    it 'raises when a success result is missing a required property' do
-      expect { described_class.validate_result!(service_class, success_result) }
+    it 'raises when a completed result is missing a required property' do
+      expect { described_class.validate_result!(service_class, completed_result) }
         .to raise_error(Servus::ValidationError, /missing required properties: status/)
     end
 
-    it 'raises when a success result has the wrong type' do
+    it 'raises when a completed result has the wrong type' do
       invalid = Servus::Response.new(data: { id: '123', status: 'complete' })
 
       expect { described_class.validate_result!(service_class, invalid) }
@@ -95,13 +95,13 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     end
   end
 
-  describe '.validate_result! with a failure schema' do
-    def failed(data)
-      Servus::Response.new(error: Servus::Errors.build(:'records.invalid', message: 'failed', data: data))
+  describe '.validate_result! with a decline schema' do
+    def declined(data)
+      Servus::Response.new(reason: Servus::Codes.build(:'records.invalid', message: 'invalid', data: data))
     end
 
     before do
-      service_class.schema failure: {
+      service_class.schema decline: {
         type: 'object',
         properties: {
           code: { enum: %w[records.invalid] },
@@ -110,53 +110,53 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
       }
     end
 
-    it 'validates the whole error against the failure schema' do
-      valid = failed({ reason: 'declined' })
+    it 'validates the whole reason against the decline schema' do
+      valid = declined({ reason: 'invalid' })
 
       expect(described_class.validate_result!(service_class, valid)).to eq(valid)
     end
 
     it 'raises when the data does not match' do
-      expect { described_class.validate_result!(service_class, failed({ reason: 123 })) }
-        .to raise_error(Servus::InvalidResultError, /Invalid failure records.invalid from/)
+      expect { described_class.validate_result!(service_class, declined({ reason: 123 })) }
+        .to raise_error(Servus::InvalidResultError, /Invalid decline records.invalid from/)
     end
 
     it 'raises for a code the schema does not list' do
-      other = Servus::Response.new(error: Servus::Errors.build(:account_frozen))
+      other = Servus::Response.new(reason: Servus::Codes.build(:account_frozen))
 
       expect { described_class.validate_result!(service_class, other) }
-        .to raise_error(Servus::InvalidResultError, %r{Invalid failure account_frozen from .*`/code` is not one of})
+        .to raise_error(Servus::InvalidResultError, %r{Invalid decline account_frozen from .*`/code` is not one of})
     end
 
-    it 'checks failures that carry no data too' do
-      no_data = failed(nil)
+    it 'checks declines that carry no data too' do
+      no_data = declined(nil)
 
       expect(described_class.validate_result!(service_class, no_data)).to eq(no_data)
     end
   end
 
   describe ".validate_result! with a catalog entry's data schema" do
-    def failed(data)
-      Servus::Response.new(error: Servus::Errors.build(:'treasury.insufficient_funds', data: data))
+    def declined(data)
+      Servus::Response.new(reason: Servus::Codes.build(:'treasury.insufficient_funds', data: data))
     end
 
     it 'accepts data the entry allows' do
-      valid = failed({ available: 10 })
+      valid = declined({ available: 10 })
 
       expect(described_class.validate_result!(service_class, valid)).to eq(valid)
     end
 
     it 'raises when the data does not match, naming the code and the service' do
-      expect { described_class.validate_result!(service_class, failed({ available: 'ten' })) }
+      expect { described_class.validate_result!(service_class, declined({ available: 'ten' })) }
         .to raise_error(
           Servus::InvalidResultError,
-          /Invalid data for error treasury.insufficient_funds from SchemaValidationTest::Service/
+          /Invalid data for decline treasury.insufficient_funds from SchemaValidationTest::Service/
         )
     end
 
-    it 'raises when the entry requires data and the failure carries none' do
-      expect { described_class.validate_result!(service_class, failed(nil)) }
-        .to raise_error(Servus::InvalidResultError, /Invalid data for error treasury.insufficient_funds/)
+    it 'raises when the entry requires data and the decline carries none' do
+      expect { described_class.validate_result!(service_class, declined(nil)) }
+        .to raise_error(Servus::InvalidResultError, /Invalid data for decline treasury.insufficient_funds/)
     end
   end
 
@@ -179,7 +179,7 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     it 'validates arguments before the call and the result after it' do
       result = service_class.call(name: 'John', age: 25)
 
-      expect(result).to be_service_success.and(have_attributes(data: have_attributes(id: 123)))
+      expect(result).to be_completed.and(have_attributes(data: have_attributes(id: 123)))
     end
 
     it 'raises before the call for invalid arguments' do
@@ -194,33 +194,33 @@ RSpec.describe Servus::Schema::Validator, :schema_registry do
     end
 
     describe 'require_service_result_schema' do
-      let(:success_result) { Servus::Response.new(data: { id: 123 }) }
-      let(:failure_result) { Servus::Response.new(error: Servus::Errors.build(:'records.invalid')) }
+      let(:completed_result) { Servus::Response.new(data: { id: 123 }) }
+      let(:declined_result) { Servus::Response.new(reason: Servus::Codes.build(:'records.invalid')) }
 
-      it 'raises when enabled and a success result has no schema' do
+      it 'raises when enabled and a completed result has no schema' do
         Servus.config.require_service_result_schema = true
 
-        expect { described_class.validate_result!(service_class, success_result) }
+        expect { described_class.validate_result!(service_class, completed_result) }
           .to raise_error(Servus::SchemaRequiredError, /require_service_result_schema/)
       end
 
-      it 'does not raise for failure responses even when enabled' do
+      it 'does not raise for declined responses even when enabled' do
         Servus.config.require_service_result_schema = true
 
-        expect(described_class.validate_result!(service_class, failure_result)).to eq(failure_result)
+        expect(described_class.validate_result!(service_class, declined_result)).to eq(declined_result)
       end
 
       it 'does not raise when disabled' do
         Servus.config.require_service_result_schema = false
 
-        expect(described_class.validate_result!(service_class, success_result)).to eq(success_result)
+        expect(described_class.validate_result!(service_class, completed_result)).to eq(completed_result)
       end
 
       it 'does not raise when enabled and a result schema is declared' do
         Servus.config.require_service_result_schema = true
         service_class.schema result: { type: 'object', properties: { id: { type: 'integer' } } }
 
-        expect(described_class.validate_result!(service_class, success_result)).to eq(success_result)
+        expect(described_class.validate_result!(service_class, completed_result)).to eq(completed_result)
       end
     end
   end

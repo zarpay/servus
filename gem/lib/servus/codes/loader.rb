@@ -47,7 +47,7 @@ module Servus
       end
 
       def entries
-        @entries ||= @documents.flat_map { |path, document| entries_in_file(document['errors'], path) }
+        @entries ||= @documents.flat_map { |path, document| entries_in_file(document['codes'], path) }
       end
 
       # Every file's +kinds+ together. A later file's status for a kind wins.
@@ -62,15 +62,15 @@ module Servus
         @kinds = Kinds.new(statuses)
       end
 
-      # The entries in one file's +errors+ section. A file may have none.
-      def entries_in_file(errors, path)
-        return [] if errors.nil?
+      # The entries in one file's +codes+ section. A file may have none.
+      def entries_in_file(codes, path)
+        return [] if codes.nil?
 
-        unless errors.is_a?(Hash)
-          raise InvalidCatalogError, "#{path}: errors: must hold groups and entries, not #{errors.inspect}."
+        unless codes.is_a?(Hash)
+          raise InvalidCatalogError, "#{path}: codes: must hold groups and entries, not #{codes.inspect}."
         end
 
-        entries_in_group(errors, path, nil)
+        entries_in_group(codes, path, nil)
       end
 
       # Walks a group, building an entry for each one found at any depth.
@@ -135,7 +135,7 @@ module Servus
 
         raise InvalidCatalogError,
               "#{path}: #{code} has a message that is not a String. Write the message in the default " \
-              "language here, and its translations in your locale files under servus.errors.#{code}."
+              "language here, and its translations in your locale files under servus.codes.#{code}."
       end
 
       # The keys an entry takes, as they are written in a file: "kind:, message:, ...".

@@ -43,8 +43,8 @@ end
 `decline` takes what a service's [`decline`](/features/error-handling) takes: the full code of a catalog entry, and optionally `data:` and `message:`. The entry gives the reason its kind and message, and its data schema checks the data:
 
 ```yaml
-# config/servus/errors.yml
-errors:
+# config/servus/codes/codes.yml
+codes:
   treasury:
     insufficient_funds:
       kind: unprocessable
@@ -58,7 +58,7 @@ errors:
           required: { type: integer }
 ```
 
-Translations of the message go in your locale files under `servus.errors.treasury.insufficient_funds`, as for [any code](/features/code-catalog#i18n). A code that is not in the catalog raises `Servus::Codes::UnknownCodeError` when the guard declines.
+Translations of the message go in your locale files under `servus.codes.treasury.insufficient_funds`, as for [any code](/features/code-catalog#i18n). A code that is not in the catalog raises `Servus::Codes::UnknownCodeError` when the guard declines.
 
 The data is checked when a service, or a service's stream, ends with the guard's decline, as it checks its own: data that breaks the schema raises `Servus::InvalidResultError`. `enforce!` outside a service and `passes?` do not check it.
 
@@ -189,11 +189,11 @@ result = Treasury::TransferGold::Service.call(
   gold_dragons: 1000
 )
 
-result.completed?      # => false
-result.reason.code     # => :"treasury.insufficient_funds"
-result.reason.kind     # => :unprocessable
-result.reason.message  # => "Only 50 gold dragons available"
-result.reason.data     # => { available: 50 }
+result.completed?     # => false
+result.reason.code    # => :"treasury.insufficient_funds"
+result.reason.kind    # => :unprocessable
+result.reason.message # => "Only 50 gold dragons available"
+result.reason.data    # => { available: 50 }
 ```
 
 A service that lists its codes in a [decline schema](/features/schema-validation#decline-schemas) lists the codes of the guards it enforces too: a guard's decline is checked against the service's schema as any decline is, and a code the schema does not list raises `Servus::InvalidResultError`.

@@ -97,11 +97,11 @@ Treasury::TransferGold::Service completed in 13.2ms
 Every service returns a `Response` with the same shape — `completed?`, `data`, and `reason`. Any hash passed to `complete(...)` is deeply wrapped in a `DataObject`, so nested values are accessible as methods at any depth.
 
 ```ruby
-puts result.completed?          # => true
+puts result.completed?        # => true
 puts result.data.transferred  # => 50
 puts result.data.from_balance # => 950
 puts result.data.to_balance   # => 550
-puts result.reason             # => nil
+puts result.reason            # => nil
 ```
 
 | Method | Returns |

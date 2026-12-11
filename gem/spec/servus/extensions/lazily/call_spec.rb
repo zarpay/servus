@@ -69,7 +69,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(user: user)
+          complete(user: user)
         end
       end
     end
@@ -118,7 +118,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(user: user)
+          complete(user: user)
         end
       end
     end
@@ -154,7 +154,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(account: account)
+          complete(account: account)
         end
       end
     end
@@ -193,7 +193,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(user: user)
+          complete(user: user)
         end
       end
     end
@@ -231,7 +231,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(users: users)
+          complete(users: users)
         end
       end
     end
@@ -261,7 +261,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(accounts: accounts)
+          complete(accounts: accounts)
         end
       end
 
@@ -312,7 +312,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(user: user, account: account)
+          complete(user: user, account: account)
         end
       end
     end
@@ -356,7 +356,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(user: user)
+          complete(user: user)
         end
       end
 
@@ -379,7 +379,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(user: user, charged: amount)
+          complete(user: user, charged: amount)
         end
       end
     end
@@ -387,7 +387,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
     it 'resolves lazily during call with an ID' do
       result = LazilyTest::PaymentService.call(user: 42, amount: 100)
 
-      expect(result).to be_success.and have_attributes(
+      expect(result).to be_completed.and have_attributes(
         data: an_object_having_attributes(user: a_record(FakeModel, id: 42))
       )
     end
@@ -396,7 +396,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
       existing = FakeModel.new(id: 7, email: 'test@example.com')
       result   = LazilyTest::PaymentService.call(user: existing, amount: 100)
 
-      expect(result).to be_success.and have_attributes(
+      expect(result).to be_completed.and have_attributes(
         data: an_object_having_attributes(user: equal(existing))
       )
     end
@@ -416,7 +416,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(skipped: true)
+          complete(skipped: true)
         end
       end
 
@@ -437,7 +437,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         }
 
         def call
-          success(user: user)
+          complete(user: user)
         end
       end
 
@@ -459,7 +459,7 @@ RSpec.describe Servus::Extensions::Lazily::Call do
           }
         }
 
-        define_method(:call) { success(name => public_send(name)) }
+        define_method(:call) { complete(name => public_send(name)) }
       end
     end
 
@@ -533,10 +533,10 @@ RSpec.describe Servus::Extensions::Lazily::Call do
         expect(instance.user).to be_nil
       end
 
-      it 'returns a successful result with nil through .call' do
+      it 'returns a completed result with nil through .call' do
         result = service_class.call(user: nil)
 
-        expect(result).to be_success.and have_attributes(
+        expect(result).to be_completed.and have_attributes(
           data: an_object_having_attributes(user: nil)
         )
       end

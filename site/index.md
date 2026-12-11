@@ -96,7 +96,7 @@ Callers get a single, predictable shape:
 ```ruby
 result = Treasury::TransferGold::Service.call(from_account: 1, to_account: 2, gold_dragons: 50)
 
-puts result.completed?          # => true
+puts result.completed?        # => true
 puts result.data.transferred  # => 50
 puts result.data.from_balance # => 950
 puts result.data.to_balance   # => 550
@@ -104,8 +104,8 @@ puts result.data.to_balance   # => 550
 # Decline
 result = Treasury::TransferGold::Service.call(from_account: 1, to_account: 1, gold_dragons: 50)
 
-puts result.completed?       # => false
-puts result.reason.message  # => "Cannot transfer to the same account"
+puts result.completed?     # => false
+puts result.reason.message # => "Cannot transfer to the same account"
 ```
 
 The same service runs inline through `.call` or through ActiveJob via [`.call_async`](/features/async-execution).

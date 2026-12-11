@@ -43,8 +43,8 @@ RSpec.describe Servus::Stream do
   end
 
   describe 'a service that streams' do
-    it 'returns a success whose data is a stream' do
-      expect(service.call(rows: rows)).to have_attributes(success?: true, data: be_a(described_class))
+    it 'returns a completion whose data is a stream' do
+      expect(service.call(rows: rows)).to have_attributes(completed?: true, data: be_a(described_class))
     end
 
     it 'does not run the block until the stream is read' do
@@ -54,18 +54,18 @@ RSpec.describe Servus::Stream do
       expect { stream.to_a }.to change { produced }.from([]).to([:ran])
     end
 
-    it 'fails before streaming as any service does' do
+    it 'declines before streaming as any service does' do
       stub_const(
         'Reports::Refused',
         Class.new(Servus::Base) do
           def call
-            failure(:account_frozen)
+            decline(:account_frozen)
             stream { |out| out << 1 }
           end
         end
       )
 
-      expect(Reports::Refused.call).to be_service_failure(:account_frozen)
+      expect(Reports::Refused.call).to be_declined(:account_frozen)
     end
   end
 
@@ -78,39 +78,39 @@ RSpec.describe Servus::Stream do
       expect(stream_of(rows).map { |row| row[:id] }).to eq([1, 2])
     end
 
-    it 'leaves the stream without an error when it reaches the end' do
+    it 'leaves the stream without a reason when it reaches the end' do
       stream = stream_of(rows).each { nil }
 
-      expect(stream.error).to be_nil
+      expect(stream.reason).to be_nil
     end
   end
 
-  describe 'a stream that fails' do
-    # Reads the stream to its end and returns it, so its error can be checked.
+  describe 'a stream that declines' do
+    # Reads the stream to its end and returns it, so its reason can be checked.
     def read(stream)
       stream.tap(&:to_a)
     end
 
-    context 'when the service fails it' do
+    context 'when the service declines it' do
       subject(:stream) do
         stream_of(rows) do |out|
-          failure(:account_frozen)
+          decline(:account_frozen)
           out << { id: 3 }
         end
       end
 
-      it 'stops where the service fails it' do
+      it 'stops where the service declines it' do
         expect(stream.to_a).to eq(rows)
       end
 
-      it 'keeps the error' do
-        expect(read(stream).error.code).to eq(:account_frozen)
+      it 'keeps the reason' do
+        expect(read(stream).reason.code).to eq(:account_frozen)
       end
     end
 
     context 'when a guard in the block does not pass' do
       subject(:stream) do
-        guard = Class.new(Servus::Guard) { def verify = failure(:account_frozen) }
+        guard = Class.new(Servus::Guard) { def verify = decline(:account_frozen) }
         stream_of(rows) { guard.enforce! }
       end
 
@@ -118,17 +118,17 @@ RSpec.describe Servus::Stream do
         expect(stream.to_a).to eq(rows)
       end
 
-      it "keeps the guard's error" do
-        expect(read(stream).error.code).to eq(:account_frozen)
+      it "keeps the guard's reason" do
+        expect(read(stream).reason.code).to eq(:account_frozen)
       end
     end
 
-    it 'checks the failure data against the catalog entry' do
+    it 'checks the decline data against the catalog entry' do
       stub_const(
         'Treasury::Export',
         Class.new(Servus::Base) do
           def call
-            stream { failure(:'treasury.insufficient_funds', data: { available: 'ten' }) }
+            stream { decline(:'treasury.insufficient_funds', data: { available: 'ten' }) }
           end
         end
       )
@@ -143,8 +143,8 @@ RSpec.describe Servus::Stream do
         expect(stream.to_a).to eq(rows)
       end
 
-      it 'fails with what rescue_from declares' do
-        expect(read(stream).error).to have_attributes(kind: :unavailable, cause: an_instance_of(ZeroDivisionError))
+      it 'declines with what rescue_from declares' do
+        expect(read(stream).reason).to have_attributes(kind: :unavailable, cause: an_instance_of(ZeroDivisionError))
       end
     end
 
@@ -165,8 +165,8 @@ RSpec.describe Servus::Stream do
         expect { stream.each { 1 / 0 } }.to raise_error(ZeroDivisionError)
       end
 
-      it 'leaves the stream without an error' do
-        expect(read_dividing_by_zero(stream).error).to be_nil
+      it 'leaves the stream without a reason' do
+        expect(read_dividing_by_zero(stream).reason).to be_nil
       end
     end
   end
@@ -228,14 +228,14 @@ RSpec.describe Servus::Stream do
       expect(logger).to have_received(:info).with('Reports::LedgerExport streamed 2 values')
     end
 
-    it 'sends a stream.servus notification with the value count and the error' do
+    it 'sends a stream.servus notification with the value count and the reason' do
       payloads   = []
       subscriber = ActiveSupport::Notifications.subscribe('stream.servus') { |event| payloads << event.payload }
 
-      stream_of(rows) { failure(:account_frozen) }.to_a
+      stream_of(rows) { decline(:account_frozen) }.to_a
 
       expect(payloads).to contain_exactly(
-        include(service: Reports::LedgerExport, written: 2, error: have_attributes(code: :account_frozen))
+        include(service: Reports::LedgerExport, written: 2, reason: have_attributes(code: :account_frozen))
       )
     ensure
       ActiveSupport::Notifications.unsubscribe(subscriber)

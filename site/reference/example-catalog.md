@@ -15,14 +15,14 @@ Servus.configure do |config|
 end
 ```
 
-The same entries in one `config/servus/errors.yml` make the same catalog.
+The same entries in one `config/servus/codes/codes.yml` make the same catalog.
 
 ```yaml
 # config/servus/codes/legal.yml
 kinds:
   legal_hold: 451
 
-errors:
+codes:
   account_frozen:
     kind: legal_hold
     description: A court order has frozen the account. Nothing moves in or out until it is lifted.
@@ -31,7 +31,7 @@ errors:
 
 ```yaml
 # config/servus/codes/treasury.yml
-errors:
+codes:
   treasury:
     account_not_found:
       kind: not_found
@@ -105,7 +105,7 @@ errors:
 
 ```yaml
 # config/servus/codes/payments.yml
-errors:
+codes:
   payments:
     card:
       refused:
@@ -125,7 +125,7 @@ errors:
 
 ```yaml
 # config/servus/codes/reports.yml
-errors:
+codes:
   reports:
     too_large:
       kind: too_large

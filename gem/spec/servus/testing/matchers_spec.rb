@@ -12,10 +12,10 @@ RSpec.describe Servus::Testing::Matchers do
       service_class = stub_const(
         'TestService',
         Class.new(Servus::Base) do
-          emits :user_created, on: :success
+          emits :user_created, on: :complete
 
           def call
-            success({ user_id: 123, email: 'test@example.com' })
+            complete({ user_id: 123, email: 'test@example.com' })
           end
         end
       )
@@ -28,7 +28,7 @@ RSpec.describe Servus::Testing::Matchers do
         'TestService',
         Class.new(Servus::Base) do
           def call
-            success({})
+            complete({})
           end
         end
       )
@@ -42,10 +42,10 @@ RSpec.describe Servus::Testing::Matchers do
       service_class = stub_const(
         'TestService',
         Class.new(Servus::Base) do
-          emits :user_created, on: :success
+          emits :user_created, on: :complete
 
           def call
-            success({ user_id: 999 })
+            complete({ user_id: 999 })
           end
         end
       )
@@ -60,10 +60,10 @@ RSpec.describe Servus::Testing::Matchers do
         stub_const(
           'TestService',
           Class.new(Servus::Base) do
-            emits :user_created, on: :success
+            emits :user_created, on: :complete
 
             def call
-              success({ user_id: 123 })
+              complete({ user_id: 123 })
             end
           end
         )
@@ -180,7 +180,7 @@ RSpec.describe Servus::Testing::Matchers do
         Class.new(Servus::Base) do
           schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
 
-          def call = success({})
+          def call = complete({})
         end
       )
 
@@ -191,7 +191,7 @@ RSpec.describe Servus::Testing::Matchers do
       service_class = stub_const(
         'NoSchemaTestService',
         Class.new(Servus::Base) do
-          def call = success({})
+          def call = complete({})
         end
       )
 
@@ -205,7 +205,7 @@ RSpec.describe Servus::Testing::Matchers do
           Class.new(Servus::Base) do
             schema result: { type: 'object', properties: { id: { type: 'integer' } } }
 
-            def call = success({})
+            def call = complete({})
           end
         )
       end
@@ -253,143 +253,143 @@ RSpec.describe Servus::Testing::Matchers do
     end
   end
 
-  describe 'be_service_success matcher' do
-    it 'passes for a successful response' do
+  describe 'be_completed matcher' do
+    it 'passes for a completed response' do
       result = Servus::Response.new(data: { id: 1 })
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
     end
 
-    it 'fails for a failure response' do
-      result = Servus::Response.new(error: Servus::Errors.build(:'records.invalid', message: 'fail'))
+    it 'fails for a declined response' do
+      result = Servus::Response.new(reason: Servus::Codes.build(:'records.invalid', message: 'invalid'))
 
       expect do
-        expect(result).to be_service_success
-      end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected a successful response/)
+        expect(result).to be_completed
+      end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected a completed response/)
     end
 
     it 'fails for non-Response objects' do
       expect do
-        expect('not a response').to be_service_success
+        expect('not a response').to be_completed
       end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected a Servus::Response/)
     end
   end
 
-  describe 'be_service_failure matcher' do
-    def failed(...)
-      Servus::Response.new(error: Servus::Errors.build(...))
+  describe 'be_declined matcher' do
+    def declined_with(...)
+      Servus::Response.new(reason: Servus::Codes.build(...))
     end
 
     def unmet(pattern, &)
       expect(&).to raise_error(RSpec::Expectations::ExpectationNotMetError, pattern)
     end
 
-    let(:declined) { failed(:'payments.card.declined', data: { attempts: 2, issuer: 'Iron Bank' }) }
+    let(:declined) { declined_with(:'payments.card.refused', data: { attempts: 2, issuer: 'Iron Bank' }) }
 
-    it 'passes for any failure response without arguments' do
-      expect(failed(:'records.invalid')).to be_service_failure
+    it 'passes for any declined response without arguments' do
+      expect(declined_with(:'records.invalid')).to be_declined
     end
 
-    it 'passes when the name is the error code' do
-      expect(declined).to be_service_failure(:'payments.card.declined')
+    it 'passes when the name is the reason code' do
+      expect(declined).to be_declined(:'payments.card.refused')
     end
 
     it 'passes when the name is the group directly above the code' do
-      expect(declined).to be_service_failure(:'payments.card')
+      expect(declined).to be_declined(:'payments.card')
     end
 
     it 'passes when the name is a top-level group above the code' do
-      expect(declined).to be_service_failure(:payments)
+      expect(declined).to be_declined(:payments)
     end
 
-    it 'passes when kind: is the error kind' do
-      expect(declined).to be_service_failure(kind: :payment_required)
+    it 'passes when kind: is the reason kind' do
+      expect(declined).to be_declined(kind: :payment_required)
     end
 
     it 'fails when the name is another code or group' do
-      unmet(/matching :account_frozen, got code :"payments.card.declined" \(kind :payment_required\)/) do
-        expect(declined).to be_service_failure(:account_frozen)
+      unmet(/matching :account_frozen, got code :"payments.card.refused" \(kind :payment_required\)/) do
+        expect(declined).to be_declined(:account_frozen)
       end
     end
 
     it 'fails when kind: is another kind' do
-      unmet(/expected a failure of kind :not_found, got code :"payments.card.declined"/) do
-        expect(declined).to be_service_failure(kind: :not_found)
+      unmet(/expected a decline of kind :not_found, got code :"payments.card.refused"/) do
+        expect(declined).to be_declined(kind: :not_found)
       end
     end
 
     it 'raises for a name that is not in the catalog' do
-      expect { expect(declined).to be_service_failure(:'payments.car') }
-        .to raise_error(Servus::Errors::UnknownCodeError)
+      expect { expect(declined).to be_declined(:'payments.car') }
+        .to raise_error(Servus::Codes::UnknownCodeError)
     end
 
-    it 'fails for a success response' do
-      unmet(/expected a failure response/) { expect(Servus::Response.new(data: {})).to be_service_failure }
+    it 'fails for a completed response' do
+      unmet(/expected a declined response/) { expect(Servus::Response.new(data: {})).to be_declined }
     end
 
     it 'fails for non-Response objects' do
-      unmet(/expected a Servus::Response, got String/) { expect('not a response').to be_service_failure }
+      unmet(/expected a Servus::Response, got String/) { expect('not a response').to be_declined }
     end
 
     it 'supports with_message chain' do
-      expect(declined).to be_service_failure(:'payments.card.declined').with_message('Card declined')
+      expect(declined).to be_declined(:'payments.card.refused').with_message('Card refused')
     end
 
     it 'fails when message does not match' do
-      unmet(/expected error message "Wrong message", got "Card declined"/) do
-        expect(declined).to be_service_failure.with_message('Wrong message')
+      unmet(/expected reason message "Wrong message", got "Card refused"/) do
+        expect(declined).to be_declined.with_message('Wrong message')
       end
     end
 
     it 'supports with_data chain with an exact hash' do
-      expect(declined).to be_service_failure.with_data(attempts: 2, issuer: 'Iron Bank')
+      expect(declined).to be_declined.with_data(attempts: 2, issuer: 'Iron Bank')
     end
 
     it 'supports with_data chain with a matcher' do
-      expect(declined).to be_service_failure.with_data(a_hash_including(attempts: 2))
+      expect(declined).to be_declined.with_data(a_hash_including(attempts: 2))
     end
 
     it 'fails when data does not match' do
-      unmet(/expected error data/) { expect(declined).to be_service_failure.with_data(attempts: 3) }
+      unmet(/expected reason data/) { expect(declined).to be_declined.with_data(attempts: 3) }
     end
   end
 
-  describe 'raise_service_failure matcher' do
-    def raise_failure(code)
-      raise Servus::Failure.for(Servus::Response.new(error: Servus::Errors.build(code)))
+  describe 'raise_service_error matcher' do
+    def raise_error_for(code)
+      raise Servus::Error.for(Servus::Response.new(reason: Servus::Codes.build(code)))
     end
 
-    it 'passes when a failure is raised' do
-      expect { raise_failure(:account_frozen) }.to raise_service_failure
+    it 'passes when an error is raised' do
+      expect { raise_error_for(:account_frozen) }.to raise_service_error
     end
 
-    it 'passes when the failure matches the code' do
-      expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:'payments.card.declined')
+    it 'passes when the error matches the code' do
+      expect { raise_error_for(:'payments.card.refused') }.to raise_service_error(:'payments.card.refused')
     end
 
-    it 'passes when the failure matches a group above the code' do
-      expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(:payments)
+    it 'passes when the error matches a group above the code' do
+      expect { raise_error_for(:'payments.card.refused') }.to raise_service_error(:payments)
     end
 
-    it 'passes when the failure matches kind:' do
-      expect { raise_failure(:'payments.card.declined') }.to raise_service_failure(kind: :payment_required)
+    it 'passes when the error matches kind:' do
+      expect { raise_error_for(:'payments.card.refused') }.to raise_service_error(kind: :payment_required)
     end
 
-    it 'fails when another failure is raised, and says which' do
-      expect { expect { raise_failure(:account_frozen) }.to raise_service_failure(:'treasury.account_not_found') }
+    it 'fails when another error is raised, and says which' do
+      expect { expect { raise_error_for(:account_frozen) }.to raise_service_error(:'treasury.account_not_found') }
         .to raise_error(
           RSpec::Expectations::ExpectationNotMetError,
           /matching :"treasury.account_not_found".*:account_frozen \(kind :conflict\) was raised/
         )
     end
 
-    it 'fails when a failure of another kind is raised' do
-      expect { expect { raise_failure(:account_frozen) }.to raise_service_failure(kind: :not_found) }
+    it 'fails when an error of another kind is raised' do
+      expect { expect { raise_error_for(:account_frozen) }.to raise_service_error(kind: :not_found) }
         .to raise_error(RSpec::Expectations::ExpectationNotMetError, /of kind :not_found/)
     end
 
     it 'fails when nothing is raised' do
-      expect { expect { nil }.to raise_service_failure }
+      expect { expect { nil }.to raise_service_error }
         .to raise_error(RSpec::Expectations::ExpectationNotMetError, /nothing was raised/)
     end
   end

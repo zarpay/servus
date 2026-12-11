@@ -23,7 +23,7 @@ RSpec.describe Servus::Support::Arguments do
         }
 
         def call
-          success(
+          complete(
             amount: amount,
             memo: memo,
             note: note
@@ -43,7 +43,7 @@ RSpec.describe Servus::Support::Arguments do
           properties: properties
         }
 
-        def call = success({})
+        def call = complete({})
       end
     )
   end
@@ -74,7 +74,7 @@ RSpec.describe Servus::Support::Arguments do
 
           def call
             tags << 'seen'
-            success(tags: tags)
+            complete(tags: tags)
           end
         end
       )
@@ -94,7 +94,7 @@ RSpec.describe Servus::Support::Arguments do
             }
           }
 
-          def call = success(same: options == { march_to: 'the Wall', stops: [{ at: 'Winterfell' }] })
+          def call = complete(same: options == { march_to: 'the Wall', stops: [{ at: 'Winterfell' }] })
         end
       )
 
@@ -120,7 +120,7 @@ RSpec.describe Servus::Support::Arguments do
       bare = stub_const(
         'ArgumentsTest::Bare',
         Class.new(Servus::Base) do
-          def call = success({})
+          def call = complete({})
         end
       )
 
@@ -138,7 +138,7 @@ RSpec.describe Servus::Support::Arguments do
             @amount = amount
           end
 
-          def call = success({})
+          def call = complete({})
         end
       )
 
@@ -156,7 +156,7 @@ RSpec.describe Servus::Support::Arguments do
         Class.new(Servus::Base) do
           include initializer
 
-          def call = success({})
+          def call = complete({})
         end
       )
 
@@ -178,9 +178,9 @@ RSpec.describe Servus::Support::Arguments do
     end
 
     it 'raises ArgumentError for a name that would replace a method Servus defines' do
-      named = service_with(failure: { type: 'string' })
+      named = service_with(decline: { type: 'string' })
 
-      expect { named.call }.to raise_error(ArgumentError, /would replace Servus::.*#failure/)
+      expect { named.call }.to raise_error(ArgumentError, /would replace Servus::.*#decline/)
     end
   end
 
@@ -196,7 +196,7 @@ RSpec.describe Servus::Support::Arguments do
             }
           }
 
-          def call = success(amount: amount)
+          def call = complete(amount: amount)
 
           private
 
@@ -231,7 +231,7 @@ RSpec.describe Servus::Support::Arguments do
             }
           }
 
-          def call = success(user: user)
+          def call = complete(user: user)
         end
       )
 
@@ -252,7 +252,7 @@ RSpec.describe Servus::Support::Arguments do
             }
           }
 
-          def call = success(user: user)
+          def call = complete(user: user)
         end
       )
       child = stub_const('ArgumentsTest::ChildFinder', Class.new(parent))

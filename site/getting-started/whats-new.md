@@ -2,7 +2,50 @@
 
 Every change in 2.0, one section at a time. Each section says what changed and why in one line, then shows the code: `1.x` next to `2.0` where something changed, `2.0` alone where something is new. To upgrade an application step by step, use [Upgrading to 2.0](/getting-started/upgrading).
 
-Every failure on this page uses a code from the [example catalog](/reference/example-catalog).
+Every code on this page comes from the [example catalog](/reference/example-catalog).
+
+## Complete and decline
+
+A service either **completes** or **declines** with a code. Both are ordinary outcomes. "Error" now means one thing: an exception, raised by `error!`. An agent reading "failure" or "error" assumes something broke; a decline is the service answering no, on purpose.
+
+::: code-group
+
+```ruby [1.x]
+def call
+  return failure("Insufficient funds", data: { available: 10 }) if short?
+
+  success(transferred: gold_dragons)
+end
+
+result.success?         # => false
+result.failure?         # => true
+result.error.message    # => "Insufficient funds"
+```
+
+```ruby [2.0]
+def call
+  decline(:"treasury.insufficient_funds", data: { available: 10 }) if short?
+
+  complete(transferred: gold_dragons)
+end
+
+result.completed?       # => false
+result.declined?        # => true
+result.reason.message   # => "Only 10 gold dragons available"
+```
+
+:::
+
+| 1.x | 2.0 |
+| --- | --- |
+| `success(data)` | `complete(data)` |
+| `failure(...)` | `decline(:"code", message:, data:)` |
+| `success?` / `failure?` | `completed?` / `declined?` |
+| `result.error` | `result.reason`, a `Servus::Reason` |
+| `emits ..., on: :success` / `on: :failure` | `on: :complete` / `on: :decline` (`on: :error!` is unchanged) |
+| `be_service_success` / `be_service_failure` | `be_completed` / `be_declined` |
+| `servus_success_response` / `servus_failure_response` | `servus_completed_response` / `servus_declined_response` |
+| `error!(...)` raises the error class | `error!(:"code")` raises `Servus::Error` |
 
 ## The big idea: one explicit path per job
 
@@ -10,8 +53,8 @@ Every failure on this page uses a code from the [example catalog](/reference/exa
 
 | Job | 1.x | 2.0 |
 | --- | --- | --- |
-| Fail | `return failure(msg, type:)`, `failure!`, an error class | `failure(:"code")`, from anywhere |
-| Say how a failure looks | an exception class with an HTTP status | an entry in the YAML error catalog |
+| Decline | `return failure(msg, type:)`, `failure!`, an error class | `decline(:"code")`, from anywhere |
+| Say how a decline looks | an exception class with an HTTP status | an entry in the YAML code catalog |
 | Declare arguments | `initialize`, `attr_reader`, a schema, or `Dry::Initializer` | the `arguments` schema |
 | Check a precondition | `enforce_x!`, `check_x?`, four built-in guards | `SomeGuard.enforce!` / `SomeGuard.passes?` |
 | Run a service | `.call`, or `.new.call` with lockdown off | `.call` |
@@ -88,7 +131,7 @@ class Treasury::TransferGold::Service < Servus::Base
     from_account.withdraw!(gold_dragons)
     to_account.deposit!(gold_dragons)
 
-    success(transferred: gold_dragons, memo: memo)
+    complete(transferred: gold_dragons, memo: memo)
   end
 end
 ```
@@ -121,9 +164,9 @@ Treasury::TransferGold::Service.new
 - `Servus::Base.before_call`, `.after_call` and `.benchmark` are removed; the steps of a call live in `Servus::Call`.
 - `Base::Logger`, `Base::Emitter` and `Base::Validator` are removed, so a bare `Logger` in a service is Ruby's again. Use `logger`.
 
-## Responses and failures
+## Responses and declines
 
-`failure` names a catalog code and ends the service wherever it is called. `failure!` is gone.
+`decline` names a catalog code and ends the service wherever it is called. `failure!` is gone.
 
 ```ruby
 # 1.x (error classes from Servus::Support::Errors)
@@ -132,42 +175,42 @@ return failure("Insufficient funds", data: { available: 10 }) if balance < amoun
 failure!("Account closed") unless account.open?
 
 # 2.0
-failure(:"treasury.account_not_found")
-failure(:"treasury.insufficient_funds", data: { available: balance }) if balance < amount
-failure(:"treasury.account_closed", data: { number: account.number }) unless account.open?
+decline(:"treasury.account_not_found")
+decline(:"treasury.insufficient_funds", data: { available: balance }) if balance < amount
+decline(:"treasury.account_closed", data: { number: account.number }) unless account.open?
 ```
 
-It is a `throw`, so it works from a private method, a `stream` block or a `rescue_from` block. `message:` overrides the catalog's message for one failure.
+It is a `throw`, so it works from a private method, a `stream` block or a `rescue_from` block. `message:` overrides the catalog's message for one decline.
 
-`result.error` is now a `Servus::Error`, a value, not an exception:
+`result.reason` is a `Servus::Reason`, a value, not an exception:
 
 ```ruby
 result = Treasury::TransferGold::Service.call(from_account: crown, to_account: watch, gold_dragons: 50)
 
-result.data            # => nil (failure data lives on the error)
-result.error           # => #<Servus::Error treasury.insufficient_funds (unprocessable) "Only 5 gold dragons available">
-result.error.data      # => { available: 5, required: 50 }
-result.error.to_h      # => { code: :"treasury.insufficient_funds", kind: :unprocessable,
-                       #      message: "Only 5 gold dragons available", data: { available: 5, required: 50 } }
+result.data             # => nil (decline data lives on the reason)
+result.reason           # => #<Servus::Reason treasury.insufficient_funds (unprocessable) "Only 5 gold dragons available">
+result.reason.data      # => { available: 5, required: 50 }
+result.reason.to_h      # => { code: :"treasury.insufficient_funds", kind: :unprocessable,
+                        #      message: "Only 5 gold dragons available", data: { available: 5, required: 50 } }
 
-result.error.matches?(:"treasury.insufficient_funds") # => true, the code
-result.error.matches?(:treasury)                      # => true, a group
-result.error.matches?(kind: :unprocessable)           # => true, the kind
+result.reason.matches?(:"treasury.insufficient_funds") # => true, the code
+result.reason.matches?(:treasury)                      # => true, a group
+result.reason.matches?(kind: :unprocessable)           # => true, the kind
 ```
 
 | 1.x | 2.0 |
 | --- | --- |
-| `result.error.is_a?(NotFoundError)` | `result.error.matches?(kind: :not_found)` |
-| `result.error.api_error` | `result.error.to_h` |
-| `result.error.http_status` (`:not_found`) | `Servus::Errors.catalog.kinds.status(result.error.kind)` (`404`) |
-| `result.data` on a failure | `result.error.data` |
+| `result.error.is_a?(NotFoundError)` | `result.reason.matches?(kind: :not_found)` |
+| `result.error.api_error` | `result.reason.to_h` |
+| `result.error.http_status` (`:not_found`) | `Servus::Codes.catalog.kinds.status(result.reason.kind)` (`404`) |
+| `result.data` on a failure | `result.reason.data` |
 | `Servus::Support::Response.new(true, { id: 1 }, nil)` | `Servus::Response.new(data: { id: 1 })` |
-| — | `Servus::Response.new(error: Servus::Errors.build(:"treasury.account_not_found"))` |
-| — | `result.error.cause`: the exception `rescue_from` turned into this error |
+| — | `Servus::Response.new(reason: Servus::Codes.build(:"treasury.account_not_found"))` |
+| — | `result.reason.cause`: the exception `rescue_from` turned into this reason |
 
 ### `error!`
 
-`error!` takes a code and raises `Servus::Failure`, one subclass per kind, carrying the failed response.
+`error!` takes a code and raises `Servus::Error`, one subclass per kind, carrying the declined response.
 
 ```ruby
 # 1.x
@@ -176,25 +219,25 @@ rescue Servus::Support::Errors::InternalServerError => e
 
 # 2.0
 error!(:"treasury.ledger_unbalanced")
-rescue Servus::Failure => e
-  e.class           # => Servus::Failure::Internal
-  e.status          # => 500
-  e.error.code      # => :"treasury.ledger_unbalanced"
-  e.response.failure? # => true
+rescue Servus::Error => e
+  e.class              # => Servus::Error::Internal
+  e.status             # => 500
+  e.reason.code        # => :"treasury.ledger_unbalanced"
+  e.response.declined? # => true
 ```
 
 `error!` takes `message:` but no `data:`: an error is an exception, and no schema checks it.
 
-## The error catalog
+## The code catalog
 
-Failures are declared once, in `config/servus/errors.yml`: a code, a kind (which carries the HTTP status), a message, a note for the team and a schema for the data.
+Codes are declared once, in YAML under `config/servus/codes/`: a code, a kind (which carries the HTTP status), a message, a note for the team and a schema for the data.
 
 ```yaml
-# config/servus/errors.yml
+# config/servus/codes/codes.yml
 kinds:
   legal_hold: 451          # add a kind, or change a status
 
-errors:
+codes:
   account_frozen:
     kind: legal_hold
     message: "This account is frozen by court order"
@@ -204,7 +247,7 @@ errors:
       kind: unprocessable
       description: The source account cannot cover the transfer.   # for the team, never shown
       message: "Only %{available} gold dragons available"          # interpolated with the data
-      data:                                                         # the failure's data is checked
+      data:                                                         # the decline's data is checked
         type: object
         required: [available]
         properties:
@@ -213,30 +256,30 @@ errors:
 ```
 
 ```bash
-rails g servus:install   # writes config/servus/errors.yml and config/initializers/servus.rb
+rails g servus:install   # writes config/servus/codes/codes.yml and config/initializers/servus.rb
 ```
 
-A code that is not in the catalog fails the first time it runs, with a suggestion:
+A code that is not in the catalog raises the first time it runs, with a suggestion:
 
 ```ruby
-failure(:insufficient_funds)
-# => Servus::Errors::UnknownCodeError: :insufficient_funds is not a code in the error catalog.
+decline(:insufficient_funds)
+# => Servus::Codes::UnknownCodeError: :insufficient_funds is not a code in the code catalog.
 #    Did you mean :"treasury.insufficient_funds"?
 
-failure(:not_found)
-# => UnknownCodeError: :not_found is not a code in the error catalog. It is a kind: name a catalog
+decline(:not_found)
+# => UnknownCodeError: :not_found is not a code in the code catalog. It is a kind: name a catalog
 #    code whose kind is :not_found, or match it with kind:.
 
-failure("Account not found")   # a 1.x message
-# => UnknownCodeError: "Account not found" is not a code in the error catalog.
+decline("Account not found")   # a 1.x message
+# => UnknownCodeError: "Account not found" is not a code in the code catalog.
 #    Did you mean :"treasury.account_not_found"?
 ```
 
 A catalog that cannot be used as written stops loading, naming the file and the code:
 
 ```ruby
-# Servus::Errors::InvalidCatalogError:
-# config/servus/errors.yml: treasury.insufficient_funds has no kind:. An entry takes kind:,
+# Servus::Codes::InvalidCatalogError:
+# config/servus/codes/codes.yml: treasury.insufficient_funds has no kind:. An entry takes kind:,
 # message:, description:, data:; a group holds only entries and groups.
 ```
 
@@ -248,25 +291,25 @@ Translations come from I18n, resolved in the reader's locale:
 # config/locales/es.yml
 es:
   servus:
-    errors:
+    codes:
       treasury:
         insufficient_funds: "Solo quedan %{available} dragones de oro"
 ```
 
 ```ruby
-error = Servus::Errors.build(:"treasury.insufficient_funds", data: { available: 10 })
-error.message                                # => "Only 10 gold dragons available"
-I18n.with_locale(:es) { error.message }      # => "Solo quedan 10 dragones de oro"
+reason = Servus::Codes.build(:"treasury.insufficient_funds", data: { available: 10 })
+reason.message                               # => "Only 10 gold dragons available"
+I18n.with_locale(:es) { reason.message }     # => "Solo quedan 10 dragones de oro"
 ```
 
-- Default kinds cover the common statuses, `bad_request` (400) to `gateway_timeout` (504): `not_found`, `conflict`, `unprocessable`, `rate_limited`, `internal`, `unavailable` and more. See [Kinds](/features/error-catalog#kinds).
-- `config.errors_path` takes a path or a glob, relative to `config.root`: `"config/servus/codes/**/*.yml"`.
-- `Servus::Errors.build(code, message:, data:)` builds the error a failure would carry.
-- The whole `Servus::Support::Errors` hierarchy is removed (`ServiceError`, `NotFoundError`, `GuardError`, ...). The [upgrade guide](/getting-started/upgrading#_1-failures-name-a-catalog-code) maps each class to a kind.
+- Default kinds cover the common statuses, `bad_request` (400) to `gateway_timeout` (504): `not_found`, `conflict`, `unprocessable`, `rate_limited`, `internal`, `unavailable` and more. See [Kinds](/features/code-catalog#kinds).
+- `config.codes_path` takes a path or a glob, relative to `config.root`. The default is `"config/servus/codes/**/*.yml"`.
+- `Servus::Codes.build(code, message:, data:)` builds the reason a decline would carry.
+- The whole `Servus::Support::Errors` hierarchy is removed (`ServiceError`, `NotFoundError`, `GuardError`, ...). The [upgrade guide](/getting-started/upgrading#_2-declines-name-a-catalog-code) maps each class to a kind.
 
 ## `rescue_from`
 
-`use:` takes a code, and the exception is kept on `error.cause` instead of in the message.
+`use:` takes a code, and the exception is kept on `reason.cause` instead of in the message.
 
 ```ruby
 # 1.x
@@ -280,19 +323,19 @@ end
 rescue_from Net::OpenTimeout, use: :"treasury.ledger_unavailable"
 
 rescue_from Timeout::Error do |exception|
-  failure(:"treasury.ledger_unavailable")
+  decline(:"treasury.ledger_unavailable")
 end
 ```
 
 ```ruby
 result = Treasury::PostEntry::Service.call(**entry_params)   # its call raised Timeout::Error
-result.error        # => #<Servus::Error treasury.ledger_unavailable (unavailable) "The ledger is unavailable. Try again shortly">
-result.error.cause  # => #<Timeout::Error: execution expired>
+result.reason       # => #<Servus::Reason treasury.ledger_unavailable (unavailable) "The ledger is unavailable. Try again shortly">
+result.reason.cause # => #<Timeout::Error: execution expired>
 ```
 
-- `failure` in a block takes `data:` and `message:`, and ends the block. Otherwise the response is what the block returns (1.x took the last `success` or `failure` called).
+- `decline` in a block takes `data:` and `message:`, and ends the block. Otherwise the response is what the block returns (1.x took the last `success` or `failure` called).
 - `rescue_from` without a block requires `use:` (1.x defaulted to `ServiceError`).
-- A rescued failure is validated, logged as `failed` and fires `on: :failure` events, like any other. 1.x skipped all three.
+- A rescued exception's decline is validated, logged as `declined` and fires `on: :decline` events, like any other. 1.x skipped all three.
 - It covers only what `call` raises. Invalid arguments, an exception in `initialize` and a result that breaks its schema now raise to the caller.
 
 It never rescues `error!` or a validation error, a called service's included. The last declaration that covers the exception wins, as in Rails (1.x used the first):
@@ -306,7 +349,7 @@ class Treasury::PostEntry::Service < ApplicationService
   rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"   # declared later: wins
 
   def call
-    error!(:"treasury.ledger_unbalanced") unless ledger.balanced?   # raises Servus::Failure, never rescued
+    error!(:"treasury.ledger_unbalanced") unless ledger.balanced?   # raises Servus::Error, never rescued
     # ...
   end
 end
@@ -316,7 +359,7 @@ end
 
 ## Guards
 
-A guard is a class with an `arguments` schema and a `verify`, called by name. Its failure is an ordinary failure with a catalog code.
+A guard is a class with an `arguments` schema and a `verify`, called by name. Its decline is an ordinary decline with a catalog code.
 
 ::: code-group
 
@@ -353,7 +396,7 @@ class SufficientBalanceGuard < Servus::Guard
   def verify
     return if account.balance >= amount
 
-    failure(:"treasury.insufficient_funds", data: { required: amount, available: account.balance })
+    decline(:"treasury.insufficient_funds", data: { required: amount, available: account.balance })
   end
 end
 
@@ -368,11 +411,11 @@ SufficientBalanceGuard.passes?(account: from_account, amount: gold_dragons)
 SufficientBalanceGuard.passes?(account: crown, amount: 5)    # => true
 SufficientBalanceGuard.passes?(account: crown, amount: 50)   # => false
 
-# In a service: ends it with the guard's failure, from call, a method, a stream or a rescue_from block
-result.error  # => #<Servus::Error treasury.insufficient_funds (unprocessable) "Only 10 gold dragons available">
+# In a service: ends it with the guard's decline, from call, a method, a stream or a rescue_from block
+result.reason  # => #<Servus::Reason treasury.insufficient_funds (unprocessable) "Only 10 gold dragons available">
 
 # Outside a service: raises
-SufficientBalanceGuard.enforce!(account: crown, amount: 50)  # => Servus::Failure::Unprocessable
+SufficientBalanceGuard.enforce!(account: crown, amount: 50)  # => Servus::Error::Unprocessable
 
 SufficientBalanceGuard.passes?(account: crown)
 # => Servus::InvalidArgumentsError: Invalid arguments for SufficientBalanceGuard:
@@ -381,7 +424,7 @@ SufficientBalanceGuard.passes?(account: crown)
 
 - The DSL is removed: `http_status`, `error_code`, `message`, `kwargs`, `test`, and the instance `message` and `error`. `Servus::Support::MessageResolver` too.
 - The generated `enforce_<name>!` / `check_<name>?` methods are removed, with the `Servus::Guards` module.
-- The built-in guards are removed: `PresenceGuard`, `TruthyGuard`, `FalseyGuard`, `StateGuard`, and `config.include_default_guards`. Write each as a `failure`:
+- The built-in guards are removed: `PresenceGuard`, `TruthyGuard`, `FalseyGuard`, `StateGuard`, and `config.include_default_guards`. Write each as a `decline`:
 
 ```ruby
 # 1.x
@@ -389,18 +432,18 @@ enforce_presence!(sponsor: sponsor)
 enforce_truthy!(on: account, check: :open?)
 
 # 2.0
-failure(:"treasury.account_not_found") unless sponsor.present?
-failure(:"treasury.account_closed", data: { number: account.number }) unless account.open?
+decline(:"treasury.account_not_found") unless sponsor.present?
+decline(:"treasury.account_closed", data: { number: account.number }) unless account.open?
 ```
 
-- `GuardError`, the `:guard_failure` throw and the `guard failed:` log line are gone. A failed guard logs like any failure.
+- `GuardError`, the `:guard_failure` throw and the `guard failed:` log line are gone. A guard's decline logs like any decline.
 - `Guard.new` is private, and a guard that writes `initialize` raises `InitializerDefinedError`, as a service does.
 - Guard data is validated against the catalog entry's `data` schema. A guard enforced in a `rescue_from` block keeps the exception as its `cause`.
 - Rails autoloads guards like any class: the Railtie no longer requires `config.guards_dir`, which is now only where the generator writes.
 
 ## Schemas
 
-Schemas are read by `json_schemer` as draft-07, and a `failure` schema now describes the whole error.
+Schemas are read by `json_schemer` as draft-07, and a `decline` schema (1.x: `failure`) describes the whole reason.
 
 ```ruby
 # 1.x
@@ -414,36 +457,36 @@ GoldTransferredEvent.schema_for(:payload)
 { "$ref" => "#/core/$defs/amount" }
 ```
 
-A `failure` schema is checked against `{ code:, kind:, data: }`, so data rules move under `properties.data`. A `code` enum lists every way a service can fail:
+A `decline` schema is checked against `{ code:, kind:, data: }`, so data rules move under `properties.data`. A `code` enum lists every way a service can decline:
 
 ```ruby
 # 1.x: checked the data alone, and skipped failures without data
 schema failure: { type: "object", required: ["reason"], properties: { reason: { type: "string" } } }
 
-# 2.0: checks every failure
-schema failure: {
+# 2.0: checks every decline
+schema decline: {
   type: "object",
   properties: {
-    code: { enum: ["payments.card.declined", "payments.card.expired"] },
+    code: { enum: ["payments.card.refused", "payments.card.expired"] },
     data: { type: "object", properties: { reason: { type: "string" } } }
   }
 }
 ```
 
 ```ruby
-# a failure with a code the enum does not list
-# => Servus::InvalidResultError: Invalid failure treasury.account_not_found from Treasury::Close:
+# a decline with a code the enum does not list
+# => Servus::InvalidResultError: Invalid decline treasury.account_not_found from Treasury::Close:
 #    value at `/code` is not one of: ["treasury.account_closed"]
 
 # data that breaks the catalog entry's data schema
-# => Servus::InvalidResultError: Invalid data for error treasury.insufficient_funds from Treasury::Bad:
+# => Servus::InvalidResultError: Invalid data for decline treasury.insufficient_funds from Treasury::Bad:
 #    value at `/available` is not an integer
 ```
 
 - A failed check raises a subclass of `Servus::ValidationError` that names it: `InvalidArgumentsError`, `InvalidResultError`, `InvalidStreamError`, `InvalidEventError`. `rescue Servus::ValidationError` still catches them all.
 - `pattern` is ECMAScript: `^...$` covers the whole value, and `\A`, `\z`, `\h` raise. Messages use `json_schemer`'s wording.
 - Draft-07 brings `if` / `then` / `else`. Its new formats (`date`, `time`, `iri`, ...) and `contentEncoding` / `contentMediaType` stay unchecked.
-- A failure schema's data rule now applies to failures whose `data` is `null`; scope it with `if` on the code.
+- A decline schema's data rule now applies to declines whose `data` is `null`; scope it with `if` on the code.
 - A response is validated before its outcome is logged, so a broken one logs once, as a validation error.
 - Renamed: `Servus::Support::Validator` → `Servus::Schema::Validator` (`load_schema`, `cache`, `clear_cache!` removed); `Servus::Support::Errors::ValidationError` → `Servus::ValidationError`; `SchemaRequiredError` → `Servus::SchemaRequiredError`.
 
@@ -461,18 +504,18 @@ end
 # 2.0
 def create
   call_service(Treasury::TransferGold::Service, transfer_params) do |on|
-    on.success { |data| render json: data, status: :created }
-    on.failure(:"treasury.insufficient_funds") { |error| render json: { error: error.to_h }, status: :unprocessable_entity }
+    on.complete { |data| render json: data, status: :created }
+    on.decline(:"treasury.insufficient_funds") { |reason| render json: { reason: reason.to_h }, status: :unprocessable_entity }
   end
 end
 ```
 
-A failure with no handler raises `Servus::Failure`. To answer every failure with one JSON shape, rescue it once:
+A decline with no handler raises `Servus::Error`. To answer every decline with one JSON shape, rescue it once:
 
 ```ruby
 class ApplicationController < ActionController::API
-  rescue_from Servus::Failure do |failure|
-    render json: { error: failure.error.to_h }, status: failure.status
+  rescue_from Servus::Error do |error|
+    render json: { reason: error.reason.to_h }, status: error.status
   end
 end
 ```
@@ -482,7 +525,7 @@ end
 {"error":{"code":"unprocessable_entity","message":"Insufficient funds"}}
 
 # 2.0 body, 422
-{"error":{"code":"treasury.insufficient_funds","kind":"unprocessable","message":"Only 10 gold dragons available","data":{"available":10}}}
+{"reason":{"code":"treasury.insufficient_funds","kind":"unprocessable","message":"Only 10 gold dragons available","data":{"available":10}}}
 ```
 
 `call_service` returns the data, so one action can call several services in order:
@@ -496,10 +539,10 @@ def create
 end
 ```
 
-- `on.failure` takes full codes, groups or `kind:`, tried in order; with no name it matches every failure. A name not in the catalog raises when declared.
+- `on.decline` takes full codes, groups or `kind:`, tried in order; with no name it matches every decline. A name not in the catalog raises when declared.
 - A handler that renders or redirects ends the action. `after_action` callbacks still run.
-- A handler whose `respond_to` has no branch for the request's format raises the failure.
-- Rails knows the status of each `Servus::Failure` subclass, so an unhandled failure gets the right error page. `Servus::InvalidArgumentsError` is a 422 (1.x's `ValidationError` was a 500).
+- A handler whose `respond_to` has no branch for the request's format raises the decline as `Servus::Error`.
+- Rails knows the status of each `Servus::Error` subclass, so an unhandled decline gets the right error page. `Servus::InvalidArgumentsError` is a 422 (1.x's `ValidationError` was a 500).
 - `run_service`, `render_service_error` and `Servus::Helpers::ControllerHelpers` are removed; the Railtie includes `Servus::Controller`.
 
 ## Streaming
@@ -514,11 +557,11 @@ class Reports::LedgerExport::Service < Servus::Base
   )
 
   def call
-    failure(:"reports.too_large") if range.count > 366   # before streaming: an ordinary failure
+    decline(:"reports.too_large") if range.count > 366   # before streaming: an ordinary decline
 
     stream do |out|
       Ledger.where(date: range).find_each do |row|
-        failure(:"treasury.ledger_locked", data: { locked_at: row.locked_at }) if row.locked?
+        decline(:"treasury.ledger_locked", data: { locked_at: row.locked_at }) if row.locked?
         out << row.slice(:id, :amount)
       end
     end
@@ -527,7 +570,7 @@ end
 
 stream = Reports::LedgerExport::Service.call(range:).data   # a Servus::Stream; nothing has run yet
 stream.to_a    # => [{ id: 1, amount: 10 }, { id: 2, amount: 20 }]   the block runs now
-stream.error   # => #<Servus::Error treasury.ledger_locked (locked) "The ledger is locked">
+stream.reason  # => #<Servus::Reason treasury.ledger_locked (locked) "The ledger is locked">
 ```
 
 ```ruby
@@ -536,7 +579,7 @@ class LedgerExportsController < ApplicationController
 
   def show
     call_service Reports::LedgerExport::Service, report_params do |on|
-      on.success { |stream| stream_sse stream, event: "row" }
+      on.complete { |stream| stream_sse stream, event: "row" }
       # or: stream_body(stream, content_type: "text/csv") { |row| CSV.generate_line(row.values) }
     end
   end
@@ -547,16 +590,16 @@ end
 event: row
 data: {"id":1,"amount":50}
 
-event: error
+event: decline
 data: {"code":"treasury.ledger_locked","kind":"locked","message":"The ledger is locked","data":{"locked_at":"2026-12-10T09:00:00Z"}}
 ```
 
-- `failure`, a guard's `enforce!` or a declared `rescue_from` exception ends the stream, and `stream_sse` sends the `error` event. An undeclared exception ends the events with no `error` event.
+- `decline`, a guard's `enforce!` or a declared `rescue_from` exception ends the stream, and `stream_sse` sends the `decline` event (named so it cannot clash with EventSource's own `error` event). An undeclared exception ends the events with no `decline` event.
 - An exception from the reader reaches the reader as itself, and a transaction around the writes rolls back.
 - The block runs in the context of the call that returned the stream, however late it is read: the request's actor and correlation id, with that call as its cause.
 - `stream_sse` sends a Hash as JSON and a String as it is.
 - `stream_validation :all`, `:first` (default) or `:off` per service; `config.stream_validation` for all. Any other value raises `ArgumentError`. A bad stream value raises `Servus::InvalidStreamError`.
-- A read logs `... streamed 3 values` or `... stream failed after 2 values with error: ...`, and sends `stream.servus`.
+- A read logs `... streamed 3 values` or `... stream declined after 2 values with reason: ...`, and sends `stream.servus`.
 
 ## Async jobs
 
@@ -650,7 +693,7 @@ event.payload[:payload][:transferred]     # the notification carries { payload:,
 
 - `enqueue` raises `ArgumentError` when the Event class loads for an option other than `queue:`, `wait:`, `wait_until:`, `priority:`, `if:`, `unless:`. A router's `Invocation` refuses unknown options too (1.x dropped them).
 - A `subscribe_all` subscriber that raises no longer reaches the emitting code: its error goes to `Rails.error`, and the other subscribers still run.
-- The default `on: :failure` / `on: :error!` payload is `result.error`, now a `Servus::Error`.
+- `on: :success` and `on: :failure` are `on: :complete` and `on: :decline`. The default `on: :decline` / `on: :error!` payload is `result.reason`, a `Servus::Reason`.
 - `Bus.registered_events` lists every registered Event class.
 - Removed: the 1.0 shims (`Event.invoke`, the `enqueue(async:)` error). The emitter's helpers on a service (`emit_events_for`, `build_event_payload`, ...) are private.
 
@@ -701,18 +744,18 @@ New: Servus sends ActiveSupport notifications, and its log lines are written fro
 ```ruby
 ActiveSupport::Notifications.subscribe("call.servus") do |event|
   event.payload.values_at(:service, :outcome, :code)
-  # => [Treasury::TransferGold::Service, :failure, :"treasury.insufficient_funds"]
+  # => [Treasury::TransferGold::Service, :decline, :"treasury.insufficient_funds"]
 end
 ```
 
 | Notification | Sent | Payload |
 | --- | --- | --- |
-| `call.servus` | around every call | `service`, `args`, `id`, `causation_id`, `correlation_id`, `outcome` (`:success`/`:failure`/`:exception`), `response`, `code`, `kind`, `duration_ms`; with ActiveRecord also `db_queries`, `db_cached_queries`, `db_runtime_ms` |
+| `call.servus` | around every call | `service`, `args`, `id`, `causation_id`, `correlation_id`, `outcome` (`:complete`/`:decline`/`:exception`), `response`, `code`, `kind`, `duration_ms`; with ActiveRecord also `db_queries`, `db_cached_queries`, `db_runtime_ms` |
 | `enqueue.servus` | around every `call_async`, only while subscribed | `service`, `args`, `job` |
 | `emit.servus` | around every event dispatched | `payload`, `metadata` |
-| `stream.servus` | when a stream's read ends | `service`, `written`, `error` |
+| `stream.servus` | when a stream's read ends | `service`, `written`, `reason` |
 
-Log lines are in milliseconds, count database work, and name the failure's code:
+Log lines are in milliseconds, count database work, and name the decline's code:
 
 ```
 # 1.x
@@ -721,8 +764,8 @@ Treasury::TransferGold::Service failed in 0.002s with error: Insufficient funds
 Treasury::TransferGold::Service guard failed: Insufficient balance: need 50, have 10
 
 # 2.0
-Treasury::TransferGold::Service succeeded in 4.1ms (2 queries, 0.2ms db)
-Treasury::TransferGold::Service failed in 2.1ms with error: treasury.insufficient_funds: Only 5 gold dragons available
+Treasury::TransferGold::Service completed in 4.1ms (2 queries, 0.2ms db)
+Treasury::TransferGold::Service declined in 2.1ms with reason: treasury.insufficient_funds: Only 5 gold dragons available
 ```
 
 - `config.logging = false` turns Servus's lines off; the notifications are still sent.
@@ -734,9 +777,9 @@ Treasury::TransferGold::Service failed in 2.1ms with error: treasury.insufficien
 New: `Servus.manifest` describes every loaded service, event, guard and catalog code as plain data, for scripts, tests and agents.
 
 ```ruby
-Servus.manifest.keys   # => [:services, :events, :guards, :errors]
+Servus.manifest.keys   # => [:services, :events, :guards, :codes]
 
-Servus.manifest[:errors][:codes].first
+Servus.manifest[:codes][:codes].first
 # => { code: :account_frozen, kind: :legal_hold, status: 451, description: nil,
 #      message: "This account is frozen by court order", data: nil }
 ```
@@ -755,18 +798,20 @@ Matchers take codes, groups or `kind:`, like `matches?`.
 
 | 1.x | 2.0 |
 | --- | --- |
-| `be_service_failure(Servus::Support::Errors::NotFoundError)` | `be_service_failure(kind: :not_found)` |
-| `be_guard_failure("insufficient_balance")` | `be_service_failure(:"treasury.insufficient_funds")` |
-| `servus_failure_response("msg", type: NotFoundError)` | `servus_failure_response(:"treasury.account_not_found", message: "msg")` |
+| `be_service_success` | `be_completed` |
+| `be_service_failure(Servus::Support::Errors::NotFoundError)` | `be_declined(kind: :not_found)` |
+| `be_guard_failure("insufficient_balance")` | `be_declined(:"treasury.insufficient_funds")` |
+| `servus_success_response(data)` | `servus_completed_response(data)` |
+| `servus_failure_response("msg", type: NotFoundError)` | `servus_declined_response(:"treasury.account_not_found", message: "msg")` |
 | `config.include Servus::Testing::ExampleBuilders` | `config.include Servus::Testing::ResponseBuilders` |
 | `call_service(Payments::Charge::Service).with(order_id: 456, queue: :low_priority).async` | `call_service(Payments::Charge::Service).with(order_id: 456).async` |
 | `SufficientBalanceGuard.new(account:, amount:).test` | `SufficientBalanceGuard.passes?(account:, amount:)` |
 
 ```ruby
-expect(result).to be_service_failure(:"treasury.insufficient_funds").with_data(available: 10)
-expect(result).to be_service_failure(:treasury)
+expect(result).to be_declined(:"treasury.insufficient_funds").with_data(available: 10)
+expect(result).to be_declined(:treasury)
 
-expect { post transfers_path, params: }.to raise_service_failure(kind: :not_found)   # request specs
+expect { post transfers_path, params: }.to raise_service_error(kind: :not_found)     # request specs
 
 expect { Servus.with_context(actor: "gid://treasury/User/7") { transfer } }
   .to emit_event(GoldTransferredEvent).with(transferred: 5)
@@ -775,7 +820,7 @@ expect { Servus.with_context(actor: "gid://treasury/User/7") { transfer } }
 expect { Payments::Charge::Service.set(queue: :low_priority).call_async(order_id: 456) }
   .to call_service(Payments::Charge::Service).with(order_id: 456).async   # sees set(...) too
 
-sse_events(response).map(&:event)   # => ["row", "error"]   (Servus::Testing::StreamHelpers)
+sse_events(response).map(&:event)   # => ["row", "decline"]   (Servus::Testing::StreamHelpers)
 sse_events(response).first.data     # => { "id" => 1, "amount" => 50 }; a String event's data is its text
 ```
 
@@ -784,7 +829,7 @@ expect { Treasury::SettleLedger::Service.call(ledger_id: 1) }
   .to call_service(Audit::Record::Service)   # Audit::Record runs; the caller gets its response (1.x: nil)
 ```
 
-- `raise_service_failure` cannot be combined with `.and`, like `raise_error`.
+- `raise_service_error` cannot be combined with `.and`, like `raise_error`.
 
 - Fixed: `expect { ... }.not_to call_service(...)` passes when the service is not called (it always failed in 1.x).
 - Removed: `servus_arguments_example`, `servus_result_example`, `servus_failure_example` and `Servus::Testing::ExampleExtractor`.
@@ -828,7 +873,7 @@ end
 
 ## Rails loading
 
-- The error catalog loads at boot and reloads in development when a catalog file changes.
+- The code catalog loads at boot and reloads in development when a catalog file changes.
 - `require 'servus'` no longer loads the controller helpers; the Railtie does.
 - Guards are autoloaded, not required from `config.guards_dir`.
 
@@ -840,20 +885,22 @@ Work through [Upgrading to 2.0](/getting-started/upgrading): it orders every bre
 
 | Removed | Use instead |
 | --- | --- |
-| `failure(message, type:)`, `failure!` | `failure(:"code", data:, message:)` |
-| `error!(message, type:)` | `error!(:"code")`, raising `Servus::Failure` |
+| `success(data)` | `complete(data)` |
+| `failure(message, type:)`, `failure!` | `decline(:"code", data:, message:)` |
+| `success?`, `failure?`, `result.error` | `completed?`, `declined?`, `result.reason` |
+| `error!(message, type:)` | `error!(:"code")`, raising `Servus::Error` |
 | `Servus::Support::Errors::*` (`ServiceError`, `NotFoundError`, `GuardError`, ...) | catalog entries and kinds |
-| `error.http_status`, `error.api_error` | `catalog.kinds.status(error.kind)`, `error.to_h` |
+| `error.http_status`, `error.api_error` | `catalog.kinds.status(reason.kind)`, `reason.to_h` |
 | `Servus::Support::Response` | `Servus::Response` |
 | Handwritten `initialize` / `attr_reader` | `arguments` schema |
 | `Base.before_call`, `.after_call`, `.benchmark` | `Servus::Call` (internal) |
 | `Base::Logger`, `Base::Emitter`, `Base::Validator` | `logger`, or the full constant |
 | Guard DSL (`http_status`, `error_code`, `message`, `kwargs`, `test`) | `schema arguments:` and `verify` |
 | `enforce_<name>!`, `check_<name>?`, `Servus::Guards` | `SomeGuard.enforce!`, `SomeGuard.passes?` |
-| `PresenceGuard`, `TruthyGuard`, `FalseyGuard`, `StateGuard` | `failure` with your own code |
+| `PresenceGuard`, `TruthyGuard`, `FalseyGuard`, `StateGuard` | `decline` with your own code |
 | `Servus::Support::MessageResolver` | catalog `message` and I18n |
 | `run_service`, `render_service_error`, `Servus::Helpers::ControllerHelpers` | `call_service`, `Servus::Controller` |
-| `arguments_schema`, `result_schema`, `failure_schema`, `payload_schema`, `Servus::Schema.ref` | `schema_for(:type)`, `{ "$ref" => ... }` |
+| `arguments_schema`, `result_schema`, `failure_schema`, `payload_schema`, `Servus::Schema.ref` | `schema_for(:type)` (`:decline` for the failure schema), `{ "$ref" => ... }` |
 | `Validator.load_schema`, `.cache`, `.clear_cache!` | — |
 | `call_async(queue:, wait:, ...)`, `job_options:` | `set(...).call_async(...)` |
 | `async queue:, priority:` | `async do queue_as ...; queue_with_priority ... end` |
@@ -861,7 +908,10 @@ Work through [Upgrading to 2.0](/getting-started/upgrading): it orders every bre
 | `Bus.enable_logging!` | always on; `config.logging` |
 | `subscribe_all` keywords `started_at:`, `finished_at:`, `id:` | `metadata.occurred_at`, `metadata.id` |
 | `Event.invoke`, `enqueue(async:)` shim | — |
-| `be_guard_failure` | `be_service_failure(:"code")` |
+| `emits ..., on: :success` / `on: :failure` | `on: :complete` / `on: :decline` |
+| `be_service_success`, `be_service_failure` | `be_completed`, `be_declined` |
+| `be_guard_failure` | `be_declined(:"code")` |
+| `servus_success_response`, `servus_failure_response` | `servus_completed_response`, `servus_declined_response` |
 | `servus_*_example` fixtures, `ExampleExtractor` | build arguments in the spec |
 | `Servus::Testing::ExampleBuilders` | `Servus::Testing::ResponseBuilders` |
 | `config.schema_validator`, `json-schema` | `json_schemer` |

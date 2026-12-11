@@ -353,13 +353,13 @@ RSpec.describe Servus::Support::DataObject do
         )
 
         def call
-          success({ name: name, age: age })
+          complete({ name: name, age: age })
         end
       end
 
-      class ValidFailureService < Servus::Base
+      class ValidDeclineService < Servus::Base
         schema(
-          failure: {
+          decline: {
             type: 'object',
             properties: {
               data: { type: 'object', required: %w[reason], properties: { reason: { type: 'string' } } }
@@ -368,7 +368,7 @@ RSpec.describe Servus::Support::DataObject do
         )
 
         def call
-          failure(:'records.invalid', message: 'Something failed', data: { reason: 'invalid_input' })
+          decline(:'records.invalid', message: 'Something was invalid', data: { reason: 'invalid_input' })
         end
       end
 
@@ -384,7 +384,7 @@ RSpec.describe Servus::Support::DataObject do
         )
 
         def call
-          success({ name: 123 })
+          complete({ name: 123 })
         end
       end
 
@@ -406,7 +406,7 @@ RSpec.describe Servus::Support::DataObject do
         )
 
         def call
-          success({ user: { name: 123 } })
+          complete({ user: { name: 123 } })
         end
       end
 
@@ -429,7 +429,7 @@ RSpec.describe Servus::Support::DataObject do
         )
 
         def call
-          success({ order: { id: 'ORD-1', total: 49.99 } })
+          complete({ order: { id: 'ORD-1', total: 49.99 } })
         end
       end
     end
@@ -437,15 +437,15 @@ RSpec.describe Servus::Support::DataObject do
     it 'validates DataObject-wrapped result data against schema' do
       result = DataObjectTest::ValidResultService.call(name: 'Alice', age: 30)
 
-      expect(result).to be_success.and have_attributes(data: wrapped(name: 'Alice'))
+      expect(result).to be_completed.and have_attributes(data: wrapped(name: 'Alice'))
     end
 
-    it 'validates DataObject-wrapped failure data against failure schema' do
-      result = DataObjectTest::ValidFailureService.call
+    it 'validates DataObject-wrapped decline data against the decline schema' do
+      result = DataObjectTest::ValidDeclineService.call
 
-      expect(result).to be_failure.and have_attributes(
+      expect(result).to be_declined.and have_attributes(
         data: nil,
-        error: an_object_having_attributes(data: wrapped(reason: 'invalid_input'))
+        reason: an_object_having_attributes(data: wrapped(reason: 'invalid_input'))
       )
     end
 
@@ -466,7 +466,7 @@ RSpec.describe Servus::Support::DataObject do
     it 'passes validation and supports accessor access on validated result' do
       result = DataObjectTest::OrderService.call
 
-      expect(result).to be_success.and have_attributes(
+      expect(result).to be_completed.and have_attributes(
         data: an_object_having_attributes(order: wrapped(id: 'ORD-1', total: 49.99))
       )
     end

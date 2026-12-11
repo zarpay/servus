@@ -12,8 +12,8 @@ RSpec.describe RuboCop::Cop::Servus::MirroredSpecPath, :config do
   def spec_path(path) = File.join(root, path)
 
   it 'accepts a spec that mirrors its lib file and describes its constant' do
-    expect_no_offenses(<<~RUBY, spec_path('spec/servus/errors/catalog_spec.rb'))
-      RSpec.describe Servus::Errors::Catalog do; end
+    expect_no_offenses(<<~RUBY, spec_path('spec/servus/codes/catalog_spec.rb'))
+      RSpec.describe Servus::Codes::Catalog do; end
     RUBY
   end
 
@@ -37,9 +37,9 @@ RSpec.describe RuboCop::Cop::Servus::MirroredSpecPath, :config do
   end
 
   it 'registers a describe that names another constant' do
-    expect_offense(<<~RUBY, spec_path('spec/servus/errors/catalog_spec.rb'))
+    expect_offense(<<~RUBY, spec_path('spec/servus/codes/catalog_spec.rb'))
       RSpec.describe 'the catalog' do; end
-                     ^^^^^^^^^^^^^ Describe the constant lib/servus/errors/catalog.rb is named after: expected one ending in `Catalog`.
+                     ^^^^^^^^^^^^^ Describe the constant lib/servus/codes/catalog.rb is named after: expected one ending in `Catalog`.
     RUBY
   end
 end

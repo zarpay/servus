@@ -13,7 +13,7 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
     it 'leaves other kinds untouched' do
       service_class.schema arguments: { type: 'object' }
 
-      expect(%i[result failure].map { |kind| service_class.schema_for(kind) }).to eq([nil, nil])
+      expect(%i[result decline].map { |kind| service_class.schema_for(kind) }).to eq([nil, nil])
     end
 
     context 'when a later declaration names another kind' do
@@ -52,7 +52,7 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
 
     it 'lists the valid kinds when rejecting an unknown one' do
       expect { service_class.schema payload: { type: 'object' } }
-        .to raise_error(ArgumentError, /Valid: :arguments, :result, :failure/)
+        .to raise_error(ArgumentError, /Valid: :arguments, :result, :decline/)
     end
 
     it 'reports every unknown kind at once' do
@@ -154,7 +154,7 @@ RSpec.describe Servus::Schema::Declaration, :schema_registry do
 
     it 'raises for a kind the class does not declare' do
       expect { service_class.schema_for(:payload) }
-        .to raise_error(ArgumentError, /unknown schema type "payload". Valid: arguments, result, failure/)
+        .to raise_error(ArgumentError, /unknown schema type "payload". Valid: arguments, result, decline/)
     end
   end
 

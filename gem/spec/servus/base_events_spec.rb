@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Servus::Base, 'event emission' do
   before do
-    stub_const('EventTestHelpers::NoopService', Class.new(Servus::Base) { def call = success({}) })
+    stub_const('EventTestHelpers::NoopService', Class.new(Servus::Base) { def call = complete({}) })
   end
 
   after do
@@ -12,33 +12,33 @@ RSpec.describe Servus::Base, 'event emission' do
   end
 
   describe '.emits' do
-    it 'declares an event to emit on success' do
+    it 'declares an event to emit on complete' do
       service_class = Class.new(Servus::Base) do
-        emits :user_created, on: :success
+        emits :user_created, on: :complete
 
         def call
-          success({ user_id: 123 })
+          complete({ user_id: 123 })
         end
       end
 
-      emissions = service_class.event_emissions[:success]
+      emissions = service_class.event_emissions[:complete]
       expect(emissions).to include(
         hash_including(event_name: :user_created)
       )
     end
 
-    it 'declares an event to emit on failure' do
+    it 'declares an event to emit on decline' do
       service_class = Class.new(Servus::Base) do
-        emits :user_failed, on: :failure
+        emits :user_declined, on: :decline
 
         def call
-          failure
+          decline(:account_frozen)
         end
       end
 
-      emissions = service_class.event_emissions[:failure]
+      emissions = service_class.event_emissions[:decline]
       expect(emissions).to include(
-        hash_including(event_name: :user_failed)
+        hash_including(event_name: :user_declined)
       )
     end
 
@@ -59,10 +59,10 @@ RSpec.describe Servus::Base, 'event emission' do
 
     it 'supports custom payload builder with :with option' do
       service_class = Class.new(Servus::Base) do
-        emits :user_created, on: :success, with: :custom_payload
+        emits :user_created, on: :complete, with: :custom_payload
 
         def call
-          success({ user_id: 123 })
+          complete({ user_id: 123 })
         end
 
         private
@@ -72,7 +72,7 @@ RSpec.describe Servus::Base, 'event emission' do
         end
       end
 
-      emissions = service_class.event_emissions[:success]
+      emissions = service_class.event_emissions[:complete]
       expect(emissions).to include(
         hash_including(
           event_name: :user_created,
@@ -83,12 +83,12 @@ RSpec.describe Servus::Base, 'event emission' do
 
     it 'supports custom payload builder with block' do
       service_class = Class.new(Servus::Base) do
-        emits :user_created, on: :success do |result|
+        emits :user_created, on: :complete do |result|
           { id: result.data[:user_id] }
         end
 
         def call
-          success({ user_id: 123 })
+          complete({ user_id: 123 })
         end
 
         private
@@ -98,7 +98,7 @@ RSpec.describe Servus::Base, 'event emission' do
         end
       end
 
-      emissions = service_class.event_emissions[:success]
+      emissions = service_class.event_emissions[:complete]
       expect(emissions).to include(
         hash_including(
           event_name: :user_created,
@@ -132,10 +132,10 @@ RSpec.describe Servus::Base, 'event emission' do
       service_class = stub_const(
         'ValidatedEmitService',
         Class.new(Servus::Base) do
-          emits :validated_event, on: :success
+          emits :validated_event, on: :complete
 
           def call
-            success({ user_id: 'not_an_integer' })
+            complete({ user_id: 'not_an_integer' })
           end
         end
       )
@@ -168,16 +168,16 @@ RSpec.describe Servus::Base, 'event emission' do
       service_class = stub_const(
         'ValidEmitService',
         Class.new(Servus::Base) do
-          emits :valid_event, on: :success
+          emits :valid_event, on: :complete
 
           def call
-            success({ user_id: 123 })
+            complete({ user_id: 123 })
           end
         end
       )
 
       result = service_class.call
-      expect(result).to be_success
+      expect(result).to be_completed
     end
 
     it 'skips validation when handler has no payload schema' do
@@ -195,16 +195,16 @@ RSpec.describe Servus::Base, 'event emission' do
       service_class = stub_const(
         'UnvalidatedEmitService',
         Class.new(Servus::Base) do
-          emits :unvalidated_event, on: :success
+          emits :unvalidated_event, on: :complete
 
           def call
-            success({ anything: 'goes' })
+            complete({ anything: 'goes' })
           end
         end
       )
 
       result = service_class.call
-      expect(result).to be_success
+      expect(result).to be_completed
     end
   end
 
@@ -218,10 +218,10 @@ RSpec.describe Servus::Base, 'event emission' do
       service_class = stub_const(
         'LoggedEventService',
         Class.new(Servus::Base) do
-          emits :logged_event, on: :success
+          emits :logged_event, on: :complete
 
           def call
-            success({ user_id: 123 })
+            complete({ user_id: 123 })
           end
         end
       )
@@ -239,10 +239,10 @@ RSpec.describe Servus::Base, 'event emission' do
         service_class = stub_const(
           'IfLambdaTruthyService',
           Class.new(Servus::Base) do
-            emits :conditional_event, on: :success, if: ->(result) { result.data[:amount] > 100 }
+            emits :conditional_event, on: :complete, if: ->(result) { result.data[:amount] > 100 }
 
             def call
-              success({ amount: 150 })
+              complete({ amount: 150 })
             end
           end
         )
@@ -254,10 +254,10 @@ RSpec.describe Servus::Base, 'event emission' do
         service_class = stub_const(
           'IfLambdaFalsyService',
           Class.new(Servus::Base) do
-            emits :conditional_event, on: :success, if: ->(result) { result.data[:amount] > 100 }
+            emits :conditional_event, on: :complete, if: ->(result) { result.data[:amount] > 100 }
 
             def call
-              success({ amount: 50 })
+              complete({ amount: 50 })
             end
           end
         )
@@ -269,10 +269,10 @@ RSpec.describe Servus::Base, 'event emission' do
         service_class = stub_const(
           'IfMethodTruthyService',
           Class.new(Servus::Base) do
-            emits :conditional_event, on: :success, if: :large_amount?
+            emits :conditional_event, on: :complete, if: :large_amount?
 
             def call
-              success({ amount: 150 })
+              complete({ amount: 150 })
             end
 
             private
@@ -290,10 +290,10 @@ RSpec.describe Servus::Base, 'event emission' do
         service_class = stub_const(
           'IfMethodFalsyService',
           Class.new(Servus::Base) do
-            emits :conditional_event, on: :success, if: :large_amount?
+            emits :conditional_event, on: :complete, if: :large_amount?
 
             def call
-              success({ amount: 50 })
+              complete({ amount: 50 })
             end
 
             private
@@ -313,10 +313,10 @@ RSpec.describe Servus::Base, 'event emission' do
         service_class = stub_const(
           'UnlessLambdaTruthyService',
           Class.new(Servus::Base) do
-            emits :conditional_event, on: :success, unless: ->(result) { result.data[:internal] }
+            emits :conditional_event, on: :complete, unless: ->(result) { result.data[:internal] }
 
             def call
-              success({ internal: true })
+              complete({ internal: true })
             end
           end
         )
@@ -328,10 +328,10 @@ RSpec.describe Servus::Base, 'event emission' do
         service_class = stub_const(
           'UnlessLambdaFalsyService',
           Class.new(Servus::Base) do
-            emits :conditional_event, on: :success, unless: ->(result) { result.data[:internal] }
+            emits :conditional_event, on: :complete, unless: ->(result) { result.data[:internal] }
 
             def call
-              success({ internal: false })
+              complete({ internal: false })
             end
           end
         )
@@ -343,10 +343,10 @@ RSpec.describe Servus::Base, 'event emission' do
         service_class = stub_const(
           'UnlessMethodTruthyService',
           Class.new(Servus::Base) do
-            emits :conditional_event, on: :success, unless: :internal_transfer?
+            emits :conditional_event, on: :complete, unless: :internal_transfer?
 
             def call
-              success({ internal: true })
+              complete({ internal: true })
             end
 
             private
@@ -364,10 +364,10 @@ RSpec.describe Servus::Base, 'event emission' do
         service_class = stub_const(
           'UnlessMethodFalsyService',
           Class.new(Servus::Base) do
-            emits :conditional_event, on: :success, unless: :internal_transfer?
+            emits :conditional_event, on: :complete, unless: :internal_transfer?
 
             def call
-              success({ internal: false })
+              complete({ internal: false })
             end
 
             private
@@ -388,12 +388,12 @@ RSpec.describe Servus::Base, 'event emission' do
           'BothConditionsPassService',
           Class.new(Servus::Base) do
             emits :conditional_event,
-                  on: :success,
+                  on: :complete,
                   if: ->(result) { result.data[:amount] > 50 },
                   unless: ->(result) { result.data[:internal] }
 
             def call
-              success({ amount: 150, internal: false })
+              complete({ amount: 150, internal: false })
             end
           end
         )
@@ -406,12 +406,12 @@ RSpec.describe Servus::Base, 'event emission' do
           'UnlessBlocksService',
           Class.new(Servus::Base) do
             emits :conditional_event,
-                  on: :success,
+                  on: :complete,
                   if: ->(result) { result.data[:amount] > 50 },
                   unless: ->(result) { result.data[:internal] }
 
             def call
-              success({ amount: 150, internal: true })
+              complete({ amount: 150, internal: true })
             end
           end
         )
@@ -424,12 +424,12 @@ RSpec.describe Servus::Base, 'event emission' do
           'IfBlocksService',
           Class.new(Servus::Base) do
             emits :conditional_event,
-                  on: :success,
+                  on: :complete,
                   if: ->(result) { result.data[:amount] > 50 },
                   unless: ->(result) { result.data[:internal] }
 
             def call
-              success({ amount: 10, internal: false })
+              complete({ amount: 10, internal: false })
             end
           end
         )
@@ -442,10 +442,10 @@ RSpec.describe Servus::Base, 'event emission' do
       service_class = stub_const(
         'UnconditionalEmitService',
         Class.new(Servus::Base) do
-          emits :unconditional_event, on: :success
+          emits :unconditional_event, on: :complete
 
           def call
-            success({ data: 'anything' })
+            complete({ data: 'anything' })
           end
         end
       )
@@ -458,11 +458,11 @@ RSpec.describe Servus::Base, 'event emission' do
         'ConditionalPayloadService',
         Class.new(Servus::Base) do
           emits :conditional_event,
-                on: :success,
+                on: :complete,
                 if: ->(result) { result.data[:amount] > 100 }
 
           def call
-            success({ amount: 150, label: 'large' })
+            complete({ amount: 150, label: 'large' })
           end
         end
       )
@@ -478,7 +478,7 @@ RSpec.describe Servus::Base, 'event emission' do
           stub_const(
             'IvarConditionService',
             Class.new(Servus::Base) do
-              emits :ivar_event, on: :success, unless: ->(_result) { @suppress }
+              emits :ivar_event, on: :complete, unless: ->(_result) { @suppress }
 
               schema arguments: {
                 type: 'object',
@@ -488,7 +488,7 @@ RSpec.describe Servus::Base, 'event emission' do
               }
 
               def call
-                success({})
+                complete({})
               end
             end
           )
@@ -507,7 +507,7 @@ RSpec.describe Servus::Base, 'event emission' do
         service_class = stub_const(
           'IvarPayloadService',
           Class.new(Servus::Base) do
-            emits :ivar_payload_event, on: :success do |_result|
+            emits :ivar_payload_event, on: :complete do |_result|
               { label: @label }
             end
 
@@ -520,7 +520,7 @@ RSpec.describe Servus::Base, 'event emission' do
             }
 
             def call
-              success({})
+              complete({})
             end
           end
         )
@@ -533,11 +533,11 @@ RSpec.describe Servus::Base, 'event emission' do
   end
 
   describe 'automatic event emission' do
-    it 'emits events on success' do
+    it 'emits events on complete' do
       service_class = stub_const(
         'TestEventEmissionService',
         Class.new(Servus::Base) do
-          emits :success_emission, on: :success
+          emits :completion_emission, on: :complete
 
           schema arguments: {
             type: 'object',
@@ -548,37 +548,37 @@ RSpec.describe Servus::Base, 'event emission' do
           }
 
           def call
-            success({ user_id: user_id, email: 'test@example.com' })
+            complete({ user_id: user_id, email: 'test@example.com' })
           end
         end
       )
 
       expect { service_class.call(user_id: 123) }
-        .to emit_event(:success_emission)
+        .to emit_event(:completion_emission)
         .with(hash_including(user_id: 123, email: 'test@example.com'))
     end
 
-    it 'emits events on failure' do
+    it 'emits events on decline' do
       service_class = stub_const(
-        'TestFailureService',
+        'TestDeclineService',
         Class.new(Servus::Base) do
-          emits :failure_emission, on: :failure
+          emits :decline_emission, on: :decline
 
           def call
-            failure(:'treasury.account_not_found', message: 'User not found')
+            decline(:'treasury.account_not_found', message: 'User not found')
           end
         end
       )
 
       expect { service_class.call }
-        .to emit_event(:failure_emission)
+        .to emit_event(:decline_emission)
     end
 
     it 'emits events with custom payload builder' do
       service_class = stub_const(
         'TestCustomPayloadService',
         Class.new(Servus::Base) do
-          emits :custom_payload_emission, on: :success, with: :custom_payload
+          emits :custom_payload_emission, on: :complete, with: :custom_payload
 
           schema arguments: {
             type: 'object',
@@ -589,7 +589,7 @@ RSpec.describe Servus::Base, 'event emission' do
           }
 
           def call
-            success({ user_id: user_id, email: 'test@example.com' })
+            complete({ user_id: user_id, email: 'test@example.com' })
           end
 
           private
@@ -609,11 +609,11 @@ RSpec.describe Servus::Base, 'event emission' do
       service_class = stub_const(
         'TestMultipleEventsService',
         Class.new(Servus::Base) do
-          emits :multi_event_one, on: :success
-          emits :multi_event_two, on: :success
+          emits :multi_event_one, on: :complete
+          emits :multi_event_two, on: :complete
 
           def call
-            success({ data: 'test' })
+            complete({ data: 'test' })
           end
         end
       )
@@ -637,7 +637,7 @@ RSpec.describe Servus::Base, 'event emission' do
           emits :critical_error_emission, on: :error!
 
           def call
-            error!(:'ledger.unbalanced', message: 'System failure')
+            error!(:'ledger.unbalanced', message: 'System broken')
           end
         end
       )

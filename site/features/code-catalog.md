@@ -1,12 +1,12 @@
 # Code Catalog
 
-The code catalog is one YAML file that lists every way your services can decline: the code, the kind of reason it is, and the message a person reads. Services name a code; the catalog supplies the rest. Every decline a service can produce has an entry, and so does every code `error!` raises with.
+The code catalog is a set of YAML files that lists every way your services can decline: the code, the kind of reason it is, and the message a person reads. Services name a code; the catalog supplies the rest. Every decline a service can produce has an entry, and so does every code `error!` raises with.
 
 The examples in these docs use the codes in the [Example Code Catalog](/reference/example-catalog).
 
 ```yaml
-# config/servus/errors.yml
-errors:
+# config/servus/codes/codes.yml
+codes:
   treasury:
     insufficient_funds:
       kind: unprocessable
@@ -23,19 +23,19 @@ errors:
 ```ruby
 decline(:"treasury.insufficient_funds", data: { available: 10 })
 
-result.reason.code     # => :"treasury.insufficient_funds"
-result.reason.kind     # => :unprocessable
-result.reason.message  # => "Only 10 gold dragons available"
+result.reason.code    # => :"treasury.insufficient_funds"
+result.reason.kind    # => :unprocessable
+result.reason.message # => "Only 10 gold dragons available"
 ```
 
-Servus reads `config/servus/errors.yml`: at boot in Rails, and otherwise the first time the catalog is needed, such as when the first reason is built. `rails g servus:install` writes a starter file. A decline names the full code of an entry, so add an entry before the first `decline` that uses it.
+Servus reads every `.yml` file under `config/servus/codes/`: at boot in Rails, and otherwise the first time the catalog is needed, such as when the first reason is built. `rails g servus:install` writes a starter file, `config/servus/codes/codes.yml`. A decline names the full code of an entry, so add an entry before the first `decline` that uses it.
 
 ## Entries and groups
 
 Under `errors:`, a hash with a `kind` key is an **entry**. Any other hash is a **group**. An entry's code is the dotted path to it, so the catalog can be flat, nested, or both:
 
 ```yaml
-errors:
+codes:
   account_frozen:           # code: account_frozen
     kind: legal_hold        # a kind the catalog adds, see Kinds below
     description: A court order has frozen the account. Nothing moves in or out until it is lifted.
@@ -97,7 +97,7 @@ The top-level `kinds:` section adds a kind or changes a default's status:
 kinds:
   legal_hold: 451
 
-errors:
+codes:
   account_frozen:
     kind: legal_hold
     description: A court order has frozen the account. Nothing moves in or out until it is lifted.
@@ -138,13 +138,13 @@ A message is one string, written in the default language. Translations go in you
 
 ### I18n
 
-Translations live in your locale files, under `servus.errors.<code>`:
+Translations live in your locale files, under `servus.codes.<code>`:
 
 ```yaml
 # config/locales/es.yml
 es:
   servus:
-    errors:
+    codes:
       treasury:
         insufficient_funds: "Solo hay %{available} dragones de oro"
 ```
@@ -154,7 +154,7 @@ es:
 The message is resolved when `reason.message` is read. The first of these that exists is used:
 
 1. `message:` passed to `decline` or `error!`
-2. The I18n key `servus.errors.<code>`
+2. The I18n key `servus.codes.<code>`
 3. The catalog entry's `message`
 4. The kind in words, such as `"Not found"`
 
@@ -167,7 +167,7 @@ An entry's `data` is a JSON Schema. When a service declines with that code, the 
 ```ruby
 decline(:"treasury.insufficient_funds", data: { available: "ten" })
 # => raises Servus::InvalidResultError:
-#    Invalid data for error treasury.insufficient_funds from Treasury::TransferGold::Service:
+#    Invalid data for decline treasury.insufficient_funds from Treasury::TransferGold::Service:
 #    value at `/available` is not an integer
 ```
 
@@ -175,19 +175,18 @@ Clients can then rely on the shape of a reason's data as they rely on a result's
 
 ## Where the catalog lives
 
-By default, `config/servus/errors.yml`, relative to the application root. Repoint it with `config.codes_path`, which takes a path or a glob:
+By default, every `.yml` file under `config/servus/codes/` (`config/servus/codes/**/*.yml`), relative to the application root. Repoint it with `config.codes_path`, which takes a path or a glob:
 
 ```ruby
 # config/initializers/servus.rb
 Servus.configure do |config|
-  config.codes_path = "config/servus/codes/**/*.yml"
+  config.codes_path = "config/catalog/*.yml"
 end
 ```
 
 With a glob, every matching file is read into one catalog. Each file may hold `kinds:` and `errors:`. Two files that declare the same code stop the catalog from loading. When two files give one kind a status, the later file wins.
 
-A path or glob that matches no file is not an error. The catalog has no codes, and every `decline` then raises
- `Servus::Codes::UnknownCodeError`.
+A path or glob that matches no file is not an error. The catalog has no codes, and every `decline` then raises `Servus::Codes::UnknownCodeError`.
 
 Outside Rails, relative paths are taken from `config.root`, which defaults to the working directory.
 

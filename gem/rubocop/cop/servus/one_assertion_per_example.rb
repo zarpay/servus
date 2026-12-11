@@ -14,18 +14,18 @@ module RuboCop
       #
       # @example
       #   # bad
-      #   it 'builds the error' do
-      #     expect(error.code).to eq(:not_found)
-      #     expect(error.kind).to eq(:not_found)
+      #   it 'builds the reason' do
+      #     expect(reason.code).to eq(:not_found)
+      #     expect(reason.kind).to eq(:not_found)
       #   end
       #
       #   # good
       #   it 'has the code' do
-      #     expect(error.code).to eq(:not_found)
+      #     expect(reason.code).to eq(:not_found)
       #   end
       #
       #   it 'has the kind' do
-      #     expect(error.kind).to eq(:not_found)
+      #     expect(reason.kind).to eq(:not_found)
       #   end
       class OneAssertionPerExample < Base
         MSG       = 'Make exactly one assertion per example (found %<count>d).'

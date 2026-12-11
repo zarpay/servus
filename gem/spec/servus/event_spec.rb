@@ -149,7 +149,7 @@ RSpec.describe Servus::Event, :inline_jobs do
         class << self
           def call(**args)
             @called_with = args
-            Servus::Response.new(data: { result: 'success' })
+            Servus::Response.new(data: { result: 'done' })
           end
         end
 

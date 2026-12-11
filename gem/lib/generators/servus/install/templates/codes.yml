@@ -16,7 +16,7 @@
 # default language; translations go in your locale files under
 # servus.errors.<code>.
 #
-# errors:
+# codes:
 #   treasury:
 #     insufficient_funds:
 #       kind: unprocessable
@@ -26,4 +26,4 @@
 #         type: object
 #         required: [available]
 
-errors: {}
+codes: {}

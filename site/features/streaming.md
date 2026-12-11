@@ -33,7 +33,7 @@ end
 result = Reports::LedgerExport::Service.call(range: range)
 
 result.completed?  # => true
-result.data      # => #<Servus::Stream>
+result.data        # => #<Servus::Stream>
 result.data.each { |row| puts row[:amount] }   # the block runs now
 ```
 
@@ -69,7 +69,7 @@ The reader finds the reason on the stream once reading stops:
 stream = result.data
 rows = stream.to_a
 
-stream.reason  # => #<Servus::Reason treasury.ledger_locked (locked) ...>
+stream.reason # => #<Servus::Reason treasury.ledger_locked (locked) ...>
 ```
 
 An exception the service declares with [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) declines the stream the same way, when its block calls `decline` or it has `use:`. A block that returns a `complete` cannot end a stream, so the exception is raised to the reader. Any other exception is raised to whoever is reading.

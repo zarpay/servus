@@ -13,7 +13,7 @@ RSpec.describe Servus::Support::Lockdown do
       'LockdownTestService',
       Class.new(Servus::Base) do
         def call
-          success(nil)
+          complete(nil)
         end
       end
     )
@@ -30,7 +30,7 @@ RSpec.describe Servus::Support::Lockdown do
 
   it 'still allows invocation through the class method .call' do
     result = service_class.call
-    expect(result).to be_success
+    expect(result).to be_completed
   end
 
   it 'has no setting that turns it off' do

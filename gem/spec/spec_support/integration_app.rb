@@ -61,7 +61,7 @@ module Integration
           charged_amount: { type: 'number' }
         }
       },
-      failure: {
+      decline: {
         type: 'object',
         properties: {
           data: {
@@ -78,14 +78,14 @@ module Integration
 
     def call
       if user.balance < order.total
-        failure(
+        decline(
           :'records.invalid',
           message: 'Insufficient funds',
           data: { reason: 'insufficient_balance', balance: user.balance.to_f }
         )
       end
 
-      success(charged_amount: order.total.to_f, user_name: user.name)
+      complete(charged_amount: order.total.to_f, user_name: user.name)
     end
   end
 
@@ -105,7 +105,7 @@ module Integration
     }
 
     def call
-      success(
+      complete(
         from: sender.email,
         to_count: recipients.length,
         message: message

@@ -3,7 +3,7 @@
 require 'spec_helper'
 require 'active_support/core_ext/object/json'
 
-RSpec.describe Servus::Base, '#failure ending the service' do
+RSpec.describe Servus::Base, '#decline ending the service' do
   after { Servus::Events::Bus.clear }
 
   let(:service_class) do
@@ -19,7 +19,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
       def call
         account_open!
         steps << :withdrew
-        success({ withdrawn: true })
+        complete({ withdrawn: true })
       end
 
       private
@@ -27,7 +27,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
       def account_open!
         return if open
 
-        failure(:account_frozen, message: 'Account is closed', data: { reason: 'closed' })
+        decline(:account_frozen, message: 'Account is closed', data: { reason: 'closed' })
       end
     end
   end
@@ -39,42 +39,42 @@ RSpec.describe Servus::Base, '#failure ending the service' do
     expect(steps).to be_empty
   end
 
-  it 'answers a failed response' do
-    expect(service_class.call).not_to be_success
+  it 'answers a declined response' do
+    expect(service_class.call).not_to be_completed
   end
 
-  it "answers the failure's code, kind, message and data" do
-    expect(service_class.call).to be_service_failure(:account_frozen, kind: :conflict)
+  it "answers the reason's code, kind, message and data" do
+    expect(service_class.call).to be_declined(:account_frozen, kind: :conflict)
       .with_message('Account is closed')
       .with_data(reason: 'closed')
   end
 
   it 'leaves a passing check to continue' do
-    expect(service_class.call(open: true)).to be_success
+    expect(service_class.call(open: true)).to be_completed
   end
 
   it "uses the code's catalog message" do
     klass = Class.new(described_class) do
-      def call = failure(:'treasury.account_not_found')
+      def call = decline(:'treasury.account_not_found')
     end
 
-    expect(klass.call.error.message).to eq('Account not found')
+    expect(klass.call.reason.message).to eq('Account not found')
   end
 
-  it 'is logged as a failed result' do
+  it 'is logged as a declined result' do
     logger               = instance_spy(Logger)
     service_class.logger = logger
 
     service_class.call
 
-    expect(logger).to have_received(:warn).with(/failed in [\d.]+ms with error: account_frozen: Account is closed/)
+    expect(logger).to have_received(:warn).with(/declined in [\d.]+ms with reason: account_frozen: Account is closed/)
   end
 
-  it 'emits the events declared on failure' do
+  it 'emits the events declared on decline' do
     klass = Class.new(described_class) do
-      emits :account_refused, on: :failure
+      emits :account_refused, on: :decline
 
-      def call = failure(:'records.invalid', message: 'refused')
+      def call = decline(:'records.invalid', message: 'refused')
     end
     allow(Servus::Events::Bus).to receive(:emit)
 
@@ -84,32 +84,32 @@ RSpec.describe Servus::Base, '#failure ending the service' do
       .with(:account_refused, have_attributes(code: :'records.invalid', message: 'refused'), service: klass)
   end
 
-  it 'validates the error against the failure schema' do
+  it 'validates the reason against the decline schema' do
     klass = Class.new(described_class) do
-      schema failure: { type: 'object', properties: { data: { properties: { reason: { type: 'string' } } } } }
+      schema decline: { type: 'object', properties: { data: { properties: { reason: { type: 'string' } } } } }
 
-      def call = failure(:'records.invalid', message: 'refused', data: { reason: 123 })
+      def call = decline(:'records.invalid', message: 'refused', data: { reason: 123 })
     end
 
-    expect { klass.call }.to raise_error(Servus::ValidationError, /Invalid failure records.invalid/)
+    expect { klass.call }.to raise_error(Servus::ValidationError, /Invalid decline records.invalid/)
   end
 
   it "validates its data against the code's catalog schema" do
     klass = Class.new(described_class) do
-      def call = failure(:'treasury.insufficient_funds', data: { available: 'ten' })
+      def call = decline(:'treasury.insufficient_funds', data: { available: 'ten' })
     end
 
     expect { klass.call }
-      .to raise_error(Servus::InvalidResultError, /Invalid data for error treasury.insufficient_funds/)
+      .to raise_error(Servus::InvalidResultError, /Invalid data for decline treasury.insufficient_funds/)
   end
 
   it 'reports missing data as invalid before the message that needs it is read' do
     klass = Class.new(described_class) do
-      def call = failure(:'treasury.insufficient_funds', data: {})
+      def call = decline(:'treasury.insufficient_funds', data: {})
     end
 
     expect { klass.call }
-      .to raise_error(Servus::InvalidResultError, /Invalid data for error treasury.insufficient_funds/)
+      .to raise_error(Servus::InvalidResultError, /Invalid data for decline treasury.insufficient_funds/)
   end
 
   context 'when call has rescue and ensure clauses' do
@@ -118,9 +118,9 @@ RSpec.describe Servus::Base, '#failure ending the service' do
       ran = self.ran
       Class.new(described_class) do
         define_method(:call) do
-          failure(:'records.invalid', message: 'refused')
+          decline(:'records.invalid', message: 'refused')
         rescue StandardError
-          success({ rescued: true })
+          complete({ rescued: true })
         ensure
           ran << :ensure
         end
@@ -128,7 +128,7 @@ RSpec.describe Servus::Base, '#failure ending the service' do
     end
 
     it 'is not rescued as an exception' do
-      expect(klass.call).not_to be_success
+      expect(klass.call).not_to be_completed
     end
 
     it 'runs ensure' do
@@ -140,25 +140,25 @@ RSpec.describe Servus::Base, '#failure ending the service' do
 
   it 'ends only the service that called it' do
     inner = Class.new(described_class) do
-      def call = failure(:'records.invalid', message: 'inner refused')
+      def call = decline(:'records.invalid', message: 'inner refused')
     end
     outer = Class.new(described_class) do
       define_method(:call) do
         result = inner.call
-        success({ inner_failed: !result.success? })
+        complete({ inner_declined: !result.completed? })
       end
     end
 
-    expect(outer.call).to be_service_success.and(have_attributes(data: have_attributes(inner_failed: true)))
+    expect(outer.call).to be_completed.and(have_attributes(data: have_attributes(inner_declined: true)))
   end
 
   it 'passes through rescue_from untouched' do
     klass = Class.new(described_class) do
       rescue_from ArgumentError, use: :'ledger.unbalanced'
 
-      def call = failure(:'records.invalid', message: 'refused')
+      def call = decline(:'records.invalid', message: 'refused')
     end
 
-    expect(klass.call.error.message).to eq('refused')
+    expect(klass.call.reason.message).to eq('refused')
   end
 end

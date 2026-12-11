@@ -41,9 +41,9 @@ RSpec.describe RuboCop::Cop::Servus::MethodsInOwnFile, :config do
   end
 
   it 'accepts methods in a class' do
-    expect_no_offenses(<<~RUBY, 'lib/servus/errors/exceptions.rb')
+    expect_no_offenses(<<~RUBY, 'lib/servus/codes/exceptions.rb')
       module Servus
-        module Errors
+        module Codes
           class UnknownCodeError < StandardError
             def self.for(name); end
           end
@@ -53,9 +53,9 @@ RSpec.describe RuboCop::Cop::Servus::MethodsInOwnFile, :config do
   end
 
   it 'accepts methods in a block' do
-    expect_no_offenses(<<~RUBY, 'lib/servus/errors/entry.rb')
+    expect_no_offenses(<<~RUBY, 'lib/servus/codes/entry.rb')
       module Servus
-        module Errors
+        module Codes
           Entry = Struct.new(:code) do
             def data_schema; end
           end

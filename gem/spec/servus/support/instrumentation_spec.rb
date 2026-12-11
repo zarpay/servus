@@ -33,7 +33,7 @@ RSpec.describe Servus::Support::Instrumentation do
   after { Servus::Events::Bus.clear }
 
   describe 'call.servus' do
-    it 'reports a success with the service, its args and the response' do
+    it 'reports a completion with the service, its args and the response' do
       greeter = service('Greeter') do
         schema arguments: {
           type: 'object',
@@ -43,7 +43,7 @@ RSpec.describe Servus::Support::Instrumentation do
           }
         }
 
-        def call = success({ greeting: "Hi #{name}" })
+        def call = complete({ greeting: "Hi #{name}" })
       end
 
       event = notifications('call.servus') { greeter.call(name: 'Ada') }.sole
@@ -51,42 +51,42 @@ RSpec.describe Servus::Support::Instrumentation do
       expect(event.payload).to include(
         service: greeter,
         args: { name: 'Ada' },
-        outcome: :success,
+        outcome: :complete,
         response: an_object_having_attributes(data: { greeting: 'Hi Ada' })
       )
     end
 
-    it 'reports a failure response as :failure' do
-      failing = service('Failing') { def call = failure(:'records.invalid', message: 'nope') }
+    it 'reports a declined response as :decline' do
+      declining = service('Declining') { def call = decline(:'records.invalid', message: 'nope') }
 
-      event = notifications('call.servus') { failing.call }.sole
+      event = notifications('call.servus') { declining.call }.sole
 
       expect(event.payload).to include(
-        outcome: :failure,
-        response: an_object_having_attributes(error: an_object_having_attributes(message: 'nope'))
+        outcome: :decline,
+        response: an_object_having_attributes(reason: an_object_having_attributes(message: 'nope'))
       )
     end
 
-    it 'reports failure! as :failure' do
-      failing = service('FailingBang') { def call = failure(:'records.invalid', message: 'nope') }
+    it 'reports decline as :decline' do
+      declining = service('DecliningCall') { def call = decline(:'records.invalid', message: 'nope') }
 
-      expect(notifications('call.servus') { failing.call }.sole.payload).to include(outcome: :failure)
+      expect(notifications('call.servus') { declining.call }.sole.payload).to include(outcome: :decline)
     end
 
-    it 'reports a failed guard as a :failure' do
-      stub_const('FrozenGuard', Class.new(Servus::Guard) { def verify = failure(:account_frozen) })
+    it 'reports a guard that did not pass as a :decline' do
+      stub_const('FrozenGuard', Class.new(Servus::Guard) { def verify = decline(:account_frozen) })
       guarded = service('Guarded') do
         def call
           FrozenGuard.enforce!
-          success({})
+          complete({})
         end
       end
 
       event = notifications('call.servus') { guarded.call }.sole
 
       expect(event.payload).to include(
-        outcome: :failure,
-        response: an_object_having_attributes(error: an_object_having_attributes(code: :account_frozen))
+        outcome: :decline,
+        response: an_object_having_attributes(reason: an_object_having_attributes(code: :account_frozen))
       )
     end
 
@@ -94,7 +94,7 @@ RSpec.describe Servus::Support::Instrumentation do
       strict = service('StrictArguments') do
         schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
 
-        def call = success({})
+        def call = complete({})
       end
 
       event = notifications('call.servus') { strict.call(id: 'x') }.sole
@@ -106,7 +106,7 @@ RSpec.describe Servus::Support::Instrumentation do
       strict = service('StrictResult') do
         schema result: { type: 'object', required: ['id'] }
 
-        def call = success({})
+        def call = complete({})
       end
 
       event = notifications('call.servus') { strict.call }.sole
@@ -117,9 +117,9 @@ RSpec.describe Servus::Support::Instrumentation do
     it 'reports an emitted event payload that fails its schema as an InvalidEventError' do
       payload_event
       emitting = service('BadEmitter') do
-        emits :instrumented, on: :success, with: ->(_) { { id: 'x' } }
+        emits :instrumented, on: :complete, with: ->(_) { { id: 'x' } }
 
-        def call = success({})
+        def call = complete({})
       end
 
       event = notifications('call.servus') { emitting.call }.sole
@@ -132,7 +132,7 @@ RSpec.describe Servus::Support::Instrumentation do
       emitting    = service('BodyEmitter') do
         define_method(:call) do
           event_class.emit({ id: 'x' })
-          success({})
+          complete({})
         end
       end
 
@@ -183,11 +183,11 @@ RSpec.describe Servus::Support::Instrumentation do
         notifications('call.servus') { rescued.call }.sole.payload
       end
 
-      it 'reports the failure the caller gets' do
+      it 'reports the decline the caller gets' do
         expect(payload).to include(
-          outcome: :failure,
+          outcome: :decline,
           response: an_object_having_attributes(
-            error: an_object_having_attributes(
+            reason: an_object_having_attributes(
               kind: :internal,
               cause: an_object_having_attributes(message: 'boom')
             )
@@ -208,7 +208,7 @@ RSpec.describe Servus::Support::Instrumentation do
           schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
           rescue_from Servus::ValidationError, use: :'records.invalid'
 
-          def call = success({})
+          def call = complete({})
         end
       end
 
@@ -235,7 +235,7 @@ RSpec.describe Servus::Support::Instrumentation do
           }
         }
 
-        def call = success({})
+        def call = complete({})
       end
 
       event = notifications('call.servus') { login.call(user: 'ada', password: 'secret') }.sole
@@ -249,7 +249,7 @@ RSpec.describe Servus::Support::Instrumentation do
       strict = service('StrictInner') do
         schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
 
-        def call = success({})
+        def call = complete({})
       end
       outer = service('Outer') do
         define_method(:call) { strict.call(id: 'x') }
@@ -265,11 +265,11 @@ RSpec.describe Servus::Support::Instrumentation do
   describe 'call.servus context and timing' do
     it "counts the call's database queries and their time, nested calls included" do
       MemoryDatabase.connect!
-      inner = service('CountedInner') { def call = success(n: ActiveRecord::Base.connection.select_value('SELECT 1')) }
+      inner = service('CountedInner') { def call = complete(n: ActiveRecord::Base.connection.select_value('SELECT 1')) }
       outer = service('CountedOuter') do
         define_method(:call) do
           ActiveRecord::Base.connection.select_value('SELECT 1')
-          success(n: inner.call.data[:n])
+          complete(n: inner.call.data[:n])
         end
       end
 
@@ -285,13 +285,13 @@ RSpec.describe Servus::Support::Instrumentation do
 
     let(:uuid) { /\A[0-9a-f-]{36}\z/ }
 
-    let(:inner) { service('InnerCall') { def call = success({}) } }
+    let(:inner) { service('InnerCall') { def call = complete({}) } }
     let(:outer) do
       called = inner
       service('OuterCall') do
         define_method(:call) do
           called.call
-          success({})
+          complete({})
         end
       end
     end
@@ -301,7 +301,7 @@ RSpec.describe Servus::Support::Instrumentation do
       probe = service('Probe') do
         define_method(:call) do
           seen = Servus.context
-          success({})
+          complete({})
         end
       end
 
@@ -339,15 +339,15 @@ RSpec.describe Servus::Support::Instrumentation do
       expect(events.map { |event| event.payload[:correlation_id] }.uniq.size).to eq(2)
     end
 
-    it 'carries the code and kind of a failure' do
-      failing = service('KindFailing') { def call = failure(:account_frozen) }
+    it 'carries the code and kind of a decline' do
+      declining = service('KindDeclining') { def call = decline(:account_frozen) }
 
-      payload = notifications('call.servus') { failing.call }.sole.payload
+      payload = notifications('call.servus') { declining.call }.sole.payload
 
-      expect(payload).to include(outcome: :failure, code: :account_frozen, kind: :conflict)
+      expect(payload).to include(outcome: :decline, code: :account_frozen, kind: :conflict)
     end
 
-    it 'has no code or kind for a success' do
+    it 'has no code or kind for a completion' do
       payload = notifications('call.servus') { inner.call }.sole.payload
 
       expect(payload).to include(code: nil, kind: nil)
@@ -357,7 +357,7 @@ RSpec.describe Servus::Support::Instrumentation do
       slow = service('Slow') do
         def call
           sleep 0.02
-          success({})
+          complete({})
         end
       end
 
@@ -411,7 +411,7 @@ RSpec.describe Servus::Support::Instrumentation do
         [
           an_object_having_attributes(
             name: 'call.servus',
-            payload: include(service: AsyncEmailService, outcome: :success)
+            payload: include(service: AsyncEmailService, outcome: :complete)
           ),
           an_object_having_attributes(name: 'enqueue.servus')
         ]
@@ -432,9 +432,9 @@ RSpec.describe Servus::Support::Instrumentation do
     it 'is sent inside the call.servus of the emitting service' do
       payload_event
       emitting = service('Emitter') do
-        emits :instrumented, on: :success, with: ->(_) { { id: 1 } }
+        emits :instrumented, on: :complete, with: ->(_) { { id: 1 } }
 
-        def call = success({})
+        def call = complete({})
       end
 
       events = notifications(/\A(call|emit)\.servus\z/) { emitting.call }

@@ -148,7 +148,7 @@ A decline with any other code raises `Servus::InvalidResultError`, as a result t
 ```ruby
 decline(:"treasury.account_not_found")
 # => raises Servus::InvalidResultError:
-#    Invalid failure treasury.account_not_found from Treasury::TransferGold::Service:
+#    Invalid decline treasury.account_not_found from Treasury::TransferGold::Service:
 #    value at `/code` is not one of: ["treasury.same_account", "treasury.insufficient_funds", "treasury.ledger_unavailable"]
 ```
 

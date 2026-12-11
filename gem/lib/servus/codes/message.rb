@@ -9,14 +9,14 @@ module Servus
     # @api private
     module Message
       class << self
-        # The first of: the I18n key +servus.errors.<code>+, the catalog
+        # The first of: the I18n key +servus.codes.<code>+, the catalog
         # entry's message, the kind in words. A template is filled in with
         # the reason's data.
         #
         # @param reason [Servus::Reason]
         # @return [String]
         def for(reason)
-          template = I18n.t(:"servus.errors.#{reason.code}", default: nil)
+          template = I18n.t(:"servus.codes.#{reason.code}", default: nil)
           template ||= reason.entry.message if reason.entry
           return reason.kind.to_s.humanize if template.nil?
 

@@ -111,7 +111,7 @@ RSpec.describe Servus::Extensions::Async::Call, '.call_async', type: :job do
   end
 
   # With the :inline and :test adapters, perform_later runs the service — so a
-  # service's own failure surfaces here. Wrapping it as an enqueue failure would
+  # service's own exception surfaces here. Wrapping it as an enqueue failure would
   # blame the wrong layer and hide the real cause.
   it 'lets a service error through rather than reporting an enqueue failure' do
     allow(job_class).to receive(:perform_later)

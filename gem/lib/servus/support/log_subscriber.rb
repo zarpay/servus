@@ -80,9 +80,10 @@ module Servus
 
         service = payload[:service]
         written = payload[:written]
+        reason  = payload[:reason]
 
-        if payload[:reason]
-          service.logger.warn("#{service.name} stream declined after #{written} values with reason: #{payload[:reason]}")
+        if reason
+          service.logger.warn("#{service.name} stream declined after #{written} values with reason: #{reason}")
         else
           service.logger.info("#{service.name} streamed #{written} values")
         end

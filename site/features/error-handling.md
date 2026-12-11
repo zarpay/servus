@@ -29,8 +29,8 @@ end
 The code is the full code of an entry in the catalog. The entry supplies the kind and the message:
 
 ```yaml
-# config/servus/errors.yml
-errors:
+# config/servus/codes/codes.yml
+codes:
   treasury:
     same_account:
       kind: unprocessable
@@ -119,9 +119,9 @@ Use `data:` to attach structured information. A Hash is wrapped in a `DataObject
 decline(:"treasury.insufficient_funds", data: { available: 10, required: 50 })
 
 # Caller can access:
-result.reason.message         # => "Only 10 gold dragons available"
-result.reason.data.available  # => 10
-result.reason.data.required   # => 50
+result.reason.message        # => "Only 10 gold dragons available"
+result.reason.data.available # => 10
+result.reason.data.required  # => 50
 ```
 
 Decline data lives on the reason. `result.data` is `nil` for a declined response.
@@ -133,20 +133,20 @@ Decline data lives on the reason. `result.data` is `nil` for a declined response
 ```ruby
 reason = result.reason
 
-reason.code     # => :"treasury.insufficient_funds"
-reason.kind     # => :unprocessable
-reason.message  # => "Only 10 gold dragons available"
-reason.data     # => { available: 10, required: 50 }, read as reason.data.available
-reason.cause    # => nil, or the exception rescue_from converted
-reason.to_h     # => { code: ..., kind: ..., message: ..., data: { available: 10, required: 50 } }
+reason.code    # => :"treasury.insufficient_funds"
+reason.kind    # => :unprocessable
+reason.message # => "Only 10 gold dragons available"
+reason.data    # => { available: 10, required: 50 }, read as reason.data.available
+reason.cause   # => nil, or the exception rescue_from converted
+reason.to_h    # => { code: ..., kind: ..., message: ..., data: { available: 10, required: 50 } }
 ```
 
 `matches?` takes a full code, or a group the code sits under, or `kind:`:
 
 ```ruby
-reason.matches?(:"treasury.insufficient_funds")  # => true, the code
-reason.matches?(:treasury)                       # => true, a group
-reason.matches?(kind: :unprocessable)            # => true, the kind
+reason.matches?(:"treasury.insufficient_funds") # => true, the code
+reason.matches?(:treasury)                      # => true, a group
+reason.matches?(kind: :unprocessable)           # => true, the kind
 ```
 
 A name that is neither a code nor a group in the catalog raises `Servus::Codes::UnknownCodeError`, so a typo raises instead of matching nothing. An unknown kind raises `ArgumentError`.
@@ -201,11 +201,11 @@ end
 If `ActiveRecord::RecordNotFound` is raised anywhere in `call`, the caller receives:
 
 ```ruby
-result.completed?      # => false
-result.reason.code     # => :"treasury.account_not_found"
-result.reason.kind     # => :not_found
-result.reason.message  # => "Account not found"
-result.reason.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
+result.completed?     # => false
+result.reason.code    # => :"treasury.account_not_found"
+result.reason.kind    # => :not_found
+result.reason.message # => "Account not found"
+result.reason.cause   # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
 ```
 
 The response then takes the same path as any decline: its data is checked against the catalog entry and the service's decline schema, it is logged as `declined`, and the service's `on: :decline` events fire. A `rescue_from` covers what the service's code raises; arguments that break the schema still raise `Servus::InvalidArgumentsError`.
@@ -303,6 +303,5 @@ A decline with a code the enum does not list raises `Servus::InvalidResultError`
 | Business rule prevents the action | `decline(...)` | Caller can handle it — it's an expected outcome |
 | A rule several services share | A [guard](/features/guards) | Written once, enforced by name with `SomeGuard.enforce!(...)`, which declines like `decline` |
 | Input violates the schema | Schema validation | Caught before `call` runs — see [Schema Validation](/features/schema-validation) |
-| External dependency times out | `rescue_from` | Converts infrastructure exceptions into declines the caller can handle
- |
+| External dependency times out | `rescue_from` | Converts infrastructure exceptions into declines the caller can handle |
 | System invariant is broken | `error!()` or let it raise | The application is in a bad state — don't normalize it |

@@ -1,10 +1,10 @@
 # Manifest
 
-`Servus.manifest` describes everything Servus knows about an application: its services, events, guards and code catalog. It is plain data, ready for JSON, so a script, a test or a tool can read what services exist, what they take, what they emit and how they fail, without running them.
+`Servus.manifest` describes everything Servus knows about an application: its services, events, guards and code catalog. It is plain data, ready for JSON, so a script, a test or a tool can read what services exist, what they take, what they emit and how they decline, without running them.
 
 ```ruby
 manifest = Servus.manifest
-manifest.keys # => [:services, :events, :guards, :errors]
+manifest.keys # => [:services, :events, :guards, :codes]
 
 manifest[:services].find { |service| service[:name] == "Treasury::TransferGold::Service" }
 ```
@@ -59,9 +59,9 @@ One entry per service:
 | Key | Value |
 | --- | --- |
 | `name` | The class name |
-| `schemas` | Each schema the service declares, by type: `arguments`, `result`, `failure`, `stream`. The codes a service can fail with are in its `failure` schema's `code` enum, when it lists them |
+| `schemas` | Each schema the service declares, by type: `arguments`, `result`, `decline`, `stream`. The codes a service can decline with are in its `decline` schema's `code` enum, when it lists them |
 | `rescue_from` | Each declaration: its `exceptions`, the `code` it uses, and `handled_by`, `:code` or `:block` |
-| `emits` | Each event it emits: the `event`, `on` (`:success`, `:failure` or `:error!`) and whether it is `conditional` |
+| `emits` | Each event it emits: the `event`, `on` (`:complete`, `:decline` or `:error!`) and whether it is `conditional` |
 | `lazily` | Each [lazy resolver](/features/lazy-resolvers): the class it `finds`, the key it finds `by`, and whether it is `optional` |
 | `async` | The service's job: its `job` class name, `queue` and `priority`, or `nil` without ActiveJob. A job on ActiveJob's default queue shows its name, `"default"`. A queue chosen by a block of the app's own shows as `nil` |
 
@@ -79,7 +79,7 @@ One entry per service:
     { "exceptions": ["Timeout::Error"], "code": "treasury.ledger_unavailable", "handled_by": "code" }
   ],
   "emits": [
-    { "event": "gold_transferred_event", "on": "success", "conditional": false }
+    { "event": "gold_transferred_event", "on": "complete", "conditional": false }
   ],
   "lazily": {},
   "async": null
@@ -102,7 +102,7 @@ One entry per registered event:
 
 One entry per guard, by `name`.
 
-### Errors
+### Codes
 
 The [code catalog](/features/code-catalog): `kinds`, each kind with its status, and `codes`, one entry per code:
 

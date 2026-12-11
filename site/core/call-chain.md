@@ -174,10 +174,10 @@ end
 # Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNotFound - Couldn't find Account with 'id'=999
 
 # With rescue_from:
-# result.completed?      # => false
-# result.reason.code     # => :"treasury.account_not_found"
-# result.reason.kind     # => :not_found
-# result.reason.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
+# result.completed?     # => false
+# result.reason.code    # => :"treasury.account_not_found"
+# result.reason.kind    # => :not_found
+# result.reason.cause   # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
 ```
 
 With `rescue_from`, the exception becomes a declined `Response` — the caller gets `result.completed? # => false` instead of an exception. That response goes through the rest of the chain like any other: it is validated against the catalog entry and the decline schema, logged as a `declined` line, and emits the service's decline events.

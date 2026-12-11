@@ -1,15 +1,15 @@
 # frozen_string_literal: true
 
-RSpec.describe Servus::Errors::Catalog do
-  subject(:catalog) { Servus::Errors.catalog }
+RSpec.describe Servus::Codes::Catalog do
+  subject(:catalog) { Servus::Codes.catalog }
 
   def load(*documents, &block)
-    with_error_catalog(*documents, &block || proc { |loaded| loaded })
+    with_code_catalog(*documents, &block || proc { |loaded| loaded })
   end
 
   describe 'reading entries' do
     it 'reads flat and nested entries, naming each by its dotted path' do
-      expect(catalog.codes).to include(:account_frozen, :'treasury.insufficient_funds', :'payments.card.declined')
+      expect(catalog.codes).to include(:account_frozen, :'treasury.insufficient_funds', :'payments.card.refused')
     end
 
     it 'reads an entry with its kind, description, message and data schema' do
@@ -22,7 +22,7 @@ RSpec.describe Servus::Errors::Catalog do
     end
 
     it 'holds only the codes its files declare' do
-      expect(load("errors: {}\n").codes).to be_empty
+      expect(load("codes: {}\n").codes).to be_empty
     end
   end
 
@@ -50,7 +50,7 @@ RSpec.describe Servus::Errors::Catalog do
     end
 
     it 'is false for a code' do
-      expect(catalog.group?(:'payments.card.declined')).to be(false)
+      expect(catalog.group?(:'payments.card.refused')).to be(false)
     end
 
     it 'is false for a partial segment' do
@@ -60,67 +60,67 @@ RSpec.describe Servus::Errors::Catalog do
 
   describe 'what it refuses' do
     it 'refuses a code declared in two files, naming both' do
-      document = "errors:\n  twice: { kind: conflict, message: Twice }\n"
+      document = "codes:\n  twice: { kind: conflict, message: Twice }\n"
 
       expect { load(document, document) }.to raise_error(
-        Servus::Errors::InvalidCatalogError,
+        Servus::Codes::InvalidCatalogError,
         /twice is declared in both .+ and .+/
       )
     end
 
     it 'refuses an entry with an unknown kind' do
-      expect { load("errors:\n  odd: { kind: teapot, message: Odd }\n") }.to raise_error(
-        Servus::Errors::InvalidCatalogError,
+      expect { load("codes:\n  odd: { kind: teapot, message: Odd }\n") }.to raise_error(
+        Servus::Codes::InvalidCatalogError,
         /odd has unknown kind teapot. Known: bad_request/
       )
     end
 
     it 'refuses a message given per locale, pointing at the locale files' do
-      expect { load("errors:\n  odd: { kind: conflict, message: { en: Odd, es: Raro } }\n") }.to raise_error(
-        Servus::Errors::InvalidCatalogError,
-        /odd has a message that is not a String.*servus.errors.odd/
+      expect { load("codes:\n  odd: { kind: conflict, message: { en: Odd, es: Raro } }\n") }.to raise_error(
+        Servus::Codes::InvalidCatalogError,
+        /odd has a message that is not a String.*servus.codes.odd/
       )
     end
 
     it 'refuses an entry with no kind, naming the file and the code' do
-      expect { load("errors:\n  ledger:\n    odd: { message: Odd }\n") }.to raise_error(
-        Servus::Errors::InvalidCatalogError,
+      expect { load("codes:\n  ledger:\n    odd: { message: Odd }\n") }.to raise_error(
+        Servus::Codes::InvalidCatalogError,
         /\.yml: ledger\.odd has no kind:\. An entry takes kind:/
       )
     end
 
     it 'refuses an entry whose kind is misspelled' do
-      expect { load("errors:\n  odd: { knd: conflict, message: Odd }\n") }.to raise_error(
-        Servus::Errors::InvalidCatalogError,
+      expect { load("codes:\n  odd: { knd: conflict, message: Odd }\n") }.to raise_error(
+        Servus::Codes::InvalidCatalogError,
         /odd has no kind:/
       )
     end
 
     it 'refuses an empty entry' do
-      expect { load("errors:\n  odd:\n") }.to raise_error(
-        Servus::Errors::InvalidCatalogError,
+      expect { load("codes:\n  odd:\n") }.to raise_error(
+        Servus::Codes::InvalidCatalogError,
         /\.yml: odd is empty/
       )
     end
 
     it 'refuses a key an entry does not take, naming the file and the code' do
-      expect { load("errors:\n  odd: { kind: conflict, status: 409 }\n") }.to raise_error(
-        Servus::Errors::InvalidCatalogError,
+      expect { load("codes:\n  odd: { kind: conflict, status: 409 }\n") }.to raise_error(
+        Servus::Codes::InvalidCatalogError,
         /\.yml: odd has status:, which an entry does not take\. An entry takes kind:, message:/
       )
     end
 
     it 'refuses a kind that is not a name' do
-      expect { load("errors:\n  odd: { kind: , message: Odd }\n") }.to raise_error(
-        Servus::Errors::InvalidCatalogError,
+      expect { load("codes:\n  odd: { kind: , message: Odd }\n") }.to raise_error(
+        Servus::Codes::InvalidCatalogError,
         /odd has kind: nil/
       )
     end
 
-    it 'refuses errors: that is not a mapping' do
-      expect { load("errors:\n  - odd\n") }.to raise_error(
-        Servus::Errors::InvalidCatalogError,
-        /errors: must hold groups and entries/
+    it 'refuses codes: that is not a mapping' do
+      expect { load("codes:\n  - odd\n") }.to raise_error(
+        Servus::Codes::InvalidCatalogError,
+        /codes: must hold groups and entries/
       )
     end
 

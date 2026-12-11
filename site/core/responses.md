@@ -78,10 +78,10 @@ result.reason.message  # => "Cannot transfer to the same account"
 decline(:"payments.card.refused", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
 
 # Caller can access:
-result.reason.message            # => "Card refused"
-result.reason.data.reason        # => "insufficient_funds"
-result.reason.data.decline_code  # => "do_not_honor"
-result.data                      # => nil
+result.reason.message           # => "Card refused"
+result.reason.data.reason       # => "insufficient_funds"
+result.reason.data.decline_code # => "do_not_honor"
+result.data                     # => nil
 ```
 
 ### Codes and kinds
