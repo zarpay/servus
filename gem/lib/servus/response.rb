@@ -1,36 +1,36 @@
 # frozen_string_literal: true
 
 module Servus
-  # What every service call returns: a success carrying data, or a failure
-  # carrying an error.
+  # What every service call returns: a completion carrying data, or a decline
+  # carrying a reason.
   #
   # @example
   #   result = Treasury::TransferGold::Service.call(**params)
-  #   result.success? ? result.data : result.error.message
+  #   result.completed? ? result.data : result.reason.message
   class Response
     # @return [Object, nil] what the service produced; a Hash is wrapped in a
-    #   {Servus::Support::DataObject}. Always nil on failure: a failure's
-    #   detail is on +error.data+.
+    #   {Servus::Support::DataObject}. Always nil on a decline: a decline's
+    #   detail is on +reason.data+.
     attr_reader :data
 
-    # @return [Servus::Error, nil] nil on success
-    attr_reader :error
+    # @return [Servus::Reason, nil] nil when the service completed
+    attr_reader :reason
 
     # @param data [Object, nil]
-    # @param error [Servus::Error, nil]
-    def initialize(data: nil, error: nil)
-      @data  = Support::DataObject.wrap(data)
-      @error = error
+    # @param reason [Servus::Reason, nil]
+    def initialize(data: nil, reason: nil)
+      @data   = Support::DataObject.wrap(data)
+      @reason = reason
     end
 
     # @return [Boolean]
-    def success?
-      error.nil?
+    def completed?
+      reason.nil?
     end
 
     # @return [Boolean]
-    def failure?
-      !success?
+    def declined?
+      !completed?
     end
   end
 end

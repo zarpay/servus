@@ -7,10 +7,10 @@
 # @example
 #   result = <%= service_class_name %>.call<%= call_arguments('value') %>
 #
-#   if result.success?
+#   if result.completed?
 #     result.data # => { ... }
 #   else
-#     result.error.message # => "Error description"
+#     result.reason.message # => "Why it declined"
 #   end
 #
 # @example Async execution (via ActiveJob)
@@ -48,15 +48,15 @@ class Service < Servus::Base
   # private reader of its name, such as `<%= parameter_names.first %>`.
   #
 <%- end -%>
-  # @example Returning success
-  #   success(user_id: 123, status: 'active')
+  # @example Completing
+  #   complete(user_id: 123, status: 'active')
   #
-  # @example Failing, which ends the service
-  #   failure(:"accounts.not_found") # the full code of an entry in your error catalog
+  # @example Declining, which ends the service
+  #   decline(:"accounts.not_found") # the full code of an entry in your code catalog
 <%- end -%>
   def call
     # TODO: Implement service logic here
-    success({})
+    complete({})
   end
 end
 <%- end -%>

@@ -9,7 +9,7 @@ require "rails_helper"
 # Features exercised:
 #   - .call_async from inside a service, with each scheduling option
 #   - emits ..., if: and unless: as a Symbol; unless: as a lambda
-#   - emits ..., on: :failure with the default payload
+#   - emits ..., on: :decline with the default payload
 #   - Event metadata: the emitting service, actor and correlation id
 #   - A result schema and async settings inherited from a base service
 #
@@ -28,7 +28,7 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     it "counts the ravens and lists who they went to" do
       result = broadcast
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(result.data[:ravens_sent]).to eq(2)
       expect(result.data[:issued_by]).to eq(issuer.id)
       expect(result.data[:recipients].pluck(:name)).to contain_exactly("Tully", "Arryn")
@@ -40,10 +40,10 @@ RSpec.describe Ravens::BroadcastDecree::Service do
       expect(broadcast.data[:recipients].pluck(:name)).to contain_exactly("Tully", "Arryn")
     end
 
-    it "fails when no house is left to hear it" do
+    it "declines when no house is left to hear it" do
       House.where.not(id: issuer.id).destroy_all
 
-      expect(broadcast).to be_service_failure(:"ravens.no_recipients").with_message("No house is left to hear the decree")
+      expect(broadcast).to be_declined(:"ravens.no_recipients").with_message("No house is left to hear the decree")
     end
   end
 
@@ -129,21 +129,22 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     end
 
     # The issuer does not exist. ApplicationService turns the exception into
-    # a :record_not_found failure, which the lambda matches.
+    # a :record_not_found decline, which the lambda matches.
     it "does not emit when the lambda returns true" do
       expect { described_class.call(house_id: 999_999, message: "Hello") }
         .not_to emit_event(:decree_unheard_event)
     end
   end
 
-  # With no `with:` and no block, a failure's payload is its error.
-  describe "the default failure payload" do
-    it "is the error" do
+  # With no `with:` and no block, a decline's payload is its reason. The
+  # event's notification, which emit_event reads, publishes it as its to_h.
+  describe "the default decline payload" do
+    it "is the reason" do
       House.where.not(id: issuer.id).destroy_all
 
       expect { broadcast }
         .to emit_event(DecreeUnheardEvent)
-        .with(have_attributes(code: :"ravens.no_recipients", kind: :not_found,
+        .with(include(code: :"ravens.no_recipients", kind: :not_found,
                                message: "No house is left to hear the decree"))
     end
   end

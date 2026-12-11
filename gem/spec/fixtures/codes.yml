@@ -1,0 +1,41 @@
+# The catalog the suite runs with. See spec/spec_support/code_catalog.rb.
+kinds:
+  legal_hold: 451
+
+codes:
+  account_frozen:
+    kind: conflict
+    description: Account is under a royal decree freeze.
+    message: Account is frozen
+
+  ledger:
+    unbalanced:
+      kind: internal
+      description: The books do not balance.
+    unavailable:
+      kind: unavailable
+      description: The ledger could not be reached.
+
+  records:
+    invalid:
+      kind: unprocessable
+      description: A record failed its validations.
+
+  treasury:
+    insufficient_funds:
+      kind: unprocessable
+      description: The source account cannot cover the transfer amount.
+      message: "Only %{available} gold dragons available"
+      data:
+        type: object
+        required: [available]
+        properties:
+          available: { type: integer }
+    account_not_found:
+      kind: not_found
+      message: Account not found
+
+  payments:
+    card:
+      refused: { kind: payment_required, description: Issuer refused the charge., message: Card refused }
+      expired: { kind: payment_required, description: Card past its expiry date., message: Card expired }

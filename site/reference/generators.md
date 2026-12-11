@@ -9,11 +9,11 @@ Sets Servus up in a Rails application.
 ```bash
 rails g servus:install
 
-=> create  config/servus/errors.yml
+=> create  config/servus/codes/codes.yml
 => create  config/initializers/servus.rb
 ```
 
-It takes no arguments. `errors.yml` holds `errors: {}` and a commented example of a kind and an entry, ready for your first [catalog entries](/features/error-catalog). The initializer holds the settings most applications change, commented out:
+It takes no arguments. `codes.yml` holds `codes: {}` and a commented example of a kind and an entry, ready for your first [catalog entries](/features/code-catalog). The initializer holds the settings most applications change, commented out:
 
 ```ruby
 # config/initializers/servus.rb
@@ -23,8 +23,8 @@ It takes no arguments. `errors.yml` holds `errors: {}` and a commented example o
 # Docs: https://zarpay.github.io/servus/rails/configuration
 
 Servus.configure do |config|
-  # Where the error catalog is read from: a file, or a glob of files.
-  # config.errors_path = 'config/servus/errors/**/*.yml'
+  # Where the code catalog is read from: a file, or a glob of files.
+  # config.codes_path = 'config/servus/codes/**/*.yml'
 
   # Keeps sensitive arguments out of the service-call log lines.
   # config.log_filter_parameters = Rails.application.config.filter_parameters
@@ -55,7 +55,7 @@ rails g servus:service treasury/transfer_gold from_account to_account gold_drago
 
 ### Generated service
 
-The files below are the output with `--no-docs`. Without it, the service also carries YARD comments with example calls (`call` and `call_async`), and examples of `success` and `failure` above `call`.
+The files below are the output with `--no-docs`. Without it, the service also carries YARD comments with example calls (`call` and `call_async`), and examples of `complete` and `decline` above `call`.
 
 With parameters:
 
@@ -85,7 +85,7 @@ module Treasury
 
       def call
         # TODO: Implement service logic here
-        success({})
+        complete({})
       end
     end
   end
@@ -118,7 +118,7 @@ module Treasury
 
       def call
         # TODO: Implement service logic here
-        success({})
+        complete({})
       end
     end
   end
@@ -127,7 +127,7 @@ end
 
 ### Generated spec
 
-Without `--no-docs`, the spec also opens with commented example tests for a success, a failure, an emitted event and an enqueued job.
+Without `--no-docs`, the spec also opens with commented example tests for a completed call, a declined one, an emitted event and an enqueued job.
 
 ```ruby
 # spec/services/treasury/transfer_gold/service_spec.rb
@@ -256,9 +256,9 @@ Without `--no-docs`:
 # app/guards/sufficient_balance_guard.rb
 # frozen_string_literal: true
 
-# A reusable precondition: passes, or fails with a code from the error catalog.
+# A reusable precondition: passes, or declines with a code from the code catalog.
 #
-# @example In a service: ends the service with the guard's failure
+# @example In a service: ends the service with the guard's decline
 #   SufficientBalanceGuard.enforce!(account: value, amount: value)
 #
 # @example Anywhere: true or false
@@ -278,15 +278,15 @@ class SufficientBalanceGuard < Servus::Guard
   # Servus builds the guard from its arguments schema: each property has a
   # private reader of its name.
   #
-  # Returns when the guard passes. When it does not, call `failure` with the
-  # full code of an entry in your error catalog (config/servus/errors.yml),
+  # Returns when the guard passes. When it does not, call `decline` with the
+  # full code of an entry in your code catalog (config/servus/codes/),
   # and the data its message interpolates:
   #
   #   return if account.balance >= amount
   #
-  #   failure(:"sufficient_balance", data: { balance: account.balance, required: amount })
+  #   decline(:"sufficient_balance", data: { balance: account.balance, required: amount })
   def verify
-    # TODO: Return when the condition holds, and call failure when it does not
+    # TODO: Return when the condition holds, and call decline when it does not
   end
 end
 ```
@@ -304,12 +304,12 @@ The code in the commented example, `sufficient_balance`, is a placeholder made f
 require 'rails_helper'
 
 RSpec.describe SufficientBalanceGuard do
-  # TODO: Test both outcomes. A failing guard, outside a service, raises
-  # Servus::Failure from enforce!:
+  # TODO: Test both outcomes. A declining guard, outside a service, raises
+  # Servus::Error from enforce!:
   #
-  #   it 'fails when its condition does not hold' do
+  #   it 'declines when its condition does not hold' do
   #     expect { described_class.enforce!(account: account, amount: amount) }
-  #       .to raise_service_failure(:"sufficient_balance")
+  #       .to raise_service_error(:"sufficient_balance")
   #   end
 
   let(:account) { nil } # TODO: Set valid test value
@@ -321,7 +321,7 @@ RSpec.describe SufficientBalanceGuard do
 end
 ```
 
-Fill in the `let`s before running it: `nil` breaks a typed property (here `amount: integer`), so `passes?` raises `Servus::InvalidArgumentsError` until it gets a real value. With `--no-docs` the commented failure example is left out. See [Testing Guards](/testing/guards).
+Fill in the `let`s before running it: `nil` breaks a typed property (here `amount: integer`), so `passes?` raises `Servus::InvalidArgumentsError` until it gets a real value. With `--no-docs` the commented decline example is left out. See [Testing Guards](/testing/guards).
 
 ### Destroy
 

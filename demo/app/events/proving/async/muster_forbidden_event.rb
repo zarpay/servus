@@ -6,7 +6,7 @@ module Proving
     # Proving::Async::MusterForbiddenEvent — emitted by `error!`
     # ===========================================================================
     #
-    # Emitted before the Servus::Failure leaves CallBanners, so the reaction is
+    # Emitted before the Servus::Error leaves CallBanners, so the reaction is
     # enqueued even though the call raises.
     class MusterForbiddenEvent < Servus::Event
       event_name :proving_async_muster_forbidden

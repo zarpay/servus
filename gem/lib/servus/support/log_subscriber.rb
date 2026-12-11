@@ -49,7 +49,7 @@ module Servus
         service.logger.info("Calling #{service.name} with args: #{args}")
       end
 
-      # Logs how a service call ended: success, failure, or an exception.
+      # Logs how a service call ended: completed, declined, or an exception.
       #
       # @param payload [Hash] the +call.servus+ payload
       # @return [void]
@@ -66,7 +66,7 @@ module Servus
         # (as Warden's is): there is no outcome to report.
       end
 
-      # Logs how many values a stream sent, and its error if it failed.
+      # Logs how many values a stream sent, and its reason if it declined.
       #
       # @param payload [Hash] the +stream.servus+ payload
       # @return [void]
@@ -80,9 +80,10 @@ module Servus
 
         service = payload[:service]
         written = payload[:written]
+        reason  = payload[:reason]
 
-        if payload[:error]
-          service.logger.warn("#{service.name} stream failed after #{written} values with error: #{payload[:error]}")
+        if reason
+          service.logger.warn("#{service.name} stream declined after #{written} values with reason: #{reason}")
         else
           service.logger.info("#{service.name} streamed #{written} values")
         end
@@ -98,7 +99,7 @@ module Servus
 
         metadata      = payload[:metadata]
         took          = "#{duration_ms.round(1)}ms"
-        event_payload = payload[:payload].inspect
+        event_payload = payload.except(:metadata).inspect
 
         Logger.logger.info("[#{metadata.id}] Event :#{metadata.name} (#{took}) #{event_payload}")
       end
@@ -113,11 +114,11 @@ module Servus
         service = payload[:service]
         took    = "#{payload[:duration_ms].round(1)}ms#{database_note(payload)}"
 
-        if payload[:outcome] == :success
-          service.logger.info("#{service.name} succeeded in #{took}")
+        if payload[:outcome] == :complete
+          service.logger.info("#{service.name} completed in #{took}")
         else
-          error = payload[:response].error
-          service.logger.warn("#{service.name} failed in #{took} with error: #{error}")
+          reason = payload[:response].reason
+          service.logger.warn("#{service.name} declined in #{took} with reason: #{reason}")
         end
       end
 

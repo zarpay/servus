@@ -1,0 +1,29 @@
+# The ways your services can decline. A service names a code by its full path:
+#
+#   decline(:"treasury.insufficient_funds", data: { available: 10 })
+#
+# and this file says what kind of decline it is and what a person reads.
+# Docs: https://zarpay.github.io/servus/features/code-catalog
+
+# Kinds are the broad categories, each with an HTTP status. Servus ships the
+# common ones (not_found, conflict, unprocessable, ...). Add your own here.
+#
+# kinds:
+#   legal_hold: 451
+
+# An entry has a kind. Nest entries in groups to namespace their codes: the
+# one below is treasury.insufficient_funds. A message is written in the
+# default language; translations go in your locale files under
+# servus.codes.<code>.
+#
+# codes:
+#   treasury:
+#     insufficient_funds:
+#       kind: unprocessable
+#       message: "Only %{available} gold dragons available"
+#       description: The source account cannot cover the transfer.
+#       data:
+#         type: object
+#         required: [available]
+
+codes: {}

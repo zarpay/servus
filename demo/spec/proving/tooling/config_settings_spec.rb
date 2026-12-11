@@ -14,10 +14,10 @@ require "rails_helper"
 #     in call.servus and enqueue.servus; event payloads left alone
 #   - stream_validation: :first, :all, :off, and a service's own setting
 #     over the config
-#   - require_service_result_schema: true and false, for a success, a
-#     failure and a stream
+#   - require_service_result_schema: true and false, for a completed call, a
+#     decline and a stream
 #   - require_event_payload_schema: true and false
-#   - errors_path: one file, a glob, a recursive glob, an absolute path, and
+#   - codes_path: one file, a glob, a recursive glob, an absolute path, and
 #     a path that matches nothing; root
 #   - The defaults of a fresh Servus::Config
 #
@@ -35,7 +35,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
       expect(config).to have_attributes(
         services_dir: "app/services", events_dir: "app/events", guards_dir: "app/guards", tests_dir: "spec",
         require_service_result_schema: false, require_event_payload_schema: false,
-        log_filter_parameters: [], errors_path: "config/servus/errors.yml",
+        log_filter_parameters: [], codes_path: "config/servus/codes/**/*.yml",
         stream_validation: :first, logging: true, logger: nil, default_context: nil
       )
     end
@@ -70,10 +70,10 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
         lines = servus_log { everything }
 
         expect(lines.grep(/Calling /).size).to eq(6)
-        expect(lines.grep(/succeeded in/).size).to eq(4)
-        expect(lines.grep(/failed in/).size).to eq(1)
+        expect(lines.grep(/completed in/).size).to eq(4)
+        expect(lines.grep(/declined in/).size).to eq(1)
         expect(lines.grep(/Event :proclamation_read_event/).size).to eq(1)
-        expect(lines.grep(/stream failed after 1 values/).size).to eq(1)
+        expect(lines.grep(/stream declined after 1 values/).size).to eq(1)
         expect(lines.grep(/validation error/).size).to eq(1)
       end
     end
@@ -100,7 +100,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
         service = Class.new(ApplicationService) do
           def call
             logger.info("The maester counts the ravens")
-            success(nil)
+            complete(nil)
           end
         end
         stub_const("Proving::Tooling::Chatty", service)
@@ -116,7 +116,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
 
         ActiveSupport::Notifications.subscribed(callback, "call.servus") { inspect_vault.call(vault: vault, needed: 100) }
 
-        expect(lines).to eq(["Proving::Tooling::InspectVault::Service failure proving.tooling.purse_too_light"])
+        expect(lines).to eq(["Proving::Tooling::InspectVault::Service decline proving.tooling.purse_too_light"])
       end
     end
 
@@ -176,7 +176,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
       it "passes the service the real value" do
         service = Class.new(ApplicationService) do
           schema arguments: { type: "object", properties: { seal_password: { "type" => "string" } } }
-          define_method(:call) { success(seen: seal_password) }
+          define_method(:call) { complete(seen: seal_password) }
         end
         stub_const("Proving::Tooling::Keeper", service)
 
@@ -186,7 +186,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
       it "does not mask the event's payload" do
         event = servus_notifications("emit.servus") { herald.call(**args) }.sole
 
-        expect(event.payload[:payload]).to eq(vault_id: vault.id, proclamation: "Winter")
+        expect(event.payload.except(:metadata)).to eq(vault_id: vault.id, proclamation: "Winter")
       end
     end
 
@@ -230,7 +230,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
       it "masks keys at any depth" do
         service = Class.new(ApplicationService) do
           schema arguments: { type: "object", properties: { ravens: { "type" => "array" }, escort: { "type" => "object" } } }
-          def call = success(nil)
+          def call = complete(nil)
         end
         stub_const("Proving::Tooling::Rookery", service)
 
@@ -354,15 +354,15 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
   # Herald has no result schema; InspectVault has one.
   describe "require_service_result_schema" do
     context "when false (the app's setting)" do
-      it "lets a service with no result schema succeed" do
-        expect(herald.call(vault_id: vault.id, proclamation: "Hear me")).to be_service_success
+      it "lets a service with no result schema complete" do
+        expect(herald.call(vault_id: vault.id, proclamation: "Hear me")).to be_completed
       end
     end
 
     context "when true" do
       with_servus_config(require_service_result_schema: true)
 
-      it "refuses the success of a service with no result schema" do
+      it "refuses the completed response of a service with no result schema" do
         expect { herald.call(vault_id: vault.id, proclamation: "Hear me") }
           .to raise_error(Servus::SchemaRequiredError, /Proving::Tooling::Herald::Service/)
       end
@@ -373,27 +373,27 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
         expect(lines.last).to start_with("ERROR Proving::Tooling::Herald::Service uncaught exception: Servus::SchemaRequiredError - ")
       end
 
-      it "lets a service with one succeed" do
-        expect(inspect_vault.call(vault: vault)).to be_service_success
+      it "lets a service with one complete" do
+        expect(inspect_vault.call(vault: vault)).to be_completed
       end
 
-      # Only a success needs the schema: a failure is checked against the
-      # catalog, so Herald's failure (from InspectVault) goes through.
-      it "lets the failure of a service with no result schema through" do
+      # Only a completed call needs the schema: a decline is checked against the
+      # catalog, so Herald's decline (from InspectVault) goes through.
+      it "lets the decline of a service with no result schema through" do
         expect(herald.call(vault_id: create(:vault, :sealed).id, proclamation: "Hear me"))
-          .to be_service_failure(:"proving.tooling.seal_broken")
+          .to be_declined(:"proving.tooling.seal_broken")
       end
 
       # A stream's data is a Servus::Stream, whose values its stream schema
       # checks; no result schema is asked for.
-      it "lets a stream service with no result schema succeed" do
-        expect(Proving::Tooling::CountCoins::Service.call(vault_ids: [vault.id])).to be_service_success
+      it "lets a stream service with no result schema complete" do
+        expect(Proving::Tooling::CountCoins::Service.call(vault_ids: [vault.id])).to be_completed
       end
 
       it "is read at call time, so it can be turned back off" do
         Servus.config.require_service_result_schema = false
 
-        expect(herald.call(vault_id: vault.id, proclamation: "Hear me")).to be_service_success
+        expect(herald.call(vault_id: vault.id, proclamation: "Hear me")).to be_completed
       end
     end
   end
@@ -404,8 +404,8 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
   describe "require_event_payload_schema" do
     let(:service) do
       Class.new(ApplicationService) do
-        emits :proving_tooling_unwritten_event, on: :success
-        def call = success(word: "unwritten")
+        emits :proving_tooling_unwritten_event, on: :complete
+        def call = complete(word: "unwritten")
       end
     end
 
@@ -427,61 +427,61 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
   end
 
   # ---------------------------------------------------------------------------
-  # errors_path and root
+  # codes_path and root
   # ---------------------------------------------------------------------------
-  # Each example points errors_path somewhere else and reloads the catalog,
+  # Each example points codes_path somewhere else and reloads the catalog,
   # then puts both back.
-  describe "errors_path" do
+  describe "codes_path" do
     let(:dir) { Pathname(Dir.mktmpdir("proving-tooling-catalog")) }
 
     around do |example|
-      saved_path = Servus.config.errors_path
+      saved_path = Servus.config.codes_path
       saved_root = Servus.config.instance_variable_get(:@root)
       example.run
     ensure
-      Servus.config.errors_path = saved_path
+      Servus.config.codes_path = saved_path
       Servus.config.root = saved_root
-      Servus::Errors.reload!
+      Servus::Codes.reload!
       FileUtils.rm_rf(dir)
     end
 
     def write(relative, codes)
       path = dir.join(relative)
       path.dirname.mkpath
-      path.write({ "errors" => codes.to_h { |code| [code, { "kind" => "conflict" }] } }.to_yaml)
+      path.write({ "codes" => codes.to_h { |code| [code, { "kind" => "conflict" }] } }.to_yaml)
       path
     end
 
-    it "is the app's glob, read from every file in config/servus/errors" do
-      expect(Servus.config.errors_path).to eq("config/servus/errors/*.yml")
-      expect(Servus::Errors.files.map { |file| File.basename(file) }).to include("proving_tooling.yml", "treasury.yml")
-      expect(Servus::Errors.catalog[:"proving.tooling.seal_broken"]).to be_present
+    it "is the app's glob, read from every file in config/servus/codes" do
+      expect(Servus.config.codes_path).to eq("config/servus/codes/*.yml")
+      expect(Servus::Codes.files.map { |file| File.basename(file) }).to include("proving_tooling.yml", "treasury.yml")
+      expect(Servus::Codes.catalog[:"proving.tooling.seal_broken"]).to be_present
     end
 
     it "reads one file" do
       write("north.yml", %w[wall_breached])
       Servus.config.root = dir
-      Servus.config.errors_path = "north.yml"
+      Servus.config.codes_path = "north.yml"
 
-      expect(Servus::Errors.reload!.codes).to eq([:wall_breached])
+      expect(Servus::Codes.reload!.codes).to eq([:wall_breached])
     end
 
     it "reads every file a glob matches into one catalog" do
       write("north.yml", %w[wall_breached])
       write("south.yml", %w[dornish_plot])
       Servus.config.root = dir
-      Servus.config.errors_path = "*.yml"
+      Servus.config.codes_path = "*.yml"
 
-      expect(Servus::Errors.reload!.codes).to contain_exactly(:wall_breached, :dornish_plot)
+      expect(Servus::Codes.reload!.codes).to contain_exactly(:wall_breached, :dornish_plot)
     end
 
     it "reads a recursive glob" do
       write("north/wall.yml", %w[wall_breached])
       write("north/winterfell/crypts.yml", %w[crypt_opened])
       Servus.config.root = dir
-      Servus.config.errors_path = "**/*.yml"
+      Servus.config.codes_path = "**/*.yml"
 
-      expect(Servus::Errors.reload!.codes).to contain_exactly(:wall_breached, :crypt_opened)
+      expect(Servus::Codes.reload!.codes).to contain_exactly(:wall_breached, :crypt_opened)
     end
 
     it "reads a brace glob" do
@@ -489,17 +489,17 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
       write("south.yml", %w[dornish_plot])
       write("east.yml", %w[dragons_hatched])
       Servus.config.root = dir
-      Servus.config.errors_path = "{north,east}.yml"
+      Servus.config.codes_path = "{north,east}.yml"
 
-      expect(Servus::Errors.reload!.codes).to contain_exactly(:wall_breached, :dragons_hatched)
+      expect(Servus::Codes.reload!.codes).to contain_exactly(:wall_breached, :dragons_hatched)
     end
 
     it "takes an absolute path, whatever the root" do
       path = write("north.yml", %w[wall_breached])
-      Servus.config.errors_path = path.to_s
+      Servus.config.codes_path = path.to_s
 
-      expect(Servus::Errors.reload!.codes).to eq([:wall_breached])
-      expect(Servus::Errors.files).to eq([path.to_s])
+      expect(Servus::Codes.reload!.codes).to eq([:wall_breached])
+      expect(Servus::Codes.files).to eq([path.to_s])
     end
 
     it "is taken from the app's root, which the railtie set" do
@@ -507,12 +507,12 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
     end
 
     # Nothing complains about a path that matches no file: the catalog is
-    # empty, and every failure then raises UnknownCodeError.
+    # empty, and every decline then raises UnknownCodeError.
     it "gives an empty catalog for a path that matches nothing" do
-      Servus.config.errors_path = "config/servus/no_such_catalog.yml"
+      Servus.config.codes_path = "config/servus/no_such_catalog.yml"
 
-      expect(Servus::Errors.reload!.codes).to be_empty
-      expect { inspect_vault.call(vault: vault, needed: 100) }.to raise_error(Servus::Errors::UnknownCodeError)
+      expect(Servus::Codes.reload!.codes).to be_empty
+      expect { inspect_vault.call(vault: vault, needed: 100) }.to raise_error(Servus::Codes::UnknownCodeError)
     end
   end
 end

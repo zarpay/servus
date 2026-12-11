@@ -4,12 +4,12 @@ require 'rails_helper'
 
 RSpec.describe <%= guard_class_name %> do
 <%- unless options[:no_docs] -%>
-  # TODO: Test both outcomes. A failing guard, outside a service, raises
-  # Servus::Failure from enforce!:
+  # TODO: Test both outcomes. A declining guard, outside a service, raises
+  # Servus::Error from enforce!:
   #
-  #   it 'fails when its condition does not hold' do
+  #   it 'declines when its condition does not hold' do
   #     expect { described_class.enforce!<%= call_arguments %> }
-  #       .to raise_service_failure(:"<%= example_code %>")
+  #       .to raise_service_error(:"<%= example_code %>")
   #   end
 
 <%- end -%>

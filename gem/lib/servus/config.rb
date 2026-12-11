@@ -10,8 +10,8 @@ module Servus
   #     config.require_service_result_schema = true
   #   end
   class Config
-    # Where the error catalog is read from, when no path is configured.
-    DEFAULT_ERRORS_PATH = 'config/servus/errors.yml'
+    # Where the code catalog is read from, when no path is configured.
+    DEFAULT_CODES_PATH = 'config/servus/codes/**/*.yml'
 
     # Where event classes live. Defaults to +"app/events"+.
     #
@@ -34,7 +34,7 @@ module Servus
     attr_accessor :tests_dir
 
     # Whether a service without a result schema raises
-    # {Servus::SchemaRequiredError} when it succeeds. Defaults to +false+.
+    # {Servus::SchemaRequiredError} when it completes. Defaults to +false+.
     #
     # @return [Boolean]
     attr_accessor :require_service_result_schema
@@ -52,7 +52,7 @@ module Servus
     attr_accessor :logger
 
     # Whether Servus writes its log lines: one as a call starts, one as it
-    # succeeds or fails, and one for each stream and event. Defaults to
+    # completes or declines, and one for each stream and event. Defaults to
     # +true+. Turn it off when the application logs or traces from the
     # +call.servus+, +stream.servus+ and +emit.servus+ notifications itself.
     #
@@ -84,11 +84,11 @@ module Servus
     # @param value [String, Pathname]
     attr_writer :root
 
-    # The YAML file, or glob of files, the error catalog is read from,
-    # relative to {#root}. Defaults to {DEFAULT_ERRORS_PATH}.
+    # The YAML file, or glob of files, the code catalog is read from,
+    # relative to {#root}. Defaults to {DEFAULT_CODES_PATH}.
     #
     # @return [String]
-    attr_accessor :errors_path
+    attr_accessor :codes_path
 
     # Which values of a stream are checked against the service's +stream+
     # schema: only the +:first+ (the default), +:all+ of them, or none (+:off+). A service
@@ -114,7 +114,7 @@ module Servus
       @require_service_result_schema = false
       @require_event_payload_schema  = false
       @log_filter_parameters         = [].freeze
-      @errors_path                   = DEFAULT_ERRORS_PATH
+      @codes_path                    = DEFAULT_CODES_PATH
       @stream_validation             = :first
       @logging                       = true
     end

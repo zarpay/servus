@@ -20,8 +20,8 @@ RSpec.describe 'Feature integration' do
     context 'with IDs (async-compatible)' do
       subject(:result) { Integration::ProcessPayment.call(user: alice.id, order: order.id) }
 
-      it 'resolves the records lazily and succeeds' do
-        expect(result).to be_success
+      it 'resolves the records lazily and completes' do
+        expect(result).to be_completed
       end
 
       it 'returns its validated result as a DataObject' do
@@ -61,31 +61,31 @@ RSpec.describe 'Feature integration' do
       end
 
       it 'uses the instances directly' do
-        expect(result).to have_attributes(success?: true, data: have_attributes(charged_amount: 99.99))
+        expect(result).to have_attributes(completed?: true, data: have_attributes(charged_amount: 99.99))
       end
     end
 
     context 'with insufficient balance' do
       subject(:result) { Integration::ProcessPayment.call(user: bob.id, order: order.id) }
 
-      it 'fails with the unprocessable kind and its message' do
-        expect(result).to be_service_failure(kind: :unprocessable).with_message('Insufficient funds')
+      it 'declines with the unprocessable kind and its message' do
+        expect(result).to be_declined(kind: :unprocessable).with_message('Insufficient funds')
       end
 
       it 'has no result data' do
         expect(result.data).to be_nil
       end
 
-      it 'returns its validated failure data as a DataObject' do
-        expect(result.error.data).to be_a(Servus::Support::DataObject)
+      it 'returns its validated decline data as a DataObject' do
+        expect(result.reason.data).to be_a(Servus::Support::DataObject)
       end
 
-      it 'exposes the failure data through accessors' do
-        expect(result.error.data).to have_attributes(reason: 'insufficient_balance', balance: 10.0)
+      it 'exposes the decline data through accessors' do
+        expect(result.reason.data).to have_attributes(reason: 'insufficient_balance', balance: 10.0)
       end
 
-      it 'exposes the failure data by key' do
-        expect(result.error.data[:reason]).to eq('insufficient_balance')
+      it 'exposes the decline data by key' do
+        expect(result.reason.data[:reason]).to eq('insufficient_balance')
       end
     end
 
@@ -119,7 +119,7 @@ RSpec.describe 'Feature integration' do
         )
 
         expect(result).to have_attributes(
-          success?: true,
+          completed?: true,
           data: have_attributes(from: 'alice@example.com', to_count: 2, message: 'Hello everyone')
         )
       end
@@ -148,7 +148,7 @@ RSpec.describe 'Feature integration' do
       end
 
       it 'uses the instance directly' do
-        expect(result).to have_attributes(success?: true, data: have_attributes(from: 'alice@example.com'))
+        expect(result).to have_attributes(completed?: true, data: have_attributes(from: 'alice@example.com'))
       end
     end
 
@@ -160,7 +160,7 @@ RSpec.describe 'Feature integration' do
           message: 'Hello'
         )
 
-        expect(result).to have_attributes(success?: true, data: have_attributes(to_count: 0))
+        expect(result).to have_attributes(completed?: true, data: have_attributes(to_count: 0))
       end
     end
   end

@@ -7,14 +7,14 @@ module Servus
   #   call.servus notification      outermost, in the call's own context; the
   #                                 log lines come from its subscriber
   #     validate the arguments
-  #     run #call                   failure or a guard's enforce! ends it early, and
+  #     run #call                   decline or a guard's enforce! ends it early, and
   #                                 rescue_from turns a declared exception
   #                                 into a response
   #     validate the response       so a response that is reported is one that is valid
   #     emit events
   #
   # A response from rescue_from is validated, reported and emitted like any
-  # other, so a failure takes the same path wherever it came from.
+  # other, so a decline takes the same path wherever it came from.
   #
   # @api private
   class Call
@@ -47,11 +47,11 @@ module Servus
       response
     end
 
-    # Runs the service's +call+. A failure ends it with a throw, caught here.
+    # Runs the service's +call+. A decline ends it with a throw, caught here.
     # An exception the service declared with +rescue_from+ becomes a
     # response; any other is raised.
     def respond(instance)
-      catch(:service_failure) { instance.send(:call) }
+      catch(:service_declined) { instance.send(:call) }
     rescue StandardError => e
       rescued = Support::Rescuer.response_for(service_class, e)
       raise if rescued.nil?

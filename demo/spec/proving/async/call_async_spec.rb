@@ -177,15 +177,15 @@ RSpec.describe "Proving::Async call_async" do
     end
   end
 
-  describe "a job's failure" do
-    # A failure is an outcome, not an exception: the job finishes and
+  describe "a job's decline" do
+    # A decline is an outcome, not an exception: the job finishes and
     # ActiveJob does not try it again.
-    it "finishes the job with a failure response" do
+    it "finishes the job with a decline response" do
       Proving::Async::SendRaven::Service.call_async(house_id: 999_999, message: "To nobody")
 
       calls = record_calls { perform_enqueued_jobs }
 
-      expect(calls.sole.response).to be_service_failure(:record_not_found)
+      expect(calls.sole.response).to be_declined(:record_not_found)
       expect(enqueued_jobs).to be_empty
     end
   end

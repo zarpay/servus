@@ -113,7 +113,7 @@ RSpec.describe Servus::Generators::ServiceGenerator do
 
       load File.join(tmp_root, 'app/services/generated/pay_toll/service.rb')
 
-      expect(Generated::PayToll::Service.call(from_account: 'crown')).to be_success
+      expect(Generated::PayToll::Service.call(from_account: 'crown')).to be_completed
     end
   end
 

@@ -13,7 +13,7 @@ require 'servus'
 require 'servus/testing'
 require 'spec_support/active_job_loader'
 require 'spec_support/schema_registry'
-require 'spec_support/error_catalog'
+require 'spec_support/code_catalog'
 require 'spec_support/test_services'
 
 RSpec.configure do |config|

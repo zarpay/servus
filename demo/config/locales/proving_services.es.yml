@@ -1,8 +1,8 @@
-# Spanish for some of the codes in config/servus/errors/proving_services.yml.
+# Spanish for some of the codes in config/servus/codes/proving_services.yml.
 # A code with no translation here falls back to the catalog's English message.
 es:
   servus:
-    errors:
+    codes:
       proving_services:
         host:
           too_small: "La Casa %{house} reúne %{swords} espadas; una hueste necesita %{needed}"

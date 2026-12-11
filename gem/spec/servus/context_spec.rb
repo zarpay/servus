@@ -12,7 +12,7 @@ RSpec.describe Servus::Context do
         define_method(:call) do
           seen << Servus.context
           inner&.call
-          success({})
+          complete({})
         end
       end
     )

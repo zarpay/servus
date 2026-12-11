@@ -10,7 +10,7 @@ require "rails_helper"
 #   - A `stream` schema, and Servus::InvalidStreamError
 #   - stream_validation :all, :first and :off
 #   - config.stream_validation as the default for every service
-#   - failure inside a stream block, with data and with a message of its own
+#   - decline inside a stream block, with data and with a message of its own
 #   - An exception no rescue_from declares
 #
 # -----------------------------------------------------------------------------
@@ -123,8 +123,8 @@ RSpec.describe "stream validation" do
     end
   end
 
-  describe "failure inside a stream block" do
-    # `failure` ends the service wherever it is called, a stream block
+  describe "decline inside a stream block" do
+    # `decline` ends the service wherever it is called, a stream block
     # included. It names the full code, and the catalog entry both checks the
     # data and interpolates it into the message.
     let(:service) do
@@ -136,9 +136,9 @@ RSpec.describe "stream validation" do
             out << "a raven over the Neck"
 
             case ending
-            when "code" then failure(:"ravens.unreachable", data: { destination: "the Wall" })
-            when "message" then failure(:upstream_timeout, message: "The rookery fell silent")
-            when "bad_data" then failure(:"ravens.unreachable", data: {})
+            when "code" then decline(:"ravens.unreachable", data: { destination: "the Wall" })
+            when "message" then decline(:upstream_timeout, message: "The rookery fell silent")
+            when "bad_data" then decline(:"ravens.unreachable", data: {})
             end
 
             out << "never written"
@@ -155,24 +155,24 @@ RSpec.describe "stream validation" do
       expect(service.call(ending: "code").data.to_a).to eq(["a raven over the Neck"])
     end
 
-    it "fails with a catalog code, its data and its message" do
-      error = read("code").error
+    it "declines with a catalog code, its data and its message" do
+      reason = read("code").reason
 
-      expect(error.code).to eq(:"ravens.unreachable")
-      expect(error.data.destination).to eq("the Wall")
-      expect(error.message).to eq("No raven can reach the Wall")
+      expect(reason.code).to eq(:"ravens.unreachable")
+      expect(reason.data.destination).to eq("the Wall")
+      expect(reason.message).to eq("No raven can reach the Wall")
     end
 
-    it "fails with a message of its own in place of the catalog's" do
-      error = read("message").error
+    it "declines with a message of its own in place of the catalog's" do
+      reason = read("message").reason
 
-      expect(error.code).to eq(:upstream_timeout)
-      expect(error.kind).to eq(:timeout)
-      expect(error.message).to eq("The rookery fell silent")
+      expect(reason.code).to eq(:upstream_timeout)
+      expect(reason.kind).to eq(:timeout)
+      expect(reason.message).to eq("The rookery fell silent")
     end
 
-    # The catalog entry's data schema is enforced here as it is for `failure`.
-    it "checks the failure's data against the catalog entry" do
+    # The catalog entry's data schema is enforced here as it is for `decline`.
+    it "checks the decline's data against the catalog entry" do
       expect { read("bad_data") }.to raise_error(Servus::InvalidResultError, /ravens.unreachable/)
     end
   end

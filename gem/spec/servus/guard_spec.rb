@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe Servus::Guard do
-  # Passes when the account holds at least the amount; fails with
+  # Passes when the account holds at least the amount; declines with
   # treasury.insufficient_funds, whose message interpolates `available`.
   let(:funds_guard) do
     Class.new(described_class) do
@@ -24,9 +24,9 @@ RSpec.describe Servus::Guard do
 
       private
 
-      # failure ends the guard from any of its methods, not only verify.
+      # decline ends the guard from any of its methods, not only verify.
       def refuse
-        failure(:'treasury.insufficient_funds', data: { available: balance })
+        decline(:'treasury.insufficient_funds', data: { available: balance })
       end
     end
   end
@@ -66,15 +66,15 @@ RSpec.describe Servus::Guard do
       expect { funds_guard.enforce!(balance: 1, amount: 'five') }.to raise_error(Servus::InvalidArgumentsError)
     end
 
-    it 'ends the service with the guard failure' do
+    it 'ends the service with the guard decline' do
       service = service_using(funds_guard) do
         guard.enforce!(balance: 1, amount: 5)
-        success(reached: true)
+        complete(reached: true)
       end
 
       result = service.call
 
-      expect(result).to be_service_failure(:'treasury.insufficient_funds')
+      expect(result).to be_declined(:'treasury.insufficient_funds')
         .with_data(available: 1)
         .with_message('Only 1 gold dragons available')
     end
@@ -82,7 +82,7 @@ RSpec.describe Servus::Guard do
     it 'ends the service from a private method it calls' do
       service = service_using(funds_guard) do
         check_funds
-        success(reached: true)
+        complete(reached: true)
       end
       service.class_eval do
         private
@@ -90,7 +90,7 @@ RSpec.describe Servus::Guard do
         def check_funds = guard.enforce!(balance: 1, amount: 5)
       end
 
-      expect(service.call).to be_service_failure(:'treasury.insufficient_funds')
+      expect(service.call).to be_declined(:'treasury.insufficient_funds')
     end
 
     context 'when enforced from a rescue_from block' do
@@ -101,42 +101,42 @@ RSpec.describe Servus::Guard do
         service.call
       end
 
-      it 'ends the service with the guard failure' do
-        expect(result).to be_service_failure(:'treasury.insufficient_funds')
+      it 'ends the service with the guard decline' do
+        expect(result).to be_declined(:'treasury.insufficient_funds')
       end
 
       it 'keeps the rescued exception as the cause' do
-        expect(result.error.cause).to be_a(ArgumentError)
+        expect(result.reason.cause).to be_a(ArgumentError)
       end
     end
 
-    it 'raises Servus::Failure outside a service, where there is nothing to end' do
+    it 'raises Servus::Error outside a service, where there is nothing to end' do
       expect { funds_guard.enforce!(balance: 1, amount: 5) }
-        .to raise_service_failure(:'treasury.insufficient_funds')
+        .to raise_service_error(:'treasury.insufficient_funds')
     end
 
     it 'leaves a throw that is not its own alone' do
       expect { catch(:other) { funds_guard.enforce!(balance: 1, amount: 5) } }
-        .to raise_error(Servus::Failure)
+        .to raise_error(Servus::Error)
     end
   end
 
-  describe '#failure' do
+  describe '#decline' do
     context 'with a message of its own' do
       let(:guard) do
         Class.new(described_class) do
-          def verify = failure(:account_frozen, message: 'Frozen by decree')
+          def verify = decline(:account_frozen, message: 'Frozen by decree')
         end
       end
 
-      it 'fails the guard' do
+      it 'declines the guard' do
         expect(guard.passes?).to be(false)
       end
 
       it 'takes that message over the catalog' do
         expect { guard.enforce! }
           .to raise_error(
-            a_kind_of(Servus::Failure).and(having_attributes(error: having_attributes(message: 'Frozen by decree')))
+            a_kind_of(Servus::Error).and(having_attributes(reason: having_attributes(message: 'Frozen by decree')))
           )
       end
     end
@@ -153,18 +153,18 @@ RSpec.describe Servus::Guard do
           }
 
           def verify
-            failure(:account_frozen) if state == 'frozen'
-            failure(:'treasury.account_not_found') if state == 'missing'
+            decline(:account_frozen) if state == 'frozen'
+            decline(:'treasury.account_not_found') if state == 'missing'
           end
         end
       end
 
-      it 'fails with the first code when its condition holds' do
-        expect { guard.enforce!(state: 'frozen') }.to raise_service_failure(:account_frozen)
+      it 'declines with the first code when its condition holds' do
+        expect { guard.enforce!(state: 'frozen') }.to raise_service_error(:account_frozen)
       end
 
-      it 'fails with the second code when its condition holds' do
-        expect { guard.enforce!(state: 'missing') }.to raise_service_failure(:'treasury.account_not_found')
+      it 'declines with the second code when its condition holds' do
+        expect { guard.enforce!(state: 'missing') }.to raise_service_error(:'treasury.account_not_found')
       end
 
       it 'passes when neither condition holds' do
@@ -174,15 +174,15 @@ RSpec.describe Servus::Guard do
 
     it 'raises for a code the catalog does not have' do
       guard = Class.new(described_class) do
-        def verify = failure(:insufficient_funds)
+        def verify = decline(:insufficient_funds)
       end
 
-      expect { guard.passes? }.to raise_error(Servus::Errors::UnknownCodeError, /Did you mean/)
+      expect { guard.passes? }.to raise_error(Servus::Codes::UnknownCodeError, /Did you mean/)
     end
 
-    it "is checked against the entry's data schema when a service fails with it" do
+    it "is checked against the entry's data schema when a service declines with it" do
       guard = Class.new(described_class) do
-        def verify = failure(:'treasury.insufficient_funds', data: { available: 'none' })
+        def verify = decline(:'treasury.insufficient_funds', data: { available: 'none' })
       end
       service = service_using(guard) { guard.enforce! }
 
@@ -190,7 +190,7 @@ RSpec.describe Servus::Guard do
     end
 
     it 'is not a public method' do
-      expect(Class.new(described_class).send(:new)).not_to respond_to(:failure)
+      expect(Class.new(described_class).send(:new)).not_to respond_to(:decline)
     end
   end
 

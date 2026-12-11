@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - call.servus: every key, for a success, a failure, a guard's failure, a
+#   - call.servus: every key, for a completed call, a decline, a guard's decline, a
 #     rescued exception, an exception and a throw through the call
 #   - The call tree: id, causation_id and correlation_id across a nested
 #     call, an event and a job
@@ -27,7 +27,7 @@ RSpec.describe "Proving::Tooling notifications" do
   end
 
   describe "call.servus" do
-    it "carries every documented key for a success" do
+    it "carries every documented key for a completed call" do
       event = servus_notifications("call.servus") { inspect_vault.call(vault: vault.id, needed: 1) }.sole
 
       expect(event.payload.keys).to contain_exactly(
@@ -35,10 +35,10 @@ RSpec.describe "Proving::Tooling notifications" do
         :duration_ms, :db_queries, :db_cached_queries, :db_runtime_ms
       )
       expect(event.payload).to include(
-        service: inspect_vault, args: { vault: vault.id, needed: 1 }, outcome: :success,
+        service: inspect_vault, args: { vault: vault.id, needed: 1 }, outcome: :complete,
         code: nil, kind: nil, causation_id: nil, db_queries: 1, db_cached_queries: 0
       )
-      expect(event.payload[:response]).to be_service_success
+      expect(event.payload[:response]).to be_completed
     end
 
     it "measures duration_ms on its own clock, close to the notification's" do
@@ -48,18 +48,18 @@ RSpec.describe "Proving::Tooling notifications" do
       expect(event.payload[:duration_ms]).to be_within(5).of(event.duration)
     end
 
-    it "is :failure with the guard's code and kind" do
+    it "is :decline with the guard's code and kind" do
       event = servus_notifications("call.servus") { inspect_vault.call(vault: vault, needed: 41) }.sole
 
-      expect(event.payload).to include(outcome: :failure, code: :"proving.tooling.purse_too_light", kind: :unprocessable)
-      expect(event.payload[:response].error.data).to eq(held: 40, needed: 41)
+      expect(event.payload).to include(outcome: :decline, code: :"proving.tooling.purse_too_light", kind: :unprocessable)
+      expect(event.payload[:response].reason.data).to eq(held: 40, needed: 41)
     end
 
-    it "is :failure for a guard enforced in a rescue_from block" do
+    it "is :decline for a guard enforced in a rescue_from block" do
       sealed = create(:vault, :sealed)
       event = servus_notifications("call.servus") { inspect_vault.call(vault: sealed, consult_citadel: true) }.sole
 
-      expect(event.payload).to include(outcome: :failure, code: :"proving.tooling.seal_broken", kind: :conflict)
+      expect(event.payload).to include(outcome: :decline, code: :"proving.tooling.seal_broken", kind: :conflict)
       expect(event.payload[:exception_object]).to be_nil
     end
 
@@ -140,7 +140,7 @@ RSpec.describe "Proving::Tooling notifications" do
         expect(metadata.causation_id).to eq(outer[:id])
         expect(metadata.correlation_id).to eq(outer[:correlation_id])
         expect(metadata.name).to eq(:proclamation_read_event)
-        expect(emit[:payload]).to eq(vault_id: vault.id, proclamation: "The King is dead")
+        expect(emit.except(:metadata)).to eq(vault_id: vault.id, proclamation: "The King is dead")
       end
 
       # A nested call ends before the call around it.
@@ -200,7 +200,7 @@ RSpec.describe "Proving::Tooling notifications" do
       end
 
       it "sees the outcome, response and timings at finish" do
-        expect(subscriber.at_finish).to include(outcome: :success)
+        expect(subscriber.at_finish).to include(outcome: :complete)
         expect(subscriber.at_finish).to include(:response, :duration_ms, :db_queries)
       end
     end
@@ -208,7 +208,7 @@ RSpec.describe "Proving::Tooling notifications" do
     it "counts the queries the query cache answered" do
       event = ActiveRecord::Base.cache do
         servus_notifications("call.servus") do
-          service = Class.new(ApplicationService) { def call = success(a: Vault.where(id: 1).to_a.size + Vault.where(id: 1).to_a.size) }
+          service = Class.new(ApplicationService) { def call = complete(a: Vault.where(id: 1).to_a.size + Vault.where(id: 1).to_a.size) }
           stub_const("Proving::Tooling::Repeater", service)
           Proving::Tooling::Repeater.call
         end.sole
@@ -264,16 +264,16 @@ RSpec.describe "Proving::Tooling notifications" do
       end
 
       expect(events.map(&:name)).to eq(%w[call.servus stream.servus])
-      expect(events.last.payload).to eq(service: Proving::Tooling::CountCoins::Service, written: 1, error: nil)
+      expect(events.last.payload).to eq(service: Proving::Tooling::CountCoins::Service, written: 1, reason: nil)
     end
 
-    it "carries the guard's error of a stream that failed" do
+    it "carries the guard's reason of a stream that declined" do
       event = servus_notifications("stream.servus") do
         Proving::Tooling::CountCoins::Service.call(vault_ids: [vault.id, sealed.id]).data.to_a
       end.sole
 
       expect(event.payload[:written]).to eq(1)
-      expect(event.payload[:error].code).to eq(:"proving.tooling.seal_broken")
+      expect(event.payload[:reason].code).to eq(:"proving.tooling.seal_broken")
     end
 
     # The guide: "exception, exception_object: set by ActiveSupport when
@@ -343,7 +343,7 @@ RSpec.describe "Proving::Tooling notifications" do
       enqueuer = Class.new(ApplicationService) do
         define_method(:call) do
           Proving::Tooling::Herald::Service.call_async(vault_id: vault_id, proclamation: "Later")
-          success(nil)
+          complete(nil)
         end
       end
       stub_const("Proving::Tooling::Enqueuer", enqueuer)

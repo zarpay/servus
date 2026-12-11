@@ -72,7 +72,7 @@ RSpec.describe "The default context in a request" do
       seen = nil
       probe = stub_const("DefaultContextProbe", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
-        define_method(:call) { success(seen = Servus.context.attributes) }
+        define_method(:call) { complete(seen = Servus.context.attributes) }
       end)
       probe.call_async
 

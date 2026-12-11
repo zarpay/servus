@@ -7,17 +7,17 @@ module Proving
     # =========================================================================
     #
     # Features exercised:
-    #   - call_service with no block: a failure raises Servus::Failure
-    #   - ApiController's rescue_from Servus::Failure answering with the
+    #   - call_service with no block: a decline raises Servus::Error
+    #   - ApiController's rescue_from Servus::Error answering with the
     #     status of the kind, for every kind the catalog has
     #   - error! in a service, raised through call_service
     #
-    # GET /proving/http/kinds/:kind fails with proving_http.kinds.<kind>,
+    # GET /proving/http/kinds/:kind declines with proving_http.kinds.<kind>,
     # which is of that kind.
     class KindsController < ApiController
       # GET /proving/http/kinds/:kind
       #
-      # The petition always fails, so call_service always raises: the action
+      # The petition always declines, so call_service always raises: the action
       # needs nothing after it.
       def show
         call_service(Proving::Http::Petition::Service,

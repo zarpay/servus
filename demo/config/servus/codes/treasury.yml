@@ -1,0 +1,72 @@
+# =============================================================================
+# The code catalog — Treasury
+# =============================================================================
+#
+# Features exercised:
+#   - A group. Each code is the dotted path to its entry.
+#   - A `description`, which is for the team and never shown to a client
+#   - A message interpolated with the decline's data
+#   - A data schema, which the decline's data is validated against
+#   - An entry of a custom kind
+
+codes:
+  treasury:
+    insufficient_gold:
+      kind: unprocessable
+      description: The source vault cannot cover the transfer.
+      message: "Vault holds %{balance} dragons, needs %{needed}"
+      data:
+        type: object
+        required: [balance, needed]
+
+    sponsor_cannot_cover:
+      kind: unprocessable
+      description: The sponsoring house cannot cover a new vault's opening balance.
+      message: "House %{sponsor} cannot cover an opening balance of %{amount} dragons"
+      data:
+        type: object
+        required: [sponsor, amount]
+
+    house_attainted:
+      kind: attainted
+      message: "House %{name} is attainted and may not move gold"
+      data:
+        type: object
+        required: [name]
+        properties:
+          name: { type: string }
+
+    house_rebellious:
+      kind: forbidden
+      message: "House %{name} is in rebellion and may not move gold"
+      data:
+        type: object
+        required: [name]
+        properties:
+          name: { type: string }
+
+    vault_sealed:
+      kind: conflict
+      message: "A sealed vault moves no gold"
+
+    vault_exists:
+      kind: conflict
+      message: "House %{name} already has a vault"
+      data:
+        type: object
+        required: [name]
+        properties:
+          name: { type: string }
+
+    sponsor_unknown:
+      kind: not_found
+      message: "No house of that name can sponsor the opening balance"
+
+    sponsor_without_vault:
+      kind: unprocessable
+      message: "House %{sponsor} has no vault to cover an opening balance"
+      data:
+        type: object
+        required: [sponsor]
+        properties:
+          sponsor: { type: string }

@@ -9,14 +9,14 @@ module Servus
   # controller.
   #
   # Servus never renders. The action says what each outcome renders, and a
-  # failure it says nothing about raises {Servus::Failure}.
+  # decline it says nothing about raises {Servus::Error}.
   #
   # @example
   #   def create
   #     call_service Treasury::TransferGold::Service, transfer_params do |on|
-  #       on.success { |data| render json: data, status: :created }
-  #       on.failure(:"treasury.insufficient_funds") do |error|
-  #         render json: { error: error.to_h }, status: :unprocessable_entity
+  #       on.complete { |data| render json: data, status: :created }
+  #       on.decline(:"treasury.insufficient_funds") do |reason|
+  #         render json: { reason: reason.to_h }, status: :unprocessable_entity
   #       end
   #     end
   #   end
@@ -31,8 +31,8 @@ module Servus
     # @param service_class [Class]
     # @param params [Hash, ActionController::Parameters] the service's arguments
     # @yieldparam on [Servus::Controller::Handlers]
-    # @return [Object] the data of a success, or the value of the handler that ran
-    # @raise [Servus::Failure] for a failure no handler matches
+    # @return [Object] the data of a completion, or the value of the handler that ran
+    # @raise [Servus::Error] for a decline no handler matches
     def call_service(service_class, params = {}, &)
       # The handlers are built first, so a code they misname raises before
       # the service runs and writes anything.

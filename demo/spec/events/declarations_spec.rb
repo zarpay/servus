@@ -111,7 +111,7 @@ RSpec.describe "event declarations" do
         .to raise_error(ArgumentError, /unknown enqueue option :async/)
     end
 
-    it "rejects an emits trigger other than :success, :failure and :error!" do
+    it "rejects an emits trigger other than :complete, :decline and :error!" do
       expect { Class.new(ApplicationService) { emits :gold_transferred_event, on: :sometimes } }
         .to raise_error(ArgumentError, /Invalid trigger: sometimes/)
     end

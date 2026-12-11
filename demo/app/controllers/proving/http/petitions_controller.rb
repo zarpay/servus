@@ -21,7 +21,7 @@ module Proving
       # POST /proving/http/petitions
       def create
         call_service(Proving::Http::Petition::Service, strong_params) do |on|
-          on.success { |data| render json: { petition: data.as_json }, status: :created }
+          on.complete { |data| render json: { petition: data.as_json }, status: :created }
         end
       end
 

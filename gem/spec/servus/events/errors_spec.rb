@@ -18,10 +18,10 @@ RSpec.describe Servus::Events::Errors do
       expect(error.message).to include('Require active_job')
     end
 
-    # Rescuing these as service failures would render a job-backend problem to
+    # Rescuing these as service errors would render a job-backend problem to
     # an API caller as though it were a business outcome.
-    it 'is not a Servus::Failure' do
-      expect(error).not_to be_a(Servus::Failure)
+    it 'is not a Servus::Error' do
+      expect(error).not_to be_a(Servus::Error)
     end
   end
 

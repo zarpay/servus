@@ -38,7 +38,7 @@ RSpec.describe "Servus::Events::Bus.subscribe_all" do
       ])
     end
 
-    it "hears events from services, from SomeEvent.emit and from failures" do
+    it "hears events from services, from SomeEvent.emit and from declines" do
       heard = []
       subscribe { |name, *| heard << name }
 
@@ -97,7 +97,7 @@ RSpec.describe "Servus::Events::Bus.subscribe_all" do
     after { Rails.error.unsubscribe(error_subscriber) }
 
     it "does not reach the service that emitted" do
-      expect(call_banners).to be_service_success
+      expect(call_banners).to be_completed
     end
 
     it "does not stop the reactions" do
@@ -116,7 +116,7 @@ RSpec.describe "Servus::Events::Bus.subscribe_all" do
     it "does not stop a plain ActiveSupport::Notifications subscriber to the event" do
       heard = []
       subscriptions << ActiveSupport::Notifications.subscribe("servus.events.proving_async_banners_called") do |event|
-        heard << event.payload[:payload]
+        heard << event.payload.except(:metadata)
       end
 
       call_banners

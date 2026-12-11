@@ -13,19 +13,19 @@ RSpec.describe Servus::Call do
                  required: %w[amount],
                  properties: {
                    amount: { type: 'integer' },
-                   outcome: { type: 'string', default: 'success' }
+                   outcome: { type: 'string', default: 'complete' }
                  }
                },
                result: { type: 'object', required: ['amount'] }
 
-        rescue_from(ArgumentError) { |error| failure(:'ledger.unbalanced', message: "rescued #{error.message}") }
+        rescue_from(ArgumentError) { |error| decline(:'ledger.unbalanced', message: "rescued #{error.message}") }
 
         define_method(:call) do
           steps << :call
           case outcome
-          when 'success' then success(amount: amount)
-          when 'bad_result' then success(wrong: true)
-          when 'failure' then failure(:'records.invalid', message: 'no')
+          when 'complete' then complete(amount: amount)
+          when 'bad_result' then complete(wrong: true)
+          when 'decline' then decline(:'records.invalid', message: 'no')
           else raise ArgumentError, 'boom'
           end
         end
@@ -71,14 +71,14 @@ RSpec.describe Servus::Call do
     log
   end
 
-  context 'when the call succeeds' do
-    it 'returns a success' do
-      expect(service_class.call(amount: 5)).to be_success
+  context 'when the call completes' do
+    it 'returns a completion' do
+      expect(service_class.call(amount: 5)).to be_completed
     end
 
     it 'runs its steps in order' do
       expect(steps_of(amount: 5))
-        .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_success])
+        .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_complete])
     end
   end
 
@@ -103,25 +103,25 @@ RSpec.describe Servus::Call do
     end
   end
 
-  context 'when the service fails' do
-    it 'returns the failure' do
-      expect(service_class.call(amount: 5, outcome: 'failure')).to be_failure
+  context 'when the service declines' do
+    it 'returns the decline' do
+      expect(service_class.call(amount: 5, outcome: 'decline')).to be_declined
     end
 
-    it 'treats a response thrown by failure! as it treats one that was returned' do
-      expect(steps_of(amount: 5, outcome: 'failure'))
-        .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_failure])
+    it 'treats a response thrown by decline as it treats one that was returned' do
+      expect(steps_of(amount: 5, outcome: 'decline'))
+        .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_decline])
     end
   end
 
   context 'when rescue_from handles an exception' do
-    it 'returns the failure rescue_from chose' do
-      expect(service_class.call(amount: 5, outcome: 'raise').error.message).to eq('rescued boom')
+    it 'returns the decline rescue_from chose' do
+      expect(service_class.call(amount: 5, outcome: 'raise').reason.message).to eq('rescued boom')
     end
 
     it 'validates, reports and emits the response like any other' do
       expect(steps_of(amount: 5, outcome: 'raise'))
-        .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_failure])
+        .to eq(%i[notify_start validate_arguments call validate_result emit_events notify_decline])
     end
   end
 
@@ -131,7 +131,7 @@ RSpec.describe Servus::Call do
 
     service_class.call(amount: 5, outcome: 'raise')
 
-    expect(outcomes).to eq([:failure])
+    expect(outcomes).to eq([:decline])
   ensure
     ActiveSupport::Notifications.unsubscribe(subscriber)
   end

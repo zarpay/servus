@@ -7,7 +7,7 @@ RSpec.describe Servus::Manifest do
     stub_const(
       'ManifestFrozenGuard',
       Class.new(Servus::Guard) do
-        def verify = failure(:account_frozen)
+        def verify = decline(:account_frozen)
       end
     )
 
@@ -30,12 +30,12 @@ RSpec.describe Servus::Manifest do
       'Manifest::Transfer::Service',
       Class.new(Servus::Base) do
         schema arguments: { type: 'object', required: ['amount'], properties: { amount: { type: 'integer' } } }
-        schema failure: { type: 'object', properties: { code: { enum: %w[account_frozen ledger.unavailable] } } }
+        schema decline: { type: 'object', properties: { code: { enum: %w[account_frozen ledger.unavailable] } } }
         rescue_from ZeroDivisionError, use: :'ledger.unavailable'
-        emits :manifest_transferred, on: :success
-        emits :manifest_refused, on: :failure, if: ->(_result) { true }
+        emits :manifest_transferred, on: :complete
+        emits :manifest_refused, on: :decline, if: ->(_result) { true }
 
-        def call = success(amount: amount)
+        def call = complete(amount: amount)
       end
     )
 
@@ -58,8 +58,8 @@ RSpec.describe Servus::Manifest do
       expect(service[:schemas][:arguments]['required']).to eq(['amount'])
     end
 
-    it 'describes its failure schema' do
-      expect(service[:schemas][:failure].dig('properties', 'code', 'enum')).to eq(%w[account_frozen ledger.unavailable])
+    it 'describes its decline schema' do
+      expect(service[:schemas][:decline].dig('properties', 'code', 'enum')).to eq(%w[account_frozen ledger.unavailable])
     end
 
     it 'describes its rescue_from' do
@@ -76,8 +76,8 @@ RSpec.describe Servus::Manifest do
 
     it 'describes the events it emits' do
       expect(service[:emits]).to contain_exactly(
-        { event: :manifest_transferred, on: :success, conditional: false },
-        { event: :manifest_refused, on: :failure, conditional: true }
+        { event: :manifest_transferred, on: :complete, conditional: false },
+        { event: :manifest_refused, on: :decline, conditional: true }
       )
     end
   end
@@ -110,7 +110,7 @@ RSpec.describe Servus::Manifest do
   end
 
   it 'describes each catalog code with its kind, status, message and data schema' do
-    code = manifest[:errors][:codes].find { |entry| entry[:code] == :'treasury.insufficient_funds' }
+    code = manifest[:codes][:codes].find { |entry| entry[:code] == :'treasury.insufficient_funds' }
 
     expect(code).to include(
       kind: :unprocessable,
@@ -121,7 +121,7 @@ RSpec.describe Servus::Manifest do
   end
 
   it 'describes the catalog kinds with their statuses' do
-    expect(manifest[:errors][:kinds]).to include(legal_hold: 451)
+    expect(manifest[:codes][:kinds]).to include(legal_hold: 451)
   end
 
   describe '#find' do
@@ -143,7 +143,7 @@ RSpec.describe Servus::Manifest do
       expect(finder.find('ManifestFrozenGuard')).to eq({ name: 'ManifestFrozenGuard', schemas: {} })
     end
 
-    it 'finds an error code by name' do
+    it 'finds a catalog code by name' do
       expect(finder.find('treasury.insufficient_funds')).to include(code: :'treasury.insufficient_funds')
     end
 

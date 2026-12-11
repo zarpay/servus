@@ -7,10 +7,10 @@ module Ledger
     # =========================================================================
     #
     # Features exercised:
-    #   - `stream`, returning a success whose data is a Servus::Stream
+    #   - `stream`, returning a completed call whose data is a Servus::Stream
     #   - A `stream` schema for the values written
     #   - `stream_validation`, choosing how many values are checked
-    #   - A failure before the stream starts, and one in the middle of it
+    #   - A decline before the stream starts, and one in the middle of it
     #
     # -------------------------------------------------------------------------
     # What streaming is for
@@ -28,15 +28,15 @@ module Ledger
     # another.
     #
     # -------------------------------------------------------------------------
-    # Two places to fail
+    # Two places to decline
     # -------------------------------------------------------------------------
     #
-    # Before `stream`, nothing has been sent, so a failure is an ordinary
-    # failure response and the controller answers with its status.
+    # Before `stream`, nothing has been sent, so a decline is an ordinary
+    # decline response and the controller answers with its status.
     #
-    # Inside the block the response is already a success and values may have
-    # been read. `failure` is the same call in both places: inside the block
-    # it ends the stream there and leaves the failure on `stream.error`. An exception this service declares with rescue_from does
+    # Inside the block the response is already a completed call and values may have
+    # been read. `decline` is the same call in both places: inside the block
+    # it ends the stream there and leaves the decline on `stream.reason`. An exception this service declares with rescue_from does
     # the same, so a vault deleted mid-read ends the stream with
     # :record_not_found rather than a broken connection.
     class Service < ApplicationService
@@ -70,11 +70,11 @@ module Ledger
 
       def call
         # The full code: Citadel has a vault_sealed of its own.
-        failure(:"ledger.vault_sealed") if vault.sealed?
+        decline(:"ledger.vault_sealed") if vault.sealed?
 
         stream do |out|
           vault.ledger_entries.find_each do |entry|
-            failure(:"ledger.vault_sealed") if vault.reload.sealed?
+            decline(:"ledger.vault_sealed") if vault.reload.sealed?
 
             out << entry.slice(:id, :direction, :amount, :memo).symbolize_keys
           end

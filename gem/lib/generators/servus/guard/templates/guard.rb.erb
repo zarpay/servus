@@ -2,9 +2,9 @@
 
 <%- within(modules) do -%>
 <%- unless options[:no_docs] -%>
-# A reusable precondition: passes, or fails with a code from the error catalog.
+# A reusable precondition: passes, or declines with a code from the code catalog.
 #
-# @example In a service: ends the service with the guard's failure
+# @example In a service: ends the service with the guard's decline
 #   <%= guard_class_name %>.enforce!<%= call_arguments('value') %>
 #
 # @example Anywhere: true or false
@@ -32,16 +32,16 @@ class <%= guard_class_name.demodulize %> < Servus::Guard
   # Servus builds the guard from its arguments schema: each property has a
   # private reader of its name.
   #
-  # Returns when the guard passes. When it does not, call `failure` with the
-  # full code of an entry in your error catalog (config/servus/errors.yml),
+  # Returns when the guard passes. When it does not, call `decline` with the
+  # full code of an entry in your code catalog (config/servus/codes/),
   # and the data its message interpolates:
   #
   #   return if account.balance >= amount
   #
-  #   failure(:"<%= example_code %>", data: { balance: account.balance, required: amount })
+  #   decline(:"<%= example_code %>", data: { balance: account.balance, required: amount })
 <%- end -%>
   def verify
-    # TODO: Return when the condition holds, and call failure when it does not
+    # TODO: Return when the condition holds, and call decline when it does not
   end
 end
 <%- end -%>

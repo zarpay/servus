@@ -13,7 +13,7 @@ module Proving
       #   - A sensitive argument (`seal_password`), filtered in logs and
       #     notifications by config.log_filter_parameters
       #   - No result schema, so config.require_service_result_schema decides
-      #     whether it may succeed
+      #     whether it may complete
       #   - `call_async`, for enqueue.servus
       #
       # A herald reads a proclamation in the square, after a maester has
@@ -29,13 +29,13 @@ module Proving
           }
         }
 
-        emits :proclamation_read_event, on: :success
+        emits :proclamation_read_event, on: :complete
 
         def call
           inspection = Proving::Tooling::InspectVault::Service.call(vault: vault_id)
-          return inspection if inspection.failure?
+          return inspection if inspection.declined?
 
-          success(vault_id: vault_id, proclamation: proclamation)
+          complete(vault_id: vault_id, proclamation: proclamation)
         end
       end
     end

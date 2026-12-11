@@ -6,20 +6,20 @@ RSpec.describe <%= service_class_name %> do
 <%- unless options[:no_docs] -%>
   # Example test patterns:
   #
-  #   it 'succeeds with the expected data' do
+  #   it 'completes with the expected data' do
   #     result = described_class.call<%= call_arguments %>
   #
-  #     expect(result).to be_service_success
+  #     expect(result).to be_completed
   #     expect(result.data).to include(expected_key: expected_value)
   #   end
   #
-  #   it 'fails when conditions are not met' do
+  #   it 'declines when conditions are not met' do
   #     result = described_class.call<%= call_arguments %>
   #
-  #     expect(result).to be_service_failure(:"group.error_code")
+  #     expect(result).to be_declined(:"group.code")
   #   end
   #
-  #   it 'emits an event on success' do
+  #   it 'emits an event when it completes' do
   #     expect { described_class.call<%= call_arguments %> }
   #       .to emit_event(:event_name).with(hash_including(key: value))
   #   end

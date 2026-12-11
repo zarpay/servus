@@ -8,8 +8,8 @@ module Ledger
   # Features exercised:
   #   - stream_body, with the content type and the serializer chosen here
   #   - stream_sse, with named events and without
-  #   - The `error` event that ends a failed stream
-  #   - A failure before the stream starts, answered like any other
+  #   - The `decline` event that ends a declined stream
+  #   - A decline before the stream starts, answered like any other
   #
   # ---------------------------------------------------------------------------
   # One service, two transports
@@ -19,7 +19,7 @@ module Ledger
   # each decides what those hashes become. The service knows nothing about
   # JSON lines or server-sent events.
   #
-  # If the service fails before it streams, `call_service` raises and
+  # If the service declines before it streams, `call_service` raises and
   # ApiController answers with the status of the kind, because no byte has
   # been sent yet.
   class EntriesController < ApiController
@@ -38,9 +38,9 @@ module Ledger
 
     # GET /ledger/vaults/:vault_id/entries/live
     #
-    # Each value is sent as an `entry` event. A stream that fails part-way
+    # Each value is sent as an `entry` event. A stream that declines part-way
     # cannot change its status, which was sent with the first byte, so it ends
-    # with an `error` event carrying `error.to_h`.
+    # with a `decline` event carrying `reason.to_h`.
     def live
       entries = call_service(Ledger::StreamEntries::Service, vault: params[:vault_id].to_i)
 
@@ -50,8 +50,8 @@ module Ledger
     # GET /ledger/vaults/:vault_id/entries/feed
     #
     # Without `event:` the values are sent as plain `data:` lines, which a
-    # browser's EventSource delivers to `onmessage`. A failed stream still
-    # ends with a named `error` event.
+    # browser's EventSource delivers to `onmessage`. A declined stream still
+    # ends with a named `decline` event.
     def feed
       entries = call_service(Ledger::StreamEntries::Service, vault: params[:vault_id].to_i)
 

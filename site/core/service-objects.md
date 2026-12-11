@@ -20,12 +20,12 @@ class Treasury::TransferGold::Service < Servus::Base
   }
 
   def call
-    failure(:"treasury.same_account") if from_account == to_account
+    decline(:"treasury.same_account") if from_account == to_account
 
     from_account.withdraw!(gold_dragons)
     to_account.deposit!(gold_dragons)
 
-    success(transferred: gold_dragons, memo: memo)
+    complete(transferred: gold_dragons, memo: memo)
   end
 end
 ```
@@ -45,7 +45,7 @@ The rules:
 - **Static defaults go in the schema.** `memo: { type: "string", default: "" }` gives `memo` the value `""` when it is not passed. Each call gets its own copy, so a default `[]` or `{}` is never shared. A Hash default arrives with Symbol keys, as a caller would pass it: `default: { "march_to" => "the Wall" }` gives `{ march_to: "the Wall" }`.
 - **Computed defaults go in `call`.** A schema default is a fixed value, so a default such as `Time.current` belongs in `call` or a private method: `at || Time.current`.
 - **No `initialize`.** A service that writes its own `initialize`, or gets one from a module such as [Dry::Initializer](https://dry-rb.org/gems/dry-initializer/), raises `Servus::InitializerDefinedError` the first time it is called. Move what it takes into the schema.
-- **Property names are Ruby names.** A property must be a valid Ruby method name (snake_case letters, digits and underscores), and must not replace a public method every object has, such as `hash`, `class`, `send`, `method` or `display`, or a method Servus gives every service, such as `success`, `failure` or `logger`. Either raises `ArgumentError` the first time the service is called. Rename the argument.
+- **Property names are Ruby names.** A property must be a valid Ruby method name (snake_case letters, digits and underscores), and must not replace a public method every object has, such as `hash`, `class`, `send`, `method` or `display`, or a method Servus gives every service, such as `complete`, `decline` or `logger`. Either raises `ArgumentError` the first time the service is called. Rename the argument.
 - **Your own methods win.** If the service already has a method named like an argument (its own, or a `lazily` resolver), Servus keeps it and defines no reader for that argument.
 - **Subclasses.** A subclass without its own `arguments` schema takes its parent's arguments. A subclass that declares one replaces the parent's, so it lists every argument it takes, the parent's included.
 - **`lazily` still works.** A [lazy resolver](/features/lazy-resolvers) reads the same instance variable, so `lazily :from_account, finds: Account` makes the `from_account` reader return the record. The argument still needs its property in the schema.
@@ -83,20 +83,20 @@ If multiple services need the same capability, that's usually a sign that a serv
 
 ## Composition
 
-Services can call other services. The safest default is to return a failed downstream response unchanged unless the calling service has a reason to translate it.
+Services can call other services. The safest default is to return a declined downstream response unchanged unless the calling service has a reason to translate it.
 
 ```ruby
 def call
   reserve = Treasury::ReserveFunds::Service.call(account: account, amount: amount)
-  return reserve unless reserve.success?
+  return reserve unless reserve.completed?
 
   dispatch = Ravens::DispatchReceipt::Service.call(transfer_id: reserve.data.transfer_id)
-  return dispatch unless dispatch.success?
+  return dispatch unless dispatch.completed?
 
-  success(transfer: reserve.data, receipt: dispatch.data)
+  complete(transfer: reserve.data, receipt: dispatch.data)
 end
 ```
 
 ## When to extract a service
 
-Extraction pays off when an action has a business name, more than one meaningful failure mode, or enough orchestration that a dedicated boundary helps the reader. If the code is simply formatting data or mapping one record, a plain Ruby class is simpler.
+Extraction pays off when an action has a business name, more than one meaningful way to decline, or enough orchestration that a dedicated boundary helps the reader. If the code is simply formatting data or mapping one record, a plain Ruby class is simpler.

@@ -11,12 +11,12 @@ require "net/http"
 #
 # Features exercised:
 #   - stream_sse in an ActionController::Live action: headers, one event per
-#     value, a terminating `error` event for a failure part-way
-#   - A failure before the stream: an ordinary failure response
+#     value, a terminating `decline` event for a decline part-way
+#   - A decline before the stream: an ordinary decline response
 #   - An exception nothing declares, part-way through
 #   - String values, and the sse_events helper reading them
 #   - stream_body without ActionController::Live: read by the server after
-#     the action, a failure part-way logged
+#     the action, a decline part-way logged
 #   - The request's context while a stream is produced
 #   - call.servus and stream.servus for a streamed request
 #   - The headers a real server (Puma) sends, which rack-test cannot show
@@ -48,7 +48,7 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
       expect(events.map { |event| event.data["night"] }).to eq([1, 2, 3])
     end
 
-    describe "a failure part-way" do
+    describe "a decline part-way" do
       before { get "/proving/http/watch", params: { nights: 4, breach_at: 3 } }
 
       it "keeps the 200 already sent, and the events before it" do
@@ -56,10 +56,10 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
         expect(sse_events(response).first(2).map { |event| event.data["night"] }).to eq([1, 2])
       end
 
-      it "ends with an `error` event carrying the error, and nothing after it" do
+      it "ends with a `decline` event carrying the reason, and nothing after it" do
         events = sse_events(response)
 
-        expect(events.map(&:event)).to eq(%w[night night error])
+        expect(events.map(&:event)).to eq(%w[night night decline])
         expect(events.last.data).to eq("code" => "proving_http.watch.wall_breached", "kind" => "gone",
                                        "message" => "The Wall was breached on night 3",
                                        "data" => { "night" => 3 })
@@ -70,28 +70,28 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
       end
     end
 
-    it "sends only the `error` event for a failure before the first value" do
+    it "sends only the `decline` event for a decline before the first value" do
       get "/proving/http/watch", params: { nights: 2, breach_at: 1 }
 
-      expect(sse_events(response).map(&:event)).to eq(%w[error])
+      expect(sse_events(response).map(&:event)).to eq(%w[decline])
     end
 
-    # Nothing has been sent yet, so the failure is an ordinary one: the
+    # Nothing has been sent yet, so the decline is an ordinary one: the
     # controller's rescue_from answers with JSON and the status of its kind.
-    it "answers a failure before the stream like any other failure" do
+    it "answers a decline before the stream like any other decline" do
       get "/proving/http/watch", params: { nights: 0 }
 
       expect(response).to have_http_status(:locked)
       expect(response.media_type).to eq("application/json")
-      expect(json["error"]["code"]).to eq("proving_http.petition.court.adjourned")
+      expect(json["reason"]["code"]).to eq("proving_http.petition.court.adjourned")
     end
 
     # The exception propagates out of the stream (no rescue_from declares
     # it). The 200 is already sent, so ActionController::Live logs it and
-    # closes the stream: the client sees the stream end with no `error`
+    # closes the stream: the client sees the stream end with no `decline`
     # event, as if every night had been reported.
     describe "an exception nothing declares, part-way" do
-      it "ends the events where it was raised, with no `error` event" do
+      it "ends the events where it was raised, with no `decline` event" do
         get "/proving/http/watch", params: { nights: 3, collapse_at: 2 }
 
         expect(response).to have_http_status(:ok)
@@ -149,15 +149,15 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
     it "sends call.servus for the call, then stream.servus once the events are written" do
       sent = []
       subscriber = ActiveSupport::Notifications.subscribe(/\A(call|stream)\.servus\z/) do |event|
-        sent << [event.name, event.payload.slice(:outcome, :written, :error)]
+        sent << [event.name, event.payload.slice(:outcome, :written, :reason)]
       end
 
       get "/proving/http/watch", params: { nights: 3, breach_at: 3 }
 
       expect(sent.map(&:first)).to eq(%w[call.servus stream.servus])
-      expect(sent.first.last).to eq(outcome: :success)
+      expect(sent.first.last).to eq(outcome: :complete)
       expect(sent.last.last[:written]).to eq(2)
-      expect(sent.last.last[:error].code).to eq(:"proving_http.watch.wall_breached")
+      expect(sent.last.last[:reason].code).to eq(:"proving_http.watch.wall_breached")
     ensure
       ActiveSupport::Notifications.unsubscribe(subscriber)
     end
@@ -181,7 +181,7 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
       expect(response.headers["ETag"]).to be_nil
     end
 
-    describe "a failure part-way" do
+    describe "a decline part-way" do
       it "ends the body with the last value before it, and a 200" do
         get "/proving/http/watch_log", params: { nights: 4, breach_at: 3 }
 
@@ -197,8 +197,8 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
 
         get "/proving/http/watch_log", params: { nights: 4, breach_at: 3 }
 
-        expect(io.string).to include("Proving::Http::WatchTheWall::Service stream failed after 2 values " \
-                                     "with error: proving_http.watch.wall_breached")
+        expect(io.string).to include("Proving::Http::WatchTheWall::Service stream declined after 2 values " \
+                                     "with reason: proving_http.watch.wall_breached")
       ensure
         Servus.config.logger = original
       end
@@ -252,10 +252,11 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
       expect(reply["content-length"]).to be_nil
     end
 
-    it "ends the events with the `error` event on the wire" do
+    it "ends the events with the `decline` event on the wire" do
       reply = fetch("/proving/http/watch?nights=3&breach_at=2")
 
-      expect(reply.body).to end_with("event: error\ndata: #{{ code: 'proving_http.watch.wall_breached', kind: 'gone',
+      expect(reply.body).to end_with("event: decline
+data: #{{ code: 'proving_http.watch.wall_breached', kind: 'gone',
                                                               message: 'The Wall was breached on night 2',
                                                               data: { night: 2 } }.to_json}\n\n")
     end

@@ -19,7 +19,7 @@
 # what it infers: `GoldTransferredEvent` becomes `:gold_transferred_event` — the
 # `Event` suffix is NOT stripped. That is why the emitting service writes
 #
-#     emits :gold_transferred_event, on: :success
+#     emits :gold_transferred_event, on: :complete
 #
 # and not `:gold_transferred`. Getting this wrong is quiet: with
 # `require_event_payload_schema` off, an emission naming an unregistered event
@@ -37,13 +37,13 @@
 # A reaction that ran inline would put its latency and its failures back into
 # the emitting service: a slow ledger write would slow the transfer, and a
 # raised exception in an audit log would fail a transfer that already
-# succeeded. That coupling is exactly what events exist to remove.
+# completed. That coupling is exactly what events exist to remove.
 class GoldTransferredEvent < Servus::Event
   # The payload contract. Validated on every emission — and because
   # `config.require_event_payload_schema` is true, an event without one raises
   # rather than passing anything through.
   #
-  # The emitting service's success payload defaults to `result.data`, so this
+  # The emitting service's completed payload defaults to `result.data`, so this
   # schema and the service's `result` schema describe the same hash. They are
   # declared separately on purpose: the event is a published contract that
   # outlives any one producer.

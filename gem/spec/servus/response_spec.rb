@@ -2,49 +2,49 @@
 
 RSpec.describe Servus::Response do
   describe '.new' do
-    it 'builds a success that carries data and no error' do
+    it 'builds a completion that carries data and no reason' do
       response = described_class.new(data: { id: 1 })
 
-      expect(response).to have_attributes(success?: true, data: have_attributes(id: 1), error: nil)
+      expect(response).to have_attributes(completed?: true, data: have_attributes(id: 1), reason: nil)
     end
 
-    context 'with an error' do
-      let(:error) { Servus::Errors.build(:'treasury.account_not_found', data: { id: 1 }) }
-      let(:response) { described_class.new(error: error) }
+    context 'with a reason' do
+      let(:reason) { Servus::Codes.build(:'treasury.account_not_found', data: { id: 1 }) }
+      let(:response) { described_class.new(reason: reason) }
 
-      it 'builds a failure that carries the error and no data' do
-        expect(response).to have_attributes(failure?: true, error: equal(error), data: nil)
+      it 'builds a decline that carries the reason and no data' do
+        expect(response).to have_attributes(declined?: true, reason: equal(reason), data: nil)
       end
 
-      it "keeps the error's data readable through the response" do
-        expect(response.error.data.id).to eq(1)
+      it "keeps the reason's data readable through the response" do
+        expect(response.reason.data.id).to eq(1)
       end
     end
   end
 
-  describe '#success?' do
-    it 'returns true for a successful response' do
+  describe '#completed?' do
+    it 'returns true for a completed response' do
       response = described_class.new(data: { user: 'Alice' })
-      expect(response.success?).to be true
+      expect(response.completed?).to be true
     end
 
-    it 'returns false for a failed response' do
-      error    = Servus::Errors.build(:'records.invalid', message: 'error')
-      response = described_class.new(error: error)
-      expect(response.success?).to be false
+    it 'returns false for a declined response' do
+      reason   = Servus::Codes.build(:'records.invalid', message: 'invalid')
+      response = described_class.new(reason: reason)
+      expect(response.completed?).to be false
     end
   end
 
-  describe '#failure?' do
-    it 'returns true for a failed response' do
-      error    = Servus::Errors.build(:'records.invalid', message: 'error')
-      response = described_class.new(error: error)
-      expect(response.failure?).to be true
+  describe '#declined?' do
+    it 'returns true for a declined response' do
+      reason   = Servus::Codes.build(:'records.invalid', message: 'invalid')
+      response = described_class.new(reason: reason)
+      expect(response.declined?).to be true
     end
 
-    it 'returns false for a successful response' do
+    it 'returns false for a completed response' do
       response = described_class.new(data: { result: 'ok' })
-      expect(response.failure?).to be false
+      expect(response.declined?).to be false
     end
   end
 
@@ -55,8 +55,8 @@ RSpec.describe Servus::Response do
     end
 
     it 'returns nil when data is nil' do
-      error    = Servus::Errors.build(:'records.invalid', message: 'error')
-      response = described_class.new(error: error)
+      reason   = Servus::Codes.build(:'records.invalid', message: 'invalid')
+      response = described_class.new(reason: reason)
       expect(response.data).to be_nil
     end
 

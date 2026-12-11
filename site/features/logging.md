@@ -8,32 +8,32 @@ The lines come from a log subscriber to Servus's [notifications](/features/instr
 
 Every call logs a line when it starts and one when it finishes:
 
-### Successful call
+### Completed call
 
 ```
 INFO  Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_account=>2, :gold_dragons=>50}
-INFO  Treasury::TransferGold::Service succeeded in 13.2ms
+INFO  Treasury::TransferGold::Service completed in 13.2ms
 ```
 
 A call that ran database queries says how many, and how long they took, nested calls included:
 
 ```
-INFO  Treasury::TransferGold::Service succeeded in 12.4ms (5 queries, 1.8ms db)
+INFO  Treasury::TransferGold::Service completed in 12.4ms (5 queries, 1.8ms db)
 ```
 
-### Business failure
+### Decline
 
 ```
 INFO  Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_account=>1, :gold_dragons=>50}
-WARN  Treasury::TransferGold::Service failed in 8.1ms with error: treasury.same_account: Cannot transfer to the same account
+WARN  Treasury::TransferGold::Service declined in 8.1ms with reason: treasury.same_account: Cannot transfer to the same account
 ```
 
-A failed [guard](/features/guards) is logged the same way, with the guard's code and message.
+A [guard's](/features/guards) decline is logged the same way, with the guard's code and message.
 
-With queries, the counts come before the error:
+With queries, the counts come before the reason:
 
 ```
-WARN  Treasury::TransferGold::Service failed in 4.3ms (1 query, 0.3ms db) with error: treasury.insufficient_funds: Only 50 gold dragons available
+WARN  Treasury::TransferGold::Service declined in 4.3ms (1 query, 0.3ms db) with reason: treasury.insufficient_funds: Only 50 gold dragons available
 ```
 
 ### Validation error
@@ -56,7 +56,7 @@ A [stream](/features/streaming) logs once more when it has been read:
 
 ```
 INFO  Reports::LedgerExport::Service streamed 2 values
-WARN  Reports::LedgerExport::Service stream failed after 1 values with error: treasury.ledger_unavailable: The ledger is unavailable. Try again shortly
+WARN  Reports::LedgerExport::Service stream declined after 1 values with reason: treasury.ledger_unavailable: The ledger is unavailable. Try again shortly
 ```
 
 A read stopped by an exception from the reader's own code writes no stream line. That exception is the reader's to report.
@@ -67,9 +67,9 @@ A read stopped by an exception from the reader's own code writes no stream line.
 ERROR Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNotFound - Couldn't find Account with 'id'=999
 ```
 
-An exception that `rescue_from` turns into a response is not logged here: its response is logged like any other, as a `succeeded` or `failed` line.
+An exception that `rescue_from` turns into a response is not logged here: its response is logged like any other, as a `completed` or `declined` line.
 
-`error!` is logged here too, as `uncaught exception: Servus::Failure::<Kind> - <code>: <message>`, since it raises.
+`error!` is logged here too, as `uncaught exception: Servus::Error::<Kind> - <code>: <message>`, since it raises.
 
 A call left by a `throw` from outside Servus, such as Warden's, writes no finishing line: it has no outcome to report.
 
@@ -78,11 +78,11 @@ A call left by a `throw` from outside Servus, such as Warden's, writes no finish
 | Outcome | Level | When |
 | --- | --- | --- |
 | Call started | `info` | Every call, with arguments |
-| Success | `info` | Call completed successfully, with duration and, when it ran queries, their count and time |
-| Business failure | `warn` | `failure(...)` called or a guard's `enforce!` failed, with the error's code, message and duration |
+| Complete | `info` | Call completed, with duration and, when it ran queries, their count and time |
+| Decline | `warn` | `decline(...)` called or a guard's `enforce!` declined, with the reason's code, message and duration |
 | Event emission | `info` | Event emitted via `emits` or an Event class's `emit`, with payload and duration |
 | Stream read | `info` | A stream finished, with how many values it wrote |
-| Stream failure | `warn` | A stream failed, with how many values it wrote and the error |
+| Stream decline | `warn` | A stream declined, with how many values it wrote and the reason |
 | Validation error | `error` | Schema validation failed (arguments, result, or an emitted event's payload) |
 | Uncaught exception | `error` | Exception raised out of `call` that no `rescue_from` declares |
 
@@ -101,7 +101,7 @@ Control the log level through Rails configuration:
 
 ```ruby
 # config/environments/production.rb
-config.log_level = :warn  # Hides info-level call and success logs
+config.log_level = :warn  # Hides info-level call and complete logs
 ```
 
 ## Turning the lines off
@@ -136,7 +136,7 @@ self.logger = Servus.logger.tagged(engine: 'treasury')
 ```
 
 ```
-INFO [engine: treasury] Treasury::TransferGold::Service succeeded in 13.2ms
+INFO [engine: treasury] Treasury::TransferGold::Service completed in 13.2ms
 ```
 
 Event emission and schema override lines go to `Servus.logger`. Neither belongs to a service.
@@ -152,7 +152,7 @@ def call
   from_account.withdraw!(gold_dragons)
   to_account.deposit!(gold_dragons)
 
-  success(transferred: gold_dragons, from_balance: from_account.balance, to_balance: to_account.balance)
+  complete(transferred: gold_dragons, from_balance: from_account.balance, to_balance: to_account.balance)
 end
 ```
 

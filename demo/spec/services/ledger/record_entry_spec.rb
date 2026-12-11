@@ -10,7 +10,7 @@ require "rails_helper"
 #   - lazily resolving an id into a record
 #   - lazily passing an already-loaded record straight through
 #   - Nested result data read back through DataObject
-#   - A failure whose data is validated by its catalog entry and fills its message
+#   - A decline whose data is validated by its catalog entry and fills its message
 RSpec.describe Ledger::RecordEntry::Service do
   let(:vault) { create(:vault) }
 
@@ -20,7 +20,7 @@ RSpec.describe Ledger::RecordEntry::Service do
     it "resolves an id into the record" do
       result = described_class.call(vault: vault.id, direction: "debit", amount: 10)
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(LedgerEntry.last.vault_id).to eq(vault.id)
     end
 
@@ -31,16 +31,16 @@ RSpec.describe Ledger::RecordEntry::Service do
 
       result = described_class.call(vault: vault, direction: "credit", amount: 10)
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
     end
 
     # Resolution happens inside `call`, i.e. after argument validation. That is
     # why the schema for `vault` is loose — it has to accept both an id and a
     # record, because it runs before the resolver does.
-    it "reports a missing record as a :record_not_found failure" do
+    it "reports a missing record as a :record_not_found decline" do
       result = described_class.call(vault: 999_999, direction: "debit", amount: 10)
 
-      expect(result).to be_service_failure(:record_not_found)
+      expect(result).to be_declined(:record_not_found)
     end
   end
 
@@ -64,7 +64,7 @@ RSpec.describe Ledger::RecordEntry::Service do
     end
   end
 
-  describe "a failure with data" do
+  describe "a decline with data" do
     # The service catches RecordInvalid itself rather than letting
     # ApplicationService's rescue_from handle it, because it wants to attach
     # data — which a bare `use:` mapping cannot do.
@@ -77,36 +77,36 @@ RSpec.describe Ledger::RecordEntry::Service do
     #
     # That is the layering working as intended: schemas describe shape, models
     # enforce domain rules, and the service translates the latter into a
-    # failure with a code.
+    # decline with a code.
     subject(:result) { described_class.call(vault: vault, direction: "debit", amount: 0) }
 
-    it "returns a failure rather than raising" do
-      expect(result).to be_service_failure
+    it "returns a decline rather than raising" do
+      expect(result).to be_declined
     end
 
     # The service names ledger.invalid_entry in full. Its kind is the 422.
-    it "fails with the full code of its catalog entry" do
-      expect(result.error.code).to eq(:"ledger.invalid_entry")
-      expect(result.error.kind).to eq(:unprocessable)
+    it "declines with the full code of its catalog entry" do
+      expect(result.reason.code).to eq(:"ledger.invalid_entry")
+      expect(result.reason.kind).to eq(:unprocessable)
     end
 
-    # Failure data lives on the error. `result.data` is nil for a failure.
-    it "carries its data on the error" do
+    # Decline data lives on the reason. `result.data` is nil for a decline.
+    it "carries its data on the reason" do
       expect(result.data).to be_nil
-      expect(result.error.data.detail).to be_present
+      expect(result.reason.data.detail).to be_present
     end
 
     # The catalog message is "Could not record the entry: %{detail}".
     it "interpolates the data into the catalog message" do
-      expect(result.error.message).to eq("Could not record the entry: #{result.error.data.detail}")
+      expect(result.reason.message).to eq("Could not record the entry: #{result.reason.data.detail}")
     end
 
-    # Proof the catalog entry's data schema is enforced: this failure omits
+    # Proof the catalog entry's data schema is enforced: this decline omits
     # the required `detail`, so Servus raises rather than returning a
-    # malformed failure.
-    it "rejects failure data that does not match the catalog entry" do
-      broken = stub_const("Ledger::BrokenFailure", Class.new(described_class) do
-        def call = failure(:"ledger.invalid_entry", data: { unexpected: true })
+    # malformed decline.
+    it "rejects decline data that does not match the catalog entry" do
+      broken = stub_const("Ledger::BrokenDecline", Class.new(described_class) do
+        def call = decline(:"ledger.invalid_entry", data: { unexpected: true })
       end)
 
       expect { broken.call(vault: vault, direction: "debit", amount: 1) }

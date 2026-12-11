@@ -3,14 +3,14 @@
 require "rails_helper"
 
 # =============================================================================
-# rescue_from — exceptions becoming failures
+# rescue_from — exceptions becoming declines
 # =============================================================================
 #
 # Features exercised:
 #   - `use:` with a catalog code
 #   - `use:` with a code of another kind, and a kind refused in its place
 #   - The block form, passing `message:` and `data:`
-#   - error.cause
+#   - reason.cause
 #   - An exception no declaration covers
 #   - Declarations inherited from ApplicationService
 #
@@ -28,14 +28,14 @@ RSpec.describe "rescue_from" do
   describe "use: with a code" do
     subject(:result) { Citadel::ConsultRecords::Service.call(house_id: 999_999) }
 
-    it "fails with the code, and the kind and message of its entry" do
-      expect(result).to be_service_failure(:record_not_found).with_message("No such record")
-      expect(result.error.kind).to eq(:not_found)
+    it "declines with the code, and the kind and message of its entry" do
+      expect(result).to be_declined(:record_not_found).with_message("No such record")
+      expect(result.reason.kind).to eq(:not_found)
     end
 
-    it "keeps the exception on the error" do
-      expect(result.error.cause).to be_a(ActiveRecord::RecordNotFound)
-      expect(result.error.cause.message).to include("Couldn't find House")
+    it "keeps the exception on the reason" do
+      expect(result.reason.cause).to be_a(ActiveRecord::RecordNotFound)
+      expect(result.reason.cause.message).to include("Couldn't find House")
     end
   end
 
@@ -47,10 +47,10 @@ RSpec.describe "rescue_from" do
     # ApplicationService maps Timeout::Error to upstream_timeout, whose kind
     # is timeout. The exception's own text is on the cause, not in the
     # message.
-    it "fails with the code, of its entry's kind" do
-      expect(result).to be_service_failure(:upstream_timeout).with_message("The upstream did not answer in time")
-      expect(result).to be_service_failure(kind: :timeout)
-      expect(result.error.entry).to be_present
+    it "declines with the code, of its entry's kind" do
+      expect(result).to be_declined(:upstream_timeout).with_message("The upstream did not answer in time")
+      expect(result).to be_declined(kind: :timeout)
+      expect(result.reason.entry).to be_present
     end
 
     # `use:` names a catalog code. A kind in its place raises when the
@@ -63,17 +63,17 @@ RSpec.describe "rescue_from" do
         def call = raise(Timeout::Error)
       end)
 
-      expect { kindly.call }.to raise_error(Servus::Errors::UnknownCodeError, /:timeout is not a code.*It is a kind/)
+      expect { kindly.call }.to raise_error(Servus::Codes::UnknownCodeError, /:timeout is not a code.*It is a kind/)
     end
 
-    it "keeps the exception on the error" do
-      expect(result.error.cause).to be_a(Timeout::Error)
-      expect(result.error.cause.message).to eq("no word from the Wall")
+    it "keeps the exception on the reason" do
+      expect(result.reason.cause).to be_a(Timeout::Error)
+      expect(result.reason.cause.message).to eq("no word from the Wall")
     end
 
     # shared.yml gives `timeout` the status 504 in place of the default 408.
     it "is answered with the status this app gives the kind" do
-      expect(Servus::Failure.for(result).status).to eq(504)
+      expect(Servus::Error.for(result).status).to eq(504)
     end
   end
 
@@ -84,20 +84,20 @@ RSpec.describe "rescue_from" do
 
     # The block passed `message:`, which wins over the catalog's
     # "The record was invalid".
-    it "fails with what the block returned" do
-      expect(result).to be_service_failure(:record_invalid)
-      expect(result.error.message).to eq("Name can't be blank and Standing is not included in the list")
+    it "declines with what the block returned" do
+      expect(result).to be_declined(:record_invalid)
+      expect(result.reason.message).to eq("Name can't be blank and Standing is not included in the list")
     end
 
     # And `data:`, which record_invalid's entry declares as a list of strings.
     it "carries the data the block gave it" do
-      expect(result.error.data.errors).to eq(["Name can't be blank", "Standing is not included in the list"])
+      expect(result.reason.data.errors).to eq(["Name can't be blank", "Standing is not included in the list"])
     end
 
-    # `failure` in the block is given the exception as the cause without
+    # `decline` in the block is given the exception as the cause without
     # being asked.
-    it "keeps the exception on the error" do
-      expect(result.error.cause).to be_a(ActiveRecord::RecordInvalid)
+    it "keeps the exception on the reason" do
+      expect(result.reason.cause).to be_a(ActiveRecord::RecordInvalid)
     end
   end
 

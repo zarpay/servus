@@ -14,8 +14,8 @@ require "rails_helper"
 #     ActionController::API controller and an ActionController::Base one,
 #     locally and in production
 #   - A controller that rescues it to give the client a body of its own
-#   - The exception is not a Servus::Failure: rescue_from Servus::Failure
-#     does not see it, and nothing is logged as a failure
+#   - The exception is not a Servus::Error: rescue_from Servus::Error
+#     does not see it, and nothing is logged as a decline
 RSpec.describe "Proving::Http: invalid arguments", type: :request do
   include ProvingHttpHelpers
 
@@ -63,9 +63,9 @@ RSpec.describe "Proving::Http: invalid arguments", type: :request do
       end
     end
 
-    it "is a Servus::ValidationError and not a Servus::Failure" do
+    it "is a Servus::ValidationError and not a Servus::Error" do
       expect(Servus::InvalidArgumentsError.ancestors).to include(Servus::ValidationError)
-      expect(Servus::InvalidArgumentsError.ancestors).not_to include(Servus::Failure)
+      expect(Servus::InvalidArgumentsError.ancestors).not_to include(Servus::Error)
     end
 
     it "passes once the params satisfy the schema" do
@@ -75,12 +75,12 @@ RSpec.describe "Proving::Http: invalid arguments", type: :request do
     end
   end
 
-  describe "in an API controller whose rescue_from Servus::Failure does not see it" do
+  describe "in an API controller whose rescue_from Servus::Error does not see it" do
     it "is answered by Rails with a 422, not the controller's envelope" do
       post "/proving/http/petitions", params: { petition: { petitioner: "Ser Davos", gold: -5 } }, as: :json
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).not_to include('"error":{"code"')
+      expect(response.body).not_to include('"reason":{"code"')
     end
   end
 
@@ -125,7 +125,7 @@ RSpec.describe "Proving::Http: invalid arguments", type: :request do
       expect(calls.first).not_to have_key(:response)
     end
 
-    it "logs a validation error, not a failure" do
+    it "logs a validation error, not a decline" do
       io = StringIO.new
       original = Servus.config.logger
       Servus.config.logger = ActiveSupport::Logger.new(io)
@@ -133,7 +133,7 @@ RSpec.describe "Proving::Http: invalid arguments", type: :request do
       get "/proving/http/plain/petitions", params: { petitioner: "Ser Davos", gold: "10" }
 
       expect(io.string).to include("Proving::Http::Petition::Service validation error")
-      expect(io.string).not_to include("Proving::Http::Petition::Service failed")
+      expect(io.string).not_to include("Proving::Http::Petition::Service declined")
     ensure
       Servus.config.logger = original
     end

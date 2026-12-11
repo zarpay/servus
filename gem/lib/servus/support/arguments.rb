@@ -24,7 +24,7 @@ module Servus
     #
     #     def call
     #       vault.deposit!(amount, memo: memo)
-    #       success(balance: vault.balance)
+    #       complete(balance: vault.balance)
     #     end
     #   end
     #
@@ -143,7 +143,7 @@ module Servus
 
         # A property must be a valid Ruby name, must not replace a public
         # method every object has (+hash+, +class+, +send+...), and must not
-        # replace a method Servus gives every service or guard (+failure+,
+        # replace a method Servus gives every service or guard (+decline+,
         # +logger+...).
         def check_name!(klass, name)
           unless NAME.match?(name)

@@ -101,7 +101,7 @@ RSpec.describe "config.routers" do
   end
 
   # A router runs inside the emit. What it raises reaches the code that
-  # emitted, here a service call that had already succeeded.
+  # emitted, here a service call that had already completed.
   context "with a router that raises" do
     let(:broken_router) do
       Class.new(Servus::Events::Router) do

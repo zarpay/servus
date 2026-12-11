@@ -8,7 +8,7 @@ module Proving
     #
     # Features exercised:
     #   - Integer arguments, one of them with a schema `default`
-    #   - A failure whose data fills two placeholders of the catalog message
+    #   - A decline whose data fills two placeholders of the catalog message
     #   - `passes?` and `enforce!` on the same guard
     #
     # `needed` defaults to 1: a purse must hold at least one dragon unless the
@@ -27,7 +27,7 @@ module Proving
       def verify
         return if held >= needed
 
-        failure(:"proving.tooling.purse_too_light", data: { held: held, needed: needed })
+        decline(:"proving.tooling.purse_too_light", data: { held: held, needed: needed })
       end
     end
   end

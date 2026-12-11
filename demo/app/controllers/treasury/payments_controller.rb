@@ -6,8 +6,8 @@ module Treasury
   # ===========================================================================
   #
   # Features exercised:
-  #   - respond_to inside on.success and on.failure
-  #   - A failure handler with no branch for the request's format
+  #   - respond_to inside on.complete and on.decline
+  #   - A decline handler with no branch for the request's format
   #   - A custom kind answered by Rails with the catalog's status
   #
   # ---------------------------------------------------------------------------
@@ -18,25 +18,25 @@ module Treasury
   # anywhere. The form gets a page back and the API client gets JSON, from the
   # same service call.
   #
-  # The failure handler below only speaks HTML: it re-renders the form. A JSON
-  # client that hits the same failure has no branch, and Servus treats that as
-  # "this handler has nothing to say": the failure is raised as if the handler
+  # The decline handler below only speaks HTML: it re-renders the form. A JSON
+  # client that hits the same decline has no branch, and Servus treats that as
+  # "this handler has nothing to say": the decline is raised as if the handler
   # were not there. Nothing rescues it in this controller, so Rails answers
   # with the status of its kind.
   class PaymentsController < ApplicationController
     # POST /treasury/payments
     def create
       call_service(Treasury::TransferGold::Service, payment_params) do |on|
-        on.success do |data|
+        on.complete do |data|
           respond_to do |format|
             format.html { render :receipt, status: :created }
             format.json { render json: { payment: data.as_json }, status: :created }
           end
         end
 
-        on.failure(:"treasury.insufficient_gold") do |error|
+        on.decline(:"treasury.insufficient_gold") do |reason|
           respond_to do |format|
-            format.html { render :refused, status: :unprocessable_entity, locals: { error: error } }
+            format.html { render :refused, status: :unprocessable_entity, locals: { reason: reason } }
           end
         end
       end

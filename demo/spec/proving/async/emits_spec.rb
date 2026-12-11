@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # =============================================================================
-# `emits` — what a service emits on success, failure and error!
+# `emits` — what a service emits on :complete, :decline and :error!
 # =============================================================================
 #
 # Proving::Async::CallBanners::Service declares five events across the three
@@ -17,7 +17,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
     described_class.call(house_id: house.id, **args)
   end
 
-  describe "on success" do
+  describe "on :complete" do
     it "emits the default payload, result.data, as a Hash" do
       expect { call_banners(swords: 250) }
         .to emit_event(:proving_async_banners_called).with(house_id: house.id, swords: 250, banners: 3)
@@ -38,7 +38,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
         .to emit_event(:proving_async_quiet_muster).with(house_id: house.id)
     end
 
-    it "emits every event declared on :success, in the order they were declared" do
+    it "emits every event declared on :complete, in the order they were declared" do
       events = record_events { call_banners(swords: 1_200, proclaimed: false) }
 
       expect(events.map(&:name))
@@ -51,7 +51,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
       expect(events.map(&:name).tally.values).to all(eq(1))
     end
 
-    it "emits nothing on :failure or :error! when the call succeeds" do
+    it "emits nothing on :decline or :error! when the call completes" do
       expect { call_banners(swords: 250) }
         .to not_emit_event(:proving_async_muster_refused)
         .and not_emit_event(:proving_async_muster_forbidden)
@@ -92,28 +92,28 @@ RSpec.describe Proving::Async::CallBanners::Service do
     end
   end
 
-  describe "on failure" do
-    it "emits with `with:` and an if: method that picks the failure" do
+  describe "on decline" do
+    it "emits with `with:` and an if: method that picks the decline" do
       expect { call_banners(swords: 3) }
         .to emit_event(:proving_async_muster_refused)
         .with(house_id: house.id, swords: 3, message: "House Tully can raise only 3 swords")
     end
 
-    it "emits nothing for a failure the if: method does not pick" do
+    it "emits nothing for a decline the if: method does not pick" do
       events = record_events do
-        expect(described_class.call(house_id: 999_999, swords: 300)).to be_service_failure(:record_not_found)
+        expect(described_class.call(house_id: 999_999, swords: 300)).to be_declined(:record_not_found)
       end
 
       expect(events).to be_empty
     end
 
-    it "emits none of the success events" do
+    it "emits none of the :complete events" do
       events = record_events { call_banners(swords: 3) }
 
       expect(events.map(&:name)).to eq([:proving_async_muster_refused])
     end
 
-    it "enqueues the failure event's reaction" do
+    it "enqueues the decline event's reaction" do
       expect { call_banners(swords: 3) }
         .to have_enqueued_job(Proving::Async::SendRaven::ServiceJob)
         .on_queue("refusals")
@@ -125,7 +125,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
     let(:house) { create(:house, :attainted, name: "Reyne") }
 
     def forbidden_call
-      expect { call_banners(swords: 300) }.to raise_service_failure(:"proving_async.banners_forbidden")
+      expect { call_banners(swords: 300) }.to raise_service_error(:"proving_async.banners_forbidden")
     end
 
     # The event is emitted before the exception leaves the call. The inner
@@ -136,7 +136,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
         .with(house_id: house.id, code: "proving_async.banners_forbidden")
     end
 
-    it "does not also emit on :failure: the call never returns a response" do
+    it "does not also emit on :decline: the call never returns a response" do
       events = record_events { forbidden_call }
 
       expect(events.map(&:name)).to eq([:proving_async_muster_forbidden])
@@ -215,11 +215,11 @@ RSpec.describe Proving::Async::CallBanners::Service do
       stub_const("Proving::Async::CarelessHerald", Class.new(ApplicationService) do
         schema arguments: { type: "object", required: %w[house_id], properties: { house_id: { "type" => "integer" } } }
 
-        emits :proving_async_quiet_muster, on: :success, with: :good_payload
-        emits :proving_async_banners_called, on: :success, with: :bad_payload
-        emits :host_assembled_event, on: :success, with: :good_payload
+        emits :proving_async_quiet_muster, on: :complete, with: :good_payload
+        emits :proving_async_banners_called, on: :complete, with: :bad_payload
+        emits :host_assembled_event, on: :complete, with: :good_payload
 
-        def call = success(house_id: house_id)
+        def call = complete(house_id: house_id)
 
         private
 

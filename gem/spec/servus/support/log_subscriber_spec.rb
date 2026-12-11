@@ -28,7 +28,7 @@ RSpec.describe Servus::Support::LogSubscriber do
         }
       }
 
-      def call = success({ greeting: 'Hi' })
+      def call = complete({ greeting: 'Hi' })
     end
   end
 
@@ -58,24 +58,25 @@ RSpec.describe Servus::Support::LogSubscriber do
     it 'adds the queries the call ran, with their time' do
       MemoryDatabase.connect!
       querying = service('Querying') do
-        def call = success(count: Array.new(2) { ActiveRecord::Base.connection.select_value('SELECT 1') }.sum)
+        def call = complete(count: Array.new(2) { ActiveRecord::Base.connection.select_value('SELECT 1') }.sum)
       end
 
       querying.call
 
-      expect(logger).to have_received(:info).with(/\AQuerying succeeded in [\d.]+ms \(2 queries, [\d.]+ms db\)\z/)
+      expect(logger).to have_received(:info).with(/\AQuerying completed in [\d.]+ms \(2 queries, [\d.]+ms db\)\z/)
     end
 
-    it 'logs a success with its duration in milliseconds' do
+    it 'logs a completion with its duration in milliseconds' do
       greeter.call
 
-      expect(logger).to have_received(:info).with(/\AGreeter succeeded in [\d.]+ms\z/)
+      expect(logger).to have_received(:info).with(/\AGreeter completed in [\d.]+ms\z/)
     end
 
-    it 'logs a failure as a warning with its duration and error' do
-      service('Refusing') { def call = failure(:'records.invalid', message: 'nope') }.call
+    it 'logs a decline as a warning with its duration and reason' do
+      service('Refusing') { def call = decline(:'records.invalid', message: 'nope') }.call
 
-      expect(logger).to have_received(:warn).with(/\ARefusing failed in [\d.]+ms with error: records.invalid: nope\z/)
+      expect(logger).to have_received(:warn)
+        .with(/\ARefusing declined in [\d.]+ms with reason: records.invalid: nope\z/)
     end
 
     context 'with invalid arguments' do
@@ -83,7 +84,7 @@ RSpec.describe Servus::Support::LogSubscriber do
         service('Strict') do
           schema arguments: { type: 'object', properties: { id: { type: 'integer' } } }
 
-          def call = success({})
+          def call = complete({})
         end
       end
 
@@ -128,13 +129,13 @@ RSpec.describe Servus::Support::LogSubscriber do
   describe 'stream.servus' do
     let(:exporter) do
       service('Exporter') do
-        class_attribute :fail_after_two, default: false
+        class_attribute :decline_after_two, default: false
 
         def call
           stream do |out|
             out << 1
             out << 2
-            failure(:account_frozen) if self.class.fail_after_two
+            decline(:account_frozen) if self.class.decline_after_two
           end
         end
       end
@@ -146,12 +147,12 @@ RSpec.describe Servus::Support::LogSubscriber do
       expect(logger).to have_received(:info).with('Exporter streamed 2 values')
     end
 
-    it 'logs a stream that failed as a warning, with how far it got' do
-      exporter.fail_after_two = true
+    it 'logs a stream that declined as a warning, with how far it got' do
+      exporter.decline_after_two = true
       exporter.call.data.to_a
 
       expect(logger).to have_received(:warn)
-        .with(/\AExporter stream failed after 2 values with error: account_frozen: /)
+        .with(/\AExporter stream declined after 2 values with reason: account_frozen: /)
     end
 
     it 'logs nothing until the stream is read' do
@@ -183,10 +184,10 @@ RSpec.describe Servus::Support::LogSubscriber do
       Servus.config.logger  = logger
     end
 
-    context 'with a call that succeeds, one that fails and one that raises' do
+    context 'with a call that completes, one that declines and one that raises' do
       let!(:raised) do
         greeter.call(name: 'Ada')
-        service('Refusing') { def call = failure(:'records.invalid', message: 'nope') }.call
+        service('Refusing') { def call = decline(:'records.invalid', message: 'nope') }.call
         raised_by { service('Raising') { def call = raise(ArgumentError, 'boom') }.call }
       end
 
@@ -234,7 +235,7 @@ RSpec.describe Servus::Support::LogSubscriber do
 
       greeter.call
 
-      expect(logger).to have_received(:info).with(/\AGreeter succeeded/).once
+      expect(logger).to have_received(:info).with(/\AGreeter completed/).once
     end
   end
 end

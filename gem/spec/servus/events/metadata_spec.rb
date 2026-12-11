@@ -24,7 +24,7 @@ RSpec.describe Servus::Events::Metadata do
     stub_const(
       'OpenVault',
       Class.new(Servus::Base) do
-        emits :vault_opened, on: :success
+        emits :vault_opened, on: :complete
 
         schema arguments: {
           type: 'object',
@@ -36,7 +36,7 @@ RSpec.describe Servus::Events::Metadata do
 
         define_method(:call) do
           contexts << Servus.context
-          success({ vault_id: vault_id, owner_id: 3 })
+          complete({ vault_id: vault_id, owner_id: 3 })
         end
       end
     )

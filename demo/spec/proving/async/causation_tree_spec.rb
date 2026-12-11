@@ -171,16 +171,16 @@ RSpec.describe "Proving::Async causation tree" do
         .to eq([[house.to_global_id.to_s, { via: "api" }]])
     end
 
-    it "emits the error! event and answers with the failure for an attainted house" do
+    it "emits the error! event and answers with the decline for an attainted house" do
       house.update!(attainted: true)
 
       expect { post_muster }.to emit_event(:proving_async_muster_forbidden)
         .with_metadata(hash_including(correlation_id: "req-umber", actor: house.to_global_id.to_s))
       expect(response).to have_http_status(:forbidden)
-      expect(response.parsed_body.dig("error", "code")).to eq("proving_async.banners_forbidden")
+      expect(response.parsed_body.dig("reason", "code")).to eq("proving_async.banners_forbidden")
     end
 
-    it "answers a refused muster with the failure, its event already emitted" do
+    it "answers a refused muster with the decline, its event already emitted" do
       expect { post_muster(swords: 2) }.to emit_event(:proving_async_muster_refused)
       expect(response).to have_http_status(:unprocessable_entity)
     end

@@ -6,7 +6,7 @@ module Proving
     # Proving::Async::BannersCalledEvent — every option `enqueue` takes
     # ===========================================================================
     #
-    # Emitted by Proving::Async::CallBanners::Service on success, with the
+    # Emitted by Proving::Async::CallBanners::Service when it completes, with the
     # service's result as its payload.
     #
     # Features exercised:

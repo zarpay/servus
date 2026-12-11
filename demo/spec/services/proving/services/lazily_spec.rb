@@ -51,11 +51,11 @@ RSpec.describe "Proving::Services: lazily" do
       expect(queries).to eq(1)
     end
 
-    it "fails with record_not_found for an id no record has, keeping the exception" do
+    it "declines with record_not_found for an id no record has, keeping the exception" do
       result = muster.call(house: 0, banners: %w[Umber])
 
-      expect(result).to be_service_failure(:record_not_found)
-      expect(result.error.cause).to be_a(ActiveRecord::RecordNotFound)
+      expect(result).to be_declined(:record_not_found)
+      expect(result.reason.cause).to be_a(ActiveRecord::RecordNotFound)
     end
 
     # The schema allows an integer or an object, so a String id is refused
@@ -83,21 +83,21 @@ RSpec.describe "Proving::Services: lazily" do
     it "raises Lazily's NotFoundError when the schema lets nil through, and the service maps it" do
       klass = stub_const("ProvingSpec::NilHouse", Class.new(Proving::Services::CampaignService) do
         schema arguments: { type: "object", properties: { house: {} } }
-        def call = success(house: house.name)
+        def call = complete(house: house.name)
       end)
 
       result = klass.call(house: nil)
 
-      expect(result).to be_service_failure(:record_not_found)
-      expect(result.error.cause).to be_a(Servus::Extensions::Lazily::Errors::NotFoundError)
-      expect(result.error.cause.message).to eq("Couldn't find House (house was nil)")
+      expect(result).to be_declined(:record_not_found)
+      expect(result.reason.cause).to be_a(Servus::Extensions::Lazily::Errors::NotFoundError)
+      expect(result.reason.cause.message).to eq("Couldn't find House (house was nil)")
     end
 
     it "raises NotFoundError to the caller where nothing maps it" do
       klass = stub_const("ProvingSpec::Unmapped", Class.new(Servus::Base) do
         schema arguments: { type: "object", properties: { house: {} } }
         lazily :house, finds: House
-        def call = success(house: house.name)
+        def call = complete(house: house.name)
       end)
 
       expect { klass.call }.to raise_error(Servus::Extensions::Lazily::Errors::NotFoundError, /house was nil/)
@@ -113,32 +113,32 @@ RSpec.describe "Proving::Services: lazily" do
       expect(claim.call(claimant: stark).data.ruler).to eq("Stark")
     end
 
-    it "fails with record_not_found for a value no record has" do
+    it "declines with record_not_found for a value no record has" do
       result = claim.call(claimant: "Targaryen")
 
-      expect(result).to be_service_failure(:record_not_found)
-      expect(result.error.cause.message).to include("House")
+      expect(result).to be_declined(:record_not_found)
+      expect(result.reason.cause.message).to include("House")
     end
   end
 
   describe "optional: true" do
     it "resolves a rival left out to nil" do
-      expect(claim.call(claimant: "Stark")).to be_service_success
+      expect(claim.call(claimant: "Stark")).to be_completed
     end
 
     it "resolves an explicit nil to nil" do
-      expect(claim.call(claimant: "Stark", rival: nil)).to be_service_success
+      expect(claim.call(claimant: "Stark", rival: nil)).to be_completed
     end
 
     it "resolves a name no house has to nil, rather than failing" do
-      expect(claim.call(claimant: "Stark", rival: "Targaryen")).to be_service_success
+      expect(claim.call(claimant: "Stark", rival: "Targaryen")).to be_completed
     end
 
     it "finds the record when there is one" do
       create(:house, name: "Lannister")
 
       expect(claim.call(claimant: "Stark", rival: "Lannister"))
-        .to be_service_failure(:"proving_services.throne.claim_contested")
+        .to be_declined(:"proving_services.throne.claim_contested")
     end
 
     it "resolves an id with no record to nil, by id" do
@@ -214,24 +214,24 @@ RSpec.describe "Proving::Services: lazily" do
       klass = stub_const("ProvingSpec::Pardoned", Class.new(muster) do
         lazily :house, finds: House, optional: true
 
-        def call = success(house: house&.name)
+        def call = complete(house: house&.name)
       end)
 
       expect(klass.lazy_resolvers[:house]).to include(optional: true)
       expect(muster.lazy_resolvers[:house]).to include(optional: false)
       expect(klass.call(house: 0).data.house).to be_nil
-      expect(muster.call(house: 0, banners: %w[Umber])).to be_service_failure(:record_not_found)
+      expect(muster.call(house: 0, banners: %w[Umber])).to be_declined(:record_not_found)
     end
   end
 
   describe "when it runs" do
     it "queries once, however many times the reader is read" do
-      # MusterHost reads `house` three times on success.
+      # MusterHost reads `house` three times when it completes.
       expect(queries_during { muster.call(house: stark.id, banners: %w[Umber]) }).to eq(1)
     end
 
     it "does not query for a value that is never read" do
-      # MusterHost fails in winter before it reads `house`.
+      # MusterHost declines in winter before it reads `house`.
       expect(queries_during { muster.call(house: 0, season: "winter") }).to eq(0)
     end
   end
@@ -243,7 +243,7 @@ RSpec.describe "Proving::Services: lazily" do
       stub_const("ProvingSpec::Unlisted", Class.new(ApplicationService) do
         schema arguments: { type: "object", properties: {} }
         lazily :house, finds: House, optional: true
-        def call = success(house: house&.name)
+        def call = complete(house: house&.name)
       end)
     end
 

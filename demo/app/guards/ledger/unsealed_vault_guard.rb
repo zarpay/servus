@@ -19,7 +19,7 @@ module Ledger
     }
 
     def verify
-      failure(:"ledger.vault_sealed") if vault.sealed?
+      decline(:"ledger.vault_sealed") if vault.sealed?
     end
   end
 end

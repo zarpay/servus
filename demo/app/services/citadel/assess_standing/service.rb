@@ -16,14 +16,14 @@ module Citadel
     # -------------------------------------------------------------------------
     #
     # Every guard has two class methods. `enforce!` ends the service with the
-    # guard's failure when it does not pass. `passes?` runs the same `verify`
+    # guard's decline when it does not pass. `passes?` runs the same `verify`
     # and answers true or false, and the service carries on either way.
     #
     # The questions no guard asks are plain Ruby: a guard is worth writing
-    # for a rule that has a failure of its own.
+    # for a rule that has a decline of its own.
     #
     # An assessment is a report, not a gate: a rebellious house is a finding,
-    # not a reason to fail. So this service asks every question and returns
+    # not a reason to decline. So this service asks every question and returns
     # the answers.
     class Service < ArchiveService
       # Replaces ArchiveService's result schema. The arguments schema is
@@ -46,7 +46,7 @@ module Citadel
         # has one and Servus's otherwise.
         logger.info("Assessing House #{house.name}")
 
-        success(
+        complete(
           house: house.name,
           loyal: LoyalHouseGuard.passes?(house: house),
           neutral: house.standing == "neutral",

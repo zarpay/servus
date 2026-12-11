@@ -26,7 +26,7 @@ module Citadel
   # not merged with it.
   #
   # The rescue_from declarations of ApplicationService are inherited too, so
-  # a house that is not there is a :record_not_found failure in every
+  # a house that is not there is a :record_not_found decline in every
   # subclass.
   #
   # ---------------------------------------------------------------------------
@@ -35,7 +35,7 @@ module Citadel
   #
   # `lazily` has no id to look up when the argument is nil, so it raises its
   # own NotFoundError before ActiveRecord is asked anything. The archive maps
-  # that to the same failure. The declaration comes after `lazily` because
+  # that to the same decline. The declaration comes after `lazily` because
   # the extension, and with it the error class, loads with ActiveRecord.
   class ArchiveService < ApplicationService
     schema arguments: {

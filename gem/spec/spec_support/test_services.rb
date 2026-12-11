@@ -24,7 +24,7 @@ class TrackingService < Servus::Base
 
   def call
     self.class.calls << { user_id: user_id }
-    success(user_id: user_id)
+    complete(user_id: user_id)
   end
 end
 
@@ -62,7 +62,7 @@ class AsyncFixtureService < Servus::Base
   }
 
   def call
-    success(to: to, user_id: user_id)
+    complete(to: to, user_id: user_id)
   end
 end
 

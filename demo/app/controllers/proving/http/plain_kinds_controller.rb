@@ -8,7 +8,7 @@ module Proving
     #
     # Features exercised:
     #   - call_service in a regular ActionController::Base controller
-    #   - No rescue_from at all: Rails answers an unhandled Servus::Failure
+    #   - No rescue_from at all: Rails answers an unhandled Servus::Error
     #     with the status of its kind, because the railtie registered every
     #     kind's subclass in ActionDispatch::ExceptionWrapper.rescue_responses
     #   - Servus::InvalidArgumentsError answered by Rails with a 422
@@ -19,7 +19,7 @@ module Proving
     class PlainKindsController < ApplicationController
       # GET /proving/http/plain/kinds/:kind
       #
-      # The petition always fails, so call_service always raises: the action
+      # The petition always declines, so call_service always raises: the action
       # needs nothing after it.
       def show
         call_service(Proving::Http::Petition::Service,

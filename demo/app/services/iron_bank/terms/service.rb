@@ -30,7 +30,7 @@ module IronBank
       )
 
       def call
-        success(limit: IronBank::Loans::Request::Service::LIMIT, lender: "Iron Bank of Braavos")
+        complete(limit: IronBank::Loans::Request::Service::LIMIT, lender: "Iron Bank of Braavos")
       end
     end
   end

@@ -47,7 +47,7 @@ RSpec.describe Servus::Base, '.logger' do
         stub_const(
           'MixedEngineService',
           Class.new(described_class) do
-            def call = success({})
+            def call = complete({})
           end
         ).logger = engine_logger
 
@@ -56,7 +56,7 @@ RSpec.describe Servus::Base, '.logger' do
           Class.new(described_class) do
             def call
               MixedEngineService.call
-              success({})
+              complete({})
             end
           end
         ).call
@@ -76,7 +76,7 @@ RSpec.describe Servus::Base, '.logger' do
         stub_const(
           'ThreadedEngineService',
           Class.new(described_class) do
-            def call = success({})
+            def call = complete({})
           end
         ).logger = engine_logger
 
@@ -85,7 +85,7 @@ RSpec.describe Servus::Base, '.logger' do
           Class.new(described_class) do
             def call
               Thread.new { ThreadedEngineService.call }.join
-              success({})
+              complete({})
             end
           end
         ).call

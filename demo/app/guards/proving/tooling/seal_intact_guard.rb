@@ -10,7 +10,7 @@ module Proving
     #   - A guard in a two-level namespace, autoloaded from app/guards
     #   - An argument that may be a Vault or a Vault's id, resolved by a
     #     reader the guard writes itself, the way `lazily` does for a service
-    #   - A failure whose data the catalog entry's data schema checks
+    #   - A decline whose data the catalog entry's data schema checks
     #
     # -------------------------------------------------------------------------
     # Record or id
@@ -37,7 +37,7 @@ module Proving
       def verify
         return unless vault.sealed?
 
-        failure(:"proving.tooling.seal_broken", data: { vault_id: vault.id })
+        decline(:"proving.tooling.seal_broken", data: { vault_id: vault.id })
       end
 
       private

@@ -45,7 +45,7 @@ RSpec.describe Proving::Async::CrossNarrowSea::Service do
     it "runs the service once per attempt, each in a job of its own" do
       calls = record_calls { perform_enqueued_jobs { cross(storms: 2) } }
 
-      expect(calls.map(&:outcome)).to eq(%i[exception exception success])
+      expect(calls.map(&:outcome)).to eq(%i[exception exception complete])
     end
 
     it "keeps the context it was enqueued in across the retries" do
@@ -109,12 +109,12 @@ RSpec.describe Proving::Async::CrossNarrowSea::Service do
     end
   end
 
-  describe "a job whose service fails" do
-    # A failure is a response, not an exception: no retry_on applies.
-    it "finishes on the first attempt with the failure" do
+  describe "a job whose service declines" do
+    # A decline is a response, not an exception: no retry_on applies.
+    it "finishes on the first attempt with the decline" do
       calls = record_calls { perform_enqueued_jobs { cross(storms: 3, becalmed: true) } }
 
-      expect(calls.sole.response).to be_service_failure(:"proving_async.crossing_refused")
+      expect(calls.sole.response).to be_declined(:"proving_async.crossing_refused")
       expect(ravens_to("the_narrow_sea")).to eq(0)
     end
   end

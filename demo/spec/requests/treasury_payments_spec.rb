@@ -7,8 +7,8 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - on.success and on.failure answering per format
-#   - A failure handler with no branch for the request's format
+#   - on.complete and on.decline answering per format
+#   - A decline handler with no branch for the request's format
 #   - A custom kind's status, answered by Rails
 #
 # -----------------------------------------------------------------------------
@@ -18,8 +18,8 @@ require "rails_helper"
 # The same action serves a form and an API client. Each handler branches on
 # the format with respond_to, as any action would.
 #
-# The failure handler has a branch for HTML and none for JSON. For a JSON
-# request Servus raises the failure, as if the handler had not matched, and
+# The decline handler has a branch for HTML and none for JSON. For a JSON
+# request Servus raises the decline, as if the handler had not matched, and
 # this controller leaves it to Rails.
 RSpec.describe "POST /treasury/payments" do
   let(:house) { create(:house) }
@@ -32,7 +32,7 @@ RSpec.describe "POST /treasury/payments" do
          headers: { "Accept" => Mime[as].to_s }
   end
 
-  describe "a success" do
+  describe "a completed call" do
     it "renders a page for the form" do
       pay(250, as: :html)
 
@@ -48,7 +48,7 @@ RSpec.describe "POST /treasury/payments" do
     end
   end
 
-  describe "a failure the handler has a branch for" do
+  describe "a decline the handler has a branch for" do
     before { pay(99_999, as: :html) }
 
     it "renders that branch" do
@@ -57,14 +57,14 @@ RSpec.describe "POST /treasury/payments" do
     end
   end
 
-  describe "a failure the handler has no branch for" do
+  describe "a decline the handler has no branch for" do
     # respond_to finds no format.json and raises
     # ActionController::UnknownFormat. Servus reads that as the handler having
-    # nothing to say and raises the failure in its place.
+    # nothing to say and raises the decline in its place.
     before { pay(99_999, as: :json) }
 
-    # Not the 406 an unknown format would be: the failure's own status.
-    it "is answered as the failure, not as an unknown format" do
+    # Not the 406 an unknown format would be: the decline's own status.
+    it "is answered as the decline, not as an unknown format" do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
@@ -73,7 +73,7 @@ RSpec.describe "POST /treasury/payments" do
     end
   end
 
-  describe "a failure with no handler at all" do
+  describe "a decline with no handler at all" do
     # treasury.house_attainted has this app's own kind, `attainted`. Rails has
     # never heard of it, and answers with the 451 the catalog gives it.
     it "is answered by Rails with the status of a custom kind" do

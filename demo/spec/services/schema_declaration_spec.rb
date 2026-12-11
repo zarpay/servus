@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - The four kinds: arguments, result, failure, stream
+#   - The four kinds: arguments, result, decline, stream
 #   - Several kinds in one call, and one kind per call
 #   - `schema_for`, the one reader
 #   - Symbol and String keys read alike
@@ -21,8 +21,8 @@ RSpec.describe "the schema macro" do
       expect(Treasury::OpenVault::Service.schema_for(:result)[:required]).to include("vault_id")
     end
 
-    it "reads a failure schema" do
-      expect(IronBank::Loans::Request::Service.schema_for(:failure)[:type]).to eq("object")
+    it "reads a decline schema" do
+      expect(IronBank::Loans::Request::Service.schema_for(:decline)[:type]).to eq("object")
     end
 
     it "reads a stream schema" do
@@ -31,7 +31,7 @@ RSpec.describe "the schema macro" do
 
     it "is nil for a kind the service did not declare" do
       expect(Ledger::SealVault::Service.schema_for(:result)).to be_nil
-      expect(Ledger::SealVault::Service.schema_for(:failure)).to be_nil
+      expect(Ledger::SealVault::Service.schema_for(:decline)).to be_nil
       expect(Ledger::SealVault::Service.schema_for(:stream)).to be_nil
     end
 

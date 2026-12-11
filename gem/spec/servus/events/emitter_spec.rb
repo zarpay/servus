@@ -7,7 +7,7 @@ RSpec.describe Servus::Events::Emitter do
 
   describe 'EMISSION_TRIGGERS' do
     it 'lists the supported triggers' do
-      expect(described_class::EMISSION_TRIGGERS).to eq(%i[success failure error!])
+      expect(described_class::EMISSION_TRIGGERS).to eq(%i[complete decline error!])
     end
 
     it 'is frozen' do
@@ -46,39 +46,39 @@ RSpec.describe Servus::Events::Emitter do
       ActiveSupport::Notifications.unsubscribe(subscription)
     end
 
-    it "emits a success's data" do
+    it "emits a completion's data" do
       klass = stub_const(
-        'DefaultSuccessEmitter',
+        'DefaultCompleteEmitter',
         Class.new(Servus::Base) do
-          emits :default_success, on: :success
+          emits :default_complete, on: :complete
 
-          def call = success({ user_id: 7, tags: ['a'] })
+          def call = complete({ user_id: 7, tags: ['a'] })
         end
       )
 
       expect(payload_of(klass)).to eq({ user_id: 7, tags: ['a'] })
     end
 
-    it "emits a failure's error" do
+    it "emits a decline's reason" do
       klass = stub_const(
-        'DefaultFailureEmitter',
+        'DefaultDeclineEmitter',
         Class.new(Servus::Base) do
-          emits :default_failure, on: :failure
+          emits :default_decline, on: :decline
 
-          def call = failure(:'records.invalid', message: 'refused')
+          def call = decline(:'records.invalid', message: 'refused')
         end
       )
 
-      expect(payload_of(klass)).to have_attributes(code: :'records.invalid', message: 'refused')
+      expect(payload_of(klass)).to include(code: :'records.invalid', message: 'refused')
     end
 
     it 'names the emitting service in the metadata' do
       klass = stub_const(
         'NamedEmitter',
         Class.new(Servus::Base) do
-          emits :named_emission, on: :success
+          emits :named_emission, on: :complete
 
-          def call = success({})
+          def call = complete({})
         end
       )
       services     = []
@@ -99,9 +99,9 @@ RSpec.describe Servus::Events::Emitter do
       stub_const(
         'UnregisteredEmitService',
         Class.new(Servus::Base) do
-          emits :nothing_listens_to_this, on: :success
+          emits :nothing_listens_to_this, on: :complete
 
-          def call = success({ any: 'data' })
+          def call = complete({ any: 'data' })
         end
       )
     end
@@ -137,9 +137,9 @@ RSpec.describe Servus::Events::Emitter do
         stub_const(
           'RegisteredEmitService',
           Class.new(Servus::Base) do
-            emits :registered_emission, on: :success
+            emits :registered_emission, on: :complete
 
-            def call = success({ user_id: 7 })
+            def call = complete({ user_id: 7 })
           end
         )
       end
@@ -166,7 +166,7 @@ RSpec.describe Servus::Events::Emitter do
       end
 
       it 'still reports a payload that does not match' do
-        service_class.define_method(:call) { success({ user_id: 'seven' }) }
+        service_class.define_method(:call) { complete({ user_id: 'seven' }) }
 
         expect { call_service }
           .to raise_error(Servus::ValidationError, /user_id/)

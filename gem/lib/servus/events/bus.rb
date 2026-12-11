@@ -41,7 +41,7 @@ module Servus
         # the event.
         #
         # @yieldparam event_name [Symbol]
-        # @yieldparam payload [Hash]
+        # @yieldparam payload [Hash] the payload's keys; a Reason arrives as its +to_h+
         # @yieldparam metadata [Servus::Events::Metadata]
         # @return [Object] the subscription, for unsubscribing
         #
@@ -51,7 +51,7 @@ module Servus
         #   end
         def subscribe_all(&block)
           ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |*, data|
-            block.call(data[:metadata].name, data[:payload], data[:metadata])
+            block.call(data[:metadata].name, data.except(:metadata), data[:metadata])
           rescue StandardError => e
             report_subscriber_error(e)
           end
@@ -69,19 +69,39 @@ module Servus
         # Emits an event whose payload its Event class or a service's +emits+
         # has validated. Private: those are the ways to emit.
         #
+        # The notifications carry the payload's own keys at the top level,
+        # plus +:metadata+. A subscriber reads +event.payload[:transferred]+
+        # and +event.payload[:metadata]+.
+        #
         # @param event_name [Symbol]
-        # @param payload [Hash]
+        # @param payload [Hash, Servus::Reason] a Reason is published as its +to_h+
         # @param service [Class, nil] the service emitting it, if one is
         # @return [void]
+        # @raise [ArgumentError] for a payload with its own +metadata+ key
         def emit(event_name, payload, service: nil)
+          notification = notification_for(event_name, payload)
           metadata     = Metadata.build(event_name, service:)
-          notification = { payload:, metadata: }
+
+          notification[:metadata] = metadata
 
           ActiveSupport::Notifications.instrument('emit.servus', notification) do
             ActiveSupport::Notifications.instrument("servus.events.#{event_name}", notification) do
               enqueue_reactions(metadata, payload)
             end
           end
+        end
+
+        # The payload as a Hash, refusing the one key Servus adds to it.
+        def notification_for(event_name, payload)
+          fields = payload.to_h
+
+          if fields.key?(:metadata) || fields.key?('metadata')
+            raise ArgumentError,
+                  "The payload of :#{event_name} has a metadata key. Servus adds metadata " \
+                  'to every event notification, so a payload may not use that name.'
+          end
+
+          fields.dup
         end
 
         # Enqueues the jobs the routers resolve for the event, each once,

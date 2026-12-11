@@ -5,8 +5,8 @@
 
 require 'servus'
 
-Servus.config.logger      = Logger.new(nil)
-Servus.config.errors_path = File.expand_path('errors.yml', __dir__)
+Servus.config.logger     = Logger.new(nil)
+Servus.config.codes_path = File.expand_path('codes.yml', __dir__)
 
 class PositiveAmountGuard < Servus::Guard
   schema arguments: {
@@ -18,7 +18,7 @@ class PositiveAmountGuard < Servus::Guard
   }
 
   def verify
-    failure(:'transfers.amount_not_positive') unless amount.positive?
+    decline(:'transfers.amount_not_positive') unless amount.positive?
   end
 end
 
@@ -37,10 +37,10 @@ class StandaloneTransfer < Servus::Base
 
   def call
     PositiveAmountGuard.enforce!(amount: amount)
-    failure(:'transfers.refused', data: { reason: 'closed' }) if mode == 'refuse'
+    decline(:'transfers.refused', data: { reason: 'closed' }) if mode == 'refuse'
 
     1 / 0 if mode == 'crash'
-    success(transferred: amount)
+    complete(transferred: amount)
   end
 end
 
@@ -51,10 +51,10 @@ class StandaloneTransferred < Servus::Event
 end
 
 class StandaloneEmittingTransfer < Servus::Base
-  emits :standalone_transferred, on: :success, with: ->(result) { { transferred: result.data.transferred, amount: 5 } }
+  emits :standalone_transferred, on: :complete, with: ->(result) { { transferred: result.data.transferred, amount: 5 } }
 
   def call
-    success(transferred: 5)
+    complete(transferred: 5)
   end
 end
 
@@ -63,16 +63,16 @@ RSpec.describe 'Servus without Rails' do
     expect([defined?(Rails), defined?(ActionController), defined?(ActiveJob), defined?(ActiveRecord)]).to all(be_nil)
   end
 
-  it 'returns a success' do
+  it 'returns a completion' do
     expect(StandaloneTransfer.call(amount: 5).data.transferred).to eq(5)
   end
 
-  it 'returns a failure with data' do
+  it 'returns a decline with data' do
     response = StandaloneTransfer.call(amount: 5, mode: 'refuse')
 
-    expect(response).to be_failure
+    expect(response).to be_declined
     expect(response.data).to be_nil
-    expect(response.error.to_h)
+    expect(response.reason.to_h)
       .to eq(code: :'transfers.refused', kind: :conflict, message: 'Refused', data: { reason: 'closed' })
   end
 
@@ -81,19 +81,19 @@ RSpec.describe 'Servus without Rails' do
       .to raise_error(Servus::InvalidArgumentsError, /is not an integer/)
   end
 
-  it 'fails through a guard' do
+  it 'declines through a guard' do
     response = StandaloneTransfer.call(amount: -1)
 
-    expect(response.error.code).to eq(:'transfers.amount_not_positive')
-    expect(response.error.kind).to eq(:unprocessable)
-    expect(response.error.message).to eq('Amount must be positive')
+    expect(response.reason.code).to eq(:'transfers.amount_not_positive')
+    expect(response.reason.kind).to eq(:unprocessable)
+    expect(response.reason.message).to eq('Amount must be positive')
   end
 
-  it 'turns a declared exception into a failure' do
-    error = StandaloneTransfer.call(amount: 5, mode: 'crash').error
+  it 'turns a declared exception into a decline' do
+    reason = StandaloneTransfer.call(amount: 5, mode: 'crash').reason
 
-    expect(error.kind).to eq(:unavailable)
-    expect(error.cause).to be_a(ZeroDivisionError)
+    expect(reason.kind).to eq(:unavailable)
+    expect(reason.cause).to be_a(ZeroDivisionError)
   end
 
   it 'emits an event with its metadata, dispatching at once with no ActiveRecord loaded' do

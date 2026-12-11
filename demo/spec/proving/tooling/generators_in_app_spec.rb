@@ -48,7 +48,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
     @loaded = app.runner(<<~RUBY)
       attempt = lambda do |&block|
         value = block.call
-        value.is_a?(Servus::Response) ? { "success" => value.success?, "data" => value.data.to_h } : value
+        value.is_a?(Servus::Response) ? { "completed" => value.completed?, "data" => value.data.to_h } : value
       rescue StandardError, NoMethodError => e
         e.class.name
       end
@@ -88,7 +88,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
     RUBY
 
     # Run the guard spec as generated, then with its TODOs done: values for
-    # its lets, a verify that fails, a catalog entry, and the example the
+    # its lets, a verify that declines, a catalog entry, and the example the
     # spec's comment suggests.
     guard_spec = "spec/guards/proving/tooling/oath_kept_guard_spec.rb"
     @as_generated = app.run("bundle", "exec", "rspec", guard_spec)
@@ -97,19 +97,19 @@ RSpec.describe "Proving::Tooling generators in the app" do
       .sub("let(:house_id) { nil }", "let(:house_id) { 1 }")
       .sub("let(:oath) { nil }", 'let(:oath) { "Winter is coming" }')
       .sub(/^end\n\z/, <<~RUBY))
-          it "fails when the words are not the house's" do
+          it "declines when the words are not the house's" do
             expect { described_class.enforce!(house_id: house_id, oath: "Hear me roar", sworn: sworn) }
-              .to raise_service_failure(:"proving.tooling.oath_kept")
+              .to raise_service_error(:"proving.tooling.oath_kept")
           end
         end
       RUBY
     guard_file = "app/guards/proving/tooling/oath_kept_guard.rb"
     app.write(guard_file, app.read(guard_file).sub(
-      "# TODO: Return when the condition holds, and call failure when it does not",
-      'failure(:"proving.tooling.oath_kept", data: { house_id: house_id }) unless oath == "Winter is coming"'
+      "# TODO: Return when the condition holds, and call decline when it does not",
+      'decline(:"proving.tooling.oath_kept", data: { house_id: house_id }) unless oath == "Winter is coming"'
     ))
-    app.write("config/servus/errors/proving_tooling_generated.yml", <<~YAML)
-      errors:
+    app.write("config/servus/codes/proving_tooling_generated.yml", <<~YAML)
+      codes:
         proving:
           tooling:
             oath_kept:
@@ -143,17 +143,17 @@ RSpec.describe "Proving::Tooling generators in the app" do
     @install = app.run("bin/rails", "g", "servus:install", "--force")
     @installed = app.runner(<<~RUBY)
       puts "RESULT:" + {
-        errors_path: Servus.config.errors_path,
-        files: Servus::Errors.files.map { |file| file.delete_prefix(Rails.root.to_s + "/") },
-        codes: Servus::Errors.catalog.codes.size,
+        codes_path: Servus.config.codes_path,
+        files: Servus::Codes.files.map { |file| file.delete_prefix(Rails.root.to_s + "/") },
+        codes: Servus::Codes.catalog.codes.size,
         filter: Servus.config.log_filter_parameters
       }.to_json
     RUBY
 
     # Then follow the initializer's first commented example.
-    app.write(initializer, app.read(initializer).sub("# config.errors_path", "config.errors_path"))
+    app.write(initializer, app.read(initializer).sub("# config.codes_path", "config.codes_path"))
     @configured = app.runner(<<~RUBY)
-      puts "RESULT:" + { codes: Servus::Errors.catalog.codes.size, seal_broken: Servus::Errors.catalog[:"proving.tooling.seal_broken"]&.kind }.to_json
+      puts "RESULT:" + { codes: Servus::Codes.catalog.codes.size, seal_broken: Servus::Codes.catalog[:"proving.tooling.seal_broken"]&.kind }.to_json
     RUBY
   end
 
@@ -192,8 +192,8 @@ RSpec.describe "Proving::Tooling generators in the app" do
   end
 
   describe "the generated service" do
-    it "succeeds with the arguments its schema lists" do
-      expect(loaded["service"]["valid"]).to eq("success" => true, "data" => {})
+    it "completes with the arguments its schema lists" do
+      expect(loaded["service"]["valid"]).to eq("completed" => true, "data" => {})
     end
 
     it "refuses a wrong type and a missing argument" do
@@ -289,17 +289,20 @@ RSpec.describe "Proving::Tooling generators in the app" do
     it "writes the catalog and the initializer" do
       out, = @install
 
-      expect(out).to include("create  config/servus/errors.yml").and include("force  config/initializers/servus.rb")
+      expect(out).to include("create  config/servus/codes/codes.yml").and include("force  config/initializers/servus.rb")
     end
 
     # Its initializer sets nothing, so every setting is back to its default.
-    it "boots, reading only the starter catalog, which is empty" do
-      expect(@installed).to eq(
-        "errors_path" => "config/servus/errors.yml", "files" => ["config/servus/errors.yml"], "codes" => 0, "filter" => []
-      )
+    # The default codes_path reads every file under config/servus/codes, so
+    # the starter catalog, which is empty, joins the app's split catalog.
+    it "boots, reading the starter catalog beside the app's own" do
+      expect(@installed).to include("codes_path" => "config/servus/codes/**/*.yml", "filter" => [])
+      expect(@installed["files"]).to include("config/servus/codes/codes.yml", "config/servus/codes/treasury.yml")
+      expect(@installed["codes"]).to be > 20
     end
 
-    it "reads every split catalog file once its commented errors_path is turned on" do
+    # The commented codes_path is the default, so turning it on changes nothing.
+    it "reads every split catalog file once its commented codes_path is turned on" do
       expect(@configured["codes"]).to be > 20
       expect(@configured["seal_broken"]).to eq("conflict")
     end

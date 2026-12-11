@@ -16,7 +16,7 @@ module Proving
       #   - `lazily` with `optional: true` (`war_chest`, a Vault or its id)
       #   - A property that `$ref`s a shared fragment, with a `default` beside
       #     the `$ref` (`gold_dragons`)
-      #   - `failure` with data that fills the catalog's message
+      #   - `decline` with data that fills the catalog's message
       class Service < CampaignService
         schema arguments: {
           type: "object",
@@ -35,10 +35,10 @@ module Proving
 
         def call
           if gold_dragons.positive? && war_chest.nil?
-            failure(:"proving_services.siege.no_war_chest", data: { castle: castle, gold_dragons: gold_dragons })
+            decline(:"proving_services.siege.no_war_chest", data: { castle: castle, gold_dragons: gold_dragons })
           end
 
-          success(
+          complete(
             house: house.name,
             castle: castle,
             allies: allies.map(&:name).sort,

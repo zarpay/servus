@@ -20,7 +20,7 @@ module AsyncContext
 
     def call
       self.class.seen << Servus.context
-      success({})
+      complete({})
     end
   end
 
@@ -33,7 +33,7 @@ module AsyncContext
     def call
       self.class.seen << Servus.context
       Probe.call_async(from: 'enqueuer')
-      success({})
+      complete({})
     end
   end
 
@@ -43,11 +43,11 @@ module AsyncContext
       def seen = (@seen ||= [])
     end
 
-    emits :async_context_event, on: :success
+    emits :async_context_event, on: :complete
 
     def call
       self.class.seen << Servus.context
-      success({ vault_id: 1 })
+      complete({ vault_id: 1 })
     end
   end
 end

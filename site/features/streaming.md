@@ -18,7 +18,7 @@ class Reports::LedgerExport::Service < Servus::Base
   )
 
   def call
-    failure(:"reports.too_large") if range.count > 366
+    decline(:"reports.too_large") if range.count > 366
 
     stream do |out|
       Ledger.where(date: range).find_each { |row| out << row.slice(:id, :amount, :memo) }
@@ -27,52 +27,52 @@ class Reports::LedgerExport::Service < Servus::Base
 end
 ```
 
-`stream` returns a successful response whose data is a `Servus::Stream`. The block does not run when `call` does. It runs when the stream is read, so a stream nobody reads does no work.
+`stream` returns a completed response whose data is a `Servus::Stream`. The block does not run when `call` does. It runs when the stream is read, so a stream nobody reads does no work.
 
 ```ruby
 result = Reports::LedgerExport::Service.call(range: range)
 
-result.success?  # => true
-result.data      # => #<Servus::Stream>
+result.completed?  # => true
+result.data        # => #<Servus::Stream>
 result.data.each { |row| puts row[:amount] }   # the block runs now
 ```
 
 A stream is `Enumerable`, so `map`, `first(10)` and `lazy` work on it.
 
-## Failing
+## Declining
 
-A failure **before** `stream` is an ordinary failure. Nothing has been sent yet, so the caller handles it like any other:
+A decline **before** `stream` is an ordinary decline. Nothing has been sent yet, so the caller handles it like any other:
 
 ```ruby
 def call
-  failure(:"reports.too_large") if range.count > 366   # an ordinary failure response
+  decline(:"reports.too_large") if range.count > 366   # an ordinary declined response
 
   stream { |out| ... }
 end
 ```
 
-A failure **during** streaming happens after values have been read. [`failure`](/features/error-handling) inside the `stream` block ends the stream there. A [guard's](/features/guards) `enforce!` that fails in the block does the same:
+A decline **during** streaming happens after values have been read. [`decline`](/features/error-handling) inside the `stream` block ends the stream there. A [guard's](/features/guards) `enforce!` that declines in the block does the same:
 
 ```ruby
 stream do |out|
   Ledger.where(date: range).find_each do |row|
-    failure(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at }) if ledger.locked?
+    decline(:"treasury.ledger_locked", data: { locked_at: ledger.locked_at }) if ledger.locked?
 
     out << row.slice(:id, :amount)
   end
 end
 ```
 
-The reader finds the error on the stream once reading stops:
+The reader finds the reason on the stream once reading stops:
 
 ```ruby
 stream = result.data
 rows = stream.to_a
 
-stream.error  # => #<Servus::Error treasury.ledger_locked (locked) ...>
+stream.reason # => #<Servus::Reason treasury.ledger_locked (locked) ...>
 ```
 
-An exception the service declares with [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) fails the stream the same way, when its block calls `failure` or it has `use:`. A block that returns a `success` cannot end a stream, so the exception is raised to the reader. Any other exception is raised to whoever is reading.
+An exception the service declares with [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) declines the stream the same way, when its block calls `decline` or it has `use:`. A block that returns a `complete` cannot end a stream, so the exception is raised to the reader. Any other exception is raised to whoever is reading.
 
 An exception raised by the code reading the stream reaches that code as itself. It leaves the service's block as an exception, so a transaction around the writes rolls back:
 
@@ -117,7 +117,7 @@ A stream has no `result` schema. The `stream` schema takes its place.
 
 ## In a controller
 
-A stream arrives in `on.success` like any other data. `stream_body` and `stream_sse` send it. See [Controllers](/rails/controllers) for `call_service`.
+A stream arrives in `on.complete` like any other data. `stream_body` and `stream_sse` send it. See [Controllers](/rails/controllers) for `call_service`.
 
 ### `stream_body`
 
@@ -126,11 +126,11 @@ A stream arrives in `on.success` like any other data. `stream_body` and `stream_
 ```ruby
 def export
   call_service Reports::LedgerExport::Service, report_params do |on|
-    on.success do |stream|
+    on.complete do |stream|
       stream_body(stream, content_type: "text/csv") { |row| CSV.generate_line(row.values) }
     end
 
-    on.failure(:"reports.too_large") { |error| redirect_to reports_path, alert: error.message }
+    on.decline(:"reports.too_large") { |reason| redirect_to reports_path, alert: reason.message }
   end
 end
 ```
@@ -143,7 +143,7 @@ stream_body(stream, content_type: "application/x-ndjson") { |row| "#{row.to_json
 
 Headers are yours to set as in any action, such as a `Content-Disposition` that has the browser download the body.
 
-A raw body cannot say that it failed. When a stream fails part-way, the body ends there and the failure is logged.
+A raw body cannot say that it declined. When a stream declines part-way, the body ends there and the decline is logged.
 
 ### `stream_sse`
 
@@ -155,7 +155,7 @@ class LedgerExportsController < ApplicationController
 
   def show
     call_service Reports::LedgerExport::Service, report_params do |on|
-      on.success { |stream| stream_sse stream, event: "row" }
+      on.complete { |stream| stream_sse stream, event: "row" }
     end
   end
 end
@@ -163,24 +163,24 @@ end
 
 Each value is one event, named by `event:`. A Hash or any other non-String value is sent as JSON. A String is sent as it is, one `data:` line for each of its lines, as Rails' `SSE#write` does.
 
-When a stream fails part-way with a catalog failure (`failure`, a guard, or a `rescue_from`), the client gets one last event named `error`, carrying the error:
+When a stream declines part-way (`decline`, a guard, or a `rescue_from`), the client gets one last event named `decline`, carrying the reason:
 
 ```
 event: row
 data: {"id":1,"amount":50}
 
-event: error
+event: decline
 data: {"code":"treasury.ledger_locked","kind":"locked","message":"The ledger is locked","data":{"locked_at":"2026-12-10T09:00:00Z"}}
 ```
 
-An exception the service does not declare ends the events with no `error` event. The client cannot tell it from a clean end. Rails logs the exception, and `stream.servus` carries it as `exception_object`.
+An exception the service does not declare ends the events with no `decline` event. The client cannot tell it from a clean end. Rails logs the exception, and `stream.servus` carries it as `exception_object`.
 
 ## What is reported
 
 The call's log lines, timing, events and `call.servus` notification all happen when `call` returns, before the first value is read. Reading the stream reports separately, when it ends:
 
-- a log line: `Reports::LedgerExport::Service streamed 1024 values`, or `... stream failed after 12 values with error: ...`
-- a [`stream.servus`](/features/instrumentation#stream-servus) notification, with the value count and the error
+- a log line: `Reports::LedgerExport::Service streamed 1024 values`, or `... stream declined after 12 values with reason: ...`
+- a [`stream.servus`](/features/instrumentation#stream-servus) notification, with the value count and the reason
 
 ## Testing
 
@@ -190,7 +190,7 @@ A stream is `Enumerable`, so a service spec reads it directly:
 stream = Reports::LedgerExport::Service.call(range: range).data
 
 expect(stream.to_a).to all(include(:id, :amount))
-expect(stream.error).to be_nil
+expect(stream.reason).to be_nil
 ```
 
 For actions that send server-sent events, see [`sse_events`](/testing/services#stream-helpers).

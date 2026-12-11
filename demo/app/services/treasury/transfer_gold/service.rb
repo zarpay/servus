@@ -8,8 +8,8 @@ module Treasury
     #
     # Features exercised:
     #   - schema arguments: / result: with $ref into shared fragments
-    #   - A custom guard beside `failure` in `call` and in private methods
-    #   - failure from a helper, with checked data and a custom kind
+    #   - A custom guard beside `decline` in `call` and in private methods
+    #   - decline from a helper, with checked data and a custom kind
     #   - emits on all three triggers, with block and `with:` payload builders
     #   - Conditional emission via if:
     #   - Multiple events on one trigger
@@ -73,36 +73,36 @@ module Treasury
       # Event emission
       # -----------------------------------------------------------------------
       #
-      # Three triggers, and more than one event on the success trigger — a
+      # Three triggers, and more than one event on the complete trigger — a
       # trigger holds a list, and each entry gets its own payload.
       #
-      # The default success payload is `result.data`, which here happens to
+      # The default completed payload is `result.data`, which here happens to
       # match GoldTransferredEvent's schema exactly, so no builder is needed.
       # The other two need shaping, so they use a block and a `with:` method.
-      emits :gold_transferred_event, on: :success
+      emits :gold_transferred_event, on: :complete
 
       # A second event on the same trigger, with a payload built by a block.
       # The block is instance_exec'd, so it can call the service's own methods
       # as well as read `result`.
-      emits :vault_audited_event, on: :success do |result|
+      emits :vault_audited_event, on: :complete do |result|
         { vault_id: from_vault.id, balance: result.data.from_balance }
       end
 
       # Conditional: only fires for transfers the Iron Bank would care about.
       # When the condition fails the event is skipped entirely — no payload is
       # built and nothing reaches the bus.
-      emits :large_transfer_event, on: :success,
+      emits :large_transfer_event, on: :complete,
             if: ->(result) { result.data.transferred >= 500 }
 
-      # The failure trigger's default payload is `result.error`, which is a
-      # Servus::Error rather than a Hash, so an event with an object payload
+      # The decline trigger's default payload is `result.reason`, which is a
+      # Servus::Reason rather than a Hash, so an event with an object payload
       # schema needs a builder. This one names a private method.
-      emits :transfer_failed_event, on: :failure, with: :failure_payload
+      emits :transfer_declined_event, on: :decline, with: :reason_payload
 
       # Fired by `error!` immediately before it raises. Note this never
-      # coincides with :failure — an `error!` exits by exception, so the
-      # normal after-call path that emits :failure never runs.
-      emits :transfer_error_event, on: :error!, with: :failure_payload
+      # coincides with :decline — an `error!` exits by exception, so the
+      # normal after-call path that emits :decline never runs.
+      emits :transfer_error_event, on: :error!, with: :reason_payload
 
       # -----------------------------------------------------------------------
       # Async configuration
@@ -121,11 +121,11 @@ module Treasury
       end
 
       def call
-        # Preconditions first. Each ends the service with a failure if it does
-        # not hold, whether it is a guard, a `failure` here or a `failure` in
+        # Preconditions first. Each ends the service with a decline if it does
+        # not hold, whether it is a guard, a `decline` here or a `decline` in
         # a private method; none of them needs a `return`.
         refuse_rebellious_house!
-        failure(:"treasury.vault_sealed") if from_vault.sealed?
+        decline(:"treasury.vault_sealed") if from_vault.sealed?
         SufficientGoldGuard.enforce!(vault: from_vault, amount: gold_dragons)
         refuse_attainted_house!
 
@@ -135,7 +135,7 @@ module Treasury
           to_vault.deposit!(gold_dragons)
         end
 
-        success(
+        complete(
           transferred: gold_dragons,
           from_balance: from_vault.gold_dragons,
           to_balance: to_vault.gold_dragons
@@ -144,13 +144,13 @@ module Treasury
 
       private
 
-      # `failure` ends the service wherever it is called, so a helper can use
+      # `decline` ends the service wherever it is called, so a helper can use
       # it as well as `call`, and `call` need not check what it returns.
       def refuse_rebellious_house!
         house = from_vault.house
         return if %w[loyal neutral].include?(house.standing)
 
-        failure(:"treasury.house_rebellious", data: { name: house.name })
+        decline(:"treasury.house_rebellious", data: { name: house.name })
       end
 
       # Its catalog entry has a data schema, so leaving out `name` raises, and
@@ -158,12 +158,12 @@ module Treasury
       def refuse_attainted_house!
         house = from_vault.house
 
-        failure(:"treasury.house_attainted", data: { name: house.name }) if house.attainted?
+        decline(:"treasury.house_attainted", data: { name: house.name }) if house.attainted?
       end
 
       # Raises ActiveRecord::RecordNotFound for a bad id, which
       # ApplicationService's rescue_from turns into a :record_not_found
-      # failure rather than letting it escape as an exception.
+      # decline rather than letting it escape as an exception.
       def from_vault
         @from_vault ||= Vault.find(from_vault_id)
       end
@@ -172,14 +172,14 @@ module Treasury
         @to_vault ||= Vault.find(to_vault_id)
       end
 
-      # Shared by the :failure and :error! emissions. Both triggers hand a
-      # Response whose `data` is nil and whose `error` carries the detail, so
-      # the payload has to be built from the error rather than the data.
-      def failure_payload(result)
+      # Shared by the :decline and :error! emissions. Both triggers hand a
+      # Response whose `data` is nil and whose `reason` carries the detail, so
+      # the payload has to be built from the reason rather than the data.
+      def reason_payload(result)
         {
           from_vault_id: from_vault_id,
-          reason: result.error.code.to_s,
-          detail: result.error.message
+          reason: result.reason.code.to_s,
+          detail: result.reason.message
         }
       end
     end

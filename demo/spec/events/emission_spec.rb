@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - emits on :success, :failure, and :error!
+#   - emits on :complete, :decline, and :error!
 #   - Default payloads per trigger
 #   - Block and `with:` payload builders
 #   - Conditional emission via if:
@@ -24,7 +24,7 @@ RSpec.describe "emitting events" do
     )
   end
 
-  describe "the :success trigger" do
+  describe "the :complete trigger" do
     it "emits the event whose payload defaults to result.data" do
       expect { transfer(100) }.to emit_event(:gold_transferred_event)
     end
@@ -35,7 +35,7 @@ RSpec.describe "emitting events" do
         .with(hash_including(transferred: 100, from_balance: 900, to_balance: 100))
     end
 
-    # A trigger holds a list. All three declarations below are on :success, and
+    # A trigger holds a list. All three declarations below are on :complete, and
     # each gets its own payload — the default, a block, and a `with:` method.
     it "emits every event declared on the trigger, not just the first" do
       expect { transfer(100) }.to emit_event(:gold_transferred_event)
@@ -61,28 +61,28 @@ RSpec.describe "emitting events" do
     end
   end
 
-  describe "the :failure trigger" do
-    # The default failure payload is `result.error` — a Servus::Error object,
+  describe "the :decline trigger" do
+    # The default decline payload is `result.reason` — a Servus::Reason object,
     # not a Hash, which no object schema can validate. So this service builds
-    # the payload with `with: :failure_payload`.
-    it "emits on a guard failure" do
-      expect { transfer(99_999) }.to emit_event(:transfer_failed_event)
+    # the payload with `with: :reason_payload`.
+    it "emits on a guard decline" do
+      expect { transfer(99_999) }.to emit_event(:transfer_declined_event)
     end
 
-    it "carries the built payload rather than the raw error" do
+    it "carries the built payload rather than the raw reason" do
       expect { transfer(99_999) }
-        .to emit_event(:transfer_failed_event)
+        .to emit_event(:transfer_declined_event)
         .with(hash_including(reason: "treasury.insufficient_gold"))
     end
 
-    it "does not emit the success events" do
+    it "does not emit the :complete events" do
       expect { transfer(99_999) }.not_to emit_event(:gold_transferred_event)
     end
   end
 
   describe "the :error! trigger" do
     # `error!` emits and then raises. Because the exception propagates out of
-    # Servus::Base.call, the after-call path that emits :failure never runs —
+    # Servus::Base.call, the after-call path that emits :decline never runs —
     # so a service declaring both gets exactly one per call.
     it "emits before raising" do
       house = create(:house)
@@ -90,7 +90,7 @@ RSpec.describe "emitting events" do
       expect do
         expect { Ravens::DispatchMessage::Service.call(
           house_id: house.id, message: "x", destination: "beyond_the_wall"
-        ) }.to raise_error(Servus::Failure)
+        ) }.to raise_error(Servus::Error)
       end.not_to raise_error
     end
   end
@@ -101,9 +101,9 @@ RSpec.describe "emitting events" do
     it "raises when a payload does not match the event's schema" do
       bad = stub_const("BadPayloadService", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
-        emits :gold_transferred_event, on: :success
+        emits :gold_transferred_event, on: :complete
 
-        def call = success(transferred: "lots")
+        def call = complete(transferred: "lots")
       end)
 
       expect { bad.call }.to raise_error(Servus::ValidationError, /transferred/)
@@ -115,9 +115,9 @@ RSpec.describe "emitting events" do
     it "raises when no Event class is registered for the name" do
       orphan = stub_const("OrphanEventService", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
-        emits :nothing_listens_to_this, on: :success
+        emits :nothing_listens_to_this, on: :complete
 
-        def call = success(any: "data")
+        def call = complete(any: "data")
       end)
 
       expect { orphan.call }
@@ -131,9 +131,9 @@ RSpec.describe "emitting events" do
     it "lists what a service declares, grouped by trigger" do
       emissions = Treasury::TransferGold::Service.event_emissions
 
-      expect(emissions[:success].map { _1[:event_name] })
+      expect(emissions[:complete].map { _1[:event_name] })
         .to eq(%i[gold_transferred_event vault_audited_event large_transfer_event])
-      expect(emissions[:failure].map { _1[:event_name] }).to eq([:transfer_failed_event])
+      expect(emissions[:decline].map { _1[:event_name] }).to eq([:transfer_declined_event])
       expect(emissions[:error!].map { _1[:event_name] }).to eq([:transfer_error_event])
     end
   end

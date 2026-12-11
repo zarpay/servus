@@ -4,14 +4,14 @@ Event testing covers two things separately: that a service emits the right event
 
 ## Testing that a service emits events
 
-Use the `emit_event` matcher to assert a service emits an event on success or failure:
+Use the `emit_event` matcher to assert a service emits an event when it completes or declines:
 
 ```ruby
 RSpec.describe Treasury::TransferGold::Service do
   let(:from_account) { create(:account, balance: 1000) }
   let(:to_account) { create(:account, balance: 500) }
 
-  it "emits gold_transferred on success" do
+  it "emits gold_transferred when it completes" do
     expect {
       described_class.call(
         from_account: from_account,

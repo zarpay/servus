@@ -12,7 +12,7 @@ module Ledger
     #   - A guard whose data fills its message
     #   - A guard another service only checks (LoyalHouseGuard)
     #   - `lazily` with an Array and `by:`, resolving to a relation by a column
-    #   - `success` with no arguments
+    #   - `complete` with no arguments
     #
     # -------------------------------------------------------------------------
     # Why seal a vault
@@ -43,7 +43,7 @@ module Ledger
       lazily :witnesses, finds: House, by: :name
 
       def call
-        # Each guard ends the service with its failure if it does not pass.
+        # Each guard ends the service with its decline if it does not pass.
         Ledger::UnsealedVaultGuard.enforce!(vault: vault)
         LoyalHouseGuard.enforce!(house: vault.house)
         Citadel::RecordedSigilGuard.enforce!(house: vault.house)
@@ -51,8 +51,8 @@ module Ledger
 
         vault.update!(sealed: true)
 
-        # Nothing to report: the vault is sealed or the service failed.
-        success
+        # Nothing to report: the vault is sealed or the service declined.
+        complete
       end
     end
   end

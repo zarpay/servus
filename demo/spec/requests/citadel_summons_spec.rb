@@ -7,24 +7,24 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - call_service without a block, returning the data of a success
-#   - call_service without a block, raising a failure as Servus::Failure
-#   - A second call_service, with on.success, run only after the first succeeded
+#   - call_service without a block, returning the data of a completed call
+#   - call_service without a block, raising a decline as Servus::Error
+#   - A second call_service, with on.complete, run only after the first completed
 #
 # -----------------------------------------------------------------------------
 # One service after another
 # -----------------------------------------------------------------------------
 #
 # The action consults a house's records and then summons the maester. The
-# first call_service has no block: it returns the data of a success, and
-# raises Servus::Failure for a failure, so the second call is never reached.
+# first call_service has no block: it returns the data of a completed call, and
+# raises Servus::Error for a decline, so the second call is never reached.
 RSpec.describe "POST /citadel/houses/:house_id/summons" do
   let(:house) { create(:house) }
 
-  describe "when the whole chain succeeds" do
+  describe "when the whole chain completes" do
     before { create(:vault, house: house) }
 
-    # SummonMaester returns success(nil), so on.success answers with a status
+    # SummonMaester returns complete(nil), so on.complete answers with a status
     # and no body.
     it "responds 202 with no body" do
       post "/citadel/houses/#{house.id}/summons"
@@ -40,7 +40,7 @@ RSpec.describe "POST /citadel/houses/:house_id/summons" do
     end
   end
 
-  describe "when the first service fails" do
+  describe "when the first service declines" do
     before { create(:vault, house: house, sealed: true) }
 
     # The first call_service raised, so the action stopped there.
@@ -48,13 +48,13 @@ RSpec.describe "POST /citadel/houses/:house_id/summons" do
       expect { post "/citadel/houses/#{house.id}/summons" }.not_to change(Raven, :count)
     end
 
-    # call_service with no block raises Servus::Failure, and ApiController
-    # answers it as it answers any failure an action did not handle.
-    it "raises the first service's failure" do
+    # call_service with no block raises Servus::Error, and ApiController
+    # answers it as it answers any decline an action did not handle.
+    it "raises the first service's decline" do
       post "/citadel/houses/#{house.id}/summons"
 
       expect(response).to have_http_status(:conflict)
-      expect(response.parsed_body.dig("error", "code")).to eq("citadel.vault_sealed")
+      expect(response.parsed_body.dig("reason", "code")).to eq("citadel.vault_sealed")
     end
   end
 end

@@ -9,7 +9,7 @@ module Proving
       #
       # Features exercised:
       #   - Guard.enforce! inside a `stream` block, which ends the stream and
-      #     leaves the guard's failure on `stream.error`
+      #     leaves the guard's decline on `stream.reason`
       #   - A `stream` schema with no `stream_validation` of its own, so
       #     `config.stream_validation` decides how many values are checked
       #   - A stream service with no result schema

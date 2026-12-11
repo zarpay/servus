@@ -12,15 +12,15 @@ module Servus
   # @example
   #   result = Reports::LedgerExport::Service.call(range: range)
   #   result.data.each { |row| puts row[:amount] }
-  #   result.data.error   # => nil, or the error the stream failed with
+  #   result.data.reason  # => nil, or the reason the stream declined with
   class Stream
     include Enumerable
 
     # The ways a stream's values can be checked against its +stream+ schema.
     VALIDATION_MODES = %i[first all off].freeze
 
-    # @return [Servus::Error, nil] what the last read failed with, nil when it reached the end
-    attr_reader :error
+    # @return [Servus::Reason, nil] what the last read declined with, nil when it reached the end
+    attr_reader :reason
 
     class << self
       # @param mode [Object] a stream validation mode, as given
@@ -63,9 +63,9 @@ module Servus
 
     def read_into(writer)
       Support::Instrumentation.instrument_stream(@service_class) do |payload|
-        @error = produce(writer)
+        @reason = produce(writer)
 
-        payload.merge!(written: writer.written, error: error)
+        payload.merge!(written: writer.written, reason: reason)
       rescue Writer::ReaderRaised => e
         # The service's block has been left, rolling back any transaction in
         # it. The reader's exception goes on as itself, so stream.servus
@@ -74,33 +74,33 @@ module Servus
       end
     end
 
-    # Runs the service's block. A +failure+ or a guard in it ends the stream,
+    # Runs the service's block. A +decline+ or a guard in it ends the stream,
     # as it would end the call. So does an exception the service declared
-    # with +rescue_from+, when the declaration fails with it; a block that
-    # returns a success re-raises it. Any other exception is raised to the
+    # with +rescue_from+, when the declaration declines with it; a block that
+    # returns +complete+ re-raises it. Any other exception is raised to the
     # reader.
     #
-    # @return [Servus::Error, nil] the error the stream ended with
+    # @return [Servus::Reason, nil] the reason the stream ended with
     def produce(writer)
-      failed = catch(:service_failure) do
+      declined = catch(:service_declined) do
         @producer.call(writer)
         nil
       end
-      return nil unless failed
+      return nil unless declined
 
-      checked(failed.error)
+      checked(declined.reason)
     rescue StandardError => e
       rescued = Support::Rescuer.response_for(@service_class, e)
-      raise unless rescued&.failure?
+      raise unless rescued&.declined?
 
-      checked(rescued.error)
+      checked(rescued.reason)
     end
 
-    # @raise [Servus::InvalidResultError] for an error that breaks the catalog
-    #   entry's data schema or the service's failure schema
-    def checked(error)
-      Schema::Validator.validate_error!(@service_class, error)
-      error
+    # @raise [Servus::InvalidResultError] for a reason that breaks the catalog
+    #   entry's data schema or the service's decline schema
+    def checked(reason)
+      Schema::Validator.validate_reason!(@service_class, reason)
+      reason
     end
   end
 end

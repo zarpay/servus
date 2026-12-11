@@ -29,7 +29,7 @@ gem 'servus'
 bundle install
 ```
 
-Set it up — a starter [error catalog](https://zarpay.github.io/servus/features/error-catalog) and an initializer:
+Set it up — a starter [code catalog](https://zarpay.github.io/servus/features/code-catalog) and an initializer:
 
 ```bash
 rails g servus:install
@@ -57,7 +57,7 @@ module Treasury
         @from_account.withdraw!(@gold_dragons)
         @to_account.deposit!(@gold_dragons)
 
-        success(
+        complete(
           transferred: @gold_dragons,
           from_balance: @from_account.balance,
           to_balance: @to_account.balance
@@ -77,7 +77,7 @@ result = Treasury::TransferGold::Service.call(
   gold_dragons: 50
 )
 
-result.success?          # => true
+result.completed?        # => true
 result.data.transferred  # => 50
 result.data.from_balance # => 950
 result.data.to_balance   # => 550
@@ -85,9 +85,9 @@ result.data.to_balance   # => 550
 
 ## Features
 
-- **Schema validation** — JSON Schema for arguments, results, and failure data
-- **Error handling** — error codes and kinds from a YAML catalog, with `rescue_from`
-- **Guards** — reusable precondition checks with structured errors
+- **Schema validation** — JSON Schema for arguments, results, and decline data
+- **Complete and decline** — a service completes with data or declines with a code and kind from a YAML catalog; `error!` and `rescue_from` handle exceptions
+- **Guards** — reusable precondition checks that decline with a catalog code
 - **Streaming** — return a stream of values, sent as a response body or server-sent events
 - **Events** — decouple follow-up work from the service that triggered it
 - **Async execution** — `.call_async` runs the same service through ActiveJob

@@ -6,8 +6,8 @@ module RuboCop
       # A spec file mirrors the file it tests, and describes the constant that
       # file is named after.
       #
-      #   spec/servus/errors/catalog_spec.rb -> lib/servus/errors/catalog.rb, Servus::Errors::Catalog
-      #   spec/rubocop/cop/servus/x_spec.rb  -> rubocop/cop/servus/x.rb
+      #   spec/servus/codes/catalog_spec.rb -> lib/servus/codes/catalog.rb, Servus::Codes::Catalog
+      #   spec/rubocop/cop/servus/x_spec.rb -> rubocop/cop/servus/x.rb
       #
       # A large spec may be split by aspect, named after the file and the
       # aspect: `spec/servus/base_events_spec.rb` tests `lib/servus/base.rb`.

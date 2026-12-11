@@ -19,7 +19,7 @@ module Servus
       #
       # @example
       #   get reply_path
-      #   expect(sse_events(response).map(&:event)).to eq(%w[token token error])
+      #   expect(sse_events(response).map(&:event)).to eq(%w[token token decline])
       def sse_events(response)
         response.body.split("\n\n").map { |frame| sse_event(frame) }
       end

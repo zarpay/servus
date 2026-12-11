@@ -7,12 +7,12 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - on.success rendering, and returning a value the action renders
-#   - on.failure by full code, by group, by kind, by several kinds, by a code
+#   - on.complete rendering, and returning a value the action renders
+#   - on.decline by full code, by group, by kind, by several kinds, by a code
 #     and a kind together, and with no name at all
 #   - First match wins, whatever order the handlers are written in
-#   - A failure no handler matches, raised to the controller's rescue_from
-#   - A failure handler that renders nothing makes the step optional
+#   - A decline no handler matches, raised to the controller's rescue_from
+#   - A decline handler that renders nothing makes the step optional
 #   - A handler that renders ends the action; after_action still runs
 #   - No block, no render, in an ActionController::API controller: 204
 #   - A misspelt code or an unknown kind in a handler
@@ -28,9 +28,9 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
   end
 
   # ---------------------------------------------------------------------------
-  # on.success
+  # on.complete
   # ---------------------------------------------------------------------------
-  describe "on.success" do
+  describe "on.complete" do
     it "renders what the handler renders, with its status" do
       judge(:judge)
 
@@ -66,9 +66,9 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
   end
 
   # ---------------------------------------------------------------------------
-  # on.failure: which handler a failure reaches
+  # on.decline: which handler a decline reaches
   # ---------------------------------------------------------------------------
-  describe "on.failure" do
+  describe "on.decline" do
     it "matches a full code" do
       judge(:judge, "proving_http.petition.denied")
 
@@ -120,10 +120,10 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
       end
     end
 
-    it "passes the handler the error, with its data and interpolated message" do
+    it "passes the handler the reason, with its data and interpolated message" do
       judge(:judge, "proving_http.petition.denied")
 
-      expect(json["error"]).to eq("code" => "proving_http.petition.denied", "kind" => "forbidden",
+      expect(json["reason"]).to eq("code" => "proving_http.petition.denied", "kind" => "forbidden",
                                   "message" => "The Hand denies Ser Davos",
                                   "data" => { "petitioner" => "Ser Davos" })
     end
@@ -134,15 +134,15 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
       expect(response.body).not_to include("SECRET")
     end
 
-    # A failure of the same kind as a handler's, but not in its group or of
+    # A decline of the same kind as a handler's, but not in its group or of
     # its code, goes by. `unavailable` is a kind no handler of `judge` names.
-    describe "a failure no handler matches" do
+    describe "a decline no handler matches" do
       it "is raised to the controller's rescue_from, which answers with its kind's status" do
         judge(:judge, "proving_http.kinds.unavailable")
 
         expect(response).to have_http_status(:service_unavailable)
         expect(json).not_to have_key("handled_by")
-        expect(json["error"]["code"]).to eq("proving_http.kinds.unavailable")
+        expect(json["reason"]["code"]).to eq("proving_http.kinds.unavailable")
       end
 
       # It is an exception, so the after_action callbacks are skipped, as for
@@ -158,8 +158,8 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
   # ---------------------------------------------------------------------------
   # A handler with no name
   # ---------------------------------------------------------------------------
-  describe "a failure handler with no name" do
-    it "takes every failure the handlers before it did not" do
+  describe "a decline handler with no name" do
+    it "takes every decline the handlers before it did not" do
       %w[proving_http.kinds.unavailable proving_http.kinds.sworn_silence proving_http.petition.unheard].each do |verdict|
         judge(:judge_all, verdict)
 
@@ -167,7 +167,7 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
       end
     end
 
-    it "leaves the failures a handler before it takes" do
+    it "leaves the declines a handler before it takes" do
       judge(:judge_all, "proving_http.petition.denied")
 
       expect(json["handled_by"]).to eq("code")
@@ -179,9 +179,9 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
       expect(json["handled_by"]).to eq("fallback")
     end
 
-    # No on.success: a success with no handler is left to the action, which
+    # No on.complete: a completed call with no handler is left to the action, which
     # in judge_all renders nothing, so ActionController::API answers 204.
-    it "does not run for a success" do
+    it "does not run for a completed call" do
       judge(:judge_all)
 
       expect(response).to have_http_status(:no_content)
@@ -189,7 +189,7 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
   end
 
   # ---------------------------------------------------------------------------
-  # A failure handler that renders nothing
+  # A decline handler that renders nothing
   # ---------------------------------------------------------------------------
   describe "an optional step" do
     it "goes on with the handler's value in place of the data" do
@@ -198,32 +198,32 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
       expect(response).to have_http_status(:ok)
       expect(json).to eq("petition" => { "petitioner" => "nobody",
                                          "plea" => "The petition of Ser Davos went unheard" },
-                         "failed" => true)
+                         "declined" => true)
     end
 
-    it "gets the data when the service succeeds" do
+    it "gets the data when the service completes" do
       judge(:optional)
 
       expect(json["petition"]).to include("petitioner" => "Ser Davos")
-      expect(json["failed"]).to be(false)
+      expect(json["declined"]).to be(false)
     end
 
-    it "still raises a failure its handler does not match" do
+    it "still raises a decline its handler does not match" do
       judge(:optional, "proving_http.kinds.not_found")
 
       expect(response).to have_http_status(:not_found)
-      expect(json["error"]["code"]).to eq("proving_http.kinds.not_found")
+      expect(json["reason"]["code"]).to eq("proving_http.kinds.not_found")
     end
 
-    # "The failure is still logged" (site/rails/controllers.md).
-    it "still logs the failure" do
+    # "The decline is still logged" (site/rails/controllers.md).
+    it "still logs the decline" do
       io = StringIO.new
       original = Servus.config.logger
       Servus.config.logger = ActiveSupport::Logger.new(io)
 
       judge(:optional, "proving_http.petition.unheard")
 
-      expect(io.string).to include("Proving::Http::Petition::Service failed")
+      expect(io.string).to include("Proving::Http::Petition::Service declined")
       expect(io.string).to include("proving_http.petition.unheard")
     ensure
       Servus.config.logger = original
@@ -234,14 +234,14 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
   # No block, and nothing rendered
   # ---------------------------------------------------------------------------
   describe "call_service with no block in an API controller that renders nothing" do
-    it "answers 204 No Content for a success" do
+    it "answers 204 No Content for a completed call" do
       judge(:silent)
 
       expect(response).to have_http_status(:no_content)
       expect(response.body).to be_empty
     end
 
-    it "raises a failure to rescue_from" do
+    it "raises a decline to rescue_from" do
       judge(:silent, "proving_http.kinds.gone")
 
       expect(response).to have_http_status(:gone)
@@ -254,13 +254,13 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
   describe "a handler naming something the catalog does not have" do
     around { |example| with_exceptions_raised(&example) }
 
-    it "raises Servus::Errors::UnknownCodeError for a misspelt code, and suggests the right one" do
+    it "raises Servus::Codes::UnknownCodeError for a misspelt code, and suggests the right one" do
       expect { judge(:misspelt, "proving_http.petition.denied") }
-        .to raise_error(Servus::Errors::UnknownCodeError, /proving_http\.petition\.denied/)
+        .to raise_error(Servus::Codes::UnknownCodeError, /proving_http\.petition\.denied/)
     end
 
-    it "raises it even when the service succeeds and no failure handler would run" do
-      expect { judge(:misspelt) }.to raise_error(Servus::Errors::UnknownCodeError)
+    it "raises it even when the service completes and no decline handler would run" do
+      expect { judge(:misspelt) }.to raise_error(Servus::Codes::UnknownCodeError)
     end
 
     it "raises ArgumentError for an unknown kind" do
@@ -270,12 +270,12 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
     # The handlers are declared in the block, which call_service runs after
     # the service. So a typo is found only once the service has done its
     # work: a service that writes has written, and then the request is a 500.
-    # The docs promise the typo "fails the first time the action runs"; it
-    # should fail before the service runs, as building the handlers first
+    # The docs promise the typo "raises the first time the action runs"; it
+    # should raise before the service runs, as building the handlers first
     # would do.
     it "is found before the service runs" do
       calls = notifications("call.servus") do
-        expect { judge(:misspelt) }.to raise_error(Servus::Errors::UnknownCodeError)
+        expect { judge(:misspelt) }.to raise_error(Servus::Codes::UnknownCodeError)
       end
 
       expect(calls).to be_empty

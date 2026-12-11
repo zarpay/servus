@@ -8,10 +8,10 @@ require "rails_helper"
 #
 # Features exercised:
 #   - CollectTithes (which calls PayTithe once per vault) from a real route
-#   - A failure passed through by the composing service, handled by
-#     `on.failure` with a group (`proving_services.tithe`)
-#   - A failure the action does not handle, answered by ApiController's
-#     `rescue_from Servus::Failure` with the status of its kind
+#   - A decline passed through by the composing service, handled by
+#     `on.decline` with a group (`proving_services.tithe`)
+#   - A decline the action does not handle, answered by ApiController's
+#     `rescue_from Servus::Error` with the status of its kind
 #   - `error!` in the called service, answered the same way, every write
 #     rolled back
 #   - Arguments that break the schema: a 422
@@ -39,7 +39,7 @@ RSpec.describe "Proving::Services tithes" do
   describe "a sealed vault" do
     before { tully.update!(sealed: true) }
 
-    it "is handled by the action's on.failure for the group" do
+    it "is handled by the action's on.decline for the group" do
       collect
 
       expect(response).to have_http_status(:unprocessable_content)
@@ -59,12 +59,12 @@ RSpec.describe "Proving::Services tithes" do
   end
 
   describe "a vault that cannot pay" do
-    it "is a failure the action does not handle, answered with its kind's status" do
+    it "is a decline the action does not handle, answered with its kind's status" do
       collect(tithe: 200)
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body.dig("error", "code")).to eq("record_invalid")
-      expect(response.parsed_body.dig("error", "data")).to eq("errors" => ["Gold dragons must be greater than or equal to 0"])
+      expect(response.parsed_body.dig("reason", "code")).to eq("record_invalid")
+      expect(response.parsed_body.dig("reason", "data")).to eq("errors" => ["Gold dragons must be greater than or equal to 0"])
     end
 
     it "rolls back the tithe the other vault already paid" do
@@ -81,8 +81,8 @@ RSpec.describe "Proving::Services tithes" do
       collect
 
       expect(response).to have_http_status(:internal_server_error)
-      expect(response.parsed_body.dig("error", "code")).to eq("proving_services.tithe.crown_vault_sealed")
-      expect(response.parsed_body.dig("error", "message")).to eq("The crown's vault is sealed; the tithe was not taken")
+      expect(response.parsed_body.dig("reason", "code")).to eq("proving_services.tithe.crown_vault_sealed")
+      expect(response.parsed_body.dig("reason", "message")).to eq("The crown's vault is sealed; the tithe was not taken")
     end
 
     it "takes no tithe from any vault" do
@@ -97,7 +97,7 @@ RSpec.describe "Proving::Services tithes" do
     collect(crown_vault: crown.id + 1_000)
 
     expect(response).to have_http_status(:not_found)
-    expect(response.parsed_body.dig("error", "code")).to eq("record_not_found")
+    expect(response.parsed_body.dig("reason", "code")).to eq("record_not_found")
   end
 
   # Nothing in the controller checks the tithe. The schema's `$ref` with a

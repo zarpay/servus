@@ -112,7 +112,7 @@ RSpec.describe "scheduling and refusing jobs" do
           }
         }
 
-        def call = success
+        def call = complete
       end)
     end
 
@@ -129,7 +129,7 @@ RSpec.describe "scheduling and refusing jobs" do
     end
 
     it "does not stop the service from being called" do
-      expect(service.call(message: "Hear ye")).to be_service_success
+      expect(service.call(message: "Hear ye")).to be_completed
     end
   end
 
@@ -153,9 +153,9 @@ RSpec.describe "scheduling and refusing jobs" do
   # Under an inline adapter the service runs inside call_async. What it raises
   # is the service's own error, not an enqueueing error, so it is not wrapped.
   describe "errors that pass through unchanged", :inline_jobs do
-    it "re-raises a Servus::Failure from error!" do
+    it "re-raises a Servus::Error from error!" do
       expect { Ravens::DispatchMessage::Service.call_async(house_id: house.id, message: "Hello", destination: "beyond_the_wall") }
-        .to raise_service_failure(:"ravens.beyond_the_wall")
+        .to raise_service_error(:"ravens.beyond_the_wall")
     end
 
     it "re-raises a validation error" do

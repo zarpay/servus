@@ -6,7 +6,7 @@ module Citadel
   # ===========================================================================
   #
   # Features exercised:
-  #   - `failure` with a code alone, for a message with nothing to fill in
+  #   - `decline` with a code alone, for a message with nothing to fill in
   #   - A guard in a module, named in full where it is used
   class RecordedSigilGuard < Servus::Guard
     schema arguments: {
@@ -18,7 +18,7 @@ module Citadel
     }
 
     def verify
-      failure(:"citadel.sigil_unrecorded") if house.sigil.blank?
+      decline(:"citadel.sigil_unrecorded") if house.sigil.blank?
     end
   end
 end

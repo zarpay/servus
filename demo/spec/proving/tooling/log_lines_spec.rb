@@ -7,13 +7,13 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - The call line, the success line and the failure line, word for word,
+#   - The call line, the completed line and the declined line, word for word,
 #     with the duration in milliseconds to one decimal
 #   - The database note: "(1 query, ...)", "(N queries, ...)", and none for a
 #     call that ran no queries
-#   - The validation line for arguments, a result, a failure's data and an
+#   - The validation line for arguments, a result, a decline's data and an
 #     event's payload; the exception line
-#   - A rescue_from that turns an exception into a failure: no exception line
+#   - A rescue_from that turns an exception into a decline: no exception line
 #   - The event line, and the stream lines
 #   - The level of each line
 #   - A record in the arguments (the guide says "Vault#1"; see the pending
@@ -28,7 +28,7 @@ RSpec.describe "Proving::Tooling log lines" do
   # A number of milliseconds as the lines write it: one decimal place.
   def ms = /\d+\.\dms/
 
-  describe "a success" do
+  describe "a completed call" do
     subject(:lines) { servus_log { inspect_vault.call(vault: vault.id, needed: 1) } }
 
     it "writes two lines, the call and the outcome, both at INFO" do
@@ -41,8 +41,8 @@ RSpec.describe "Proving::Tooling log lines" do
     end
 
     # Finding the vault is one query.
-    it "writes the success line in ms, with the one query, singular" do
-      expect(lines.last).to match(/\AINFO Proving::Tooling::InspectVault::Service succeeded in #{ms} \(1 query, \d+\.\dms db\)\z/)
+    it "writes the completed line in ms, with the one query, singular" do
+      expect(lines.last).to match(/\AINFO Proving::Tooling::InspectVault::Service completed in #{ms} \(1 query, \d+\.\dms db\)\z/)
     end
   end
 
@@ -50,7 +50,7 @@ RSpec.describe "Proving::Tooling log lines" do
     it "leaves the database note out" do
       lines = servus_log { inspect_vault.call(vault: vault, needed: 1) }
 
-      expect(lines.last).to match(/\AINFO Proving::Tooling::InspectVault::Service succeeded in #{ms}\z/)
+      expect(lines.last).to match(/\AINFO Proving::Tooling::InspectVault::Service completed in #{ms}\z/)
     end
   end
 
@@ -59,8 +59,8 @@ RSpec.describe "Proving::Tooling log lines" do
     it "counts them in both lines" do
       lines = servus_log { Proving::Tooling::Herald::Service.call(vault_id: vault.id, proclamation: "Winter is coming") }
 
-      expect(lines).to include(match(/\AINFO Proving::Tooling::InspectVault::Service succeeded in #{ms} \(1 query, /))
-      expect(lines).to include(match(/\AINFO Proving::Tooling::Herald::Service succeeded in #{ms} \(1 query, /))
+      expect(lines).to include(match(/\AINFO Proving::Tooling::InspectVault::Service completed in #{ms} \(1 query, /))
+      expect(lines).to include(match(/\AINFO Proving::Tooling::Herald::Service completed in #{ms} \(1 query, /))
     end
 
     it "logs the nested call's lines inside the outer call's" do
@@ -81,40 +81,40 @@ RSpec.describe "Proving::Tooling log lines" do
     it "says how many, plural" do
       service = Class.new(ApplicationService) do
         def call
-          success(count: Vault.count + House.count)
+          complete(count: Vault.count + House.count)
         end
       end
       stub_const("Proving::Tooling::Census", service)
 
       lines = servus_log { Proving::Tooling::Census.call }
 
-      expect(lines.last).to match(/\AINFO Proving::Tooling::Census succeeded in #{ms} \(2 queries, \d+\.\dms db\)\z/)
+      expect(lines.last).to match(/\AINFO Proving::Tooling::Census completed in #{ms} \(2 queries, \d+\.\dms db\)\z/)
     end
 
     # A stream's queries run when it is read, after its call has ended.
     it "counts none for a stream service whose block does the querying" do
       lines = servus_log { Proving::Tooling::CountCoins::Service.call(vault_ids: [vault.id]).data.to_a }
 
-      expect(lines[1]).to match(/\AINFO Proving::Tooling::CountCoins::Service succeeded in #{ms}\z/)
+      expect(lines[1]).to match(/\AINFO Proving::Tooling::CountCoins::Service completed in #{ms}\z/)
     end
   end
 
-  describe "a failure" do
-    it "writes the failure line at WARN: code, then message" do
+  describe "a decline" do
+    it "writes the decline line at WARN: code, then message" do
       lines = servus_log { inspect_vault.call(vault: vault, needed: 41) }
 
       expect(lines.last).to match(
-        /\AWARN Proving::Tooling::InspectVault::Service failed in #{ms} with error: proving\.tooling\.purse_too_light: The purse holds 40 dragons, 41 are needed\z/
+        /\AWARN Proving::Tooling::InspectVault::Service declined in #{ms} with reason: proving\.tooling\.purse_too_light: The purse holds 40 dragons, 41 are needed\z/
       )
     end
 
-    it "writes a guard's failure from a rescue_from block the same way, with no exception line" do
+    it "writes a guard's decline from a rescue_from block the same way, with no exception line" do
       sealed = create(:vault, :sealed)
       lines = servus_log { inspect_vault.call(vault: sealed, consult_citadel: true) }
 
       expect(lines.size).to eq(2)
-      expect(lines.last).to start_with("WARN Proving::Tooling::InspectVault::Service failed in")
-      expect(lines.last).to end_with("with error: proving.tooling.seal_broken: The seal on vault #{sealed.id} is broken")
+      expect(lines.last).to start_with("WARN Proving::Tooling::InspectVault::Service declined in")
+      expect(lines.last).to end_with("with reason: proving.tooling.seal_broken: The seal on vault #{sealed.id} is broken")
       expect(lines.join).not_to include("uncaught exception")
     end
 
@@ -125,17 +125,17 @@ RSpec.describe "Proving::Tooling log lines" do
 
       lines = servus_log { Proving::Tooling::LeaveService.call }
 
-      expect(lines.last).to end_with("with error: proving.tooling.silent_refusal: Forbidden")
+      expect(lines.last).to end_with("with reason: proving.tooling.silent_refusal: Forbidden")
     ensure
       Proving::Tooling::MaestersLeaveGuard.archive_open = true
     end
 
     # rescue_from turned RecordNotFound into :record_not_found. The query
     # that found nothing is counted.
-    it "writes a rescued exception as a failure, with its query" do
+    it "writes a rescued exception as a decline, with its query" do
       lines = servus_log { inspect_vault.call(vault: 0) }
 
-      expect(lines.last).to match(/\AWARN Proving::Tooling::InspectVault::Service failed in #{ms} \(1 query, \d+\.\dms db\) with error: record_not_found: /)
+      expect(lines.last).to match(/\AWARN Proving::Tooling::InspectVault::Service declined in #{ms} \(1 query, \d+\.\dms db\) with reason: record_not_found: /)
     end
   end
 
@@ -149,9 +149,9 @@ RSpec.describe "Proving::Tooling log lines" do
       expect(lines.last).to start_with("ERROR Proving::Tooling::InspectVault::Service validation error: Invalid arguments for Proving::Tooling::InspectVault::Service: ")
     end
 
-    it "writes one for a guard's failure data that breaks the catalog's data schema" do
+    it "writes one for a guard's decline data that breaks the catalog's data schema" do
       stub_const("Proving::Tooling::RumourGuard", Class.new(Servus::Guard) {
-        def verify = failure(:"proving.tooling.seal_broken", data: { vault_id: 1, rumour: "yes" })
+        def verify = decline(:"proving.tooling.seal_broken", data: { vault_id: 1, rumour: "yes" })
       })
       stub_const("Proving::Tooling::RumourService", Class.new(ApplicationService) { def call = Proving::Tooling::RumourGuard.enforce! })
 
@@ -163,8 +163,8 @@ RSpec.describe "Proving::Tooling log lines" do
 
     it "writes one for an emitted event's payload" do
       service = Class.new(ApplicationService) do
-        emits :proclamation_read_event, on: :success
-        def call = success(vault_id: 1, proclamation: 7)
+        emits :proclamation_read_event, on: :complete
+        def call = complete(vault_id: 1, proclamation: 7)
       end
       stub_const("Proving::Tooling::BadHerald", service)
 
@@ -221,11 +221,11 @@ RSpec.describe "Proving::Tooling log lines" do
       expect(lines.last).to eq("INFO Proving::Tooling::CountCoins::Service streamed 1 values")
     end
 
-    it "writes the failure of a guard inside it at WARN, after the values before it" do
+    it "writes the decline of a guard inside it at WARN, after the values before it" do
       lines = servus_log { Proving::Tooling::CountCoins::Service.call(vault_ids: [vault.id, sealed.id]).data.to_a }
 
       expect(lines.last).to eq(
-        "WARN Proving::Tooling::CountCoins::Service stream failed after 1 values with error: " \
+        "WARN Proving::Tooling::CountCoins::Service stream declined after 1 values with reason: " \
         "proving.tooling.seal_broken: The seal on vault #{sealed.id} is broken"
       )
     end

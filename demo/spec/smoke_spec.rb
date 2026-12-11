@@ -18,8 +18,8 @@ RSpec.describe "the demo harness" do
   end
 
   it "loads Servus's RSpec matchers" do
-    expect(self).to respond_to(:servus_success_response, :servus_failure_response)
-    expect(RSpec::Matchers.method_defined?(:be_service_success)).to be(true)
+    expect(self).to respond_to(:servus_completed_response, :servus_declined_response)
+    expect(RSpec::Matchers.method_defined?(:be_completed)).to be(true)
   end
 
   it "has ActiveJob available, which event invocation requires" do

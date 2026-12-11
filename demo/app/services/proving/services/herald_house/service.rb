@@ -45,22 +45,22 @@ module Proving
         )
 
         # Whatever else goes wrong, the court hears that the herald lost his
-        # voice. The exception is kept on `error.cause`.
+        # voice. The exception is kept on `reason.cause`.
         #
         # This is the catch-all a base class is tempted to write. It does not
         # see arguments that break the schema (they raise before `call` runs)
         # or a result that breaks it (checked after `call` returns).
         rescue_from StandardError do |exception|
-          failure(:"proving_services.herald.voice_lost", data: { exception: exception.class.name })
+          decline(:"proving_services.herald.voice_lost", data: { exception: exception.class.name })
         end
 
         def call
           error!(:"proving_services.herald.false_herald") unless House.exists?(id: id, name: @name)
 
           announcement = "#{name}, of standing #{standing}"
-          return success(announcement: announcement, standing: standing) unless standing == "rebellious"
+          return complete(announcement: announcement, standing: standing) unless standing == "rebellious"
 
-          success(announcement: announcement, standing: standing, warning: "Guards, watch the doors")
+          complete(announcement: announcement, standing: standing, warning: "Guards, watch the doors")
         end
 
         private

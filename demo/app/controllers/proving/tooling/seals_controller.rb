@@ -3,12 +3,12 @@
 module Proving
   module Tooling
     # =========================================================================
-    # Proving::Tooling::SealsController — a guard's failure with no rescue
+    # Proving::Tooling::SealsController — a guard's decline with no rescue
     # =========================================================================
     #
     # Features exercised:
-    #   - Servus::Failure reaching Rails unhandled: the railtie told Rails the
-    #     status of each Failure subclass, so the error page has the kind's
+    #   - Servus::Error reaching Rails unhandled: the railtie told Rails the
+    #     status of each Servus::Error subclass, so the error page has the kind's
     #     status (409 for :conflict) rather than a 500
     #
     # It inherits ActionController::API directly, so ApiController's

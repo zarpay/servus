@@ -8,15 +8,15 @@
 #   - An event on the :error! trigger
 #
 # -----------------------------------------------------------------------------
-# :error! never coincides with :failure
+# :error! never coincides with :decline
 # -----------------------------------------------------------------------------
 #
 # `error!` fires its emissions synchronously and then raises. Because the
 # exception propagates out of `Servus::Base.call`, the normal after-call path
-# that emits `:failure` never runs.
+# that emits `:decline` never runs.
 #
-# So a service declaring both gets exactly one of them per call: `:failure`
-# when it returns a failure Response, `:error!` when it raises. That is worth
+# So a service declaring both gets exactly one of them per call: `:decline`
+# when it returns a decline Response, `:error!` when it raises. That is worth
 # knowing if you are counting events — a spec expecting both from one call will
 # wait forever.
 class TransferErrorEvent < Servus::Event

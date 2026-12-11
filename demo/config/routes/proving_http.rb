@@ -15,7 +15,7 @@ scope "proving/http", module: "proving/http", as: "proving_http" do
   get "plain/summons/:house", to: "plain_kinds#summon", as: :plain_summons
   get "plain/petitions", to: "plain_kinds#petition", as: :plain_petitions
 
-  # on.success and on.failure in every shape.
+  # on.complete and on.decline in every shape.
   %w[judge judge_all fallback_first optional value silent accept misspelt unknown_kind].each do |action|
     post "handlers/#{action}", to: "handlers##{action}", as: "handlers_#{action}"
   end

@@ -1,0 +1,24 @@
+# =============================================================================
+# The code catalog — Ledger
+# =============================================================================
+#
+# Features exercised:
+#   - A data schema whose required key also fills the message
+#   - A last segment that another group uses too: ledger.vault_sealed and
+#     citadel.vault_sealed are different codes, and each service names its
+#     own in full
+
+codes:
+  ledger:
+    invalid_entry:
+      kind: unprocessable
+      message: "Could not record the entry: %{detail}"
+      data:
+        type: object
+        required: [detail]
+        properties:
+          detail: { type: string }
+
+    vault_sealed:
+      kind: conflict
+      message: "The ledger of a sealed vault cannot be read"

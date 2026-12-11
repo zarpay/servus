@@ -7,18 +7,18 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - call_service returning the value of on.success
-#   - call_service returning the value of a failure handler that did not render
+#   - call_service returning the value of on.complete
+#   - call_service returning the value of a decline handler that did not render
 #   - A handler that renders ending the action
 #   - after_action running all the same
-#   - An optional step's other failures still being raised
+#   - An optional step's other declines still being raised
 #
 # -----------------------------------------------------------------------------
 # The action under test
 # -----------------------------------------------------------------------------
 #
 # It records an entry, then reads the vault's balance to report alongside it.
-# The first step must work. The second is optional for one failure only: a
+# The first step must work. The second is optional for one decline only: a
 # sealed vault, whose balance is reported as null.
 RSpec.describe "POST /ledger/vaults/:vault_id/postings" do
   let(:house) { create(:house) }
@@ -30,16 +30,16 @@ RSpec.describe "POST /ledger/vaults/:vault_id/postings" do
          as: :json
   end
 
-  describe "when both steps succeed" do
+  describe "when both steps complete" do
     before { post_entry }
 
     it "responds 201" do
       expect(response).to have_http_status(:created)
     end
 
-    # on.success(&:entry) returned one part of the data, and that is what
+    # on.complete(&:entry) returned one part of the data, and that is what
     # call_service handed back to the action.
-    it "renders the value on.success returned" do
+    it "renders the value on.complete returned" do
       expect(response.parsed_body["entry"]).to include("direction" => "debit", "amount" => 50)
     end
 
@@ -48,15 +48,15 @@ RSpec.describe "POST /ledger/vaults/:vault_id/postings" do
     end
   end
 
-  describe "when the optional step fails with the failure it allows" do
-    # on.failure(:"citadel.vault_sealed") { nil } does not render. Its value comes back
+  describe "when the optional step declines with the decline it allows" do
+    # on.decline(:"citadel.vault_sealed") { nil } does not render. Its value comes back
     # from call_service and the action carries on to its own render.
     before do
       vault.update!(sealed: true)
       post_entry
     end
 
-    it "still succeeds" do
+    it "still completes" do
       expect(response).to have_http_status(:created)
       expect(response.parsed_body["entry"]).to include("amount" => 50)
     end
@@ -66,26 +66,26 @@ RSpec.describe "POST /ledger/vaults/:vault_id/postings" do
     end
   end
 
-  describe "when the optional step fails with any other failure" do
-    # Optional means optional for the failures it names. A house that is not
+  describe "when the optional step declines with any other decline" do
+    # Optional means optional for the declines it names. A house that is not
     # there has no handler, so it is raised and ApiController answers.
     before { post_entry(house_id: 999_999) }
 
-    it "is raised like any unhandled failure" do
+    it "is raised like any unhandled decline" do
       expect(response).to have_http_status(:not_found)
-      expect(response.parsed_body.dig("error", "code")).to eq("record_not_found")
+      expect(response.parsed_body.dig("reason", "code")).to eq("record_not_found")
     end
   end
 
   describe "when a handler renders" do
     # An amount of zero passes the schema and fails the model, which the
-    # service turns into ledger.invalid_entry. on.failure(:"ledger.invalid_entry")
+    # service turns into ledger.invalid_entry. on.decline(:"ledger.invalid_entry")
     # matches its code and renders.
     it "answers with what the handler rendered" do
       post_entry(amount: 0)
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body.dig("error", "code")).to eq("ledger.invalid_entry")
+      expect(response.parsed_body.dig("reason", "code")).to eq("ledger.invalid_entry")
     end
 
     # The render ended the action. The balance is read after call_service, so
