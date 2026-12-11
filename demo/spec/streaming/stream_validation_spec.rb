@@ -156,19 +156,19 @@ RSpec.describe "stream validation" do
     end
 
     it "declines with a catalog code, its data and its message" do
-      error = read("code").reason
+      reason = read("code").reason
 
-      expect(error.code).to eq(:"ravens.unreachable")
-      expect(error.data.destination).to eq("the Wall")
-      expect(error.message).to eq("No raven can reach the Wall")
+      expect(reason.code).to eq(:"ravens.unreachable")
+      expect(reason.data.destination).to eq("the Wall")
+      expect(reason.message).to eq("No raven can reach the Wall")
     end
 
     it "declines with a message of its own in place of the catalog's" do
-      error = read("message").reason
+      reason = read("message").reason
 
-      expect(error.code).to eq(:upstream_timeout)
-      expect(error.kind).to eq(:timeout)
-      expect(error.message).to eq("The rookery fell silent")
+      expect(reason.code).to eq(:upstream_timeout)
+      expect(reason.kind).to eq(:timeout)
+      expect(reason.message).to eq("The rookery fell silent")
     end
 
     # The catalog entry's data schema is enforced here as it is for `decline`.

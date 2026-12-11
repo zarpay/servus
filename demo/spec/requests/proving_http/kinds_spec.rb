@@ -170,7 +170,7 @@ RSpec.describe "Proving::Http: every kind's status", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it "is the Decline subclass of its kind, raised out of the request" do
+    it "is the Servus::Error subclass of its kind, raised out of the request" do
       with_exceptions_raised do
         expect { get "/proving/http/plain/summons/Unknown" }
           .to raise_error(Servus::Error::NotFound) { |error| expect(error.reason.code).to eq(:"proving_http.raven.lost") }

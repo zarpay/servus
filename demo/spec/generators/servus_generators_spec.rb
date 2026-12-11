@@ -54,15 +54,16 @@ RSpec.describe "Servus generators" do
     before { generate(Servus::Generators::InstallGenerator) }
 
     it "writes the code catalog where Servus reads it by default" do
-      expect(File).to exist(File.join(root, Servus::Config::DEFAULT_CODES_PATH))
+      expect(Dir.glob(File.join(root, Servus::Config::DEFAULT_CODES_PATH)))
+        .to eq([File.join(root, "config/servus/codes/codes.yml")])
     end
 
     # The starter catalog has a commented example and no entries. It is a
     # valid catalog as written, so a freshly installed app boots.
     it "writes a catalog that loads" do
-      catalog = YAML.safe_load(generated("config/servus/codes.yml"))
+      catalog = YAML.safe_load(generated("config/servus/codes/codes.yml"))
 
-      expect(catalog).to eq("errors" => {})
+      expect(catalog).to eq("codes" => {})
     end
 
     # Every setting in the initializer is commented out: it changes nothing

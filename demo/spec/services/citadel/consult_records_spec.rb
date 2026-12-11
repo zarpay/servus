@@ -70,11 +70,11 @@ RSpec.describe Citadel::ConsultRecords::Service do
     # Every decline names a catalog code. The kind and the message come from
     # the entry.
     it "declines with citadel.stacks_forbidden for the forbidden stacks" do
-      error = described_class.call(house_id: house.id, depth: "forbidden").reason
+      reason = described_class.call(house_id: house.id, depth: "forbidden").reason
 
-      expect(error.code).to eq(:"citadel.stacks_forbidden")
-      expect(error.kind).to eq(:forbidden)
-      expect(error.message).to eq("The forbidden stacks are closed")
+      expect(reason.code).to eq(:"citadel.stacks_forbidden")
+      expect(reason.kind).to eq(:forbidden)
+      expect(reason.message).to eq("The forbidden stacks are closed")
     end
 
     it "declines with :record_not_found for a house that does not exist" do

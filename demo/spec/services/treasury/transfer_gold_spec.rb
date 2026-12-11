@@ -50,7 +50,7 @@ RSpec.describe Treasury::TransferGold::Service do
     # The schema runs before the service is even constructed, which is what
     # lets `call` assume its inputs. A ValidationError is a caller bug, not a
     # business outcome — hence a raise rather than a declined Response.
-    it "raises rather than declining when a required argument is missing" do
+    it "raises rather than failing when a required argument is missing" do
       expect { described_class.call(from_vault_id: from_vault.id, gold_dragons: 5) }
         .to raise_error(Servus::ValidationError, /to_vault_id/)
     end
@@ -102,7 +102,7 @@ RSpec.describe Treasury::TransferGold::Service do
       expect(transfer(99_999)).to be_declined(:"treasury.insufficient_gold")
     end
 
-    # The matcher takes what `error.matches?` takes: the full code, the
+    # The matcher takes what `reason.matches?` takes: the full code, the
     # group, or the kind as a keyword.
     it "matches the decline by full code, group or kind" do
       result = transfer(99_999)
@@ -191,7 +191,7 @@ RSpec.describe Treasury::TransferGold::Service do
       expect(described_class).to have_schema(:result)
     end
 
-    # The shape of a decline's data is declared per code, in the error
+    # The shape of a decline's data is declared per code, in the code
     # catalog, so this service needs no decline schema of its own.
     it "leaves decline data to the catalog" do
       expect(described_class).not_to have_schema(:decline)

@@ -90,7 +90,7 @@ RSpec.describe Ledger::RecordEntry::Service do
       expect(result.reason.kind).to eq(:unprocessable)
     end
 
-    # Decline data lives on the error. `result.data` is nil for a decline.
+    # Decline data lives on the reason. `result.data` is nil for a decline.
     it "carries its data on the reason" do
       expect(result.data).to be_nil
       expect(result.reason.data.detail).to be_present
@@ -105,7 +105,7 @@ RSpec.describe Ledger::RecordEntry::Service do
     # the required `detail`, so Servus raises rather than returning a
     # malformed decline.
     it "rejects decline data that does not match the catalog entry" do
-      broken = stub_const("Ledger::BrokenFailure", Class.new(described_class) do
+      broken = stub_const("Ledger::BrokenDecline", Class.new(described_class) do
         def call = decline(:"ledger.invalid_entry", data: { unexpected: true })
       end)
 

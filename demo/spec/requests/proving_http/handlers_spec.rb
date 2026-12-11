@@ -270,8 +270,8 @@ RSpec.describe "Proving::Http: call_service handlers", type: :request do
     # The handlers are declared in the block, which call_service runs after
     # the service. So a typo is found only once the service has done its
     # work: a service that writes has written, and then the request is a 500.
-    # The docs promise the typo "declines the first time the action runs"; it
-    # should fail before the service runs, as building the handlers first
+    # The docs promise the typo "raises the first time the action runs"; it
+    # should raise before the service runs, as building the handlers first
     # would do.
     it "is found before the service runs" do
       calls = notifications("call.servus") do

@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - `success` with no data
+#   - `complete` with no data
 #   - `lazily` with an array, looked up by a column other than id
 #   - Guard.enforce!, four times in `call`, each ending the service
 #   - Namespaced guards that name their full catalog code
@@ -29,7 +29,7 @@ RSpec.describe Ledger::SealVault::Service do
       expect(vault.reload).to be_sealed
     end
 
-    # `success` with nothing to say. The response's data is nil.
+    # `complete` with nothing to say. The response's data is nil.
     it "completes with no data" do
       expect(result.data).to be_nil
     end

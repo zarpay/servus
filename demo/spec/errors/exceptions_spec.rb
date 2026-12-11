@@ -59,7 +59,7 @@ RSpec.describe "the exceptions Servus raises" do
         def call = decline(:"iron_bank.loans.defaulted", data: { house: 7 })
       end)
 
-      expect { loan.call }.to raise_error(Servus::InvalidResultError, /error iron_bank.loans.defaulted/)
+      expect { loan.call }.to raise_error(Servus::InvalidResultError, /decline iron_bank.loans.defaulted/)
     end
   end
 
@@ -144,7 +144,7 @@ RSpec.describe "the exceptions Servus raises" do
     let(:response) { IronBank::Loans::Request::Service.call(house: create(:house), amount: 50_000) }
     let(:error) { Servus::Error.for(response) }
 
-    # Decline.for picks the subclass named after the error's kind, so a
+    # Servus::Error.for picks the subclass named after the reason's kind, so a
     # `rescue` or a `rescue_from` can be as broad or as narrow as it likes.
     it "is built from a declined response, as the subclass of its kind" do
       expect(error).to be_a(Servus::Error::PaymentRequired)

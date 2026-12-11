@@ -35,7 +35,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
       expect(config).to have_attributes(
         services_dir: "app/services", events_dir: "app/events", guards_dir: "app/guards", tests_dir: "spec",
         require_service_result_schema: false, require_event_payload_schema: false,
-        log_filter_parameters: [], codes_path: "config/servus/codes.yml",
+        log_filter_parameters: [], codes_path: "config/servus/codes/**/*.yml",
         stream_validation: :first, logging: true, logger: nil, default_context: nil
       )
     end
@@ -362,7 +362,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
     context "when true" do
       with_servus_config(require_service_result_schema: true)
 
-      it "refuses the success of a service with no result schema" do
+      it "refuses the completed response of a service with no result schema" do
         expect { herald.call(vault_id: vault.id, proclamation: "Hear me") }
           .to raise_error(Servus::SchemaRequiredError, /Proving::Tooling::Herald::Service/)
       end
@@ -448,7 +448,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
     def write(relative, codes)
       path = dir.join(relative)
       path.dirname.mkpath
-      path.write({ "errors" => codes.to_h { |code| [code, { "kind" => "conflict" }] } }.to_yaml)
+      path.write({ "codes" => codes.to_h { |code| [code, { "kind" => "conflict" }] } }.to_yaml)
       path
     end
 

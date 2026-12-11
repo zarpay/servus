@@ -64,7 +64,7 @@ module Proving
           on.decline(kind: :unavailable) { |reason| { petitioner: "nobody", plea: reason.message } }
         end
 
-        render json: { petition: petition.as_json, failed: @result.declined? }
+        render json: { petition: petition.as_json, declined: @result.declined? }
       end
 
       # POST /proving/http/handlers/value

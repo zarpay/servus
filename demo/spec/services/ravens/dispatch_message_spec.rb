@@ -8,7 +8,7 @@ require "rails_helper"
 #
 # Features exercised:
 #   - `error!`, which raises where `decline` returns
-#   - Servus::Error carrying the declined response and its error
+#   - Servus::Error carrying the declined response and its reason
 #   - A `default` in the arguments schema, used when the argument is left out
 #   - An argument the schema does not list, refused with ArgumentError
 #   - The private reader Servus defines for each argument
@@ -53,9 +53,9 @@ RSpec.describe Ravens::DispatchMessage::Service do
 
     # The exception carries a declined response: a code and a message, no data.
     it "carries the declined response and its reason, without data" do
-      expect { dispatch }.to raise_error(Servus::Error, "ravens.beyond_the_wall: No raven flies beyond the Wall") do |failure|
-        expect(failure.response).to be_declined(:"ravens.beyond_the_wall")
-        expect(failure.reason.data).to be_nil
+      expect { dispatch }.to raise_error(Servus::Error, "ravens.beyond_the_wall: No raven flies beyond the Wall") do |error|
+        expect(error.response).to be_declined(:"ravens.beyond_the_wall")
+        expect(error.reason.data).to be_nil
       end
     end
 

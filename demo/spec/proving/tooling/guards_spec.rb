@@ -136,13 +136,13 @@ RSpec.describe "Proving::Tooling guards", type: :request do
         expect(open_stream.reason).to be_nil
       end
 
-      # Through a real route: the values before the guard, then an `error`
+      # Through a real route: the values before the guard, then a `decline`
       # event with the guard's decline.
       it "ends a server-sent event stream with a decline event" do
         get "/proving/tooling/vaults/coins", params: { vault_ids: [first.id, second.id, third.id] }
 
         events = sse_events(response)
-        expect(events.map(&:event)).to eq(%w[count error])
+        expect(events.map(&:event)).to eq(%w[count decline])
         expect(events.last.data).to include("code" => "proving.tooling.seal_broken", "kind" => "conflict")
       end
     end
@@ -277,7 +277,7 @@ RSpec.describe "Proving::Tooling guards", type: :request do
     end
 
     describe "through call_service in a controller" do
-      it "renders the success" do
+      it "renders the data" do
         get "/proving/tooling/vaults/#{vault.id}", params: { needed: 10 }
 
         expect(response).to have_http_status(:ok)
@@ -488,7 +488,7 @@ RSpec.describe "Proving::Tooling guards", type: :request do
     end
 
     # Outside a service no response is validated, so nothing checks the
-    # data: enforce! raises the Decline with the data as the guard gave it,
+    # data: enforce! raises the Servus::Error with the data as the guard gave it,
     # and passes? answers false. The guide says the data is checked "when the
     # service's response is validated", which is consistent with this.
     it "is not checked outside a service" do

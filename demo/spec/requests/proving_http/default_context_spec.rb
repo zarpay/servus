@@ -211,7 +211,7 @@ RSpec.describe "Proving::Http: the default context in requests", type: :request 
   describe "with a lambda that raises" do
     around { |example| with_default_context(-> { raise KeyError, "no such house" }, &example) }
 
-    it "declines the request before the action runs" do
+    it "fails the request before the action runs" do
       calls = notifications("call.servus") do
         expect { read_context }.to raise_error(KeyError, "no such house")
       end

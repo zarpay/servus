@@ -24,9 +24,9 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
   let(:vault) { create(:vault, gold_dragons: 40) }
   let(:sealed) { create(:vault, :sealed) }
 
-  # The message a matcher declines with for `actual` (a value, or a proc for
+  # The message a matcher fails with for `actual` (a value, or a proc for
   # a block matcher), as RSpec would print it. Read from the matcher, since
-  # this suite aggregates declines rather than raising them.
+  # this suite aggregates failures rather than raising them.
   def failure_message_of(matcher, actual, negated: false)
     if negated
       raise "the negated expectation passed" unless matcher.matches?(actual)
@@ -44,7 +44,7 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
       expect(inspect_vault.call(vault: vault)).to be_completed
     end
 
-    it "says what the decline was when it declines" do
+    it "says what the decline was when it fails" do
       message = failure_message_of(be_completed, inspect_vault.call(vault: sealed))
 
       expect(message).to eq("expected a completed response, but it declined with reason: The seal on vault #{sealed.id} is broken")

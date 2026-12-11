@@ -77,10 +77,10 @@ RSpec.describe "guards" do
     # gave `decline`, and the kind the catalog gives that code. A controller
     # answers from those without knowing anything about vaults.
     it "carries its catalog code and kind on the reason" do
-      error = gold_service.call(vault: vault, amount: 500).reason
+      reason = gold_service.call(vault: vault, amount: 500).reason
 
-      expect(error.code).to eq(:"treasury.insufficient_gold")
-      expect(error.kind).to eq(:unprocessable)
+      expect(reason.code).to eq(:"treasury.insufficient_gold")
+      expect(reason.kind).to eq(:unprocessable)
     end
 
     # A guard has no message of its own. The catalog entry's message,
@@ -97,7 +97,7 @@ RSpec.describe "guards" do
     # Nothing marks a guard's decline: it is the decline the service would
     # have returned had it called `decline` with the same code and data.
     it "is an ordinary decline, the same as one the service returns itself" do
-      plain = stub_const("GuardSpec::PlainFailure", Class.new(Servus::Base) do
+      plain = stub_const("GuardSpec::PlainDecline", Class.new(Servus::Base) do
         schema arguments: { type: "object" }
 
         def call = decline(:"treasury.insufficient_gold", data: { balance: 100, needed: 500 })
@@ -219,10 +219,10 @@ RSpec.describe "guards" do
     # The guard says which code; the catalog says that code is `forbidden`.
     # Nothing in the guard mentions a status.
     it "is forbidden, a kind the catalog gives its code" do
-      error = house_service.call(house: create(:house, :rebellious)).reason
+      reason = house_service.call(house: create(:house, :rebellious)).reason
 
-      expect(error.kind).to eq(:forbidden)
-      expect(Servus::Codes.catalog.kinds.status(error.kind)).to eq(403)
+      expect(reason.kind).to eq(:forbidden)
+      expect(Servus::Codes.catalog.kinds.status(reason.kind)).to eq(403)
     end
   end
 

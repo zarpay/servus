@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - The call line, the success line and the decline line, word for word,
+#   - The call line, the completed line and the declined line, word for word,
 #     with the duration in milliseconds to one decimal
 #   - The database note: "(1 query, ...)", "(N queries, ...)", and none for a
 #     call that ran no queries
@@ -41,7 +41,7 @@ RSpec.describe "Proving::Tooling log lines" do
     end
 
     # Finding the vault is one query.
-    it "writes the success line in ms, with the one query, singular" do
+    it "writes the completed line in ms, with the one query, singular" do
       expect(lines.last).to match(/\AINFO Proving::Tooling::InspectVault::Service completed in #{ms} \(1 query, \d+\.\dms db\)\z/)
     end
   end

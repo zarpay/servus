@@ -136,7 +136,7 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     end
   end
 
-  # With no `with:` and no block, a decline's payload is its error.
+  # With no `with:` and no block, a decline's payload is its reason.
   describe "the default decline payload" do
     it "is the reason" do
       House.where.not(id: issuer.id).destroy_all

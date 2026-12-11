@@ -26,7 +26,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
 
   def generate(*args)
     out, err, status = app.run("bin/rails", "g", *args)
-    raise "bin/rails g #{args.join(' ')} declined:\n#{out}\n#{err}" unless status.completed?
+    raise "bin/rails g #{args.join(' ')} failed:\n#{out}\n#{err}" unless status.success?
 
     out
   end
@@ -48,7 +48,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
     @loaded = app.runner(<<~RUBY)
       attempt = lambda do |&block|
         value = block.call
-        value.is_a?(Servus::Response) ? { "success" => value.completed?, "data" => value.data.to_h } : value
+        value.is_a?(Servus::Response) ? { "completed" => value.completed?, "data" => value.data.to_h } : value
       rescue StandardError, NoMethodError => e
         e.class.name
       end
@@ -109,7 +109,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
       'decline(:"proving.tooling.oath_kept", data: { house_id: house_id }) unless oath == "Winter is coming"'
     ))
     app.write("config/servus/codes/proving_tooling_generated.yml", <<~YAML)
-      errors:
+      codes:
         proving:
           tooling:
             oath_kept:
@@ -193,7 +193,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
 
   describe "the generated service" do
     it "completes with the arguments its schema lists" do
-      expect(loaded["service"]["valid"]).to eq("success" => true, "data" => {})
+      expect(loaded["service"]["valid"]).to eq("completed" => true, "data" => {})
     end
 
     it "refuses a wrong type and a missing argument" do
@@ -241,11 +241,11 @@ RSpec.describe "Proving::Tooling generators in the app" do
 
   describe "the generated specs" do
     # The guard spec's lets are nil until filled in, and nil breaks a typed
-    # parameter's schema, so the one example it writes declines as generated.
+    # parameter's schema, so the one example it writes fails as generated.
     it "fail as generated for a guard with typed parameters" do
       out, = @as_generated
 
-      expect(out).to include("1 example, 1 decline")
+      expect(out).to include("1 example, 1 failure")
       expect(out).to include("Servus::InvalidArgumentsError")
     end
 
@@ -253,7 +253,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
       out, err, status = @completed
 
       expect(status).to be_success, "#{out}\n#{err}"
-      expect(out).to include("2 examples, 0 declines")
+      expect(out).to include("2 examples, 0 failures")
     end
   end
 
@@ -289,16 +289,19 @@ RSpec.describe "Proving::Tooling generators in the app" do
     it "writes the catalog and the initializer" do
       out, = @install
 
-      expect(out).to include("create  config/servus/codes.yml").and include("force  config/initializers/servus.rb")
+      expect(out).to include("create  config/servus/codes/codes.yml").and include("force  config/initializers/servus.rb")
     end
 
     # Its initializer sets nothing, so every setting is back to its default.
-    it "boots, reading only the starter catalog, which is empty" do
-      expect(@installed).to eq(
-        "codes_path" => "config/servus/codes.yml", "files" => ["config/servus/codes.yml"], "codes" => 0, "filter" => []
-      )
+    # The default codes_path reads every file under config/servus/codes, so
+    # the starter catalog, which is empty, joins the app's split catalog.
+    it "boots, reading the starter catalog beside the app's own" do
+      expect(@installed).to include("codes_path" => "config/servus/codes/**/*.yml", "filter" => [])
+      expect(@installed["files"]).to include("config/servus/codes/codes.yml", "config/servus/codes/treasury.yml")
+      expect(@installed["codes"]).to be > 20
     end
 
+    # The commented codes_path is the default, so turning it on changes nothing.
     it "reads every split catalog file once its commented codes_path is turned on" do
       expect(@configured["codes"]).to be > 20
       expect(@configured["seal_broken"]).to eq("conflict")

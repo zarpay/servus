@@ -75,7 +75,7 @@ RSpec.describe "the schema macro" do
   end
 
   describe "what schema refuses" do
-    # A nil is nearly always a lookup that declined, so it is not read as
+    # A nil is nearly always a lookup that failed, so it is not read as
     # "no schema".
     it "raises for a nil schema" do
       expect { Class.new(ApplicationService) { schema result: nil } }

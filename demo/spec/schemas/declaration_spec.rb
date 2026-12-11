@@ -45,17 +45,17 @@ RSpec.describe "schema declarations" do
 
     it "raises for a kind that does not exist" do
       expect { Ravens::BroadcastDecree::Service.schema_for(:payload) }
-        .to raise_error(ArgumentError, /unknown schema type "payload". Valid: arguments, result, failure, stream/)
+        .to raise_error(ArgumentError, /unknown schema type "payload". Valid: arguments, result, decline, stream/)
     end
 
     it "lists the kinds a service can declare, and the one an event can" do
-      expect(Ravens::BroadcastDecree::Service.schema_types).to eq(%i[arguments result failure stream])
+      expect(Ravens::BroadcastDecree::Service.schema_types).to eq(%i[arguments result decline stream])
       expect(DecreeBroadcastEvent.schema_types).to eq(%i[payload])
     end
   end
 
   describe "what `schema` refuses" do
-    # A nil is usually a lookup that declined. Accepting it would leave the
+    # A nil is usually a lookup that failed. Accepting it would leave the
     # class unvalidated without a word.
     it "rejects a nil schema" do
       expect { Class.new(ApplicationService) { schema arguments: nil } }

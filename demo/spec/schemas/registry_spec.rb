@@ -81,7 +81,7 @@ RSpec.describe Servus::Schema do
 
   describe "compiling everything at once" do
     # Useful for emitting one JSON asset for an API description or client
-    # codegen, and as a CI check: it declines if ANY registered fragment contains
+    # codegen, and as a CI check: it fails if ANY registered fragment contains
     # a ref that cannot be resolved.
     it "returns every fragment with refs resolved" do
       compiled = described_class.compile_all
@@ -147,9 +147,9 @@ RSpec.describe Servus::Schema do
     end
   end
 
-  describe "when a lookup declines" do
+  describe "when a lookup fails" do
     # The registry never returns nil. A nil would let a service that appears to
-    # declare a contract run with no validation at all — the exact decline the
+    # declare a contract run with no validation at all — the exact failure the
     # inline schemas set out to eliminate.
     it "raises for an unregistered key and suggests the nearest one" do
       expect { described_class.fetch("cor") }
@@ -188,7 +188,7 @@ RSpec.describe Servus::Schema do
       expect(compiled["minimum"]).to eq(0)
     end
 
-    it "rejects a local ref by name rather than declining as a missing fragment" do
+    it "rejects a local ref by name rather than failing as a missing fragment" do
       expect { described_class.compile({ "$ref" => "#/$defs/thing" }) }
         .to raise_error(Servus::Schema::InvalidRefError, /local ref/)
     end

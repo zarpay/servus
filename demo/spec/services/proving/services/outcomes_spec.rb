@@ -69,7 +69,7 @@ RSpec.describe "Proving::Services: responses and declines" do
     end
 
     it "has nil data for a completed call with none" do
-      expect(service { def call = success }.call.data).to be_nil
+      expect(service { def call = complete }.call.data).to be_nil
     end
 
     it "keeps data that is not a Hash as it is" do
@@ -78,16 +78,16 @@ RSpec.describe "Proving::Services: responses and declines" do
     end
 
     describe "a decline" do
-      subject(:failed) { muster.call(house: stark, season: "winter") }
+      subject(:declined) { muster.call(house: stark, season: "winter") }
 
       it "is a decline, and not a completed call" do
-        expect(failed.declined?).to be(true)
-        expect(failed.completed?).to be(false)
+        expect(declined.declined?).to be(true)
+        expect(declined.completed?).to be(false)
       end
 
       it "has nil data, the detail being on the reason" do
-        expect(failed.data).to be_nil
-        expect(failed.reason).to be_a(Servus::Reason)
+        expect(declined.data).to be_nil
+        expect(declined.reason).to be_a(Servus::Reason)
       end
     end
   end
@@ -137,39 +137,39 @@ RSpec.describe "Proving::Services: responses and declines" do
       klass = service do
         define_method(:call) do
           winter = inner.call(house: House.find_by!(name: "Stark"), season: "winter")
-          complete(inner_failed: winter.declined?, code: winter.reason.code)
+          complete(inner_declined: winter.declined?, code: winter.reason.code)
         end
       end
 
-      expect(klass.call.data.to_h).to eq(inner_failed: true, code: :"proving_services.host.winter_march")
+      expect(klass.call.data.to_h).to eq(inner_declined: true, code: :"proving_services.host.winter_march")
     end
   end
 
   describe "codes, groups and kinds" do
-    subject(:error) { muster.call(house: stark, season: "winter").reason }
+    subject(:reason) { muster.call(house: stark, season: "winter").reason }
 
     it "has the full code and the kind of its entry" do
-      expect(error.code).to eq(:"proving_services.host.winter_march")
-      expect(error.kind).to eq(:conflict)
-      expect(Servus::Codes.catalog.kinds.status(error.kind)).to eq(409)
+      expect(reason.code).to eq(:"proving_services.host.winter_march")
+      expect(reason.kind).to eq(:conflict)
+      expect(Servus::Codes.catalog.kinds.status(reason.kind)).to eq(409)
     end
 
     it "matches its code, each group it sits in, and its kind" do
-      expect(error.matches?(:"proving_services.host.winter_march")).to be(true)
-      expect(error.matches?(:"proving_services.host")).to be(true)
-      expect(error.matches?(:proving_services)).to be(true)
-      expect(error.matches?(kind: :conflict)).to be(true)
+      expect(reason.matches?(:"proving_services.host.winter_march")).to be(true)
+      expect(reason.matches?(:"proving_services.host")).to be(true)
+      expect(reason.matches?(:proving_services)).to be(true)
+      expect(reason.matches?(kind: :conflict)).to be(true)
     end
 
     it "matches no sibling code, other group or other kind" do
-      expect(error.matches?(:"proving_services.host.no_banners")).to be(false)
-      expect(error.matches?(:"proving_services.tithe")).to be(false)
-      expect(error.matches?(kind: :not_found)).to be(false)
+      expect(reason.matches?(:"proving_services.host.no_banners")).to be(false)
+      expect(reason.matches?(:"proving_services.tithe")).to be(false)
+      expect(reason.matches?(kind: :not_found)).to be(false)
     end
 
     it "does not match a group by a prefix that stops inside a name" do
-      expect(error.matches?(:"proving_services.host.winter_march")).to be(true)
-      expect { error.matches?(:"proving_services.ho") }.to raise_error(Servus::Codes::UnknownCodeError)
+      expect(reason.matches?(:"proving_services.host.winter_march")).to be(true)
+      expect { reason.matches?(:"proving_services.ho") }.to raise_error(Servus::Codes::UnknownCodeError)
     end
 
     it "refuses a group in decline" do
@@ -199,10 +199,10 @@ RSpec.describe "Proving::Services: responses and declines" do
 
   describe "data: and the catalog's data schema" do
     it "is on the reason, read by method" do
-      error = muster.call(house: stark, banners: []).reason
+      reason = muster.call(house: stark, banners: []).reason
 
-      expect(error.data.house).to eq("Stark")
-      expect(error.to_h).to eq(
+      expect(reason.data.house).to eq("Stark")
+      expect(reason.to_h).to eq(
         code: :"proving_services.host.no_banners", kind: :unprocessable,
         message: "House Stark raised no banners", data: { house: "Stark" }
       )
@@ -215,11 +215,11 @@ RSpec.describe "Proving::Services: responses and declines" do
 
     # LaySiege's `gold_dragons` defaults to 100, and no war chest was given.
     it "fills the message from data that includes a default argument" do
-      error = Proving::Services::LaySiege::Service.call(house: stark, castle: "Riverrun").reason
+      reason = Proving::Services::LaySiege::Service.call(house: stark, castle: "Riverrun").reason
 
-      expect(error.code).to eq(:"proving_services.siege.no_war_chest")
-      expect(error.kind).to eq(:payment_required)
-      expect(error.message).to eq("A siege of Riverrun costs 100 dragons, and there is no war chest")
+      expect(reason.code).to eq(:"proving_services.siege.no_war_chest")
+      expect(reason.kind).to eq(:payment_required)
+      expect(reason.message).to eq("A siege of Riverrun costs 100 dragons, and there is no war chest")
     end
 
     it "raises InvalidResultError for data that breaks the entry's schema" do
@@ -294,14 +294,14 @@ RSpec.describe "Proving::Services: responses and declines" do
       end
     end
 
-    # The message is worked out when it is read, so one error reads in the
+    # The message is worked out when it is read, so one reason reads in the
     # locale of whoever reads it.
     it "follows the locale of the reader, not of the call" do
       create(:house, :attainted, name: "Reyne")
-      error = claim.call(claimant: "Reyne").reason
+      reason = claim.call(claimant: "Reyne").reason
 
-      english = error.message
-      spanish = I18n.with_locale(:es) { error.message }
+      english = reason.message
+      spanish = I18n.with_locale(:es) { reason.message }
 
       expect(english).to start_with("House Reyne")
       expect(spanish).to start_with("La Casa Reyne")
@@ -343,28 +343,28 @@ RSpec.describe "Proving::Services: responses and declines" do
   end
 
   describe "the decline schema, with if/then" do
-    def failing_with(code, data)
+    def declining_with(code, data)
       stub_const("ProvingSpec::Claimant", Class.new(claim) { define_method(:call) { decline(code, data: data) } })
     end
 
     it "lets through a contested claim that names the rival" do
-      expect(failing_with(:"proving_services.throne.claim_contested", { house: "Stark", rival: "Bolton" }).call(claimant: "Stark"))
+      expect(declining_with(:"proving_services.throne.claim_contested", { house: "Stark", rival: "Bolton" }).call(claimant: "Stark"))
         .to be_declined(:"proving_services.throne.claim_contested")
     end
 
     # The catalog asks only for `house`; the service's schema asks for more.
     it "refuses a contested claim the catalog allows but the service's schema does not" do
-      expect { failing_with(:"proving_services.throne.claim_contested", { house: "Stark" }).call(claimant: "Stark") }
+      expect { declining_with(:"proving_services.throne.claim_contested", { house: "Stark" }).call(claimant: "Stark") }
         .to raise_error(Servus::InvalidResultError, /Invalid decline proving_services.throne.claim_contested .*rival/)
     end
 
     it "asks nothing more of a code its if does not name" do
-      expect(failing_with(:"proving_services.throne.claimant_attainted", { house: "Stark" }).call(claimant: "Stark"))
+      expect(declining_with(:"proving_services.throne.claimant_attainted", { house: "Stark" }).call(claimant: "Stark"))
         .to be_declined(:"proving_services.throne.claimant_attainted")
     end
 
     it "refuses a code its enum does not list" do
-      expect { failing_with(:"proving_services.host.winter_march", nil).call(claimant: "Stark") }
+      expect { declining_with(:"proving_services.host.winter_march", nil).call(claimant: "Stark") }
         .to raise_error(Servus::InvalidResultError, /Invalid decline proving_services.host.winter_march from ProvingSpec::Claimant/)
     end
 

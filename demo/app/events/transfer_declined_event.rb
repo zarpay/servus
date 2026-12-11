@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # =============================================================================
-# TransferFailedEvent and TransferErrorEvent — the unhappy paths
+# TransferDeclinedEvent and TransferErrorEvent — the unhappy paths
 # =============================================================================
 #
 # Features exercised:
@@ -19,9 +19,9 @@
 # `type: 'object', properties: {...}` schema.
 #
 # So any decline event with a schema needs its producer to build the payload —
-# see `failure_payload` in Treasury::TransferGold::Service, which both triggers
+# see `reason_payload` in Treasury::TransferGold::Service, which both triggers
 # share via `with:`.
-class TransferFailedEvent < Servus::Event
+class TransferDeclinedEvent < Servus::Event
   schema payload: {
     type: "object",
     required: %w[reason detail],

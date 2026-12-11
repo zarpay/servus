@@ -9,9 +9,9 @@ require "rails_helper"
 # Features exercised:
 #   - `error!`: raises Servus::Error of its kind's subclass, carrying the
 #     declined response; `message:`; no `data:`; a code whose message needs data
-#   - `rescue_from` with `use:` a code, and with a block (`decline`, `success`,
+#   - `rescue_from` with `use:` a code, and with a block (`decline`, `complete`,
 #     a guard, or nothing a response is made of)
-#   - The exception kept as `error.cause`
+#   - The exception kept as `reason.cause`
 #   - What `rescue_from` does not catch, even `rescue_from StandardError`:
 #     invalid arguments, an invalid result, invalid decline data, a
 #     handwritten initialize
@@ -38,12 +38,12 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
     end
 
     it "carries the declined response, its reason, and the kind's status" do
-      expect { collect }.to raise_error(Servus::Error) do |failure|
-        expect(failure.response).to be_declined(:"proving_services.tithe.crown_vault_sealed")
-        expect(failure.reason.kind).to eq(:internal)
-        expect(failure.status).to eq(500)
-        expect(failure.reason.data).to be_nil
-        expect(failure.message).to eq("proving_services.tithe.crown_vault_sealed: The crown's vault is sealed; the tithe was not taken")
+      expect { collect }.to raise_error(Servus::Error) do |error|
+        expect(error.response).to be_declined(:"proving_services.tithe.crown_vault_sealed")
+        expect(error.reason.kind).to eq(:internal)
+        expect(error.status).to eq(500)
+        expect(error.reason.data).to be_nil
+        expect(error.message).to eq("proving_services.tithe.crown_vault_sealed: The crown's vault is sealed; the tithe was not taken")
       end
     end
 
@@ -204,7 +204,7 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
       expect { klass.call }.to raise_error(Servus::InvalidResultError)
     end
 
-    # The block runs apart from the service: it has `success` and
+    # The block runs apart from the service: it has `complete` and
     # `decline`, not the service's arguments or methods.
     it "cannot read the service's arguments" do
       klass = service do

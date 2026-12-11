@@ -11,7 +11,7 @@ require "net/http"
 #
 # Features exercised:
 #   - stream_sse in an ActionController::Live action: headers, one event per
-#     value, a terminating `error` event for a decline part-way
+#     value, a terminating `decline` event for a decline part-way
 #   - A decline before the stream: an ordinary decline response
 #   - An exception nothing declares, part-way through
 #   - String values, and the sse_events helper reading them
@@ -59,7 +59,7 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
       it "ends with a `decline` event carrying the reason, and nothing after it" do
         events = sse_events(response)
 
-        expect(events.map(&:event)).to eq(%w[night night error])
+        expect(events.map(&:event)).to eq(%w[night night decline])
         expect(events.last.data).to eq("code" => "proving_http.watch.wall_breached", "kind" => "gone",
                                        "message" => "The Wall was breached on night 3",
                                        "data" => { "night" => 3 })
@@ -73,7 +73,7 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
     it "sends only the `decline` event for a decline before the first value" do
       get "/proving/http/watch", params: { nights: 2, breach_at: 1 }
 
-      expect(sse_events(response).map(&:event)).to eq(%w[error])
+      expect(sse_events(response).map(&:event)).to eq(%w[decline])
     end
 
     # Nothing has been sent yet, so the decline is an ordinary one: the
@@ -88,7 +88,7 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
 
     # The exception propagates out of the stream (no rescue_from declares
     # it). The 200 is already sent, so ActionController::Live logs it and
-    # closes the stream: the client sees the stream end with no `error`
+    # closes the stream: the client sees the stream end with no `decline`
     # event, as if every night had been reported.
     describe "an exception nothing declares, part-way" do
       it "ends the events where it was raised, with no `decline` event" do
@@ -149,7 +149,7 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
     it "sends call.servus for the call, then stream.servus once the events are written" do
       sent = []
       subscriber = ActiveSupport::Notifications.subscribe(/\A(call|stream)\.servus\z/) do |event|
-        sent << [event.name, event.payload.slice(:outcome, :written, :error)]
+        sent << [event.name, event.payload.slice(:outcome, :written, :reason)]
       end
 
       get "/proving/http/watch", params: { nights: 3, breach_at: 3 }

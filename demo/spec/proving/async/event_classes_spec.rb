@@ -161,7 +161,7 @@ RSpec.describe "Proving::Async event classes" do
   end
 
   describe "an enqueue option Servus does not know" do
-    # Refused when the class body runs, so a typo declines at boot, not at the
+    # Refused when the class body runs, so a typo fails at boot, not at the
     # first emit.
     %i[job_options async queue_name delay].each do |option|
       it "refuses #{option}: when the class is declared" do
@@ -210,7 +210,7 @@ RSpec.describe "Proving::Async event classes" do
 
     # The house was destroyed between the event and the job. ActiveJob cannot
     # load it and raises DeserializationError before the service runs.
-    it "declines to deserialize the job when the record is gone" do
+    it "fails to deserialize the job when the record is gone" do
       banners_called(swords: 300)
       job = enqueued_jobs.find { |entry| entry["job_class"] == "Proving::Async::ProvisionHost::ServiceJob" }
       house.destroy!

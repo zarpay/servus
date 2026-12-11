@@ -42,7 +42,7 @@ RSpec.configure do |config|
   Kernel.srand config.seed
 
   # A single example often needs to assert several facets of one behaviour —
-  # a Response's success flag AND its data AND the event it emitted. Turning
+  # whether a Response completed AND its data AND the event it emitted. Turning
   # aggregate_failures on by default means all mismatches are reported in one
   # run rather than one per re-run.
   config.define_derived_metadata do |meta|

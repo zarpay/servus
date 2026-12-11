@@ -42,18 +42,18 @@ module Proving
         lazily :crown_vault, finds: Vault
 
         def call
-          failed = nil
+          declined = nil
 
           Vault.transaction do
             vaults.order(:id).each do |vault|
               paid = PayTithe::Service.call(vault: vault, crown_vault: crown_vault, tithe: tithe)
               next if paid.completed?
 
-              failed = paid
+              declined = paid
               raise ActiveRecord::Rollback
             end
           end
-          return failed if failed
+          return declined if declined
 
           complete(paid: vaults.size, total: vaults.size * tithe, crown_balance: crown_vault.reload.gold_dragons)
         end

@@ -232,7 +232,7 @@ RSpec.describe Servus::Codes do
     # declared in one file can be used by an entry in another.
     it "merges the kinds of every file" do
       write("a.yml", "kinds:\n  frostbitten: 418\n")
-      write("b.yml", "kinds:\n  frostbitten: 425\nerrors:\n  too_cold:\n    kind: frostbitten\n")
+      write("b.yml", "kinds:\n  frostbitten: 425\ncodes:\n  too_cold:\n    kind: frostbitten\n")
 
       expect(described_class.reload!.kinds.status(:frostbitten)).to eq(425)
     end
@@ -262,7 +262,7 @@ RSpec.describe Servus::Codes do
       expect(Servus::Codes::UnknownKindError).to be < Servus::Codes::InvalidCatalogError
     end
 
-    # A reload that declines leaves the catalog that was loaded in place.
+    # A reload that fails leaves the catalog that was loaded in place.
     it "keeps the last good catalog when a reload fails" do
       before = described_class.catalog
       write("a.yml", "codes:

@@ -97,12 +97,12 @@ module Treasury
       # The decline trigger's default payload is `result.reason`, which is a
       # Servus::Reason rather than a Hash, so an event with an object payload
       # schema needs a builder. This one names a private method.
-      emits :transfer_failed_event, on: :decline, with: :failure_payload
+      emits :transfer_declined_event, on: :decline, with: :reason_payload
 
       # Fired by `error!` immediately before it raises. Note this never
       # coincides with :decline — an `error!` exits by exception, so the
       # normal after-call path that emits :decline never runs.
-      emits :transfer_error_event, on: :error!, with: :failure_payload
+      emits :transfer_error_event, on: :error!, with: :reason_payload
 
       # -----------------------------------------------------------------------
       # Async configuration
@@ -175,7 +175,7 @@ module Treasury
       # Shared by the :decline and :error! emissions. Both triggers hand a
       # Response whose `data` is nil and whose `reason` carries the detail, so
       # the payload has to be built from the reason rather than the data.
-      def failure_payload(result)
+      def reason_payload(result)
         {
           from_vault_id: from_vault_id,
           reason: result.reason.code.to_s,

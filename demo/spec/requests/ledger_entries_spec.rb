@@ -104,13 +104,13 @@ RSpec.describe "GET /ledger/vaults/:vault_id/entries" do
       end
     end
 
-    # Server-sent events have a way to say so: a last event named `error`.
+    # Server-sent events have a way to say so: a last event named `decline`.
     describe "as server-sent events" do
       before { get "/ledger/vaults/#{vault.id}/entries/live" }
 
       it "still answers 200, with what was read before the decline" do
         expect(response).to have_http_status(:ok)
-        expect(sse_events(response).map(&:event)).to eq(%w[entry error])
+        expect(sse_events(response).map(&:event)).to eq(%w[entry decline])
       end
 
       it "ends with the reason" do
@@ -118,7 +118,7 @@ RSpec.describe "GET /ledger/vaults/:vault_id/entries" do
       end
     end
 
-    # The error event is named even when the values are not.
+    # The decline event is named even when the values are not.
     describe "as unnamed server-sent events" do
       before { get "/ledger/vaults/#{vault.id}/entries/feed" }
 

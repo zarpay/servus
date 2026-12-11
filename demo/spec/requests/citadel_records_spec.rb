@@ -17,11 +17,11 @@ require "rails_helper"
 # -----------------------------------------------------------------------------
 #
 # The transfers controller leaves most declines to ApiController, which
-# renders `{ error: { ... } }`. This one answers every decline itself, in a
+# renders `{ reason: { ... } }`. This one answers every decline itself, in a
 # JSON:API-shaped `{ errors: [{ code:, detail:, status: }] }`.
 #
 # Not one service changed. The wire format is the controller's decision, and
-# the services keep deciding only what declined.
+# the services keep deciding only why they declined.
 RSpec.describe "GET /citadel/records/:house_id" do
   let(:house) { create(:house) }
 

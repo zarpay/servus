@@ -40,7 +40,7 @@ RSpec.describe IronBank::CollectDebt::Service do
   describe "when a step declines" do
     # The transfer's guard refuses. The service returns the transfer's declined
     # response as is, code and all, before the ledger entry and the final
-    # `success`.
+    # `complete`.
     it "returns that step's decline as its own" do
       result = collect(5_000)
 
@@ -67,23 +67,24 @@ RSpec.describe IronBank::CollectDebt::Service do
   # What a step returns
   # ---------------------------------------------------------------------------
   #
-  # A Response completes with data or a decline with an error. `success`
-  # and `decline` build them inside a service; outside one, `Response.new`
-  # does. A caller asks `completed?` and reads `data` or `error`.
+  # A Response is completed, with data, or declined, with a reason.
+  # `complete` and `decline` build them inside a service; outside one,
+  # `Response.new` does. A caller asks `completed?` and reads `data` or
+  # `reason`.
   describe Servus::Response do
-    let(:complete) { described_class.new(data: { transferred: 5 }) }
-    let(:decline) { described_class.new(reason: Servus::Codes.build(:record_not_found)) }
+    let(:completed) { described_class.new(data: { transferred: 5 }) }
+    let(:declined) { described_class.new(reason: Servus::Codes.build(:record_not_found)) }
 
     it "completes when built with data" do
-      expect(success).to be_success
-      expect(success.data.transferred).to eq(5)
-      expect(success.reason).to be_nil
+      expect(completed).to be_completed
+      expect(completed.data.transferred).to eq(5)
+      expect(completed.reason).to be_nil
     end
 
     it "declines when built with a reason" do
-      expect(failure).to be_failure
-      expect(failure.reason.code).to eq(:record_not_found)
-      expect(failure.data).to be_nil
+      expect(declined).to be_declined
+      expect(declined.reason.code).to eq(:record_not_found)
+      expect(declined.data).to be_nil
     end
   end
 end

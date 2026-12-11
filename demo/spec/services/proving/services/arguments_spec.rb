@@ -410,7 +410,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     end
 
     it "refuses a property that would replace a method Servus gives every service" do
-      { "success" => "Servus::Support::Outcomes", "decline" => "Servus::Support::Outcomes",
+      { "complete" => "Servus::Support::Outcomes", "decline" => "Servus::Support::Outcomes",
         "logger" => "Servus::Base", "stream" => "Servus::Base" }.each do |name, owner|
         klass = service do
           schema arguments: { type: "object", properties: { name => {} } }
@@ -495,7 +495,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       it "is refused for every subclass of a base that has it" do
         mod = dry_style
         base = service { extend mod }
-        child = service(base) { def call = success }
+        child = service(base) { def call = complete }
 
         expect { child.call }.to raise_error(Servus::InitializerDefinedError)
       end

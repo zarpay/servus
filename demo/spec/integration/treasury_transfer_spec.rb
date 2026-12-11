@@ -120,7 +120,7 @@ RSpec.describe "a gold transfer, end to end" do
       expect { post_transfer(600) }.not_to change { winterfell.reload.gold_dragons }
     end
 
-    # The reactions belong to the success path, so nothing downstream happened
+    # The reactions belong to the completed path, so nothing downstream happened
     # either. A decline is contained.
     it "triggers no reactions" do
       expect { post_transfer(600) }.not_to change(LedgerEntry, :count)

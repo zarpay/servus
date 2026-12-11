@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # =============================================================================
-# `emits` — what a service emits on success, decline and error!
+# `emits` — what a service emits on :complete, :decline and :error!
 # =============================================================================
 #
 # Proving::Async::CallBanners::Service declares five events across the three
@@ -17,7 +17,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
     described_class.call(house_id: house.id, **args)
   end
 
-  describe "on success" do
+  describe "on :complete" do
     it "emits the default payload, result.data, as a Hash" do
       expect { call_banners(swords: 250) }
         .to emit_event(:proving_async_banners_called).with(house_id: house.id, swords: 250, banners: 3)
@@ -107,7 +107,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
       expect(events).to be_empty
     end
 
-    it "emits none of the success events" do
+    it "emits none of the :complete events" do
       events = record_events { call_banners(swords: 3) }
 
       expect(events.map(&:name)).to eq([:proving_async_muster_refused])
@@ -207,7 +207,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
     end
   end
 
-  # One schema declining stops what is left of the sequence. The events before
+  # One schema failing stops what is left of the sequence. The events before
   # it were emitted, and their reactions enqueued, before the bad payload
   # was found.
   describe "a payload that breaks its event's schema" do

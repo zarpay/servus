@@ -130,7 +130,7 @@ RSpec.describe "Proving::Services: lazily" do
       expect(claim.call(claimant: "Stark", rival: nil)).to be_completed
     end
 
-    it "resolves a name no house has to nil, rather than declining" do
+    it "resolves a name no house has to nil, rather than failing" do
       expect(claim.call(claimant: "Stark", rival: "Targaryen")).to be_completed
     end
 
@@ -167,7 +167,7 @@ RSpec.describe "Proving::Services: lazily" do
       expect(result.data.allies).to eq(%w[Arryn Tully])
     end
 
-    it "leaves out a name that finds nothing, rather than declining" do
+    it "leaves out a name that finds nothing, rather than failing" do
       result = siege.call(house: stark, castle: "Riverrun", allies: %w[Tully Frey], gold_dragons: 0)
 
       expect(result.data.allies).to eq(%w[Tully])
@@ -226,7 +226,7 @@ RSpec.describe "Proving::Services: lazily" do
 
   describe "when it runs" do
     it "queries once, however many times the reader is read" do
-      # MusterHost reads `house` three times on success.
+      # MusterHost reads `house` three times when it completes.
       expect(queries_during { muster.call(house: stark.id, banners: %w[Umber]) }).to eq(1)
     end
 

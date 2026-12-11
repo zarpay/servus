@@ -247,11 +247,12 @@ RSpec.describe Servus.config do
   end
 
   describe "the code catalog" do
-    # The default is one file, config/servus/codes.yml. The initializer sets
-    # a glob, relative to the application root, and every match is read into
-    # one catalog. spec/errors/catalog_spec.rb covers the catalog itself.
+    # The default reads every file under config/servus/codes, subfolders
+    # included. The initializer sets a glob for the top of that folder,
+    # relative to the application root, and every match is read into one
+    # catalog. spec/errors/catalog_spec.rb covers the catalog itself.
     it "is read from every file under config/servus/codes" do
-      expect(Servus::Config::DEFAULT_CODES_PATH).to eq("config/servus/codes.yml")
+      expect(Servus::Config::DEFAULT_CODES_PATH).to eq("config/servus/codes/**/*.yml")
       expect(described_class.codes_path).to eq("config/servus/codes/*.yml")
       expect(Servus::Codes.files).to include(Rails.root.join("config/servus/codes/treasury.yml").to_s)
     end

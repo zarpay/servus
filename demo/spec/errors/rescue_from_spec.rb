@@ -10,7 +10,7 @@ require "rails_helper"
 #   - `use:` with a catalog code
 #   - `use:` with a code of another kind, and a kind refused in its place
 #   - The block form, passing `message:` and `data:`
-#   - error.cause
+#   - reason.cause
 #   - An exception no declaration covers
 #   - Declarations inherited from ApplicationService
 #

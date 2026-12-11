@@ -37,7 +37,7 @@ RSpec.describe "Servus test helpers" do
   end
 
   # A service with a `decline` schema, for have_schema.
-  let(:failing_service) do
+  let(:declining_service) do
     stub_const("MatcherSpec::Refuse", Class.new(Servus::Base) do
       schema(
         arguments: { type: "object" },
@@ -86,7 +86,7 @@ RSpec.describe "Servus test helpers" do
 
     # Narrowed to a code, which is how you assert that the RIGHT decline
     # happened rather than just that something went wrong. The matcher asks
-    # `error.matches?`, so everything below is also what `on.decline` accepts
+    # `reason.matches?`, so everything below is also what `on.decline` accepts
     # in a controller.
     it "narrows to a code" do
       expect(missing_vault).to be_declined(:record_not_found)
@@ -97,7 +97,7 @@ RSpec.describe "Servus test helpers" do
     end
 
     # A code is written in full. Its last segment alone is not a name in the
-    # catalog, so the matcher raises rather than quietly declining to match.
+    # catalog, so the matcher raises rather than quietly failing to match.
     it "takes a code in full, not its last segment" do
       expect(transfer(99_999)).to be_declined(:"treasury.insufficient_gold")
 
@@ -130,7 +130,7 @@ RSpec.describe "Servus test helpers" do
         .with_message("The vault is sealed; records cannot be consulted")
     end
 
-    # `.with_data` compares the decline's data, which lives on the error:
+    # `.with_data` compares the decline's data, which lives on the reason:
     # `result.data` is nil for a declined response. It takes RSpec matchers as
     # well as literal values.
     it "chains the decline's data" do
@@ -186,7 +186,7 @@ RSpec.describe "Servus test helpers" do
     # decline's data is declared per code, in the code catalog. A service
     # can still declare one, and it is checked as well as the catalog's.
     it "checks a decline schema where a service declares one" do
-      expect(failing_service).to have_schema(:decline)
+      expect(declining_service).to have_schema(:decline)
       expect(Treasury::TransferGold::Service).not_to have_schema(:decline)
     end
 
@@ -211,7 +211,7 @@ RSpec.describe "Servus test helpers" do
       expect(Ravens::BroadcastDecree::Service).to have_schema(:result)
     end
 
-    # The matcher compiles the schema, so a broken $ref declines here rather than
+    # The matcher compiles the schema, so a broken $ref fails here rather than
     # at the first call in production. That makes it a useful CI guard.
     it "surfaces a broken ref rather than passing" do
       broken = stub_const("BrokenRefService", Class.new(Servus::Base) do
@@ -267,7 +267,7 @@ RSpec.describe "Servus test helpers" do
     # Note the outer service still returns its OWN Response. That matters: the
     # matcher stubs the inner service, so `Citadel::ConsultRecords::Service.call`
     # returns nil here. A service whose `call` returns nil rather than a
-    # Response declines inside Servus, where the outcome is logged, with
+    # Response fails inside Servus, where the outcome is logged, with
     # `undefined method 'declined?' for nil` — an error that points at Servus
     # rather than at the service that forgot to return.
     it "expects a synchronous call without .async" do
@@ -294,9 +294,9 @@ RSpec.describe "Servus test helpers" do
       expect(result.data.transferred).to eq(50)
     end
 
-    # `servus_declined_response` builds the error a service's `decline` would:
+    # `servus_declined_response` builds the reason a service's `decline` would:
     # the code is a full catalog code, and the kind and message come from its
-    # entry. The data lands on `error.data`, not `result.data`.
+    # entry. The data lands on `reason.data`, not `result.data`.
     it "builds a declined Response from a catalog code" do
       result = servus_declined_response(:"ravens.unreachable", data: { destination: "the Wall" })
 

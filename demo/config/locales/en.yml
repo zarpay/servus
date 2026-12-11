@@ -1,8 +1,8 @@
 # The scope Servus reads:
 #
 #   servus.codes.<code>  the message of a catalog code. It is used ahead of
-#                         the entry's own message in the catalog, and behind a
-#                         `message:` given where the decline is made.
+#                        the entry's own message in the catalog, and behind a
+#                        `message:` given where the decline is made.
 #
 # These are ordinary Rails locale files: nothing here is loaded by Servus.
 en:

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # =============================================================================
-# An error's message — the corners
+# A reason's message — the corners
 # =============================================================================
 #
 # Features exercised:
@@ -20,7 +20,7 @@ require "rails_helper"
 # Why the message is not stored
 # -----------------------------------------------------------------------------
 #
-# An error keeps its code and its data, and builds the message when it is
+# A reason keeps its code and its data, and builds the message when it is
 # read. So one decline can be logged in English and rendered in Spanish, and a
 # decline that crossed a job boundary is worded for whoever finally reads it.
 RSpec.describe "a catalog message" do
@@ -52,7 +52,7 @@ RSpec.describe "a catalog message" do
       expect(I18n.with_locale(:es) { sealed.message }).to start_with("La bóveda")
     end
 
-    # The same error object, read twice.
+    # The same reason object, read twice.
     it "is resolved each time it is read" do
       expect(sealed.message).to start_with("The vault")
       expect(I18n.with_locale(:es) { sealed.message }).to start_with("La bóveda")
@@ -102,10 +102,10 @@ RSpec.describe "a catalog message" do
 
     # It is a note for the team, readable on the entry and never shown.
     it "is on the entry, and is not the message" do
-      error = Servus::Codes.build(:gate_shut)
+      reason = Servus::Codes.build(:gate_shut)
 
-      expect(error.entry.description).to eq("Raised after curfew.")
-      expect(error.message).to eq("Conflict")
+      expect(reason.entry.description).to eq("Raised after curfew.")
+      expect(reason.message).to eq("Conflict")
     end
   end
 end

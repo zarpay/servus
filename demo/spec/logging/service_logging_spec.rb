@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - The call / success / decline log lines, a guard's decline included
+#   - The call / completed / declined log lines, a guard's decline included
 #   - The lines for invalid arguments and for an uncaught exception
 #   - A service writing through its own `logger`
 #   - Servus.logger, config.logger, and a logger assigned to one class

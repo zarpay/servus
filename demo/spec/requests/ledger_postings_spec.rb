@@ -78,7 +78,7 @@ RSpec.describe "POST /ledger/vaults/:vault_id/postings" do
   end
 
   describe "when a handler renders" do
-    # An amount of zero passes the schema and declines the model, which the
+    # An amount of zero passes the schema and fails the model, which the
     # service turns into ledger.invalid_entry. on.decline(:"ledger.invalid_entry")
     # matches its code and renders.
     it "answers with what the handler rendered" do

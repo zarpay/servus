@@ -31,7 +31,7 @@ bin/rails db:test:prepare
 bundle exec rspec
 ```
 
-Current state: **762 examples, 0 declines**, 100% line coverage.
+Current state: **762 examples, 0 failures**, 100% line coverage.
 
 The Gemfile path-pins `gem "servus", path: "../gem"`, so the demo always tests
 against the in-tree source. A change in `../gem` takes effect here immediately.
@@ -69,7 +69,7 @@ step builds on the last.
 | `app/services/treasury/transfer_gold/service.rb` | The flagship. Schemas with `$ref`, sibling override, a guard and `decline` from private methods, every emission trigger and condition, the `async` DSL |
 | `app/services/treasury/open_vault/service.rb` | Guards and plain `decline`s side by side, from `call` and from a private method |
 | `app/services/ledger/record_entry/service.rb` | `lazily`, nested result data, a decline whose data the catalog validates |
-| `app/services/ledger/seal_vault/service.rb` | More shapes of guard and resolver; a bare `success` |
+| `app/services/ledger/seal_vault/service.rb` | More shapes of guard and resolver; a bare `complete` |
 | `app/services/ledger/stream_entries/service.rb` | `stream`, a `stream` schema, declining before and during a stream |
 | `app/services/citadel/archive_service.rb` | An abstract base that shares a schema; its two subclasses override and inherit it |
 | `app/services/citadel/assess_standing/service.rb` | Guards as questions: `passes?` |
@@ -123,7 +123,7 @@ step builds on the last.
 | **Treasury** | `Vault` | The flagship path. Full schema DSL, guards, a custom kind, all emission triggers, `async`, `call_service` |
 | **Ravens** | `Raven` | Reactions. Enqueued work, scheduling options, `error!`, `call_async` from app code |
 | **Ledger** | `LedgerEntry` | Records. `lazily`, nested `DataObject` access, catalog-validated decline data, streaming |
-| **Citadel** | `House` | Edges. No result schema, schema inheritance, custom error envelope, a message per locale, `complete(nil)` |
+| **Citadel** | `House` | Edges. No result schema, schema inheritance, its own envelope for declines, a message per locale, `complete(nil)` |
 | **Iron Bank** | — | The code catalog in depth. Nested groups, relative codes, message precedence, composition |
 
 ## Feature coverage
@@ -145,7 +145,7 @@ bin/rails g servus:event treasury/ledger_settled
 bin/rails g servus:guard vault_unsealed
 ```
 
-`servus:install` writes a starter `config/servus/codes.yml` and
+`servus:install` writes a starter `config/servus/codes/codes.yml` and
 `config/initializers/servus.rb`; this app already has both. The others honour
 `config.services_dir`, `events_dir`, `guards_dir`, and `tests_dir`. Pass
 `--no-docs` to skip the YARD and TODO scaffolding.
@@ -156,12 +156,12 @@ Things that cost real time to work out, each explained where it bites:
 
 | Trap | Where |
 |---|---|
-| The `async` DSL is undefined in development — `ActiveJob::Base` is lazily autoloaded, so the railtie's `on_load` hook has not fired when a service class body runs. Works in production and under RSpec, declines in console and runner. | `config/initializers/servus.rb` |
+| The `async` DSL is undefined in development — `ActiveJob::Base` is lazily autoloaded, so the railtie's `on_load` hook has not fired when a service class body runs. Works in production and under RSpec, fails in console and runner. | `config/initializers/servus.rb` |
 | Schema fragments must not live in an autoloaded path. Refs are strings, so nothing references the constant, so Zeitwerk never loads the file. | `config/schemas/westeros.rb` |
 | `ensure_registered!` does not strip the `Event` suffix: `GoldTransferredEvent` infers `:gold_transferred_event`. | `app/events/gold_transferred_event.rb` |
 | A generated `ServiceJob` constant is not a file — it only exists once its service has loaded. | `spec/async/call_async_spec.rb` |
 | `call_async` silently eats a service argument named `queue`, `wait`, `wait_until`, `priority`, or `job_options`. | `spec/async/call_async_spec.rb` |
-| A service returning nil instead of a `Response` declines inside `Servus::Call` with `undefined method 'declined?' for nil`, not in your service. | `spec/matchers/servus_matchers_spec.rb` |
+| A service returning nil instead of a `Response` fails inside `Servus::Call` with `undefined method 'declined?' for nil`, not in your service. | `spec/matchers/servus_matchers_spec.rb` |
 | A decline with no catalog entry has its kind as its code, not `nil`. | `spec/requests/citadel_records_spec.rb` |
 | `stream_sse` needs `ActionController::Live` included in the controller. | `app/controllers/ledger/entries_controller.rb` |
 | `enqueue ..., wait_until:` on an Event class is read once, when the class loads, so it names one fixed moment. Schedule from a router instead. | `app/routers/decree_digest_router.rb` |

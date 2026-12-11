@@ -22,20 +22,20 @@ RSpec.describe IronBank::Loans::Request::Service do
   end
 
   describe "a code in a nested group" do
-    subject(:error) { described_class.call(house: house, amount: 20_000).reason }
+    subject(:reason) { described_class.call(house: house, amount: 20_000).reason }
 
     # The service names :"iron_bank.loans.declined" in full: the path through
     # both groups to the entry.
     it "is named by its full code" do
-      expect(error.code).to eq(:"iron_bank.loans.declined")
-      expect(error.kind).to eq(:payment_required)
+      expect(reason.code).to eq(:"iron_bank.loans.declined")
+      expect(reason.kind).to eq(:payment_required)
     end
 
     # A group matches every code under it, however deep. iron_bank.frozen
     # sits in the outer group only.
     it "matches its inner group and its outer group" do
-      expect(error).to be_matches(:"iron_bank.loans")
-      expect(error).to be_matches(:iron_bank)
+      expect(reason).to be_matches(:"iron_bank.loans")
+      expect(reason).to be_matches(:iron_bank)
 
       house.update!(attainted: true)
       frozen = described_class.call(house: house, amount: 5).reason
@@ -75,10 +75,10 @@ RSpec.describe IronBank::Loans::Request::Service do
     # Still 2. iron_bank.loans.defaulted has a message in the catalog AND in
     # the locale file. I18n is asked first.
     it "prefers I18n to the catalog entry's message" do
-      error = Servus::Codes.build(:"iron_bank.loans.defaulted", data: { house: "Greyjoy" })
+      reason = Servus::Codes.build(:"iron_bank.loans.defaulted", data: { house: "Greyjoy" })
 
-      expect(error.entry.message).to eq("House %{house} has defaulted")
-      expect(error.message).to eq("House Greyjoy has defaulted. The Iron Bank will have its due.")
+      expect(reason.entry.message).to eq("House %{house} has defaulted")
+      expect(reason.message).to eq("House Greyjoy has defaulted. The Iron Bank will have its due.")
     end
 
     # 3. ledger.vault_sealed has a message only in the catalog.
@@ -95,22 +95,22 @@ RSpec.describe IronBank::Loans::Request::Service do
     end
 
     # The message is not built when the service declines. It is resolved each
-    # time it is read, so one error reads differently to different readers.
+    # time it is read, so one reason reads differently to different readers.
     it "is resolved in the reader's locale, when it is read" do
-      error = described_class.call(house: house, amount: 20_000).reason
+      reason = described_class.call(house: house, amount: 20_000).reason
 
-      expect(I18n.with_locale(:es) { error.message })
+      expect(I18n.with_locale(:es) { reason.message })
         .to eq("El Banco de Hierro no prestará 20000 dragones a la Casa Stark")
-      expect(error.message).to start_with("The Iron Bank will not lend")
+      expect(reason.message).to start_with("The Iron Bank will not lend")
     end
 
     # The description is a note for the team. It is on the entry and is never
     # a message.
     it "is never the entry's description" do
-      error = described_class.call(house: house, amount: 20_000).reason
+      reason = described_class.call(house: house, amount: 20_000).reason
 
-      expect(error.entry.description).to eq("The bank will not lend this much to this house.")
-      expect(error.to_h.values).not_to include(error.entry.description)
+      expect(reason.entry.description).to eq("The bank will not lend this much to this house.")
+      expect(reason.to_h.values).not_to include(reason.entry.description)
     end
   end
 
@@ -161,7 +161,7 @@ RSpec.describe IronBank::Loans::Request::Service do
     end
 
     # A spec that stubs this service builds the decline it would return. The
-    # error is built from the catalog, so its kind and message are the real ones.
+    # reason is built from the catalog, so its kind and message are the real ones.
     it "is what servus_declined_response builds for a stub" do
       stand_in = servus_declined_response(:"iron_bank.loans.declined", data: { house: "Stark", amount: 20_000 })
 

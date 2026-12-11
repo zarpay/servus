@@ -206,7 +206,7 @@ RSpec.describe "Proving::Tooling manifest" do
     it "prints the JSON form of each entry" do
       herald = printed["services"].find { |entry| entry["name"] == "Proving::Tooling::Herald::Service" }
 
-      expect(herald["emits"]).to eq([{ "event" => "proclamation_read_event", "on" => "success", "conditional" => false }])
+      expect(herald["emits"]).to eq([{ "event" => "proclamation_read_event", "on" => "complete", "conditional" => false }])
       expect(printed["codes"]["codes"]).to include(include("code" => "proving.tooling.purse_too_light", "status" => 422))
     end
 

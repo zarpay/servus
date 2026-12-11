@@ -10,7 +10,7 @@ require "rails_helper"
 #   - call_service with no handlers
 #   - @result in a view
 #   - Unhandled declines answered by Rails with the status of their kind
-#   - Servus::Error's subclasses, and its status, error and response
+#   - Servus::Error's subclasses, and its status, reason and response
 #   - The raise_service_error matcher
 #
 # -----------------------------------------------------------------------------

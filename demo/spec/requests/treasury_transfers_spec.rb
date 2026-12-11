@@ -68,13 +68,13 @@ RSpec.describe "POST /treasury/transfers" do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
-    # error.to_h: the code, the kind, the message and the data.
+    # reason.to_h: the code, the kind, the message and the data.
     it "renders the reason" do
-      error = response.parsed_body["reason"]
+      reason = response.parsed_body["reason"]
 
-      expect(error["code"]).to eq("treasury.insufficient_gold")
-      expect(error["kind"]).to eq("unprocessable")
-      expect(error["message"]).to eq("Vault holds 1000 dragons, needs 99999")
+      expect(reason["code"]).to eq("treasury.insufficient_gold")
+      expect(reason["kind"]).to eq("unprocessable")
+      expect(reason["message"]).to eq("Vault holds 1000 dragons, needs 99999")
     end
 
     it "adds what only this handler knows" do
@@ -161,10 +161,10 @@ RSpec.describe "POST /treasury/transfers" do
     end
 
     it "interpolates the decline's data into the message" do
-      error = response.parsed_body["reason"]
+      reason = response.parsed_body["reason"]
 
-      expect(error["message"]).to eq("House #{from_house.name} is attainted and may not move gold")
-      expect(error["data"]).to eq("name" => from_house.name)
+      expect(reason["message"]).to eq("House #{from_house.name} is attainted and may not move gold")
+      expect(reason["data"]).to eq("name" => from_house.name)
     end
 
     # on.decline(:treasury) matches every code under that group.
@@ -220,7 +220,7 @@ RSpec.describe "POST /treasury/tributes" do
   end
 
   # Ravens::DispatchMessage ends with `error!`, which raises from inside the
-  # service. What it raises is the Servus::Error subclass of the error's
+  # service. What it raises is the Servus::Error subclass of the reason's
   # kind, here Servus::Error::Unavailable.
   describe "a service that raised with error!" do
     before { post_tribute(100, destination: "beyond_the_wall") }

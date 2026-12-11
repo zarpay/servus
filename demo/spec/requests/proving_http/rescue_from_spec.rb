@@ -11,7 +11,7 @@ require "rails_helper"
 #   - rescue_from a kind's subclass, declared later and so tried first
 #   - rescue_from the subclass of a kind this app's catalog adds
 #   - error! raised inside a service: on.decline never sees it, rescue_from does
-#   - decline.status, decline.reason and decline.message in a rescue_from block
+#   - error.status, error.reason and error.message in a rescue_from block
 #
 # Every request goes to Proving::Http::RescuingController.
 RSpec.describe "Proving::Http: rescue_from Servus::Error", type: :request do
@@ -53,7 +53,7 @@ RSpec.describe "Proving::Http: rescue_from Servus::Error", type: :request do
     expect(json["rescued_as"]).to eq("decline")
   end
 
-  it "has a Decline subclass for every kind, each a Servus::Error" do
+  it "has a Servus::Error subclass for every kind, each a Servus::Error" do
     Servus::Codes.catalog.kinds.names.each do |kind|
       klass = Servus::Error.const_get(kind.to_s.camelize, false)
 
@@ -61,7 +61,7 @@ RSpec.describe "Proving::Http: rescue_from Servus::Error", type: :request do
     end
   end
 
-  it "renders the success when there is no decline" do
+  it "renders the data when there is no decline" do
     petition(nil)
 
     expect(response).to have_http_status(:created)
@@ -84,7 +84,7 @@ RSpec.describe "Proving::Http: rescue_from Servus::Error", type: :request do
     end
   end
 
-  it "renders the success of a service that could have raised" do
+  it "renders the data of a service that could have raised" do
     get "/proving/http/rescuing/summons/Tully"
 
     expect(json).to eq("summons" => { "summoned" => "Tully" })

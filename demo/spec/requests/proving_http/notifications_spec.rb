@@ -52,7 +52,7 @@ RSpec.describe "Proving::Http: notifications per request", type: :request do
       expect(outer[:args]).to eq(petitioner: "Ser Davos")
     end
 
-    it "reports success, with the response, timings and database work" do
+    it "reports a completed call, with the response, timings and database work" do
       expect(calls).to all(include(outcome: :complete, code: nil, kind: nil))
       expect(calls).to all(include(:response, :duration_ms, :db_queries, :db_runtime_ms))
     end

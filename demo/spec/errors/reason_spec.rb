@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - Every reader on an error: code, kind, message, data, entry and cause
+#   - Every reader on a reason: code, kind, message, data, entry and cause
 #   - matches?, by full code, group and kind:, and what it refuses
 #   - to_h and as_json, the shape a controller renders
 #   - A code with no message anywhere, and a decline with no code
@@ -18,14 +18,14 @@ require "rails_helper"
 #
 # `result.reason` is a plain object. Nothing was raised to make it, and nothing
 # about it is HTTP: the status belongs to the kind and is looked up when a
-# controller needs it. The same error answers a web request, declines a job and
+# controller needs it. The same reason answers a web request, fails a job and
 # reads well in a console.
 RSpec.describe Servus::Reason do
   let(:house) { create(:house, name: "Bolton", attainted: true) }
   let(:vault) { create(:vault, house: house) }
 
   # A decline made with a code and data, by `decline` in the flagship service.
-  subject(:error) do
+  subject(:reason) do
     Treasury::TransferGold::Service
       .call(from_vault_id: vault.id, to_vault_id: create(:vault).id, gold_dragons: 5)
       .reason
@@ -33,39 +33,39 @@ RSpec.describe Servus::Reason do
 
   describe "its readers" do
     it "has the full code the service wrote" do
-      expect(error.code).to eq(:"treasury.house_attainted")
+      expect(reason.code).to eq(:"treasury.house_attainted")
     end
 
     it "has the kind of its catalog entry" do
-      expect(error.kind).to eq(:attainted)
+      expect(reason.kind).to eq(:attainted)
     end
 
     it "has a message, filled from its data" do
-      expect(error.message).to eq("House Bolton is attainted and may not move gold")
+      expect(reason.message).to eq("House Bolton is attainted and may not move gold")
     end
 
     # Data is wrapped like a result's, so it reads with methods or keys.
     it "has its data" do
-      expect(error.data.name).to eq("Bolton")
-      expect(error.data[:name]).to eq("Bolton")
+      expect(reason.data.name).to eq("Bolton")
+      expect(reason.data[:name]).to eq("Bolton")
     end
 
     it "has the catalog entry it was made from" do
-      expect(error.entry).to have_attributes(code: :"treasury.house_attainted", kind: :attainted)
-      expect(error.entry.source).to end_with("config/servus/codes/treasury.yml")
+      expect(reason.entry).to have_attributes(code: :"treasury.house_attainted", kind: :attainted)
+      expect(reason.entry.source).to end_with("config/servus/codes/treasury.yml")
     end
 
     it "has no cause" do
-      expect(error.cause).to be_nil
+      expect(reason.cause).to be_nil
     end
 
     it "prints as its code and message" do
-      expect(error.to_s).to eq("treasury.house_attainted: House Bolton is attainted and may not move gold")
+      expect(reason.to_s).to eq("treasury.house_attainted: House Bolton is attainted and may not move gold")
     end
 
-    # What a console and a declined expectation show.
+    # What a console and a failed expectation show.
     it "inspects as its class, code, kind and message" do
-      expect(error.inspect).to eq(
+      expect(reason.inspect).to eq(
         '#<Servus::Reason treasury.house_attainted (attainted) "House Bolton is attainted and may not move gold">'
       )
     end
@@ -79,54 +79,54 @@ RSpec.describe Servus::Reason do
   # controller and `be_declined(...)` in a spec both ask.
   describe "#matches?" do
     it "matches its full code" do
-      expect(error.matches?(:"treasury.house_attainted")).to be(true)
+      expect(reason.matches?(:"treasury.house_attainted")).to be(true)
     end
 
     it "matches a group it is in" do
-      expect(error.matches?(:treasury)).to be(true)
+      expect(reason.matches?(:treasury)).to be(true)
     end
 
     # A kind is asked for by keyword, never in a code's place.
     it "matches its kind, given as kind:" do
-      expect(error.matches?(kind: :attainted)).to be(true)
-      expect(error.matches?(kind: :conflict)).to be(false)
+      expect(reason.matches?(kind: :attainted)).to be(true)
+      expect(reason.matches?(kind: :conflict)).to be(false)
     end
 
     it "takes a String as readily as a Symbol" do
-      expect(error.matches?("treasury")).to be(true)
+      expect(reason.matches?("treasury")).to be(true)
     end
 
     it "matches nothing else" do
-      expect(error.matches?(:ledger)).to be(false)
-      expect(error.matches?(:"treasury.insufficient_gold")).to be(false)
+      expect(reason.matches?(:ledger)).to be(false)
+      expect(reason.matches?(:"treasury.insufficient_gold")).to be(false)
     end
 
     # The last segment of a code is not a name in the catalog. A name that is
     # neither a code nor a group raises, so a typo in a controller or a spec
     # is found the first time it runs rather than never matching.
     it "raises for its code without the groups" do
-      expect { error.matches?(:house_attainted) }
+      expect { reason.matches?(:house_attainted) }
         .to raise_error(Servus::Codes::UnknownCodeError, /Did you mean :"treasury.house_attainted"/)
     end
 
     # A group matches whole segments, not prefixes of a name.
     it "raises for part of a group's name" do
-      expect { error.matches?(:treas) }.to raise_error(Servus::Codes::UnknownCodeError)
+      expect { reason.matches?(:treas) }.to raise_error(Servus::Codes::UnknownCodeError)
     end
 
     it "raises for a kind in a code's place, and says to use kind:" do
-      expect { error.matches?(:attainted) }
+      expect { reason.matches?(:attainted) }
         .to raise_error(Servus::Codes::UnknownCodeError, /It is a kind.*match it with kind:/)
     end
 
     it "raises for a kind nobody declared" do
-      expect { error.matches?(kind: :teapot) }.to raise_error(ArgumentError, /:teapot is not a kind/)
+      expect { reason.matches?(kind: :teapot) }.to raise_error(ArgumentError, /:teapot is not a kind/)
     end
   end
 
   describe "as a Hash" do
     it "is its code, kind, message and data" do
-      expect(error.to_h).to eq(
+      expect(reason.to_h).to eq(
         code: :"treasury.house_attainted",
         kind: :attainted,
         message: "House Bolton is attainted and may not move gold",
@@ -134,9 +134,9 @@ RSpec.describe Servus::Reason do
       )
     end
 
-    # What `render json: { error: error }` sends.
+    # What `render json: { reason: reason }` sends.
     it "serializes to JSON the same way" do
-      expect(error.as_json).to eq(
+      expect(reason.as_json).to eq(
         "code" => "treasury.house_attainted",
         "kind" => "attainted",
         "message" => "House Bolton is attainted and may not move gold",
@@ -146,44 +146,44 @@ RSpec.describe Servus::Reason do
   end
 
   describe "a guard's decline" do
-    subject(:error) do
+    subject(:reason) do
       Treasury::TransferGold::Service
         .call(from_vault_id: create(:vault, gold_dragons: 1).id, to_vault_id: create(:vault).id, gold_dragons: 5)
         .reason
     end
 
-    # Nothing marks it: it is an error like any other, with the code and data
+    # Nothing marks it: it is a reason like any other, with the code and data
     # the guard gave `decline`.
     it "is an ordinary reason, with the code and data the guard gave decline" do
-      expect(error).to be_an_instance_of(Servus::Reason)
-      expect(error.code).to eq(:"treasury.insufficient_gold")
-      expect(error.data.to_h).to eq(balance: 1, needed: 5)
+      expect(reason).to be_an_instance_of(Servus::Reason)
+      expect(reason.code).to eq(:"treasury.insufficient_gold")
+      expect(reason.data.to_h).to eq(balance: 1, needed: 5)
     end
   end
 
   describe "a decline from a rescued exception" do
-    subject(:error) { Citadel::ConsultRecords::Service.call(house_id: 999_999).reason }
+    subject(:reason) { Citadel::ConsultRecords::Service.call(house_id: 999_999).reason }
 
     # Nothing about the exception leaks into the message. It is kept whole on
     # `cause`, for a log or an error tracker.
     it "keeps the exception as its cause" do
-      expect(error.cause).to be_a(ActiveRecord::RecordNotFound)
-      expect(error.message).to eq("No such record")
+      expect(reason.cause).to be_a(ActiveRecord::RecordNotFound)
+      expect(reason.message).to eq("No such record")
     end
   end
 
   # iron_bank.frozen has no message in the catalog or in a locale file.
   describe "a code with no message anywhere" do
-    subject(:error) { Servus::Codes.build(:"iron_bank.frozen") }
+    subject(:reason) { Servus::Codes.build(:"iron_bank.frozen") }
 
     it "has its code, its kind and its entry" do
-      expect(error.code).to eq(:"iron_bank.frozen")
-      expect(error.kind).to eq(:locked)
-      expect(error.entry).to be_present
+      expect(reason.code).to eq(:"iron_bank.frozen")
+      expect(reason.kind).to eq(:locked)
+      expect(reason.entry).to be_present
     end
 
     it "reads as the kind in words when it is given no message" do
-      expect(error.message).to eq("Locked")
+      expect(reason.message).to eq("Locked")
     end
   end
 

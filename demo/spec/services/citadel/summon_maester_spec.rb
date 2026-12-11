@@ -56,7 +56,7 @@ RSpec.describe Citadel::SummonMaester::Service do
     # just nil.
     it "is still a completed call" do
       expect(result).to be_completed
-      expect(result).to be_success
+      expect(result).to be_completed
     end
 
     it "has nil data" do

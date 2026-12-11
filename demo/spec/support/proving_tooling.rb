@@ -108,7 +108,7 @@ module ProvingTooling
       File.write(script, code)
       out, err, status = run("bin/rails", "runner", script, env: env)
       line = out.lines.find { |l| l.start_with?("RESULT:") }
-      raise "runner declined (#{status.exitstatus}):\n#{out}\n#{err}" unless line
+      raise "runner failed (#{status.exitstatus}):\n#{out}\n#{err}" unless line
 
       JSON.parse(line.delete_prefix("RESULT:"))
     end

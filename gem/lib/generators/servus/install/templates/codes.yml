@@ -14,7 +14,7 @@
 # An entry has a kind. Nest entries in groups to namespace their codes: the
 # one below is treasury.insufficient_funds. A message is written in the
 # default language; translations go in your locale files under
-# servus.errors.<code>.
+# servus.codes.<code>.
 #
 # codes:
 #   treasury:

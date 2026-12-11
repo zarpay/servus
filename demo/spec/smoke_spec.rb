@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Before any feature spec is worth trusting, four things must be true. If this
-# file declines, nothing else in the suite means anything.
+# file fails, nothing else in the suite means anything.
 RSpec.describe "the demo harness" do
   it "loads Servus from the in-tree gem source" do
     expect(Gem.loaded_specs["servus"].full_gem_path).to end_with("/gem")
