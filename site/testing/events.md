@@ -101,7 +101,7 @@ end
 expect {
   described_class.handle(payload)
 }.to call_service(Ravens::DispatchMessage::Service).async
-  .with(hash_including(message: /150 dragons/))
+  .with(hash_including(message: /150 gold dragons/))
 ```
 
 The scheduling options of the `enqueue` declaration (`queue:`, `wait:`, `priority:` and the rest) are not part of `.with`. To assert on them, use rspec-rails' `have_enqueued_job` with the job class Servus defines beside the service, `Ravens::DispatchMessage::ServiceJob` for `Ravens::DispatchMessage::Service`:

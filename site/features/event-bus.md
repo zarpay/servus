@@ -216,7 +216,7 @@ The `if:`/`unless:` on `enqueue` (inside an Event class) gate a **specific handl
 
 A service can emit events without knowing or caring whether anything is listening. The service's job ends when the event fires — it has no dependency on what happens next.
 
-When you want to react to an event, you create an Event class. An Event class subscribes to a single event name and declares which services to invoke when that event fires. It inherits from `Servus::Event`, uses `event_name` to set (or override) the name, and uses `enqueue` to wire up each response. The Event class's job is purely coordination — it maps the event payload to service arguments and routes the resulting jobs. No business logic belongs here.
+When you want to react to an event, you create an Event class. An Event class subscribes to a single event name and declares which services to invoke when that event fires. It inherits from `Servus::Event`, takes its name from the class name (or from `event_name`), and uses `enqueue` to wire up each response. The Event class's job is purely coordination — it maps the event payload to service arguments and routes the resulting jobs. No business logic belongs here.
 
 Generate one with the Rails generator:
 
@@ -246,6 +246,8 @@ end
 
 Each `enqueue` block maps the event payload to the service's keyword arguments. A single Event class can enqueue multiple services — they all react to the same event. If no block is given, the full payload is passed through as params.
 
+A decline's default payload reaches the block, and `if:` / `unless:`, as the `Servus::Reason` itself. Read it with `payload.code` and `payload.data`, and give the `enqueue` a block: a Reason cannot be passed through as params.
+
 ### Everything is enqueued
 
 Services declared with `enqueue` are always enqueued through ActiveJob. There is no inline option.
@@ -271,7 +273,7 @@ end
 Running a reaction inline would put its latency and its failures back into the emitting service — an exception in a follow-up would propagate through a service that already completed, and its caller would never receive the result. That is the coupling events exist to remove, which is why the choice is gone rather than merely discouraged.
 
 ::: warning Events require ActiveJob
-Because invocation always enqueues, an Event class that declares `enqueue` needs ActiveJob loaded. In Rails that is automatic. Elsewhere, emitting an event with a declaration raises `Servus::Events::Errors::AsyncBackendMissingError`. Servus's core — services, schemas, guards, and the bus itself — works without it. A job adapter for non-Rails hosts is planned.
+Because invocation always enqueues, an Event class that declares `enqueue` needs ActiveJob loaded. In Rails that is automatic. Elsewhere, emitting an event with a declaration raises `Servus::Events::Errors::AsyncBackendMissingError`. Servus's core — services, schemas, guards, and the bus itself — works without it.
 :::
 
 ### Conditional invocation
@@ -336,11 +338,12 @@ class registered at all** — that's the case where a payload cannot be validate
 by anything, so it's the one the flag most needs to catch.
 
 ::: warning The Event class must be loaded
-Enforcement resolves the event name through the registry, and an Event class
-registers itself when it loads. Rails' railtie loads `app/events/**/*_event.rb`
-at boot, so following that naming convention is enough. An Event class in a
-file that doesn't match — or a non-Rails host that never requires it — will look
-unregistered and trip the raise even though it has a perfectly good schema.
+Enforcement resolves the event name through the registry. Rails' railtie loads
+`app/events/**/*_event.rb` at boot and registers each class under the name
+inferred from its class name, so following that naming convention is enough.
+An Event class in a file that doesn't match will look unregistered and trip the
+raise even though it has a perfectly good schema. Outside Rails nothing infers
+the name: require the file, and name the class with `event_name :gold_transferred_event`.
 :::
 
 ## Metadata

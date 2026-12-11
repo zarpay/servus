@@ -61,8 +61,7 @@ describe "when accounts are the same" do
   let(:to_account) { from_account }
 
   it "does not change any balances" do
-    expect { result }
-      .to not_change { from_account.reload.balance }
+    expect { result }.not_to change { from_account.reload.balance }
   end
 
   it "declines with the same-account code" do
@@ -80,9 +79,7 @@ describe "when the sender cannot cover the transfer" do
   let(:from_account) { create(:account, balance: 10) }
 
   it "does not change any balances" do
-    expect { result }
-      .to not_change { from_account.reload.balance }
-      .and not_change { to_account.reload.balance }
+    expect { result }.not_to change { [from_account.reload.balance, to_account.reload.balance] }
   end
 
   it "declines with the guard's code" do
@@ -269,13 +266,13 @@ expect { post transfers_path, params: }.to raise_service_error(:treasury)
 expect { post transfers_path, params: }.to raise_service_error(kind: :unprocessable)
 ```
 
-Like `raise_error`, it cannot be combined with `.and`.
+It combines with `.and change { ... }`, but not with `raise_error` or a second `raise_service_error`.
 
 Rails' default test environment answers an exception that has a status with an error page instead of raising it, so a request spec sees the exception only with `show_exceptions` set to `:none`. See [Controllers](/rails/controllers#testing).
 
 ### `have_schema`
 
-Assert that a service or event handler has a schema defined. See [Enforcing schema usage](/features/schema-validation#enforcing-schema-usage) for details.
+Assert that a service or event class has a schema defined. See [Enforcing schema usage](/features/schema-validation#enforcing-schema-usage) for details.
 
 ```ruby
 expect(described_class).to have_schema(:arguments)

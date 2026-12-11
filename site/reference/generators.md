@@ -218,7 +218,7 @@ RSpec.describe GoldTransferredEvent do
 end
 ```
 
-Without `--no-docs`, it also has a commented example test using `emit_event`.
+Without `--no-docs`, it also has a commented example test using `call_service(...).async`.
 
 ### Destroy
 
