@@ -47,20 +47,24 @@ Write the service:
 module Treasury
   module TransferGold
     class Service < Servus::Base
-      def initialize(from_account:, to_account:, gold_dragons:)
-        @from_account = from_account
-        @to_account = to_account
-        @gold_dragons = gold_dragons
-      end
+      schema arguments: {
+        type: "object",
+        required: ["from_account", "to_account", "gold_dragons"],
+        properties: {
+          from_account: { type: "object" },
+          to_account: { type: "object" },
+          gold_dragons: { type: "integer", minimum: 1 }
+        }
+      }
 
       def call
-        @from_account.withdraw!(@gold_dragons)
-        @to_account.deposit!(@gold_dragons)
+        from_account.withdraw!(gold_dragons)
+        to_account.deposit!(gold_dragons)
 
         complete(
-          transferred: @gold_dragons,
-          from_balance: @from_account.balance,
-          to_balance: @to_account.balance
+          transferred: gold_dragons,
+          from_balance: from_account.balance,
+          to_balance: to_account.balance
         )
       end
     end
@@ -85,15 +89,17 @@ result.data.to_balance   # => 550
 
 ## Features
 
-- **Schema validation** — JSON Schema for arguments, results, and decline data
+- **Schema validation** — JSON Schema for arguments, results, declines, streams, and event payloads
 - **Complete and decline** — a service completes with data or declines with a code and kind from a YAML catalog; `error!` and `rescue_from` handle exceptions
 - **Guards** — reusable precondition checks that decline with a catalog code
 - **Streaming** — return a stream of values, sent as a response body or server-sent events
 - **Events** — decouple follow-up work from the service that triggered it
 - **Async execution** — `.call_async` runs the same service through ActiveJob
 - **Lazy resolvers** — accept an instance or an ID, resolve on first access
-- **Logging** — automatic call, outcome, and duration logging
-- **Rails integration** — controller helpers, generators, autoloading via Railtie
+- **Context** — one actor and correlation id across services, events, and jobs
+- **Logging and instrumentation** — call, outcome, and duration log lines, written from ActiveSupport notifications
+- **Testing** — RSpec matchers and Minitest assertions
+- **Rails integration** — controller helpers, generators, a RuboCop plugin, autoloading via Railtie
 
 ## Repository layout
 

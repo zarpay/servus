@@ -20,7 +20,7 @@ end
 | RSpec | Minitest |
 |---|---|
 | `expect(result).to be_completed` | `assert_completed result` |
-| `expect(result).to be_declined(:code, kind:, message:).with_data(...)` | `assert_declined result, :code, kind:, message:, data:` |
+| `expect(result).to be_declined(:code, kind:).with_message(...).with_data(...)` | `assert_declined result, :code, kind:, message:, data:` |
 | `expect { }.to emit_event(:e).with(...)` | `assert_emits_event(:e, payload:) { }` |
 | `expect { }.not_to emit_event(:e)` | `refute_emits_event(:e) { }` |
 | `expect { }.to call_service(S).with(...)` | `assert_service_called(S, with:) { }` |
@@ -36,18 +36,18 @@ class TransferGoldTest < ActiveSupport::TestCase
   include Servus::Testing::Minitest
 
   test "completes" do
-    assert_completed Treasury::TransferGold::Service.call(from: vault, to: other, gold_dragons: 5)
+    assert_completed Treasury::TransferGold::Service.call(from_account: vault, to_account: other, gold_dragons: 5)
   end
 
   test "declines when the vault is short" do
-    result = Treasury::TransferGold::Service.call(from: vault, to: other, gold_dragons: 5_000)
+    result = Treasury::TransferGold::Service.call(from_account: vault, to_account: other, gold_dragons: 5_000)
 
     assert_declined result, :"treasury.insufficient_funds", data: { available: 100 }
   end
 
   test "emits the transfer" do
-    event = assert_emits_event(:gold_transferred) do
-      Treasury::TransferGold::Service.call(from: vault, to: other, gold_dragons: 5)
+    event = assert_emits_event(:gold_transferred_event) do
+      Treasury::TransferGold::Service.call(from_account: vault, to_account: other, gold_dragons: 5)
     end
 
     assert_equal 5, event.payload[:transferred]
@@ -62,7 +62,7 @@ class TransferGoldTest < ActiveSupport::TestCase
 
   test "an error! reaches the caller" do
     error = assert_service_error(:account_frozen) do
-      Treasury::TransferGold::Service.call(from: frozen_vault, to: other, gold_dragons: 5)
+      Treasury::TransferGold::Service.call(from_account: frozen_vault, to_account: other, gold_dragons: 5)
     end
 
     assert_equal :legal_hold, error.reason.kind

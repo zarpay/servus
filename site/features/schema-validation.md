@@ -51,7 +51,7 @@ silently unvalidated.
 Events declare a payload schema the same way:
 
 ```ruby
-class GoldTransferred < Servus::Event
+class GoldTransferredEvent < Servus::Event
   schema payload: {
     type: "object",
     required: ["from_account", "gold_dragons"]

@@ -79,7 +79,7 @@ rails g servus:guard sufficient_balance
 | --- | --- |
 | `--no-docs` | Leave out the documentation comments and commented examples in generated files |
 
-The generated class inherits from `Servus::Guard` with an empty `verify`, and comments showing the `schema arguments:` to declare and the `decline` to call with a code from your [code catalog](/features/code-catalog). Services call it by name, as `SufficientBalanceGuard.enforce!(...)` or `SufficientBalanceGuard.passes?(...)`, and Rails autoloads it. See [Guards](/features/guards).
+The generated class inherits from `Servus::Guard` with a `schema arguments:` built from the parameters, an empty `verify`, and a comment showing the `decline` to call with a code from your [code catalog](/features/code-catalog). Services call it by name, as `SufficientBalanceGuard.enforce!(...)` or `SufficientBalanceGuard.passes?(...)`, and Rails autoloads it. See [Guards](/features/guards).
 
 Parameters given as `name:type` go into the guard's schema. The generated spec sets each one with a `let` to `nil`, so with a typed parameter (`amount:integer`) the spec fails with `Servus::InvalidArgumentsError` until its `let`s are filled in. See [the generated guard spec](/reference/generators#servus-guard).
 
