@@ -66,7 +66,7 @@ parent's whole, so it lists every argument the subclass takes.
 Read a class's compiled schema, with every `$ref` resolved, with `schema_for`:
 
 ```ruby
-Treasury::TransferGold::Service.schema_for(:arguments)  # also :result, :failure, :stream
+Treasury::TransferGold::Service.schema_for(:arguments)  # also :result, :decline, :stream
 GoldTransferred.schema_for(:payload)
 ```
 
@@ -96,9 +96,9 @@ Argument validation runs before your `call` method. This means you can trust the
 ```ruby
 # Without schemas — defensive code creeps in
 def call
-  failure(:"treasury.invalid_amount", message: "amount required") unless gold_dragons
-  failure(:"treasury.invalid_amount", message: "amount must be integer") unless gold_dragons.is_a?(Integer)
-  failure(:"treasury.invalid_amount", message: "amount must be positive") unless gold_dragons > 0
+  decline(:"treasury.invalid_amount", message: "amount required") unless gold_dragons
+  decline(:"treasury.invalid_amount", message: "amount must be integer") unless gold_dragons.is_a?(Integer)
+  decline(:"treasury.invalid_amount", message: "amount must be positive") unless gold_dragons > 0
 
   # finally, the actual business logic...
 end
@@ -110,7 +110,7 @@ def call
   from_account.withdraw!(gold_dragons)
   to_account.deposit!(gold_dragons)
 
-  success(
+  complete(
     transferred: gold_dragons,
     from_balance: from_account.balance,
     to_balance: to_account.balance
@@ -126,14 +126,14 @@ With schemas in place, there's no need to write tests that verify a service reje
 
 Adding `description` values to your schema properties also makes the schema a useful source of documentation for the people and agents calling the service.
 
-## Failure schemas
+## Decline schemas
 
-A failure schema describes the error a service fails with: its `code`, `kind` and `data`, checked as `{ code:, kind:, data: }`. The message is left out: it is prose for people, and resolving it can need the data being checked. Every failure of the service is checked against it, also one with no `data:`. Its main use is to list the codes the service can fail with:
+A decline schema describes the reason a service declines with: its `code`, `kind` and `data`, checked as `{ code:, kind:, data: }`. The message is left out: it is prose for people, and resolving it can need the data being checked. Every decline of the service is checked against it, also one with no `data:`. Its main use is to list the codes the service can decline with:
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   schema(
-    failure: {
+    decline: {
       type: "object",
       properties: {
         code: { enum: ["treasury.same_account", "treasury.insufficient_funds", "treasury.ledger_unavailable"] }
@@ -143,29 +143,29 @@ class Treasury::TransferGold::Service < Servus::Base
 end
 ```
 
-A failure with any other code raises `Servus::InvalidResultError`, as a result that breaks its schema does:
+A decline with any other code raises `Servus::InvalidResultError`, as a result that breaks its schema does:
 
 ```ruby
-failure(:"treasury.account_not_found")
+decline(:"treasury.account_not_found")
 # => raises Servus::InvalidResultError:
 #    Invalid failure treasury.account_not_found from Treasury::TransferGold::Service:
 #    value at `/code` is not one of: ["treasury.same_account", "treasury.insufficient_funds", "treasury.ledger_unavailable"]
 ```
 
-That covers every way the service fails: `failure`, a [guard's](/features/guards) `enforce!`, a [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling), and a failure that ends a [stream](/features/streaming). `error!` is not checked: it raises `Servus::Failure` rather than returning a response. So the enum is a list a client can rely on, and the schema says it in one place for the people and agents calling the service.
+That covers every way the service declines: `decline`, a [guard's](/features/guards) `enforce!`, a [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling), and a decline that ends a [stream](/features/streaming). `error!` is not checked: it raises `Servus::Error` rather than returning a response. So the enum is a list a client can rely on, and the schema says it in one place for the people and agents calling the service.
 
-The error is checked as JSON, so the codes in the enum are strings.
+The reason is checked as JSON, so the codes in the enum are strings.
 
 ### Rules for the data
 
-The shape of one code's data belongs in its [catalog entry](/features/error-catalog#data-schema), which every service failing with the code is checked against. A service's own rules for the data go under `properties.data`. They apply to every failure of the service, and `data` is `null` for a failure without data, so allow `null` when some of its failures carry none:
+The shape of one code's data belongs in its [catalog entry](/features/code-catalog#data-schema), which every service declining with the code is checked against. A service's own rules for the data go under `properties.data`. They apply to every decline of the service, and `data` is `null` for a decline without data, so allow `null` when some of its declines carry none:
 
 ```ruby
 schema(
-  failure: {
+  decline: {
     type: "object",
     properties: {
-      code: { enum: ["payments.card.declined", "payments.card.expired"] },
+      code: { enum: ["payments.card.refused", "payments.card.expired"] },
       data: {
         type: ["object", "null"],
         properties: {
@@ -182,18 +182,18 @@ A rule for one code's data only, in the service's schema, is written with `if` a
 
 ```ruby
 schema(
-  failure: {
+  decline: {
     type: "object",
     properties: {
-      code: { enum: ["payments.card.declined", "payments.card.expired"] }
+      code: { enum: ["payments.card.refused", "payments.card.expired"] }
     },
-    if: { properties: { code: { const: "payments.card.declined" } } },
+    if: { properties: { code: { const: "payments.card.refused" } } },
     then: { properties: { data: { type: "object", required: ["decline_code"] } } }
   }
 )
 ```
 
-The service's failure schema is skipped when it is not defined. The catalog entry's `data` schema and the service's failure schema are both checked.
+The service's decline schema is skipped when it is not defined. The catalog entry's `data` schema and the service's decline schema are both checked.
 
 ## What happens on validation failure
 
@@ -204,7 +204,7 @@ Treasury::TransferGold::Service.call(from_account: 1, to_account: 2, gold_dragon
 # => raises Servus::InvalidArgumentsError: Invalid arguments for Treasury::TransferGold::Service: value at `/gold_dragons` is not an integer
 ```
 
-Both are programming errors, not business failures. The goal is never to catch or rescue a `ValidationError` — it's a signal that something upstream of the service is passing bad data, or the service itself is returning the wrong shape. An argument validation error means the caller has a bug. A result validation error means the service has a bug. Either way, the fix is in the code, not in error handling.
+Both are programming errors, not declines. The goal is never to catch or rescue a `ValidationError` — it's a signal that something upstream of the service is passing bad data, or the service itself is returning the wrong shape. An argument validation error means the caller has a bug. A result validation error means the service has a bug. Either way, the fix is in the code, not in error handling.
 
 ## How schemas are read
 
@@ -233,7 +233,7 @@ Servus.configure do |config|
 end
 ```
 
-When enabled, a service or event without the corresponding schema raises `SchemaRequiredError`. The result schema is only enforced on successful responses — failure schemas remain optional.
+When enabled, a service or event without the corresponding schema raises `SchemaRequiredError`. The result schema is only enforced on completed responses — decline schemas remain optional.
 
 ### CI enforcement with `have_schema`
 

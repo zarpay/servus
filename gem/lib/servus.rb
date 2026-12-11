@@ -59,7 +59,7 @@ module Servus
     end
 
     # Everything Servus knows about the application's loaded services, events,
-    # guards and error catalog.
+    # guards and code catalog.
     #
     # @return [Hash]
     # @see Servus::Manifest
@@ -90,8 +90,8 @@ require_relative 'servus/support/logger'
 require_relative 'servus/support/log_subscriber'
 require_relative 'servus/support/data_object'
 require_relative 'servus/exceptions'
-require_relative 'servus/failure'
-require_relative 'servus/errors'
+require_relative 'servus/error'
+require_relative 'servus/codes'
 require_relative 'servus/response'
 require_relative 'servus/stream'
 require_relative 'servus/support/outcomes'

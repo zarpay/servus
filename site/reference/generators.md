@@ -13,7 +13,7 @@ rails g servus:install
 => create  config/initializers/servus.rb
 ```
 
-It takes no arguments. `errors.yml` holds `errors: {}` and a commented example of a kind and an entry, ready for your first [catalog entries](/features/error-catalog). The initializer holds the settings most applications change, commented out:
+It takes no arguments. `errors.yml` holds `errors: {}` and a commented example of a kind and an entry, ready for your first [catalog entries](/features/code-catalog). The initializer holds the settings most applications change, commented out:
 
 ```ruby
 # config/initializers/servus.rb
@@ -23,8 +23,8 @@ It takes no arguments. `errors.yml` holds `errors: {}` and a commented example o
 # Docs: https://zarpay.github.io/servus/rails/configuration
 
 Servus.configure do |config|
-  # Where the error catalog is read from: a file, or a glob of files.
-  # config.errors_path = 'config/servus/errors/**/*.yml'
+  # Where the code catalog is read from: a file, or a glob of files.
+  # config.codes_path = 'config/servus/codes/**/*.yml'
 
   # Keeps sensitive arguments out of the service-call log lines.
   # config.log_filter_parameters = Rails.application.config.filter_parameters
@@ -85,7 +85,7 @@ module Treasury
 
       def call
         # TODO: Implement service logic here
-        success({})
+        complete({})
       end
     end
   end
@@ -118,7 +118,7 @@ module Treasury
 
       def call
         # TODO: Implement service logic here
-        success({})
+        complete({})
       end
     end
   end
@@ -256,7 +256,7 @@ Without `--no-docs`:
 # app/guards/sufficient_balance_guard.rb
 # frozen_string_literal: true
 
-# A reusable precondition: passes, or fails with a code from the error catalog.
+# A reusable precondition: passes, or fails with a code from the code catalog.
 #
 # @example In a service: ends the service with the guard's failure
 #   SufficientBalanceGuard.enforce!(account: value, amount: value)
@@ -279,12 +279,12 @@ class SufficientBalanceGuard < Servus::Guard
   # private reader of its name.
   #
   # Returns when the guard passes. When it does not, call `failure` with the
-  # full code of an entry in your error catalog (config/servus/errors.yml),
+  # full code of an entry in your code catalog (config/servus/errors.yml),
   # and the data its message interpolates:
   #
   #   return if account.balance >= amount
   #
-  #   failure(:"sufficient_balance", data: { balance: account.balance, required: amount })
+  #   decline(:"sufficient_balance", data: { balance: account.balance, required: amount })
   def verify
     # TODO: Return when the condition holds, and call failure when it does not
   end
@@ -305,11 +305,11 @@ require 'rails_helper'
 
 RSpec.describe SufficientBalanceGuard do
   # TODO: Test both outcomes. A failing guard, outside a service, raises
-  # Servus::Failure from enforce!:
+  # Servus::Error from enforce!:
   #
   #   it 'fails when its condition does not hold' do
   #     expect { described_class.enforce!(account: account, amount: amount) }
-  #       .to raise_service_failure(:"sufficient_balance")
+  #       .to raise_service_error(:"sufficient_balance")
   #   end
 
   let(:account) { nil } # TODO: Set valid test value

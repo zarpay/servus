@@ -260,7 +260,7 @@ I18n.with_locale(:es) { error.message }      # => "Solo quedan 10 dragones de or
 ```
 
 - Default kinds cover the common statuses, `bad_request` (400) to `gateway_timeout` (504): `not_found`, `conflict`, `unprocessable`, `rate_limited`, `internal`, `unavailable` and more. See [Kinds](/features/error-catalog#kinds).
-- `config.errors_path` takes a path or a glob, relative to `config.root`: `"config/servus/errors/**/*.yml"`.
+- `config.errors_path` takes a path or a glob, relative to `config.root`: `"config/servus/codes/**/*.yml"`.
 - `Servus::Errors.build(code, message:, data:)` builds the error a failure would carry.
 - The whole `Servus::Support::Errors` hierarchy is removed (`ServiceError`, `NotFoundError`, `GuardError`, ...). The [upgrade guide](/getting-started/upgrading#_1-failures-name-a-catalog-code) maps each class to a kind.
 

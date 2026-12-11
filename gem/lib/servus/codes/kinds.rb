@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module Servus
-  module Errors
-    # The broad categories a failure can belong to, each with the HTTP status
+  module Codes
+    # The broad categories a decline can belong to, each with the HTTP status
     # the Rails layer answers with. The core uses the names only.
     class Kinds
       # The kinds Servus ships. A catalog's +kinds:+ section adds to them or

@@ -3,18 +3,18 @@
 module Servus
   module Events
     # Adds the +emits+ declaration to services: events emitted when a call
-    # succeeds, fails, or raises through +error!+.
+    # completes, declines, or raises through +error!+.
     #
     # @example
     #   class CreateUser < Servus::Base
-    #     emits :user_created, on: :success
+    #     emits :user_created, on: :complete
     #   end
     module Emitter
       extend ActiveSupport::Concern
 
-      # The triggers +emits+ accepts. +:success+ and +:failure+ are chosen from
+      # The triggers +emits+ accepts. +:complete+ and +:decline+ are chosen from
       # the result. +:error!+ fires from {Servus::Base#error!} before it raises.
-      EMISSION_TRIGGERS = %i[success failure error!].freeze
+      EMISSION_TRIGGERS = %i[complete decline error!].freeze
 
       class << self
         # Emits the events declared for the result's outcome. Called after +call+.
@@ -23,7 +23,7 @@ module Servus
         # @param result [Servus::Response] the service result
         # @return [void]
         def emit_result_events!(instance, result)
-          trigger = result.success? ? :success : :failure
+          trigger = result.completed? ? :complete : :decline
           instance.send(:emit_events_for, trigger, result)
         end
       end
@@ -32,7 +32,7 @@ module Servus
         # Declares an event the service emits.
         #
         # @param event_name [Symbol] the event to emit
-        # @param on [Symbol] +:success+, +:failure+ or +:error!+
+        # @param on [Symbol] +:complete+, +:decline+ or +:error!+
         # @option options [Symbol] :with instance method that builds the payload
         # @option options [Proc, Symbol] :if emit only when this is truthy
         # @option options [Proc, Symbol] :unless emit only when this is falsy
@@ -43,7 +43,7 @@ module Servus
         # @raise [ArgumentError] on an unknown trigger
         #
         # @example
-        #   emits :user_created, on: :success do |result|
+        #   emits :user_created, on: :complete do |result|
         #     { user_id: result.data.user.id }
         #   end
         def emits(event_name, on:, **options, &block)
@@ -68,7 +68,7 @@ module Servus
           @event_emissions || empty_emissions
         end
 
-        # @param trigger [Symbol] +:success+, +:failure+ or +:error!+
+        # @param trigger [Symbol] +:complete+, +:decline+ or +:error!+
         # @return [Array<Hash>] the emissions declared for it
         def emissions_for(trigger)
           event_emissions[trigger] || []
@@ -76,7 +76,7 @@ module Servus
 
         private
 
-        # One empty list per trigger, e.g. +{ success: [], failure: [], error!: [] }+.
+        # One empty list per trigger, e.g. +{ complete: [], decline: [], error!: [] }+.
         def empty_emissions
           EMISSION_TRIGGERS.to_h { |trigger| [trigger, []] }
         end
@@ -87,7 +87,7 @@ module Servus
       # Builds, validates and dispatches each event declared for the
       # trigger.
       #
-      # @param trigger [Symbol] +:success+, +:failure+ or +:error!+
+      # @param trigger [Symbol] +:complete+, +:decline+ or +:error!+
       # @param result [Servus::Response] the service result
       # @return [void]
       def emit_events_for(trigger, result)
@@ -119,8 +119,8 @@ module Servus
         end
       end
 
-      # Without a builder, the payload is the result's data on success and its
-      # error otherwise.
+      # Without a builder, the payload is the result's data when it completed,
+      # and its reason otherwise.
       def build_event_payload(emission, result)
         builder = emission[:payload_builder]
 
@@ -128,10 +128,10 @@ module Servus
           instance_exec(result, &builder)
         elsif builder.is_a?(Symbol)
           send(builder, result)
-        elsif result.success?
+        elsif result.completed?
           result.data
         else
-          result.error
+          result.reason
         end
       end
 

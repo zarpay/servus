@@ -6,8 +6,8 @@
 class Api::V1::TreasuryTransfersController < ApiController
   def create
     call_service Treasury::TransferGold::Service, transfer_params do |on|
-      on.success { |data| render json: data, status: :created }
-      on.failure(:"treasury.insufficient_funds") do |error|
+      on.complete { |data| render json: data, status: :created }
+      on.decline(:"treasury.insufficient_funds") do |error|
         render json: { error: error.to_h }, status: :unprocessable_entity
       end
     end
@@ -25,10 +25,10 @@ end
 
 | Outcome | What happens | `call_service` returns |
 | --- | --- | --- |
-| Success, no `on.success` | Nothing: the action carries on | the data |
-| Success, `on.success` | The handler runs with the data | the handler's value |
+| Success, no `on.complete` | Nothing: the action carries on | the data |
+| Success, `on.complete` | The handler runs with the data | the handler's value |
 | Failure, a handler matches | The handler runs with the error | the handler's value |
-| Failure, no handler matches | Raises `Servus::Failure` | — |
+| Failure, no handler matches | Raises `Servus::Error` | — |
 
 **A handler that renders ends the action.** Once a handler has rendered or redirected, the code after `call_service` does not run. `after_action` callbacks still do.
 
@@ -36,7 +36,7 @@ end
 
 ## Success
 
-With no `on.success`, a success leaves the action alone. Rails renders the action's template as usual, and the view reads `@result`:
+With no `on.complete`, a success leaves the action alone. Rails renders the action's template as usual, and the view reads `@result`:
 
 ```ruby
 def show
@@ -59,28 +59,28 @@ end
 
 ## Failure
 
-`on.failure` names the failures a handler is for: full codes, groups, or `kind:`. Handlers are tried in the order they are written and the first match wins, like `rescue` clauses:
+`on.decline` names the failures a handler is for: full codes, groups, or `kind:`. Handlers are tried in the order they are written and the first match wins, like `rescue` clauses:
 
 ```ruby
 call_service Payments::Charge::Service, charge_params do |on|
-  on.success { |data| redirect_to receipt_path(data.receipt_id) }
+  on.complete { |data| redirect_to receipt_path(data.receipt_id) }
 
-  on.failure(:"payments.card.declined") { |error| ... }  # a code
-  on.failure(:"payments.card")          { |error| ... }  # a group: every code under it
-  on.failure(kind: :payment_required)   { |error| ... }  # a kind
-  on.failure                            { |error| ... }  # any failure
+  on.decline(:"payments.card.refused") { |error| ... }  # a code
+  on.decline(:"payments.card")          { |error| ... }  # a group: every code under it
+  on.decline(kind: :payment_required)   { |error| ... }  # a kind
+  on.decline                            { |error| ... }  # any failure
 end
 ```
 
 A name is matched with [`error.matches?`](/features/error-handling#the-error). `kind:` takes one kind or an array of them, and a handler with both names and `kind:` matches either. With no names and no `kind:`, the handler matches every failure.
 
-Names are checked against the catalog when the handlers are declared. A name that is neither a code nor a group raises `Servus::Errors::UnknownCodeError`, and an unknown kind raises `ArgumentError`, so a typo fails the first time the action runs. The handlers are declared before the service runs, so the action fails before the service writes anything.
+Names are checked against the catalog when the handlers are declared. A name that is neither a code nor a group raises `Servus::Codes::UnknownCodeError`, and an unknown kind raises `ArgumentError`, so a typo fails the first time the action runs. The handlers are declared before the service runs, so the action fails before the service writes anything.
 
 ### Failures the action does not handle
 
-A failure no handler matches raises `Servus::Failure`. So the handlers an action declares are the failures it has something to say about, and every other failure is handled in one place.
+A failure no handler matches raises `Servus::Error`. So the handlers an action declares are the failures it has something to say about, and every other failure is handled in one place.
 
-Each [kind](/features/error-handling#kinds) has its own subclass, such as `Servus::Failure::NotFound`, and Rails knows its status. Left alone, an unhandled failure behaves like any Rails exception with a status: `ActiveRecord::RecordNotFound` gives a 404 page, and so does a `not_found` failure.
+Each [kind](/features/error-handling#kinds) has its own subclass, such as `Servus::Error::NotFound`, and Rails knows its status. Left alone, an unhandled failure behaves like any Rails exception with a status: `ActiveRecord::RecordNotFound` gives a 404 page, and so does a `not_found` failure.
 
 ```ruby
 def show
@@ -93,7 +93,7 @@ An API that wants one JSON shape for every failure declares it once, with plain 
 
 ```ruby
 class ApiController < ActionController::API
-  rescue_from Servus::Failure do |failure|
+  rescue_from Servus::Error do |failure|
     render json: { error: failure.error.to_h }, status: failure.status
   end
 end
@@ -108,7 +108,7 @@ A failure handler that does not render makes a step optional. `call_service` ret
 ```ruby
 def show
   @account  = call_service Accounts::Fetch::Service, id: params[:id]
-  @activity = call_service(Activity::Recent::Service, account_id: @account.id) { |on| on.failure { [] } }
+  @activity = call_service(Activity::Recent::Service, account_id: @account.id) { |on| on.decline { [] } }
 end
 ```
 
@@ -121,14 +121,14 @@ Handlers are ordinary controller code, so HTML, Turbo Streams and JSON all work 
 ```ruby
 def create
   call_service Accounts::Open::Service, account_params do |on|
-    on.success do |data|
+    on.complete do |data|
       respond_to do |format|
         format.html { redirect_to account_path(data.account_id), notice: "Account opened" }
         format.json { render json: data, status: :created }
       end
     end
 
-    on.failure(kind: :unprocessable) do |error|
+    on.decline(kind: :unprocessable) do |error|
       @error = error
 
       respond_to do |format|
@@ -140,7 +140,7 @@ def create
 end
 ```
 
-When a failure handler's `respond_to` has no branch for the request's format, the failure raises as if it had no handler. Above, a JSON request that fails with an `unprocessable` failure raises `Servus::Failure`.
+When a failure handler's `respond_to` has no branch for the request's format, the failure raises as if it had no handler. Above, a JSON request that fails with an `unprocessable` failure raises `Servus::Error`.
 
 ## Several services in one action
 
@@ -149,7 +149,7 @@ Each `call_service` handles its own failures, and returns the data the next one 
 ```ruby
 def create
   reserve = call_service Treasury::ReserveFunds::Service, reserve_params do |on|
-    on.failure(:"treasury.insufficient_funds") { |error| @error = error; render :new, status: :unprocessable_entity }
+    on.decline(:"treasury.insufficient_funds") { |error| @error = error; render :new, status: :unprocessable_entity }
   end
 
   receipt = call_service Ravens::DispatchReceipt::Service, transfer_id: reserve.transfer_id
@@ -162,11 +162,11 @@ A failure in the second step does not undo the first. When steps must succeed or
 
 ## Streaming
 
-A service that streams hands `on.success` a stream. `stream_body` sends it as the response body and `stream_sse` as server-sent events:
+A service that streams hands `on.complete` a stream. `stream_body` sends it as the response body and `stream_sse` as server-sent events:
 
 ```ruby
 call_service Reports::LedgerExport::Service, report_params do |on|
-  on.success do |stream|
+  on.complete do |stream|
     stream_body(stream, content_type: "text/csv") { |row| CSV.generate_line(row.values) }
   end
 end
@@ -205,7 +205,7 @@ get account_path(id: 0)
 expect(response).to have_http_status(:not_found)
 ```
 
-To assert on the failure itself, let the exception out of the request by setting `show_exceptions` to `:none` for the spec, then use `raise_service_failure`:
+To assert on the failure itself, let the exception out of the request by setting `show_exceptions` to `:none` for the spec, then use `raise_service_error`:
 
 ```ruby
 around do |example|
@@ -217,7 +217,7 @@ ensure
 end
 
 it "raises a not_found failure" do
-  expect { get account_path(id: 0) }.to raise_service_failure(kind: :not_found)
+  expect { get account_path(id: 0) }.to raise_service_error(kind: :not_found)
 end
 ```
 

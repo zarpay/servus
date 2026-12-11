@@ -150,9 +150,9 @@ Because a job is serialized by its class name, the worker process has to be able
 
 ## Error behavior
 
-Business failures (`failure(...)`) don't trigger ActiveJob retries — the job completes successfully, it just returns a failure `Response`. Since there's no caller waiting for the response, failures are visible through logs and events.
+Declines (`decline(...)`) don't trigger ActiveJob retries — the job completes successfully, it just returns a declined `Response`. Since there's no caller waiting for the response, declines are visible through logs and events.
 
-An exception the service raises, `error!`'s `Servus::Failure` included, fails the job. ActiveJob tries it again only for the exceptions `retry_on` names in the service's `async` block; a queue backend such as Sidekiq may also retry a failed job by its own settings. Use `rescue_from` to turn an exception into a failure instead:
+An exception the service raises, `error!`'s `Servus::Error` included, fails the job. ActiveJob tries it again only for the exceptions `retry_on` names in the service's `async` block; a queue backend such as Sidekiq may also retry a failed job by its own settings. Use `rescue_from` to turn an exception into a decline instead:
 
 ```ruby
 class Service < Servus::Base
@@ -160,7 +160,7 @@ class Service < Servus::Base
     retry_on Net::OpenTimeout, attempts: 3   # tried again by ActiveJob
   end
 
-  # Not tried again: a failure Response
+  # Not tried again: a declined Response
   rescue_from Timeout::Error, use: :"treasury.ledger_unavailable"
 end
 ```

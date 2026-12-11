@@ -3,7 +3,7 @@
 # Servus's manifest: {Servus.manifest}.
 module Servus
   # A description of everything Servus knows about an application: its
-  # services, events, guards and error catalog, as plain JSON-ready data.
+  # services, events, guards and code catalog, as plain JSON-ready data.
   #
   # It describes the classes that are loaded. In Rails, eager load first, as
   # the +servus:manifest+ and +servus:describe+ tasks do.
@@ -15,9 +15,9 @@ module Servus
   class Manifest
     # The whole manifest, as +servus:manifest+ prints it.
     #
-    # @return [Hash] +services+, +events+, +guards+ and +errors+
+    # @return [Hash] +services+, +events+, +guards+ and +codes+
     def to_h
-      { services: services, events: events, guards: guards, errors: errors }
+      { services: services, events: events, guards: guards, codes: codes }
     end
 
     # Finds the entry for a service, event or guard by class name, an event
@@ -51,8 +51,8 @@ module Servus
     end
 
     # @return [Hash] the catalog's +kinds+ and +codes+
-    def errors
-      catalog = Servus::Errors.catalog
+    def codes
+      catalog = Servus::Codes.catalog
       {
         kinds: catalog.kinds.to_h,
         codes: catalog.codes.map { |code| code_entry(catalog[code], catalog.kinds) }
@@ -74,7 +74,7 @@ module Servus
     end
 
     def find_code(name)
-      errors[:codes].find { |code| code[:code].to_s == name }
+      codes[:codes].find { |code| code[:code].to_s == name }
     end
 
     # Classes reachable by their name, sorted by it. Leaves out anonymous

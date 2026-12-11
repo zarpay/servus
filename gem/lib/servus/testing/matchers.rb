@@ -189,34 +189,34 @@ RSpec::Matchers.define :have_schema do |schema_type|
   end
 end
 
-# Passes for a success response.
-RSpec::Matchers.define :be_service_success do
+# Passes for a completed response.
+RSpec::Matchers.define :be_completed do
   match do |result|
     @result = result
-    result.is_a?(Servus::Response) && result.success?
+    result.is_a?(Servus::Response) && result.completed?
   end
 
   failure_message do
     if @result.is_a?(Servus::Response)
-      "expected a successful response, but got failure with error: #{@result.error&.message}"
+      "expected a completed response, but it declined with reason: #{@result.reason&.message}"
     else
       "expected a Servus::Response, got #{@result.class}"
     end
   end
 
   failure_message_when_negated do
-    'expected a failure response, but got success'
+    'expected a declined response, but it completed'
   end
 end
 
-# Passes for a failure response. A name is matched as the error's full code
+# Passes for a declined response. A name is matched as the reason's full code
 # or a group its code sits under, and +kind:+ as its kind, as
-# {Servus::Error#matches?} matches them.
+# {Servus::Reason#matches?} matches them.
 #
 # @example
-#   expect(result).to be_service_failure(:"treasury.insufficient_funds").with_data(available: 10)
-#   expect(result).to be_service_failure(kind: :unprocessable).with_message('Too low')
-RSpec::Matchers.define :be_service_failure do |expected_name = nil, kind: nil|
+#   expect(result).to be_declined(:"treasury.insufficient_funds").with_data(available: 10)
+#   expect(result).to be_declined(kind: :unprocessable).with_message('Too low')
+RSpec::Matchers.define :be_declined do |expected_name = nil, kind: nil|
   chain(:with_message) { |message| @expected_message = message }
   chain(:with_data) { |data| @expected_data = data }
 
@@ -232,41 +232,41 @@ RSpec::Matchers.define :be_service_failure do |expected_name = nil, kind: nil|
   # message, or nil when it all matches.
   def problem_with(result, expected_name, kind)
     return "expected a Servus::Response, got #{result.class}" unless result.is_a?(Servus::Response)
-    return 'expected a failure response, but got success' if result.success?
+    return 'expected a declined response, but it completed' if result.completed?
 
-    error = result.error
-    identity_problem(error, expected_name, kind) || content_problem(error)
+    reason = result.reason
+    identity_problem(reason, expected_name, kind) || content_problem(reason)
   end
 
-  # Checks the error's code and kind.
-  def identity_problem(error, expected_name, kind)
-    actual = "got code #{error.code.inspect} (kind #{error.kind.inspect})"
+  # Checks the reason's code and kind.
+  def identity_problem(reason, expected_name, kind)
+    actual = "got code #{reason.code.inspect} (kind #{reason.kind.inspect})"
 
-    if expected_name && !error.matches?(expected_name)
-      "expected a failure matching #{expected_name.inspect}, #{actual}"
-    elsif kind && !error.matches?(kind:)
-      "expected a failure of kind #{kind.inspect}, #{actual}"
+    if expected_name && !reason.matches?(expected_name)
+      "expected a decline matching #{expected_name.inspect}, #{actual}"
+    elsif kind && !reason.matches?(kind:)
+      "expected a decline of kind #{kind.inspect}, #{actual}"
     end
   end
 
-  # Checks the error's message and data, when +with_message+ or +with_data+
+  # Checks the reason's message and data, when +with_message+ or +with_data+
   # was given.
-  def content_problem(error)
-    if @expected_message && error.message != @expected_message
-      "expected error message #{@expected_message.inspect}, got #{error.message.inspect}"
-    elsif @expected_data && !values_match?(@expected_data, error.to_h[:data])
-      "expected error data #{@expected_data.inspect}, got #{error.data.inspect}"
+  def content_problem(reason)
+    if @expected_message && reason.message != @expected_message
+      "expected reason message #{@expected_message.inspect}, got #{reason.message.inspect}"
+    elsif @expected_data && !values_match?(@expected_data, reason.to_h[:data])
+      "expected reason data #{@expected_data.inspect}, got #{reason.data.inspect}"
     end
   end
 end
 
-# Passes when the block raises a Servus::Failure, as an action does for a
-# failure it has no handler for.
+# Passes when the block raises a Servus::Error, as an action does for a
+# decline it has no handler for.
 #
 # @example
-#   expect { post transfers_path, params: }.to raise_service_failure(:"treasury.insufficient_funds")
-#   expect { post transfers_path, params: }.to raise_service_failure(kind: :not_found)
-RSpec::Matchers.define :raise_service_failure do |expected_name = nil, kind: nil|
+#   expect { post transfers_path, params: }.to raise_service_error(:"treasury.insufficient_funds")
+#   expect { post transfers_path, params: }.to raise_service_error(kind: :not_found)
+RSpec::Matchers.define :raise_service_error do |expected_name = nil, kind: nil|
   supports_block_expectations
 
   # Like raise_error: the block stops at the raise, so RSpec refuses to
@@ -279,10 +279,10 @@ RSpec::Matchers.define :raise_service_failure do |expected_name = nil, kind: nil
   match do |block|
     block.call
     false
-  rescue Servus::Failure => e
-    @error = e.error
-    next false if expected_name && !@error.matches?(expected_name)
-    next false if kind && !@error.matches?(kind:)
+  rescue Servus::Error => e
+    @reason = e.reason
+    next false if expected_name && !@reason.matches?(expected_name)
+    next false if kind && !@reason.matches?(kind:)
 
     true
   end
@@ -292,13 +292,13 @@ RSpec::Matchers.define :raise_service_failure do |expected_name = nil, kind: nil
     expected << " matching #{expected_name.inspect}" if expected_name
     expected << " of kind #{kind.inspect}" if kind
 
-    actual = if @error
-               "#{@error.code.inspect} (kind #{@error.kind.inspect}) was raised"
+    actual = if @reason
+               "#{@reason.code.inspect} (kind #{@reason.kind.inspect}) was raised"
              else
                'nothing was raised'
              end
 
-    "expected a Servus::Failure#{expected} to be raised, but #{actual}"
+    "expected a Servus::Error#{expected} to be raised, but #{actual}"
   end
 end
 # rubocop:enable Metrics/BlockLength

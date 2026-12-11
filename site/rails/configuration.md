@@ -27,11 +27,11 @@ Servus.configure do |config|
 
   config.routers = [Servus::Events::ClassRouter.new]  # default
 
-  # ── Error Catalog ───────────────────────────────────────────────────
-  # Where the error catalog is read from: a YAML file, or a glob of
+  # ── Code Catalog ────────────────────────────────────────────────────
+  # Where the code catalog is read from: a YAML file, or a glob of
   # files. Relative paths are taken from Rails.root.
 
-  config.errors_path = "config/servus/errors.yml"  # default
+  config.codes_path = "config/servus/errors.yml"  # default
 
   # ── Streaming ───────────────────────────────────────────────────────
   # Which values of a stream are checked against the service's stream

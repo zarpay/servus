@@ -1,10 +1,10 @@
 # Testing Guards
 
-A guard is a plain class with two class methods, so its spec calls them directly. Test the guard on its own, both ways it can go, and test the services that enforce it as you test any failure.
+A guard is a plain class with two class methods, so its spec calls them directly. Test the guard on its own, both ways it can go, and test the services that enforce it as you test any decline.
 
 ## Testing a guard
 
-`passes?` returns whether the guard passes. `enforce!` outside a service raises `Servus::Failure`, which `raise_service_failure` matches by code:
+`passes?` returns whether the guard passes. `enforce!` outside a service raises `Servus::Error`, which `raise_service_error` matches by code:
 
 ```ruby
 # spec/guards/sufficient_balance_guard_spec.rb
@@ -15,41 +15,41 @@ RSpec.describe SufficientBalanceGuard do
     expect(described_class.passes?(account: account, amount: 100)).to be true
   end
 
-  it "fails when it does not" do
+  it "declines when it does not" do
     expect(described_class.passes?(account: account, amount: 101)).to be false
   end
 
-  it "fails with treasury.insufficient_funds" do
+  it "declines with treasury.insufficient_funds" do
     expect { described_class.enforce!(account: account, amount: 101) }
-      .to raise_service_failure(:"treasury.insufficient_funds")
+      .to raise_service_error(:"treasury.insufficient_funds")
   end
 end
 ```
 
-To check the failure's data or message, take the error from the raised `Servus::Failure`:
+To check the reason's data or message, take it from the raised `Servus::Error`:
 
 ```ruby
 it "says how much is available" do
   expect { described_class.enforce!(account: account, amount: 101) }
-    .to raise_error(Servus::Failure) { |failure|
-      expect(failure.error.data.to_h).to eq(available: 100)
-      expect(failure.error.message).to eq("Only 100 gold dragons available")
+    .to raise_error(Servus::Error) { |error|
+      expect(error.reason.data.to_h).to eq(available: 100)
+      expect(error.reason.message).to eq("Only 100 gold dragons available")
     }
 end
 ```
 
-A guard that fails with more than one code gets an example for each.
+A guard that declines with more than one code gets an example for each.
 
 ## Testing a service that enforces a guard
 
-A failed guard is an ordinary failure, so a service spec matches it with [`be_service_failure`](/testing/services#be-service-failure) like any other:
+A guard's decline is an ordinary decline, so a service spec matches it with [`be_declined`](/testing/services#be-declined) like any other:
 
 ```ruby
 describe "when the sender cannot cover the transfer" do
   let(:from_account) { create(:account, balance: 50) }
 
-  it "fails with treasury.insufficient_funds" do
-    expect(result).to be_service_failure(:"treasury.insufficient_funds").with_data(available: 50)
+  it "declines with treasury.insufficient_funds" do
+    expect(result).to be_declined(:"treasury.insufficient_funds").with_data(available: 50)
   end
 
   it "moves no gold" do

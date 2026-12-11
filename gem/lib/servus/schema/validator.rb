@@ -54,8 +54,8 @@ module Servus
           true
         end
 
-        # Checks a success against the result schema, and a failure as
-        # {.validate_error!} does. A stream's values are checked as they are written.
+        # Checks a completion against the result schema, and a decline as
+        # {.validate_reason!} does. A stream's values are checked as they are written.
         #
         # @param service_class [Class]
         # @param response [Servus::Response]
@@ -63,8 +63,8 @@ module Servus
         # @raise [Servus::InvalidResultError]
         # @raise [Servus::SchemaRequiredError] when a schema is required and missing
         def validate_result!(service_class, response)
-          if response.failure?
-            validate_error!(service_class, response.error)
+          if response.declined?
+            validate_reason!(service_class, response.reason)
           elsif response.data.is_a?(Stream)
             # Nothing to check yet: the writer checks each value as it is written.
           else
@@ -74,16 +74,16 @@ module Servus
           response
         end
 
-        # Checks an error's data against its catalog entry's +data+ schema, and
-        # its +code+, +kind+ and +data+ against the service's failure schema.
+        # Checks a reason's data against its catalog entry's +data+ schema, and
+        # its +code+, +kind+ and +data+ against the service's decline schema.
         #
         # @param service_class [Class]
-        # @param error [Servus::Error]
+        # @param reason [Servus::Reason]
         # @return [true]
         # @raise [Servus::InvalidResultError]
-        def validate_error!(service_class, error)
-          validate_against_catalog!(service_class, error)
-          validate_against_failure_schema!(service_class, error)
+        def validate_reason!(service_class, reason)
+          validate_against_catalog!(service_class, reason)
+          validate_against_decline_schema!(service_class, reason)
           true
         end
 
@@ -126,21 +126,21 @@ module Servus
           check!(data, schema, InvalidResultError) { "Invalid result structure from #{service_class.name}" }
         end
 
-        # The catalog entry may require data, so a failure without any is checked too.
-        def validate_against_catalog!(service_class, error)
-          check!(error.data, error.entry&.data_schema, InvalidResultError) do
-            "Invalid data for error #{error.code} from #{service_class.name}"
+        # The catalog entry may require data, so a decline without any is checked too.
+        def validate_against_catalog!(service_class, reason)
+          check!(reason.data, reason.entry&.data_schema, InvalidResultError) do
+            "Invalid data for decline #{reason.code} from #{service_class.name}"
           end
         end
 
-        # The failure schema describes the error as a client receives it, so a
-        # +code+ +enum+ lists the codes the service may fail with. The message
-        # is left out: it is prose, and resolving it can need the very data
-        # the schema is checking.
-        def validate_against_failure_schema!(service_class, error)
-          described = { code: error.code, kind: error.kind, data: error.data }
-          check!(described, service_class.schema_for(:failure), InvalidResultError) do
-            "Invalid failure #{error.code} from #{service_class.name}"
+        # The decline schema describes the reason as a client receives it, so a
+        # +code+ +enum+ lists the codes the service may decline with. The
+        # message is left out: it is prose, and resolving it can need the very
+        # data the schema is checking.
+        def validate_against_decline_schema!(service_class, reason)
+          described = { code: reason.code, kind: reason.kind, data: reason.data }
+          check!(described, service_class.schema_for(:decline), InvalidResultError) do
+            "Invalid decline #{reason.code} from #{service_class.name}"
           end
         end
 

@@ -71,7 +71,7 @@ export default defineConfig({
           { text: 'Schema Validation', link: '/features/schema-validation' },
           { text: 'Shared Schemas', link: '/features/shared-schemas' },
           { text: 'Error Handling', link: '/features/error-handling' },
-          { text: 'Error Catalog', link: '/features/error-catalog' },
+          { text: 'Code Catalog', link: '/features/code-catalog' },
           { text: 'Streaming', link: '/features/streaming' },
           { text: 'Async Execution', link: '/features/async-execution' },
           { text: 'Logging', link: '/features/logging' },
@@ -103,7 +103,7 @@ export default defineConfig({
         text: 'Reference',
         items: [
           { text: 'Generators', link: '/reference/generators' },
-          { text: 'Example Error Catalog', link: '/reference/example-catalog' },
+          { text: 'Example Code Catalog', link: '/reference/example-catalog' },
           { text: 'Manifest', link: '/reference/manifest' },
         ],
       },

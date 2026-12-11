@@ -1,9 +1,9 @@
-# The ways your services can fail. A service names a code by its full path:
+# The ways your services can decline. A service names a code by its full path:
 #
-#   failure(:"treasury.insufficient_funds", data: { available: 10 })
+#   decline(:"treasury.insufficient_funds", data: { available: 10 })
 #
-# and this file says what kind of failure it is and what a person reads.
-# Docs: https://zarpay.github.io/servus/features/error-catalog
+# and this file says what kind of decline it is and what a person reads.
+# Docs: https://zarpay.github.io/servus/features/code-catalog
 
 # Kinds are the broad categories, each with an HTTP status. Servus ships the
 # common ones (not_found, conflict, unprocessable, ...). Add your own here.

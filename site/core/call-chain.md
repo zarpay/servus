@@ -61,13 +61,13 @@ The framework builds the service from its `arguments` schema: each property beco
 Your `call` method runs inside two wrappers:
 
 - **The `call.servus` notification**, which times the whole call.
-- **A catch block** — a `failure`, or a [guard's](/features/guards) `enforce!` that fails, throws a failure `Response` to it, which ends the service there.
+- **A catch block** — a `decline`, or a [guard's](/features/guards) `enforce!` that does not pass, throws a declined `Response` to it, which ends the service there.
 
 This is the only step you write. Everything else is handled by the framework.
 
 ### 5. Validate the result
 
-If the service defines a result schema, the data inside a successful `Response` is validated against it at runtime — every time the service runs.
+If the service defines a result schema, the data inside a completed `Response` is validated against it at runtime — every time the service runs.
 
 ```ruby
 schema(
@@ -87,21 +87,21 @@ A schema violation raises `Servus::InvalidResultError`, a `Servus::ValidationErr
 
 Just like argument validation gives you confidence inside `call`, result validation gives callers confidence in what they receive. The response shape is guaranteed, not assumed.
 
-::: tip Failure schemas
-Failure responses skip result validation. A failure's data is validated instead against the `data` schema of its [catalog entry](/features/error-catalog#data-schema), and, if a `schema(failure: ...)` is defined, the error is validated against that schema as `{ code:, kind:, data: }`. A violation raises `Servus::InvalidResultError`. A failure schema is the place to list the codes a service can fail with:
+::: tip Decline schemas
+Declined responses skip result validation. A decline's data is validated instead against the `data` schema of its [catalog entry](/features/code-catalog#data-schema), and, if a `schema(decline: ...)` is defined, the reason is validated against that schema as `{ code:, kind:, data: }`. A violation raises `Servus::InvalidResultError`. A decline schema is the place to list the codes a service can decline with:
 
 ```ruby
 schema(
-  failure: {
+  decline: {
     type: "object",
     properties: {
-      code: { enum: ["payments.card.declined", "payments.card.expired"] }
+      code: { enum: ["payments.card.refused", "payments.card.expired"] }
     }
   }
 )
 ```
 
-See [Failure schemas](/features/schema-validation#failure-schemas).
+See [Decline schemas](/features/schema-validation#decline-schemas).
 :::
 
 ### 6. Emit events
@@ -110,43 +110,43 @@ If the service declares events, the framework fires them after validation passes
 
 ```ruby
 class Service < Servus::Base
-  emits :gold_transferred_event, on: :success
-  emits :transfer_failed_event, on: :failure
+  emits :gold_transferred_event, on: :complete
+  emits :transfer_declined_event, on: :decline
   emits :transfer_error_event, on: :error!
 end
 ```
 
 The payload depends on the trigger:
 
-- **On success** — the payload is `result.data` (the hash you passed to `success(...)`)
-- **On failure** — the payload is `result.error.to_h`: `{ code:, kind:, message:, data: }`
-- **On error!** — the payload is `result.error.to_h`. The event is emitted *before* the exception is raised, so handlers can enqueue async work (like alerting) before the error propagates
+- **On complete** — the payload is `result.data` (the hash you passed to `complete(...)`)
+- **On decline** — the payload is `result.reason.to_h`: `{ code:, kind:, message:, data: }`
+- **On error!** — the payload is `result.reason.to_h`. The event is emitted *before* the exception is raised, so handlers can enqueue async work (like alerting) before the error propagates
 
-Success and failure events only fire after result validation, so handlers never receive invalid data. How handlers subscribe to these events is covered in [Event Bus](/features/event-bus).
+Complete and decline events only fire after result validation, so handlers never receive invalid data. How handlers subscribe to these events is covered in [Event Bus](/features/event-bus).
 
 ### 7. Log the result
 
 The `call.servus` notification ends, and its log subscriber writes the outcome with the call's duration. A response that broke its schema never gets here: it is logged as a validation error instead.
 
 ```
-Treasury::TransferGold::Service succeeded in 13.2ms
+Treasury::TransferGold::Service completed in 13.2ms
 ```
 
-On failure, the line carries the error's code and message:
+On a decline, the line carries the reason's code and message:
 
 ```
-Treasury::TransferGold::Service failed in 8.1ms with error: treasury.insufficient_funds: Only 50 gold dragons available
+Treasury::TransferGold::Service declined in 8.1ms with reason: treasury.insufficient_funds: Only 50 gold dragons available
 ```
 
-A failed guard is logged the same way, with its code and message.
+A guard that declines is logged the same way, with its code and message.
 
 ## Exception handling
 
-An exception raised by `call` is handed to the service's [`rescue_from`](/features/error-handling) declarations. One the service does not declare is logged and re-raised to the caller. So are Servus's own, `Servus::Failure` and `Servus::ValidationError`, which `rescue_from` never rescues.
+An exception raised by `call` is handed to the service's [`rescue_from`](/features/error-handling) declarations. One the service does not declare is logged and re-raised to the caller. So are Servus's own, `Servus::Error` and `Servus::ValidationError`, which `rescue_from` never rescues.
 
 ### `ValidationError`
 
-Logged and re-raised. These are programming errors — bad arguments or a result that violates its schema — not business failures. They should never be caught by callers; they indicate a bug in the service or its caller.
+Logged and re-raised. These are programming errors — bad arguments or a result that violates its schema — not declines. They should never be caught by callers; they indicate a bug in the service or its caller.
 
 ```ruby
 # Caller passes a string where the schema requires an integer
@@ -160,9 +160,9 @@ Treasury::TransferGold::Service.call(from_account: 1, to_account: 2, gold_dragon
 
 ### `StandardError`
 
-Any exception from your `call` method that no `rescue_from` declares is logged and re-raised. The log includes the exception class and message, which helps trace failures without swallowing them.
+Any exception from your `call` method that no `rescue_from` declares is logged and re-raised. The log includes the exception class and message, which helps trace errors without swallowing them.
 
-If you want to convert specific exceptions into failure responses instead of letting them propagate, use [`rescue_from`](/features/error-handling):
+If you want to convert specific exceptions into declined responses instead of letting them propagate, use [`rescue_from`](/features/error-handling):
 
 ```ruby
 class Service < Servus::Base
@@ -174,13 +174,13 @@ end
 # Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNotFound - Couldn't find Account with 'id'=999
 
 # With rescue_from:
-# result.success?       # => false
-# result.error.code     # => :"treasury.account_not_found"
-# result.error.kind     # => :not_found
-# result.error.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
+# result.completed?      # => false
+# result.reason.code     # => :"treasury.account_not_found"
+# result.reason.kind     # => :not_found
+# result.reason.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
 ```
 
-With `rescue_from`, the exception becomes a failure `Response` — the caller gets `result.success? # => false` instead of an exception. That response goes through the rest of the chain like any other: it is validated against the catalog entry and the failure schema, logged as a `failed` line, and emits the service's failure events.
+With `rescue_from`, the exception becomes a declined `Response` — the caller gets `result.completed? # => false` instead of an exception. That response goes through the rest of the chain like any other: it is validated against the catalog entry and the decline schema, logged as a `declined` line, and emits the service's decline events.
 
 ## `.call_async`
 

@@ -3,7 +3,7 @@
 module Servus
   module Schema
     # Base class of every schema registry and compilation error. These are
-    # bugs in a schema: raised, never returned as a {Servus::Error}.
+    # bugs in a schema: raised, never returned as a {Servus::Reason}.
     class Error < StandardError; end
 
     # Raised when a +$ref+ names a fragment key that is not registered.

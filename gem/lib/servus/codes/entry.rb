@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module Servus
-  module Errors
-    # One error a team has catalogued.
+  module Codes
+    # One code a team has catalogued.
     #
     # @!attribute [r] code
     #   @return [Symbol] the dotted path to the entry, such as +:"treasury.insufficient_funds"+
@@ -13,7 +13,7 @@ module Servus
     # @!attribute [r] message
     #   @return [String, nil] the message, in the default language
     # @!attribute [r] data
-    #   @return [Hash, nil] the JSON schema a failure's data must match
+    #   @return [Hash, nil] the JSON schema a decline's data must match
     # @!attribute [r] source
     #   @return [String, nil] the file the entry was read from
     Entry = Struct.new(:code, :kind, :description, :message, :data, :source, keyword_init: true) do
@@ -21,7 +21,7 @@ module Servus
       def data_schema
         return unless data
 
-        @data_schema ||= Servus::Schema.compile(data, context: "error #{code} data schema")
+        @data_schema ||= Servus::Schema.compile(data, context: "code #{code} data schema")
       end
     end
   end

@@ -25,7 +25,7 @@ class Treasury::TransferGold::Service < Servus::Base
     from_account.withdraw!(gold_dragons)
     to_account.deposit!(gold_dragons)
 
-    success(
+    complete(
       transferred: gold_dragons,
       from_balance: from_account.balance,
       to_balance: to_account.balance
@@ -203,10 +203,10 @@ class Referrals::Credit::Service < Servus::Base
   lazily :referrer, finds: User, optional: true
 
   def call
-    return success(credited: false) unless referrer
+    return complete(credited: false) unless referrer
 
     referrer.credit!(account)
-    success(credited: true)
+    complete(credited: true)
   end
 end
 ```
@@ -242,7 +242,7 @@ Couldn't find Account (from_account was nil)
 
 ### Missing record
 
-`.find` and `.find_by!` raise `ActiveRecord::RecordNotFound` as usual (with `optional: true`, the resolver uses `.find_by` and gives `nil`). Use `rescue_from` to convert these to failure responses:
+`.find` and `.find_by!` raise `ActiveRecord::RecordNotFound` as usual (with `optional: true`, the resolver uses `.find_by` and gives `nil`). Use `rescue_from` to convert these to declined responses:
 
 ```ruby
 class Service < Servus::Base
@@ -270,7 +270,7 @@ def call
   from_account.withdraw!(gold_dragons)
   to_account.deposit!(gold_dragons)
 
-  success(transferred: gold_dragons)
+  complete(transferred: gold_dragons)
 end
 
 private

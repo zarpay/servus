@@ -3,56 +3,56 @@
 require 'yaml'
 require 'did_you_mean'
 
-require_relative 'error'
-require_relative 'errors/exceptions'
-require_relative 'errors/kinds'
-require_relative 'errors/entry'
-require_relative 'errors/message'
-require_relative 'errors/loader'
-require_relative 'errors/catalog'
+require_relative 'reason'
+require_relative 'codes/exceptions'
+require_relative 'codes/kinds'
+require_relative 'codes/entry'
+require_relative 'codes/message'
+require_relative 'codes/loader'
+require_relative 'codes/catalog'
 
 module Servus
-  # The error catalog: the codes a team has declared, and how a failure is
-  # turned into a {Servus::Error} from one.
+  # The code catalog: the codes a team has declared, and how a decline is
+  # turned into a {Servus::Reason} from one.
   #
-  # @see Servus::Errors::Catalog
-  module Errors
+  # @see Servus::Codes::Catalog
+  module Codes
     class << self
       # Replaces the catalog, mainly for tests.
       attr_writer :catalog
 
-      # The catalog in use, read from +config.errors_path+ the first time it is needed.
+      # The catalog in use, read from +config.codes_path+ the first time it is needed.
       #
-      # @return [Servus::Errors::Catalog]
+      # @return [Servus::Codes::Catalog]
       def catalog
         @catalog ||= reload!
       end
 
       # Reads the catalog from disk again.
       #
-      # @return [Servus::Errors::Catalog]
+      # @return [Servus::Codes::Catalog]
       def reload!
         @catalog = Catalog.load(files)
       end
 
-      # The catalog files +config.errors_path+ matches, relative paths being
+      # The catalog files +config.codes_path+ matches, relative paths being
       # taken from +config.root+.
       #
       # @return [Array<String>]
       def files
-        Dir.glob(File.expand_path(Servus.config.errors_path, Servus.config.root))
+        Dir.glob(File.expand_path(Servus.config.codes_path, Servus.config.root))
       end
 
-      # Builds the error for a failure, from the full code of a catalog entry.
+      # Builds the reason for a decline, from the full code of a catalog entry.
       #
       # @param code [Symbol, String] a full catalog code, such as +:"treasury.insufficient_funds"+
-      # @param attributes [Hash] +message+, +data+ and +cause+, as {Servus::Error#initialize} takes them
-      # @return [Servus::Error]
+      # @param attributes [Hash] +message+, +data+ and +cause+, as {Servus::Reason#initialize} takes them
+      # @return [Servus::Reason]
       # @raise [UnknownCodeError] for a code that is not in the catalog
       def build(code, **attributes)
         entry = verify_code!(code)
 
-        Error.new(code: entry.code, kind: entry.kind, entry: entry, **attributes)
+        Reason.new(code: entry.code, kind: entry.kind, entry: entry, **attributes)
       end
 
       # @param code [Symbol, String]
@@ -65,7 +65,7 @@ module Servus
         entry
       end
 
-      # A name +on.failure+ and {Servus::Error#matches?} accept: a full code,
+      # A name +on.decline+ and {Servus::Reason#matches?} accept: a full code,
       # or a group of codes.
       #
       # @param name [Symbol, String]

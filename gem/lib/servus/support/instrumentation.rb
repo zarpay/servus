@@ -12,15 +12,15 @@ module Servus
     # - +causation_id+: what started it: the call it was made in, or the call
     #   or event that enqueued its job
     # - +correlation_id+: shared by every call and event in the chain
-    # - +outcome+: +:success+, +:failure+ or +:exception+
+    # - +outcome+: +:complete+, +:decline+ or +:exception+
     # - +response+: the {Servus::Response}, unless it raised
-    # - +code+, +kind+: the failure's, for a failure
+    # - +code+, +kind+: the reason's, for a decline
     # - +duration_ms+: how long the call took
     # - +db_queries+, +db_cached_queries+, +db_runtime_ms+: the database work
     #   done during the call, its nested calls included. Only with
     #   ActiveRecord, which counts them for Rails' own request log line.
     #
-    # +stream.servus+ carries +service+, +written+ and +error+.
+    # +stream.servus+ carries +service+, +written+ and +reason+.
     #
     # @api private
     module Instrumentation
@@ -50,7 +50,7 @@ module Servus
       end
 
       # Publishes a stream's +stream.servus+ notification. The block gets the
-      # payload and adds +written+ and +error+ to it when the stream ends.
+      # payload and adds +written+ and +reason+ to it when the stream ends.
       #
       # @param service_class [Class]
       # @yieldparam payload [Hash]
@@ -80,9 +80,9 @@ module Servus
       def outcome_of(response)
         {
           response: response,
-          outcome: response.success? ? :success : :failure,
-          code: response.error&.code,
-          kind: response.error&.kind
+          outcome: response.completed? ? :complete : :decline,
+          code: response.reason&.code,
+          kind: response.reason&.kind
         }
       end
 

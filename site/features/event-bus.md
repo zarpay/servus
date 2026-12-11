@@ -1,6 +1,6 @@
 # Events
 
-Services can emit events that trigger follow-up work without absorbing every downstream concern into the `call` method. One successful transfer can notify a ledger, send a receipt, and update analytics — without the transfer service knowing any of that exists.
+Services can emit events that trigger follow-up work without absorbing every downstream concern into the `call` method. One completed transfer can notify a ledger, send a receipt, and update analytics — without the transfer service knowing any of that exists.
 
 ## Emitting events
 
@@ -8,15 +8,15 @@ Declare events with the `emits` DSL. The framework fires them automatically afte
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
-  emits :gold_transferred_event, on: :success
-  emits :transfer_failed_event, on: :failure
+  emits :gold_transferred_event, on: :complete
+  emits :transfer_declined_event, on: :decline
   emits :transfer_error_event, on: :error!
 
   def call
     from_account.withdraw!(gold_dragons)
     to_account.deposit!(gold_dragons)
 
-    success(
+    complete(
       transferred: gold_dragons,
       from_balance: from_account.balance,
       to_balance: to_account.balance
@@ -29,9 +29,9 @@ end
 
 | Trigger | Payload |
 | --- | --- |
-| `:success` | `result.data` — the hash you passed to `success(...)` |
-| `:failure` | `result.error` — the [`Servus::Error`](/features/error-handling) |
-| `:error!` | `result.error` — emitted before the exception is raised |
+| `:complete` | `result.data` — the hash you passed to `complete(...)` |
+| `:decline` | `result.reason` — the [`Servus::Reason`](/features/error-handling) |
+| `:error!` | `result.reason` — emitted before the exception is raised |
 
 A payload is handed to jobs as well as subscribers, so keep it to values ActiveJob can serialize. Prefer ids to records: a record may be deleted before the job runs.
 
@@ -40,7 +40,7 @@ A payload is handed to jobs as well as subscribers, so keep it to values ActiveJ
 Override the default payload with a block:
 
 ```ruby
-emits :gold_transferred_event, on: :success do |result|
+emits :gold_transferred_event, on: :complete do |result|
   {
     from: result.data.from_balance,
     to: result.data.to_balance,
@@ -52,7 +52,7 @@ end
 Or a method reference:
 
 ```ruby
-emits :gold_transferred_event, on: :success, with: :transfer_payload
+emits :gold_transferred_event, on: :complete, with: :transfer_payload
 
 private
 
@@ -73,13 +73,13 @@ its own payload:
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
-  emits :gold_transferred_event, on: :success
+  emits :gold_transferred_event, on: :complete
 
-  emits :ledger_entry_recorded_event, on: :success do |result|
+  emits :ledger_entry_recorded_event, on: :complete do |result|
     { amount: result.data.transferred, balance: result.data.from_balance }
   end
 
-  emits :vault_audited_event, on: :success, with: :audit_payload
+  emits :vault_audited_event, on: :complete, with: :audit_payload
 
   private
 
@@ -106,7 +106,7 @@ condition on each — see below.
 
 Use `if:` or `unless:` to gate whether an event fires at runtime. When the condition is not met, the event is completely skipped — no payload is built, no validation runs, and nothing reaches the bus.
 
-Both options accept a **lambda/proc** or a **method reference** (Symbol). The condition always receives the `result` object, giving it access to `result.data`, `result.error`, `result.success?`, and `result.failure?`.
+Both options accept a **lambda/proc** or a **method reference** (Symbol). The condition always receives the `result` object, giving it access to `result.data`, `result.reason`, `result.completed?`, and `result.declined?`.
 
 ::: info Conditions vs payload builders
 The `&block` position on `emits` is already taken by the payload builder. Conditions must be passed as `if:` or `unless:` options — a proc/lambda or a Symbol naming a private instance method.
@@ -119,12 +119,12 @@ The event fires only when the lambda returns a truthy value:
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   # Only notify the Iron Bank for large transfers
-  emits :large_transfer_event, on: :success, if: ->(result) { result.data.transferred > 100 }
+  emits :large_transfer_event, on: :complete, if: ->(result) { result.data.transferred > 100 }
 
   def call
     from_account.withdraw!(gold_dragons)
     to_account.deposit!(gold_dragons)
-    success(transferred: gold_dragons, from_balance: from_account.balance, to_balance: to_account.balance)
+    complete(transferred: gold_dragons, from_balance: from_account.balance, to_balance: to_account.balance)
   end
 end
 ```
@@ -136,7 +136,7 @@ The event fires only when the lambda returns a falsy value:
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   # Skip the standard receipt for large transfers (they get a different event)
-  emits :standard_transfer_event, on: :success, unless: ->(result) { result.data.transferred > 100 }
+  emits :standard_transfer_event, on: :complete, unless: ->(result) { result.data.transferred > 100 }
 
   def call
     # ...
@@ -150,12 +150,12 @@ Pass a Symbol to call a private instance method. The method receives the same `r
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
-  emits :vip_transfer_event, on: :success, if: :vip_sender?
+  emits :vip_transfer_event, on: :complete, if: :vip_sender?
 
   def call
     from_account.withdraw!(gold_dragons)
     to_account.deposit!(gold_dragons)
-    success(transferred: gold_dragons, account_tier: from_account.tier)
+    complete(transferred: gold_dragons, account_tier: from_account.tier)
   end
 
   private
@@ -170,7 +170,7 @@ end
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
-  emits :transfer_failed_event, on: :failure, unless: :suspended_account?
+  emits :transfer_declined_event, on: :decline, unless: :suspended_account?
 
   def call
     # ...
@@ -179,7 +179,7 @@ class Treasury::TransferGold::Service < Servus::Base
   private
 
   def suspended_account?(result)
-    result.error.matches?(:"treasury.account_suspended")
+    result.reason.matches?(:"treasury.account_suspended")
   end
 end
 ```
@@ -190,7 +190,7 @@ Both conditions must pass for the event to emit. If either blocks, the event is 
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
-  emits :audit_transfer_event, on: :success,
+  emits :audit_transfer_event, on: :complete,
     if: ->(result) { result.data.transferred > 50 },
     unless: :internal_transfer?
 
@@ -268,7 +268,7 @@ end
 
 `queue:`, `wait:`, `wait_until:`, and `priority:` schedule the job, as [`set`](/features/async-execution#scheduling-one-call) does for one `call_async`. `if:` and `unless:` gate the invocation, as below. Any other option raises `ArgumentError` when the Event class loads, so a mistyped option fails on deploy rather than on the first emit.
 
-Running a reaction inline would put its latency and its failures back into the emitting service — an exception in a follow-up would propagate through a service that already succeeded, and its caller would never receive the result. That is the coupling events exist to remove, which is why the choice is gone rather than merely discouraged.
+Running a reaction inline would put its latency and its failures back into the emitting service — an exception in a follow-up would propagate through a service that already completed, and its caller would never receive the result. That is the coupling events exist to remove, which is why the choice is gone rather than merely discouraged.
 
 ::: warning Events require ActiveJob
 Because invocation always enqueues, an Event class that declares `enqueue` needs ActiveJob loaded. In Rails that is automatic. Elsewhere, emitting an event with a declaration raises `Servus::Events::Errors::AsyncBackendMissingError`. Servus's core — services, schemas, guards, and the bus itself — works without it. A job adapter for non-Rails hosts is planned.

@@ -6,7 +6,7 @@ require_relative 'controller'
 module Servus
   # Hooks Servus into a Rails application. Rails loads it when the gem is
   # required in an app: it adds the controller helpers, the async and lazily
-  # extensions, the rake tasks, and reloads the error catalog and event
+  # extensions, the rake tasks, and reloads the code catalog and event
   # classes whenever the app's code reloads.
   class Railtie < Rails::Railtie
     # A service called with arguments that break its schema is the client's mistake.
@@ -18,7 +18,7 @@ module Servus
       #
       # @return [void]
       def register_statuses
-        ActionDispatch::ExceptionWrapper.rescue_responses.merge!(EXCEPTION_STATUSES, Servus::Failure.statuses)
+        ActionDispatch::ExceptionWrapper.rescue_responses.merge!(EXCEPTION_STATUSES, Servus::Error.statuses)
       end
 
       # Registers every loaded Event class under its event name, inferring
@@ -55,8 +55,8 @@ module Servus
     end
 
     # Runs after the application's own initializers, so it sees the path they configure.
-    initializer 'servus.watch_error_catalog', after: :load_config_initializers do |app|
-      app.config.watchable_files.concat(Servus::Errors.files)
+    initializer 'servus.watch_code_catalog', after: :load_config_initializers do |app|
+      app.config.watchable_files.concat(Servus::Codes.files)
     end
 
     rake_tasks do
@@ -89,8 +89,8 @@ module Servus
     # Runs at boot, and again after the app's code reloads, in any
     # environment that reloads.
     config.to_prepare do
-      # Read the error catalog at boot, and again whenever one of its files changes.
-      Servus::Errors.reload!
+      # Read the code catalog at boot, and again whenever one of its files changes.
+      Servus::Codes.reload!
       Servus::Railtie.register_statuses
 
       # Forget events registered by classes that reloading has replaced, in

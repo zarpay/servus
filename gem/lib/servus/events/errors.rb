@@ -4,7 +4,7 @@ module Servus
   module Events
     # Errors raised while resolving or enqueueing event invocations. They are
     # configuration problems, so they are raised, never returned as a
-    # {Servus::Error}.
+    # {Servus::Reason}.
     module Errors
       # Base class for every event invocation error.
       class Error < StandardError; end

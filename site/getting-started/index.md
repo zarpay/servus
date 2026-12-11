@@ -12,7 +12,7 @@ gem 'servus'
 bundle install
 ```
 
-In a Rails application, the install generator writes a starter [error catalog](/features/error-catalog) and an initializer:
+In a Rails application, the install generator writes a starter [code catalog](/features/code-catalog) and an initializer:
 
 ```bash
 rails g servus:install
@@ -33,7 +33,7 @@ rails g servus:service treasury/transfer_gold from_account to_account gold_drago
 
 ## A basic service
 
-A Servus service inherits from `Servus::Base`, declares its arguments in a schema, defines `call`, and calls `success(...)` to return a `Response`.
+A Servus service inherits from `Servus::Base`, declares its arguments in a schema, defines `call`, and calls `complete(...)` to return a `Response`.
 
 ```ruby
 # app/services/treasury/transfer_gold/service.rb
@@ -54,7 +54,7 @@ module Treasury
         from_account.withdraw!(gold_dragons)
         to_account.deposit!(gold_dragons)
 
-        success(
+        complete(
           transferred: gold_dragons,
           from_balance: from_account.balance,
           to_balance: to_account.balance
@@ -89,25 +89,25 @@ Servus automatically logs every call with timing:
 
 ```
 Calling Treasury::TransferGold::Service with args: {:from_account=>#<Account id: 1>, :to_account=>#<Account id: 2>, :gold_dragons=>50}
-Treasury::TransferGold::Service succeeded in 13.2ms
+Treasury::TransferGold::Service completed in 13.2ms
 ```
 
 ## Reading the result
 
-Every service returns a `Response` with the same shape — `success?`, `data`, and `error`. Any hash passed to `success(...)` is deeply wrapped in a `DataObject`, so nested values are accessible as methods at any depth.
+Every service returns a `Response` with the same shape — `completed?`, `data`, and `reason`. Any hash passed to `complete(...)` is deeply wrapped in a `DataObject`, so nested values are accessible as methods at any depth.
 
 ```ruby
-puts result.success?          # => true
+puts result.completed?          # => true
 puts result.data.transferred  # => 50
 puts result.data.from_balance # => 950
 puts result.data.to_balance   # => 550
-puts result.error             # => nil
+puts result.reason             # => nil
 ```
 
 | Method | Returns |
 | --- | --- |
-| `result.success?` | `true` or `false` |
-| `result.data` | A `DataObject` wrapping the success payload, read with dot accessors |
-| `result.error` | `nil` on success, a `Servus::Error` on failure |
+| `result.completed?` | `true` or `false` |
+| `result.data` | A `DataObject` wrapping the completed payload, read with dot accessors |
+| `result.reason` | `nil` when it completes, a `Servus::Reason` when it declines |
 
 This is Servus at its simplest — but there's much more. Schema validation, guards, events, async execution, lazy resolvers, and declarative error handling all layer onto the same interface. The core stays the same: one class, one `.call`, one response.

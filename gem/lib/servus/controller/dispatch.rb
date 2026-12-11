@@ -15,35 +15,35 @@ module Servus
         @handlers   = handlers
       end
 
-      # @return [Object] the data of a success, or the value of the handler that ran
-      # @raise [Servus::Failure] for a failure no handler matches
+      # @return [Object] the data of a completion, or the value of the handler that ran
+      # @raise [Servus::Error] for a decline no handler matches
       def call
-        if @response.success?
-          handle_success
+        if @response.completed?
+          handle_completed
         else
-          handle_failure
+          handle_declined
         end
       end
 
       private
 
-      # A success without a handler is left to the action, which gets the data.
-      def handle_success
-        handler = @handlers.success_block
+      # A completion without a handler is left to the action, which gets the data.
+      def handle_completed
+        handler = @handlers.complete_block
         return @response.data unless handler
 
         finish handler.call(@response.data)
       end
 
-      # A failure without a handler raises. So does one whose handler has no
+      # A decline without a handler raises. So does one whose handler has no
       # +respond_to+ branch for the request's format.
-      def handle_failure
-        handler = @handlers.failure_block_for(@response.error)
-        raise Failure.for(@response) unless handler
+      def handle_declined
+        handler = @handlers.decline_block_for(@response.reason)
+        raise Error.for(@response) unless handler
 
-        finish handler.call(@response.error)
+        finish handler.call(@response.reason)
       rescue ActionController::UnknownFormat
-        raise Failure.for(@response)
+        raise Error.for(@response)
       end
 
       # A handler that rendered ends the action. One that did not gives its value back.

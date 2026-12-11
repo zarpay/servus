@@ -24,12 +24,12 @@ module Treasury
           to_account: to_account,
           gold_dragons: gold_dragons
         )
-        return transfer unless transfer.success?
+        return transfer unless transfer.completed?
 
         receipt = Ravens::DispatchReceipt::Service.call(transfer_id: transfer.data.id)
-        return receipt unless receipt.success?
+        return receipt unless receipt.completed?
 
-        success(transfer_id: transfer.data.id)
+        complete(transfer_id: transfer.data.id)
       end
     end
   end
@@ -38,22 +38,22 @@ end
 
 There is one way to invoke a service and one way to handle what it returns. The
 whole control flow is on the page: which calls happen, in what order, and what a
-failure does to the rest of the method.
+decline does to the rest of the method.
 
-## Passing a failure through
+## Passing a decline through
 
-`return result unless result.success?` returns the sub-service's failure
-`Response` unchanged — same error object, with its `code`, `kind`, message and
+`return result unless result.completed?` returns the sub-service's declined
+`Response` unchanged — same reason, with its `code`, `kind`, message and
 data. The outer service's caller receives it as though they had invoked the
-sub-service directly, so a `:not_found` failure three services deep still
+sub-service directly, so a `:not_found` decline three services deep still
 reaches the controller as a 404.
 
 That's usually what you want. It's worth writing out, because the alternative is
 a reader having to know that some other construct decided it for them.
 
-## Handling a failure instead
+## Handling a decline instead
 
-When the outer service has something to add — a fallback, a retry, an error
+When the outer service has something to add — a fallback, a retry, a reason
 specific to its own domain — branch on the result. Here an expired card gets one
 more try, with the backup card on file:
 
@@ -61,17 +61,17 @@ more try, with the backup card on file:
 def call
   result = Payments::ChargeCard::Service.call(card: card, amount: gold_dragons)
 
-  if result.failure? && result.error.matches?(:"payments.card.expired") && backup_card
+  if result.declined? && result.reason.matches?(:"payments.card.expired") && backup_card
     result = Payments::ChargeCard::Service.call(card: backup_card, amount: gold_dragons)
   end
-  return success(charge_id: result.data.id) if result.success?
+  return complete(charge_id: result.data.id) if result.completed?
 
-  # Let other failures pass through untouched
+  # Let other declines pass through untouched
   result
 end
 ```
 
-To fail with an error of its own instead, the outer service calls `failure`,
+To decline with a code of its own instead, the outer service calls `decline`,
 which ends it where it is called.
 
 Pass-through and handling share a shape, so moving between them is a one-line
@@ -80,7 +80,7 @@ change rather than a switch between two different calling conventions.
 ## Preconditions belong in guards
 
 Composition is for invoking other services. When you're enforcing a
-precondition rather than calling something, write `failure(...) unless ...`, or,
+precondition rather than calling something, write `decline(...) unless ...`, or,
 for a rule several services share, a [guard](/features/guards):
 `SomeGuard.enforce!(...)` ends the service without any branching at all.
 
@@ -94,22 +94,22 @@ covers that boundary:
 class UsersController < ApplicationController
   def create
     call_service Services::CreateUser::Service, user_params do |on|
-      on.success { |data| redirect_to user_path(data.user_id) }
-      on.failure(kind: :unprocessable) { |error| @error = error; render :new, status: :unprocessable_entity }
+      on.complete { |data| redirect_to user_path(data.user_id) }
+      on.decline(kind: :unprocessable) { |reason| @reason = reason; render :new, status: :unprocessable_entity }
     end
   end
 end
 ```
 
-The action says what each outcome renders, and a failure it does not handle
-raises `Servus::Failure`.
+The action says what each outcome renders, and a decline it does not handle
+raises `Servus::Error`.
 
 Anywhere else — a webhook handler, a rake task — call the service directly and
 raise the same way:
 
 ```ruby
 result = Payments::RecordWebhook::Service.call(event: event)
-raise Servus::Failure.for(result) unless result.success?
+raise Servus::Error.for(result) unless result.completed?
 ```
 
 ## One way in
@@ -118,6 +118,6 @@ A service has a single public entry point: `.call(**args)`. A controller, a job,
 an event router, another service — all invoke it identically and all get back
 the same `Response`.
 
-There is no second helper that returns `data` and jumps away on failure, and no
+There is no second helper that returns `data` and jumps away on a decline, and no
 chaining method on `Response`. Writing `.call` and an explicit `return` or `raise` costs a line and makes the
 control flow something you can see rather than something you have to know.

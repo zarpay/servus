@@ -9,8 +9,8 @@ module Servus
   # A service was called with arguments that break its +arguments+ schema.
   class InvalidArgumentsError < ValidationError; end
 
-  # A service returned a response that breaks its +result+ or +failure+
-  # schema, or the +data+ schema of its error's catalog entry.
+  # A service returned a response that breaks its +result+ or +decline+
+  # schema, or the +data+ schema of its reason's catalog entry.
   class InvalidResultError < ValidationError; end
 
   # A stream wrote a value that breaks its service's +stream+ schema.

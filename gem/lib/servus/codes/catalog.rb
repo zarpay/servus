@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module Servus
-  module Errors
-    # The errors a team has catalogued, read from YAML.
+  module Codes
+    # The codes a team has catalogued, read from YAML.
     #
     #   kinds:
     #     payment_required: 402
@@ -17,7 +17,7 @@ module Servus
     # Under +errors+, a hash with a +kind+ key is an entry and any other hash
     # is a group. An entry's code is the dotted path to it.
     class Catalog
-      # @return [Servus::Errors::Kinds]
+      # @return [Servus::Codes::Kinds]
       attr_reader :kinds
 
       class << self

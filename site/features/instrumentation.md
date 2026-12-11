@@ -24,7 +24,7 @@ Servus writes its own [log lines](/features/logging) from these notifications, s
 | `correlation_id` | Shared by every call and event in the chain (see [Context](/features/context)) |
 | `outcome` | One symbol for how the call ended (see below) |
 | `response` | The `Servus::Response`, when the call returns one |
-| `code`, `kind` | The failure's code and kind, for a failure; `nil` for a success. Not set when the call raised, `error!` included |
+| `code`, `kind` | The reason's code and kind, for a decline; `nil` when the call completed. Not set when the call raised, `error!` included |
 | `duration_ms` | How long the call took, in milliseconds, on the monotonic clock |
 | `db_queries`, `db_cached_queries` | How many SQL queries the call ran, and how many of them the query cache answered. Only with ActiveRecord |
 | `db_runtime_ms` | How long those queries took, in milliseconds. Only with ActiveRecord |
@@ -38,8 +38,8 @@ The database figures come from ActiveRecord's own counters, the ones behind the 
 
 | Outcome | When |
 | --- | --- |
-| `:success` | The response is a success |
-| `:failure` | A failure response: `failure`, a guard's `enforce!`, or an exception that `rescue_from` handles |
+| `:complete` | The service completed |
+| `:decline` | The service declined: `decline`, a guard's `enforce!`, or an exception that `rescue_from` handles |
 | `:exception` | An exception raised out of the call, or a `throw` through it |
 
 When a schema check fails, the outcome is `:exception` and `exception_object` tells you which check failed:
@@ -47,7 +47,7 @@ When a schema check fails, the outcome is `:exception` and `exception_object` te
 | Error | When |
 | --- | --- |
 | `Servus::InvalidArgumentsError` | The arguments failed their schema |
-| `Servus::InvalidResultError` | The result (or failure data) failed its schema |
+| `Servus::InvalidResultError` | The result (or a decline's reason) failed its schema |
 | `Servus::InvalidEventError` | An emitted event's payload failed its schema |
 
 All three are subclasses of `ValidationError`, so `rescue Servus::ValidationError` catches them. A service's `rescue_from` never does.
@@ -60,8 +60,8 @@ Sent when a stream is read, which is after the `call.servus` of the call that re
 | --- | --- |
 | `service` | The service class |
 | `written` | How many values were written |
-| `error` | The `Servus::Error` the stream failed with, or `nil` |
-| `exception`, `exception_object` | Set by ActiveSupport when reading raises, also when the reader's own code raised. `written` and `error` are then not set |
+| `reason` | The `Servus::Reason` the stream declined with, or `nil` |
+| `exception`, `exception_object` | Set by ActiveSupport when reading raises, also when the reader's own code raised. `written` and `reason` are then not set |
 
 ## enqueue.servus
 

@@ -1,6 +1,6 @@
 # Manifest
 
-`Servus.manifest` describes everything Servus knows about an application: its services, events, guards and error catalog. It is plain data, ready for JSON, so a script, a test or a tool can read what services exist, what they take, what they emit and how they fail, without running them.
+`Servus.manifest` describes everything Servus knows about an application: its services, events, guards and code catalog. It is plain data, ready for JSON, so a script, a test or a tool can read what services exist, what they take, what they emit and how they fail, without running them.
 
 ```ruby
 manifest = Servus.manifest
@@ -104,7 +104,7 @@ One entry per guard, by `name`.
 
 ### Errors
 
-The [error catalog](/features/error-catalog): `kinds`, each kind with its status, and `codes`, one entry per code:
+The [code catalog](/features/code-catalog): `kinds`, each kind with its status, and `codes`, one entry per code:
 
 ```json
 {

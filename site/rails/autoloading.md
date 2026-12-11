@@ -44,7 +44,7 @@ The Railtie also wires up additional features when their dependencies are availa
 | Extension | Loads when | What it adds |
 | --- | --- | --- |
 | Controllers | `ActionController` loads | `call_service`, `stream_body` and `stream_sse` on all controllers |
-| Error catalog | Every boot, and on reload in development | Reads `config/servus/errors.yml` (or `config.errors_path`), watches the files it matched for changes, and tells Rails the HTTP status of each `Servus::Failure` and of `Servus::InvalidArgumentsError` |
+| Error catalog | Every boot, and on reload in development | Reads `config/servus/errors.yml` (or `config.codes_path`), watches the files it matched for changes, and tells Rails the HTTP status of each `Servus::Error` and of `Servus::InvalidArgumentsError` |
 | Async execution | `ActiveJob` loads | `.call_async`, `.set` and `async` on all services, which event `enqueue` declarations use |
 | Lazy resolvers | `ActiveRecord` loads | `lazily` DSL on all services |
 

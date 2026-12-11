@@ -4,8 +4,8 @@
 # Docs: https://zarpay.github.io/servus/rails/configuration
 
 Servus.configure do |config|
-  # Where the error catalog is read from: a file, or a glob of files.
-  # config.errors_path = 'config/servus/errors/**/*.yml'
+  # Where the code catalog is read from: a file, or a glob of files.
+  # config.codes_path = 'config/servus/codes/**/*.yml'
 
   # Keeps sensitive arguments out of the service-call log lines.
   # config.log_filter_parameters = Rails.application.config.filter_parameters

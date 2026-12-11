@@ -6,9 +6,9 @@ module Servus
     # so +call+ needs no begin/rescue blocks.
     module Rescuer
       # Servus's own exceptions are never rescued: +error!+ must reach the
-      # caller, and a broken schema is a bug, not a failure.
+      # caller, and a broken schema is a bug, not a decline.
       NEVER_RESCUED = [
-        Servus::Failure,
+        Servus::Error,
         Servus::ValidationError
       ].freeze
 
@@ -27,7 +27,7 @@ module Servus
         # @param service_class [Class]
         # @param exception [StandardError]
         # @return [Servus::Response, nil] nil when nothing was declared for it,
-        #   or its block returned neither a success nor a failure
+        #   or its block returned neither a completion nor a decline
         # @api private
         def response_for(service_class, exception)
           return if NEVER_RESCUED.any? { |servus_class| exception.is_a?(servus_class) }
@@ -41,7 +41,7 @@ module Servus
       end
 
       # One +rescue_from+ declaration: the exceptions it covers, and either
-      # the code they fail with, or the block that decides.
+      # the code they decline with, or the block that decides.
       #
       # @api private
       Declaration = Struct.new(:exceptions, :use, :handler) do
@@ -50,8 +50,8 @@ module Servus
         end
       end
 
-      # What a +rescue_from+ block runs in: +success+ and +failure+ work as
-      # they do in the service, and a failure keeps the exception as its cause.
+      # What a +rescue_from+ block runs in: +complete+ and +decline+ work as
+      # they do in the service, and a decline keeps the exception as its cause.
       #
       # @api private
       class BlockContext
@@ -63,15 +63,15 @@ module Servus
         end
 
         # @param declaration [Declaration]
-        # @return [Object] what its block returned or ended with, or the failure its +use:+ names
+        # @return [Object] what its block returned or ended with, or the decline its +use:+ names
         def respond(declaration)
-          return failure_response(declaration.use) unless declaration.handler
+          return declined_response(declaration.use) unless declaration.handler
 
           # The block either returns a value, or ends early by throwing a
-          # failure (+failure+ or a guard's +enforce!+). The flag tells which.
+          # decline (+decline+ or a guard's +enforce!+). The flag tells which.
           block_returned = false
 
-          result = catch(:service_failure) do
+          result = catch(:service_declined) do
             value = instance_exec(@exception, &declaration.handler)
 
             block_returned = true
@@ -84,17 +84,17 @@ module Servus
 
         private
 
-        # A failure the block ended with. One from +failure+ already has the
+        # A decline the block ended with. One from +decline+ already has the
         # exception as its cause. One from a guard's +enforce!+ was built
         # without it, so it gets it here.
         def with_cause(response)
-          return response unless response.error && response.error.cause.nil?
+          return response unless response.reason && response.reason.cause.nil?
 
-          Response.new(error: response.error.with_cause(@exception))
+          Response.new(reason: response.reason.with_cause(@exception))
         end
 
-        # Every failure the block makes keeps the exception as its cause.
-        def failure_attributes
+        # Every decline the block makes keeps the exception as its cause.
+        def reason_attributes
           { cause: @exception }
         end
       end
@@ -103,10 +103,10 @@ module Servus
       module ClassMethods
         # Declares exceptions that become a response instead of propagating.
         #
-        # Without a block, the exception becomes a failure with the code
-        # +use+ names, and is kept as the error's +cause+. With a block, the
-        # block receives the exception and returns a +success+ or calls
-        # +failure+.
+        # Without a block, the exception becomes a decline with the code
+        # +use+ names, and is kept as the reason's +cause+. With a block, the
+        # block receives the exception and returns +complete(...)+ or calls
+        # +decline+.
         #
         # @param errors [Array<Class>] the exception classes to rescue
         # @param use [Symbol, nil] the full code of a catalog entry; required without a block
@@ -115,13 +115,13 @@ module Servus
         # @raise [ArgumentError] when given neither +use:+ nor a block
         #
         # A +use:+ code missing from the catalog raises
-        # {Servus::Errors::UnknownCodeError} when an exception is rescued with it.
+        # {Servus::Codes::UnknownCodeError} when an exception is rescued with it.
         #
         # @example
         #   rescue_from Net::OpenTimeout, Timeout::Error, use: :"ledger.unavailable"
         #
         #   rescue_from ActiveRecord::RecordInvalid do |exception|
-        #     failure(:"records.invalid", data: { errors: exception.record.errors.to_hash })
+        #     decline(:"records.invalid", data: { errors: exception.record.errors.to_hash })
         #   end
         def rescue_from(*errors, use: nil, &block)
           raise ArgumentError, 'rescue_from needs use: with a code, or a block' unless use || block

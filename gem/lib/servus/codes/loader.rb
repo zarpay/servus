@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Servus
-  module Errors
+  module Codes
     # Reads catalog files into a {Catalog}, and refuses a file that cannot be
     # used as written. Used by {Catalog.load}.
     #

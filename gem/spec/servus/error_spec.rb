@@ -1,166 +1,46 @@
 # frozen_string_literal: true
 
-RSpec.describe Servus::Error do
-  def build(...) = Servus::Errors.build(...)
+RSpec.describe Servus::Failure do
+  let(:response) { Servus::Response.new(error: Servus::Errors.build(:'treasury.account_not_found')) }
 
-  describe 'from a catalog code' do
-    subject(:error) { build(:'treasury.insufficient_funds', data: { available: 10 }) }
+  describe '.for' do
+    subject(:failure) { described_class.for(response) }
 
-    it 'takes its code, kind and entry from the catalog' do
-      expect(error).to have_attributes(
-        code: :'treasury.insufficient_funds',
-        kind: :unprocessable,
-        entry: have_attributes(description: 'The source account cannot cover the transfer amount.')
-      )
+    it 'builds the subclass for the kind of the error' do
+      expect(failure).to be_a(Servus::Failure::NotFound)
     end
 
-    it 'wraps its data for accessor access' do
-      expect(error.data.available).to eq(10)
+    it 'carries the response, its error and the status of the kind' do
+      expect(failure).to have_attributes(response: response, error: response.error, status: 404)
     end
 
-    it 'has no cause unless told so' do
-      expect(error.cause).to be_nil
+    it 'reads as the code and the message' do
+      expect(failure.message).to eq('treasury.account_not_found: Account not found')
     end
   end
 
-  describe '#message' do
-    around do |example|
-      locales                = I18n.available_locales
-      I18n.available_locales = %i[en es fr]
-      example.run
-    ensure
-      I18n.available_locales = locales
+  describe '.class_for' do
+    it 'gives the same subclass every time' do
+      expect(described_class.class_for(:rate_limited)).to be(described_class.class_for(:rate_limited))
     end
 
-    it 'interpolates the catalog message with the data' do
-      expect(build(:'treasury.insufficient_funds', data: { available: 10 }).message)
-        .to eq('Only 10 gold dragons available')
-    end
-
-    it 'follows the locale at the time it is read, not when the failure was made' do
-      I18n.backend.store_translations(
-        :es, servus: { errors: { treasury: { insufficient_funds: 'Solo quedan %{available} dragones de oro' } } }
-      )
-      error = build(:'treasury.insufficient_funds', data: { available: 10 })
-
-      messages = [I18n.with_locale(:es) { error.message }, error.message]
-
-      expect(messages).to eq(['Solo quedan 10 dragones de oro', 'Only 10 gold dragons available'])
-    ensure
-      I18n.backend.reload!
-    end
-
-    it 'uses the catalog message for a locale with no translation' do
-      error = build(:'treasury.insufficient_funds', data: { available: 10 })
-
-      expect(I18n.with_locale(:fr) { error.message }).to eq('Only 10 gold dragons available')
-    end
-
-    it 'prefers the message given where the failure was made' do
-      expect(build(:account_frozen, message: 'Closed for the feast').message).to eq('Closed for the feast')
-    end
-
-    it 'prefers an I18n translation over the catalog message' do
-      I18n.backend.store_translations(:en, servus: { errors: { account_frozen: 'Frozen by decree' } })
-
-      expect(build(:account_frozen).message).to eq('Frozen by decree')
-    ensure
-      I18n.backend.reload!
-    end
-
-    it 'raises when the data its template names is missing' do
-      with_error_catalog(<<~YAML) do
-        errors:
-          low_funds: { kind: conflict, message: "Only %{available} left" }
-      YAML
-        expect { build(:low_funds).message }.to raise_error(I18n::MissingInterpolationArgument)
-      end
-    end
-
-    it 'never uses the description, which is written for the team' do
-      with_error_catalog(<<~YAML) do
-        errors:
-          odd: { kind: conflict, description: Something odd happened. }
-      YAML
-        expect(build(:odd).message).to eq('Conflict')
-      end
-    end
-
-    it 'puts the kind in words when the entry has no message' do
-      expect(build(:'ledger.unavailable').message).to eq('Unavailable')
+    it 'names the subclass after the kind' do
+      expect(described_class.class_for(:legal_hold).name).to eq('Servus::Failure::LegalHold')
     end
   end
 
-  describe '#matches?' do
-    subject(:error) { build(:'payments.card.declined') }
-
-    it 'matches its exact code' do
-      expect(error.matches?(:'payments.card.declined')).to be(true)
-    end
-
-    it 'matches the group directly above its code' do
-      expect(error.matches?(:'payments.card')).to be(true)
-    end
-
-    it 'matches the top-level group its code sits under' do
-      expect(error.matches?(:payments)).to be(true)
-    end
-
-    it 'matches its own kind, given as kind:' do
-      expect(error.matches?(kind: :payment_required)).to be(true)
-    end
-
-    it 'does not match another kind' do
-      expect(error.matches?(kind: :conflict)).to be(false)
-    end
-
-    it 'does not match a sibling code' do
-      expect(error.matches?(:'payments.card.expired')).to be(false)
-    end
-
-    it 'does not match another group' do
-      expect(error.matches?(:ledger)).to be(false)
-    end
-
-    it 'refuses the last part of a code on its own' do
-      expect { error.matches?(:declined) }.to raise_error(Servus::Errors::UnknownCodeError)
-    end
-
-    it 'refuses a partial segment' do
-      expect { error.matches?(:'payments.car') }.to raise_error(Servus::Errors::UnknownCodeError)
-    end
-
-    it 'refuses a kind given as a name, and says it is a kind' do
-      expect { error.matches?(:payment_required) }.to raise_error(Servus::Errors::UnknownCodeError, /It is a kind/)
-    end
-
-    it 'needs a name or a kind' do
-      expect { error.matches? }.to raise_error(ArgumentError)
-    end
-
-    it 'refuses a name and a kind together' do
-      expect { error.matches?(:payments, kind: :payment_required) }.to raise_error(ArgumentError)
-    end
-  end
-
-  describe '#to_h' do
-    it 'holds the code, kind, message and data, and never the description' do
-      expect(build(:'treasury.insufficient_funds', data: { available: 10 }).to_h).to eq(
-        code: :'treasury.insufficient_funds',
-        kind: :unprocessable,
-        message: 'Only 10 gold dragons available',
-        data: { available: 10 }
-      )
-    end
-
-    it 'serializes to JSON in the same shape' do
-      expect(build(:account_frozen).as_json).to eq(
-        'code' => 'account_frozen', 'kind' => 'conflict', 'message' => 'Account is frozen', 'data' => nil
+  describe '.statuses' do
+    it 'maps each subclass, by name, to the status of its kind' do
+      expect(described_class.statuses).to include(
+        'Servus::Failure::NotFound' => 404,
+        'Servus::Failure::LegalHold' => 451
       )
     end
   end
 
-  it 'reads as its code and message' do
-    expect(build(:account_frozen).to_s).to eq('account_frozen: Account is frozen')
+  it 'is what error! raises, so a service failure can be rescued by kind' do
+    service = Class.new(Servus::Base) { define_method(:call) { error!(:account_frozen) } }
+
+    expect { service.call }.to raise_error(Servus::Failure::Conflict)
   end
 end

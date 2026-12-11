@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 module Servus
-  module Errors
-    # A failure, a handler or a matcher named a code that is not in the
-    # error catalog.
+  module Codes
+    # A decline, a handler or a matcher named a code that is not in the
+    # code catalog.
     class UnknownCodeError < StandardError
-      MESSAGE    = '%<name>s is not a code in the error catalog.'
+      MESSAGE    = '%<name>s is not a code in the code catalog.'
       SUGGESTION = ' Did you mean %<suggestions>s?'
       KIND       = ' It is a kind: name a catalog code whose kind is %<name>s, or match it with kind:.'
 

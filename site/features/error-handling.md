@@ -1,24 +1,24 @@
 # Error Handling
 
-Servus distinguishes between two kinds of problems: business failures that callers should handle, and system exceptions that indicate bugs or infrastructure issues.
+Servus distinguishes between two things: a service that declines, an ordinary outcome its callers handle, and an error, an exception that indicates a bug or an infrastructure issue.
 
-A business failure is a value, not an exception. It is named by a **code** your team declares in the [error catalog](/features/error-catalog), and it belongs to a **kind**: a broad category such as `:not_found` or `:unprocessable`.
+A decline is a value, not an exception. It is named by a **code** your team declares in the [code catalog](/features/code-catalog), and its reason belongs to a **kind**: a broad category such as `:not_found` or `:unprocessable`.
 
-## `failure()` — expected business conditions
+## `decline()` — expected business conditions
 
-Use `failure` when the domain expects the condition — insufficient funds, invalid state, a rule that prevents the action. The caller receives a `Response` and can branch on `success?`.
+Use `decline` when the domain expects the condition — insufficient funds, invalid state, a rule that prevents the action. The caller receives a `Response` and can branch on `completed?`.
 
-`failure` ends the service where it is called. Nothing after it runs, so there is no `return` in front of it:
+`decline` ends the service where it is called. Nothing after it runs, so there is no `return` in front of it:
 
 ```ruby
 def call
-  failure(:"treasury.same_account") if from_account == to_account
-  failure(:"treasury.insufficient_funds", data: { available: from_account.balance }) if short?
+  decline(:"treasury.same_account") if from_account == to_account
+  decline(:"treasury.insufficient_funds", data: { available: from_account.balance }) if short?
 
   from_account.withdraw!(gold_dragons)
   to_account.deposit!(gold_dragons)
 
-  success(
+  complete(
     transferred: gold_dragons,
     from_balance: from_account.balance,
     to_balance: to_account.balance
@@ -48,11 +48,11 @@ errors:
           required: { type: integer }
 ```
 
-Every failure has an entry. A code that is not in the catalog raises `Servus::Errors::UnknownCodeError`. The message suggests the full code when one ends the same way (`Did you mean :"treasury.insufficient_funds"?`), and says so when the name is a kind. Text goes in `message:`, never in the code's place.
+Every decline has an entry. A code that is not in the catalog raises `Servus::Codes::UnknownCodeError`. The message suggests the full code when one ends the same way (`Did you mean :"treasury.insufficient_funds"?`), and says so when the name is a kind. Text goes in `message:`, never in the code's place.
 
 ### Ending the service from a method
 
-`failure` works anywhere `call` reaches, including a private method, so each check can live in a named method and `call` reads as a list of steps:
+`decline` works anywhere `call` reaches, including a private method, so each check can live in a named method and `call` reads as a list of steps:
 
 ```ruby
 def call
@@ -62,33 +62,33 @@ def call
   from_account.withdraw!(gold_dragons)
   to_account.deposit!(gold_dragons)
 
-  success(transferred: gold_dragons)
+  complete(transferred: gold_dragons)
 end
 
 private
 
 def distinct_accounts!
-  failure(:"treasury.same_account") if from_account == to_account
+  decline(:"treasury.same_account") if from_account == to_account
 end
 
 def funds_available!
-  failure(:"treasury.insufficient_funds", data: { available: from_account.balance }) if from_account.balance < gold_dragons
+  decline(:"treasury.insufficient_funds", data: { available: from_account.balance }) if from_account.balance < gold_dragons
 end
 ```
 
-A [guard's](/features/guards) `enforce!` ends the service the same way, from anywhere `failure` can.
+A [guard's](/features/guards) `enforce!` ends the service the same way, from anywhere `decline` can.
 
-From `call` or any method it calls, the response is validated against the catalog entry's data schema and the service's failure schema, logged, and emits `on: :failure` events.
+From `call` or any method it calls, the response is validated against the catalog entry's data schema and the service's decline schema, logged, and emits `on: :decline` events.
 
-It is a `throw`, not an exception. `rescue` inside the service does not catch it, `ensure` still runs, and `rescue_from` never sees it. A `failure` in a nested service ends only that service; the outer one receives a failed `Response`.
+It is a `throw`, not an exception. `rescue` inside the service does not catch it, `ensure` still runs, and `rescue_from` never sees it. A `decline` in a nested service ends only that service; the outer one receives a declined `Response`.
 
 ::: warning Inside a database transaction
-`failure` and a guard's `enforce!` are control flow, not exceptions. Leaving an ActiveRecord `transaction` or `with_lock` block with one **commits** it, as leaving it with `throw`, `return` or `break` does. Run checks before the first write. When writes must be undone, raise: `error!`, or `ActiveRecord::Rollback`.
+`decline` and a guard's `enforce!` are control flow, not exceptions. Leaving an ActiveRecord `transaction` or `with_lock` block with one **commits** it, as leaving it with `throw`, `return` or `break` does. Run checks before the first write. When writes must be undone, raise: `error!`, or `ActiveRecord::Rollback`.
 :::
 
 ### Kinds
 
-The most used kinds are below; the [catalog page](/features/error-catalog#kinds) lists them all. The status is what the Rails layer answers with; the core uses the names only.
+The most used kinds are below; the [catalog page](/features/code-catalog#kinds) lists them all. The status is what the Rails layer answers with; the core uses the names only.
 
 | Kind | HTTP status |
 | --- | --- |
@@ -101,61 +101,61 @@ The most used kinds are below; the [catalog page](/features/error-catalog#kinds)
 | `:internal` | 500 |
 | `:unavailable` | 503 |
 
-Add your own, or change a status, in the catalog's [`kinds:` section](/features/error-catalog#kinds). A kind is never a failure's code: it comes from the entry.
+Add your own, or change a status, in the catalog's [`kinds:` section](/features/code-catalog#kinds). A kind is never a decline's code: it comes from the entry.
 
 ### Overriding the message
 
-`message:` replaces the catalog's message for one failure:
+`message:` replaces the catalog's message for one decline:
 
 ```ruby
-failure(:"treasury.insufficient_funds", data: { available: 10 }, message: "The Iron Bank will not cover this")
+decline(:"treasury.insufficient_funds", data: { available: 10 }, message: "The Iron Bank will not cover this")
 ```
 
-### Failure with structured data
+### Decline with structured data
 
 Use `data:` to attach structured information. A Hash is wrapped in a `DataObject`, and catalog messages are interpolated with it:
 
 ```ruby
-failure(:"treasury.insufficient_funds", data: { available: 10, required: 50 })
+decline(:"treasury.insufficient_funds", data: { available: 10, required: 50 })
 
 # Caller can access:
-result.error.message         # => "Only 10 gold dragons available"
-result.error.data.available  # => 10
-result.error.data.required   # => 50
+result.reason.message         # => "Only 10 gold dragons available"
+result.reason.data.available  # => 10
+result.reason.data.required   # => 50
 ```
 
-Failure data lives on the error. `result.data` is `nil` for a failed response.
+Decline data lives on the reason. `result.data` is `nil` for a declined response.
 
-## The error
+## The reason
 
-`result.error` is a `Servus::Error`:
+`result.reason` is a `Servus::Reason`:
 
 ```ruby
-error = result.error
+reason = result.reason
 
-error.code     # => :"treasury.insufficient_funds"
-error.kind     # => :unprocessable
-error.message  # => "Only 10 gold dragons available"
-error.data     # => { available: 10, required: 50 }, read as error.data.available
-error.cause    # => nil, or the exception rescue_from converted
-error.to_h     # => { code: ..., kind: ..., message: ..., data: { available: 10, required: 50 } }
+reason.code     # => :"treasury.insufficient_funds"
+reason.kind     # => :unprocessable
+reason.message  # => "Only 10 gold dragons available"
+reason.data     # => { available: 10, required: 50 }, read as reason.data.available
+reason.cause    # => nil, or the exception rescue_from converted
+reason.to_h     # => { code: ..., kind: ..., message: ..., data: { available: 10, required: 50 } }
 ```
 
 `matches?` takes a full code, or a group the code sits under, or `kind:`:
 
 ```ruby
-error.matches?(:"treasury.insufficient_funds")  # => true, the code
-error.matches?(:treasury)                       # => true, a group
-error.matches?(kind: :unprocessable)            # => true, the kind
+reason.matches?(:"treasury.insufficient_funds")  # => true, the code
+reason.matches?(:treasury)                       # => true, a group
+reason.matches?(kind: :unprocessable)            # => true, the kind
 ```
 
-A name that is neither a code nor a group in the catalog raises `Servus::Errors::UnknownCodeError`, so a typo fails loudly instead of matching nothing. An unknown kind raises `ArgumentError`.
+A name that is neither a code nor a group in the catalog raises `Servus::Codes::UnknownCodeError`, so a typo raises instead of matching nothing. An unknown kind raises `ArgumentError`.
 
 The message is resolved when it is read, so it follows the reader's locale.
 
 ## `error!()` — exceptional halts
 
-Use `error!` when something is genuinely broken and the service cannot continue. It takes a code and an optional `message:`, emits any `on: :error!` events, and raises `Servus::Failure`:
+Use `error!` when something is genuinely broken and the service cannot continue. It takes a code and an optional `message:`, emits any `on: :error!` events, and raises `Servus::Error`:
 
 ```ruby
 def call
@@ -166,22 +166,22 @@ def call
 end
 ```
 
-The exception carries the response the service would have ended with:
+The exception carries the declined response the service would have ended with, and its reason:
 
 ```ruby
 begin
   Treasury::TransferGold::Service.call(**params)
-rescue Servus::Failure => e
-  e.error.code   # => :"treasury.ledger_unbalanced"
-  e.error.kind   # => :internal
-  e.response     # => the failed Servus::Response
+rescue Servus::Error => e
+  e.reason.code  # => :"treasury.ledger_unbalanced"
+  e.reason.kind  # => :internal
+  e.response     # => the declined Servus::Response
   e.message      # => "treasury.ledger_unbalanced: Ledger integrity check failed"
 end
 ```
 
-An error is an exception, not an outcome. It carries no `data`, and no schema checks it: neither the catalog entry's `data` schema nor the service's failure schema. Choose a code whose catalog message needs no data, or pass `message:`.
+An error is an exception, not an outcome. It carries no `data`, and no schema checks it: neither the catalog entry's `data` schema nor the service's decline schema. Choose a code whose catalog message needs no data, or pass `message:`.
 
-`failure` ends the service with a failed `Response`. `error!` raises. Use `failure` for business conditions the caller can handle. Use `error!` for invariants that should never be normalized away.
+`decline` ends the service with a declined `Response`. `error!` raises. Use `decline` for business conditions the caller can handle. Use `error!` for invariants that should never be normalized away.
 
 ## `rescue_from` — declarative exception handling
 
@@ -201,20 +201,20 @@ end
 If `ActiveRecord::RecordNotFound` is raised anywhere in `call`, the caller receives:
 
 ```ruby
-result.success?       # => false
-result.error.code     # => :"treasury.account_not_found"
-result.error.kind     # => :not_found
-result.error.message  # => "Account not found"
-result.error.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
+result.completed?      # => false
+result.reason.code     # => :"treasury.account_not_found"
+result.reason.kind     # => :not_found
+result.reason.message  # => "Account not found"
+result.reason.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
 ```
 
-The response then takes the same path as any failure: its data is checked against the catalog entry and the service's failure schema, it is logged as `failed`, and the service's `on: :failure` events fire. A `rescue_from` covers what the service's code raises; arguments that break the schema still raise `Servus::InvalidArgumentsError`.
+The response then takes the same path as any decline: its data is checked against the catalog entry and the service's decline schema, it is logged as `declined`, and the service's `on: :decline` events fire. A `rescue_from` covers what the service's code raises; arguments that break the schema still raise `Servus::InvalidArgumentsError`.
 
 ### What `rescue_from` never rescues
 
 `rescue_from` never rescues Servus's own exceptions, even `rescue_from StandardError`:
 
-- `Servus::Failure`, from `error!`. A called service's `error!` too.
+- `Servus::Error`, from `error!`. A called service's `error!` too.
 - `Servus::ValidationError`: invalid arguments, results or stream values. A called service's too, though it is raised inside `call`.
 
 ```ruby
@@ -226,7 +226,7 @@ class Treasury::Audit::Service < Servus::Base
   end
 end
 
-Treasury::Audit::Service.call   # => raises Servus::InvalidArgumentsError, not a failure
+Treasury::Audit::Service.call   # => raises Servus::InvalidArgumentsError, not a decline
 ```
 
 The list is `Servus::Support::Rescuer::NEVER_RESCUED`.
@@ -245,44 +245,44 @@ class Treasury::PostEntry::Service < ApplicationService
 end
 ```
 
-The message comes from the catalog, not from the exception. The exception's text often holds details a client should not see, so it is kept on `error.cause` for logs and debugging and never rendered.
+The message comes from the catalog, not from the exception. The exception's text often holds details a client should not see, so it is kept on `reason.cause` for logs and debugging and never rendered.
 
 ### With a block
 
-For more control, provide a block. The block receives the exception and returns a `success` or calls `failure`:
+For more control, provide a block. The block receives the exception and returns a `complete` or calls `decline`:
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   rescue_from ActiveRecord::RecordInvalid do |exception|
-    failure(:"treasury.invalid_transfer", data: { errors: exception.record.errors.to_hash })
+    decline(:"treasury.invalid_transfer", data: { errors: exception.record.errors.to_hash })
   end
 end
 ```
 
-`failure` in a block takes the same arguments it does in `call` and ends the service the same way. The exception is kept on `error.cause` here too.
+`decline` in a block takes the same arguments it does in `call` and ends the service the same way. The exception is kept on `reason.cause` here too.
 
-The block runs in a context of its own, not in the service. It cannot read the service's arguments or call its private methods; it raises `NameError` if it tries. It has the exception, `success`, `failure` and guards.
+The block runs in a context of its own, not in the service. It cannot read the service's arguments or call its private methods; it raises `NameError` if it tries. It has the exception, `complete`, `decline` and guards.
 
-Blocks can return a `success` too — this allows recovering from certain exceptions:
+Blocks can return a `complete` too — this allows recovering from certain exceptions:
 
 ```ruby
 rescue_from Cache::MissError do |_exception|
-  success(rate: DEFAULT_RATE)
+  complete(rate: DEFAULT_RATE)
 end
 ```
 
-A block that neither returns a `success` nor calls `failure` leaves the exception to propagate.
+A block that neither returns a `complete` nor calls `decline` leaves the exception to propagate.
 
 `rescue_from` needs either `use:` or a block.
 
-## Listing the codes a service fails with
+## Listing the codes a service declines with
 
-A service's [failure schema](/features/schema-validation#failure-schemas) describes the error's `code`, `kind` and `data`, so a `code` enum lists the codes the service can fail with:
+A service's [decline schema](/features/schema-validation#decline-schemas) describes the reason's `code`, `kind` and `data`, so a `code` enum lists the codes the service can decline with:
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
   schema(
-    failure: {
+    decline: {
       type: "object",
       properties: {
         code: { enum: ["treasury.same_account", "treasury.insufficient_funds", "treasury.ledger_unavailable"] }
@@ -294,14 +294,15 @@ class Treasury::TransferGold::Service < Servus::Base
 end
 ```
 
-A failure with a code the enum does not list raises `Servus::InvalidResultError`, whether it comes from `failure`, a guard or `rescue_from`. List the codes the service's guards and `rescue_from` declarations use too.
+A decline with a code the enum does not list raises `Servus::InvalidResultError`, whether it comes from `decline`, a guard or `rescue_from`. List the codes the service's guards and `rescue_from` declarations use too.
 
 ## When to use what
 
 | Situation | Use | Why |
 | --- | --- | --- |
-| Business rule prevents the action | `failure(...)` | Caller can handle it — it's an expected outcome |
-| A rule several services share | A [guard](/features/guards) | Written once, enforced by name with `SomeGuard.enforce!(...)`, which fails like `failure` |
+| Business rule prevents the action | `decline(...)` | Caller can handle it — it's an expected outcome |
+| A rule several services share | A [guard](/features/guards) | Written once, enforced by name with `SomeGuard.enforce!(...)`, which declines like `decline` |
 | Input violates the schema | Schema validation | Caught before `call` runs — see [Schema Validation](/features/schema-validation) |
-| External dependency times out | `rescue_from` | Converts infrastructure exceptions into caller-friendly failures |
+| External dependency times out | `rescue_from` | Converts infrastructure exceptions into declines the caller can handle
+ |
 | System invariant is broken | `error!()` or let it raise | The application is in a bad state — don't normalize it |
