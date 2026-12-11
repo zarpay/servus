@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 module Servus
-  # Testing utilities for Servus services.
+  # Testing utilities for Servus services. Requiring +servus/testing+ loads
+  # the RSpec helpers, as +servus/testing/rspec+ does. A Minitest suite
+  # requires +servus/testing/minitest+ instead.
   #
   # @see Servus::Testing::ResponseBuilders
   # @see Servus::Testing::Matchers
@@ -10,6 +12,4 @@ module Servus
   end
 end
 
-require_relative 'testing/response_builders'
-require_relative 'testing/matchers'
-require_relative 'testing/stream_helpers'
+require_relative 'testing/rspec'

@@ -834,6 +834,28 @@ expect { Treasury::SettleLedger::Service.call(ledger_id: 1) }
 - Fixed: `expect { ... }.not_to call_service(...)` passes when the service is not called (it always failed in 1.x).
 - Removed: `servus_arguments_example`, `servus_result_example`, `servus_failure_example` and `Servus::Testing::ExampleExtractor`.
 
+### Minitest
+
+The same checks, as Minitest assertions. See [Testing with Minitest](/testing/minitest).
+
+```ruby
+require "servus/testing/minitest"
+
+class ActiveSupport::TestCase
+  include Servus::Testing::Minitest
+end
+
+assert_completed result
+assert_declined result, :"treasury.insufficient_funds", data: { available: 10 }
+
+event = assert_emits_event(:gold_transferred) { transfer }   # returns the event
+assert_equal "user:1", event.metadata.actor
+
+assert_service_called(Ravens::Dispatch::Service, with: { house_id: 1 }, async: true) { post decrees_path }
+refute_service_called(Audit::Record::Service) { transfer }
+assert_service_error(:account_frozen) { transfer }
+```
+
 ## RuboCop plugin
 
 ```yaml

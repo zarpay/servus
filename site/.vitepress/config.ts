@@ -98,6 +98,7 @@ export default defineConfig({
           { text: 'Testing Services', link: '/testing/services' },
           { text: 'Testing Guards', link: '/testing/guards' },
           { text: 'Testing Events', link: '/testing/events' },
+          { text: 'Testing with Minitest', link: '/testing/minitest' },
         ],
       },
       {

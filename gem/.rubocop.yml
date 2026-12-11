@@ -11,6 +11,7 @@ AllCops:
   Include:
     - 'lib/**/*.rb'
     - 'spec/**/*.rb'
+    - 'test/**/*.rb'
     - 'rubocop/**/*.rb'
   Exclude:
     - 'vendor/bundle/**/*'
@@ -146,3 +147,8 @@ Layout/ClassStructure:
 Lint/UselessAccessModifier:
   ContextCreatingMethods:
     - class_methods
+
+# A module's functions are instance methods made callable on the module by
+# `extend self`, so `private` means the same thing as in a class.
+Style/ModuleFunction:
+  EnforcedStyle: extend_self
