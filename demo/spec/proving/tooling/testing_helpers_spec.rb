@@ -8,8 +8,8 @@ require "rails_helper"
 #
 # Features exercised:
 #   - be_completed, and its failure messages
-#   - be_declined: any failure, full code, group, kind:, with_data
-#     (exact and hash_including), with_message, negated, and the failure
+#   - be_declined: any decline, full code, group, kind:, with_data
+#     (exact and hash_including), with_message, negated, and the decline
 #     message for each mismatch
 #   - raise_service_error: code, group, kind:, negated, its message
 #   - call_service: sync and .async, .with before or after .async,
@@ -24,9 +24,9 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
   let(:vault) { create(:vault, gold_dragons: 40) }
   let(:sealed) { create(:vault, :sealed) }
 
-  # The message a matcher fails with for `actual` (a value, or a proc for
+  # The message a matcher declines with for `actual` (a value, or a proc for
   # a block matcher), as RSpec would print it. Read from the matcher, since
-  # this suite aggregates failures rather than raising them.
+  # this suite aggregates declines rather than raising them.
   def failure_message_of(matcher, actual, negated: false)
     if negated
       raise "the negated expectation passed" unless matcher.matches?(actual)
@@ -40,14 +40,14 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
   end
 
   describe "be_completed" do
-    it "passes for a success" do
+    it "passes for a completed call" do
       expect(inspect_vault.call(vault: vault)).to be_completed
     end
 
-    it "says what the failure was when it fails" do
+    it "says what the decline was when it declines" do
       message = failure_message_of(be_completed, inspect_vault.call(vault: sealed))
 
-      expect(message).to eq("expected a successful response, but got failure with error: The seal on vault #{sealed.id} is broken")
+      expect(message).to eq("expected a completed response, but it declined with reason: The seal on vault #{sealed.id} is broken")
     end
 
     it "says what it was given instead of a Response" do
@@ -56,7 +56,7 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
       expect(message).to eq("expected a Servus::Response, got Vault")
     end
 
-    it "passes negated for a failure" do
+    it "passes negated for a decline" do
       expect(inspect_vault.call(vault: sealed)).not_to be_completed
     end
   end
@@ -64,7 +64,7 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
   describe "be_declined" do
     subject(:result) { inspect_vault.call(vault: vault, needed: 41) }
 
-    it "passes for any failure" do
+    it "passes for any decline" do
       expect(result).to be_declined
     end
 
@@ -88,7 +88,7 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
         .with_data(held: 40, needed: 41)
     end
 
-    it "passes negated for another code or a success" do
+    it "passes negated for another code or a completed call" do
       expect(result).not_to be_declined(:"proving.tooling.seal_broken")
       expect(result).not_to be_declined(kind: :conflict)
       expect(inspect_vault.call(vault: vault)).not_to be_declined
@@ -108,38 +108,38 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
         message = failure_message_of(be_declined(:"proving.tooling.seal_broken"), result)
 
         expect(message).to eq(
-          "expected a failure matching :\"proving.tooling.seal_broken\", got code :\"proving.tooling.purse_too_light\" (kind :unprocessable)"
+          "expected a decline matching :\"proving.tooling.seal_broken\", got code :\"proving.tooling.purse_too_light\" (kind :unprocessable)"
         )
       end
 
       it "names them for another kind" do
         message = failure_message_of(be_declined(kind: :conflict), result)
 
-        expect(message).to eq("expected a failure of kind :conflict, got code :\"proving.tooling.purse_too_light\" (kind :unprocessable)")
+        expect(message).to eq("expected a decline of kind :conflict, got code :\"proving.tooling.purse_too_light\" (kind :unprocessable)")
       end
 
       it "names the data it got" do
         message = failure_message_of(be_declined.with_data(held: 1), result)
 
-        expect(message).to eq("expected error data {:held=>1}, got {:held=>40, :needed=>41}").or eq("expected error data {held: 1}, got {held: 40, needed: 41}")
+        expect(message).to eq("expected reason data {:held=>1}, got {:held=>40, :needed=>41}").or eq("expected reason data {held: 1}, got {held: 40, needed: 41}")
       end
 
       it "names the message it got" do
         message = failure_message_of(be_declined.with_message("Light purse"), result)
 
-        expect(message).to eq('expected error message "Light purse", got "The purse holds 40 dragons, 41 are needed"')
+        expect(message).to eq('expected reason message "Light purse", got "The purse holds 40 dragons, 41 are needed"')
       end
 
-      it "says a success is not a failure" do
+      it "says a completed call is not a decline" do
         message = failure_message_of(be_declined, inspect_vault.call(vault: vault))
 
-        expect(message).to eq("expected a failure response, but got success")
+        expect(message).to eq("expected a declined response, but it completed")
       end
     end
   end
 
   describe "raise_service_error" do
-    it "matches a guard's failure outside a service, by code, group and kind" do
+    it "matches a guard's decline outside a service, by code, group and kind" do
       enforce = -> { Proving::Tooling::SealIntactGuard.enforce!(vault: sealed) }
 
       expect(&enforce).to raise_service_error(:"proving.tooling.seal_broken")
@@ -288,7 +288,7 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
         .with_metadata(hash_including(name: :proclamation_read_event))
     end
 
-    it "passes negated when the Herald fails" do
+    it "passes negated when the Herald declines" do
       expect { herald.call(vault_id: sealed.id, proclamation: "Hear me") }.not_to emit_event(:proclamation_read_event)
     end
 
@@ -306,14 +306,14 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
   # An app's spec stubs a nested service with the builders and tests what the
   # caller does with the result.
   describe "response builders" do
-    it "stubs a success the Herald then proclaims" do
+    it "stubs a completed call the Herald then proclaims" do
       allow(inspect_vault).to receive(:call)
         .and_return(servus_completed_response(vault_id: vault.id, gold_dragons: 1, maester_on_leave: false))
 
       expect(herald.call(vault_id: vault.id, proclamation: "Hear me")).to be_completed
     end
 
-    it "stubs a failure the Herald passes on, with the catalog's kind and message" do
+    it "stubs a decline the Herald passes on, with the catalog's kind and message" do
       allow(inspect_vault).to receive(:call)
         .and_return(servus_declined_response(:"proving.tooling.purse_too_light", data: { held: 1, needed: 2 }))
 
@@ -322,7 +322,7 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
         .with_message("The purse holds 1 dragons, 2 are needed")
     end
 
-    it "builds the same error the guard does" do
+    it "builds the same reason the guard does" do
       built = servus_declined_response(:"proving.tooling.seal_broken", data: { vault_id: sealed.id })
 
       expect(built.reason.to_h).to eq(inspect_vault.call(vault: sealed).reason.to_h)

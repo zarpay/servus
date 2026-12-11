@@ -15,17 +15,17 @@ module Proving
       #   - `emits` on :complete, :decline and :error!
       #   - the default payload (result.data), a block, and `with:` a method
       #   - `if:` and `unless:`, each as a lambda and as a Symbol
-      #   - a failure that emits nothing, because its condition is not met
+      #   - a decline that emits nothing, because its condition is not met
       #   - an event whose name was set with `event_name`, and one whose name
       #     was inferred from a namespaced class
       #
       # What each outcome emits:
       #
-      #   success                 :proving_async_banners_called (always)
+      #   complete                :proving_async_banners_called (always)
       #                           :host_assembled_event (1,000 swords or more)
       #                           :proving_async_quiet_muster (unless proclaimed)
-      #   failure, too few swords :proving_async_muster_refused
-      #   failure, no such house  nothing: the condition is not met
+      #   decline, too few swords :proving_async_muster_refused
+      #   decline, no such house  nothing: the condition is not met
       #   error!, attainted house :proving_async_muster_forbidden, then raises
       class Service < ApplicationService
         # Fewer swords than this is not a host.
@@ -57,7 +57,7 @@ module Proving
           }
         )
 
-        # The default payload: on success it is result.data, as a Hash.
+        # The default payload: when it completes it is result.data, as a Hash.
         emits :proving_async_banners_called, on: :complete
 
         # A lambda condition and a block payload. The block runs in the
@@ -73,8 +73,8 @@ module Proving
         # A Symbol condition with `unless:`, and `with:` a method.
         emits :proving_async_quiet_muster, on: :complete, unless: :proclaimed?, with: :quiet_payload
 
-        # A failure. `if:` keeps it to the one failure the event is about: a
-        # missing house is a failure too, but it is not a refused muster.
+        # A decline. `if:` keeps it to the one decline the event is about: a
+        # missing house is a decline too, but it is not a refused muster.
         emits :proving_async_muster_refused, on: :decline, if: :short_of_swords?, with: :refusal_payload
 
         # An `error!`. The event is emitted before the exception leaves the
@@ -86,7 +86,7 @@ module Proving
 
         def call
           # A missing house raises RecordNotFound, which ApplicationService's
-          # rescue_from turns into a :record_not_found failure.
+          # rescue_from turns into a :record_not_found decline.
           house = House.find(house_id)
 
           error!(:"proving_async.banners_forbidden") if house.attainted?

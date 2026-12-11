@@ -11,13 +11,13 @@ module Proving
     #   - on.decline by full code, by group, by kind, by several kinds, and
     #     by a code and a kind together
     #   - A catch-all on.decline, last and first
-    #   - A failure handler that renders nothing: an optional step
+    #   - A decline handler that renders nothing: an optional step
     #   - A handler that renders ends the action; after_action still runs
     #   - No block and no render: ActionController::API's implicit 204
     #   - A misspelt code or an unknown kind in a handler
     #
     # Each handler answers with `handled_by`, so a spec can tell which one ran.
-    # Failures no handler matches go to ApiController's rescue_from.
+    # Declines no handler matches go to ApiController's rescue_from.
     class HandlersController < ApiController
       after_action { response.headers["X-Hand-Heard"] = action_name }
 
@@ -26,11 +26,11 @@ module Proving
         call_service(Proving::Http::Petition::Service, petition_params) do |on|
           on.complete { |data| render json: { granted: data.as_json }, status: :created }
 
-          on.decline(:"proving_http.petition.denied") { |error| answer(error, "code") }
-          on.decline(:"proving_http.petition.court") { |error| answer(error, "group") }
-          on.decline(kind: :not_found) { |error| answer(error, "kind") }
-          on.decline(kind: %i[timeout gateway_timeout]) { |error| answer(error, "kinds") }
-          on.decline(:"proving_http.petition.unheard", kind: :oath_broken) { |error| answer(error, "code_or_kind") }
+          on.decline(:"proving_http.petition.denied") { |reason| answer(reason, "code") }
+          on.decline(:"proving_http.petition.court") { |reason| answer(reason, "group") }
+          on.decline(kind: :not_found) { |reason| answer(reason, "kind") }
+          on.decline(kind: %i[timeout gateway_timeout]) { |reason| answer(reason, "kinds") }
+          on.decline(:"proving_http.petition.unheard", kind: :oath_broken) { |reason| answer(reason, "code_or_kind") }
         end
       end
 
@@ -39,19 +39,19 @@ module Proving
       # The same handlers, and a last one with no name for everything else.
       def judge_all
         call_service(Proving::Http::Petition::Service, petition_params) do |on|
-          on.decline(:"proving_http.petition.denied") { |error| answer(error, "code") }
-          on.decline { |error| answer(error, "fallback") }
+          on.decline(:"proving_http.petition.denied") { |reason| answer(reason, "code") }
+          on.decline { |reason| answer(reason, "fallback") }
         end
       end
 
       # POST /proving/http/handlers/fallback_first
       #
       # The first match wins, so a handler with no name written first takes
-      # every failure, the denied one included.
+      # every decline, the denied one included.
       def fallback_first
         call_service(Proving::Http::Petition::Service, petition_params) do |on|
-          on.decline { |error| answer(error, "fallback") }
-          on.decline(:"proving_http.petition.denied") { |error| answer(error, "code") }
+          on.decline { |reason| answer(reason, "fallback") }
+          on.decline(:"proving_http.petition.denied") { |reason| answer(reason, "code") }
         end
       end
 
@@ -61,7 +61,7 @@ module Proving
       # back a stand-in, and the action carries on and renders it.
       def optional
         petition = call_service(Proving::Http::Petition::Service, petition_params) do |on|
-          on.decline(kind: :unavailable) { |error| { petitioner: "nobody", plea: error.message } }
+          on.decline(kind: :unavailable) { |reason| { petitioner: "nobody", plea: reason.message } }
         end
 
         render json: { petition: petition.as_json, failed: @result.declined? }
@@ -88,8 +88,8 @@ module Proving
 
       # POST /proving/http/handlers/accept
       #
-      # `head` is a render, so a success ends the action here. A failure's
-      # handler renders nothing, so for a failure the action goes on to the
+      # `head` is a render, so a completed call ends the action here. A decline's
+      # handler renders nothing, so for a decline the action goes on to the
       # render below.
       def accept
         refusal = call_service(Proving::Http::Petition::Service, petition_params) do |on|
@@ -105,23 +105,23 @@ module Proving
       # A code that is not in the catalog.
       def misspelt
         call_service(Proving::Http::Petition::Service, petition_params) do |on|
-          on.decline(:"proving_http.petition.denide") { |error| answer(error, "typo") }
+          on.decline(:"proving_http.petition.denide") { |reason| answer(reason, "typo") }
         end
       end
 
       # POST /proving/http/handlers/unknown_kind
       def unknown_kind
         call_service(Proving::Http::Petition::Service, petition_params) do |on|
-          on.decline(kind: :treason) { |error| answer(error, "typo") }
+          on.decline(kind: :treason) { |reason| answer(reason, "typo") }
         end
       end
 
       private
 
-      # Renders which handler ran, with the error and the status of its kind.
-      def answer(error, handled_by)
-        render json: { handled_by: handled_by, error: error.to_h },
-               status: Servus::Codes.catalog.kinds.status(error.kind)
+      # Renders which handler ran, with the reason and the status of its kind.
+      def answer(reason, handled_by)
+        render json: { handled_by: handled_by, reason: reason.to_h },
+               status: Servus::Codes.catalog.kinds.status(reason.kind)
       end
     end
   end

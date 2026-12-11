@@ -8,9 +8,9 @@ require "rails_helper"
 #
 # Features exercised:
 #   - Each step called with the data of the one before
-#   - The first failed response returned as is, so the rest never run
+#   - The first declined response returned as is, so the rest never run
 #   - A code in a nested group, named in full
-#   - Servus::Response.new(data:) and .new(error:)
+#   - Servus::Response.new(data:) and .new(reason:)
 RSpec.describe IronBank::CollectDebt::Service do
   let(:debtor) { create(:vault, gold_dragons: 1_000) }
   let(:bank) { create(:vault, gold_dragons: 0) }
@@ -19,7 +19,7 @@ RSpec.describe IronBank::CollectDebt::Service do
     described_class.call(debtor_vault: debtor, bank_vault_id: bank.id, amount: amount)
   end
 
-  describe "when every step succeeds" do
+  describe "when every step completes" do
     it "moves the gold and records it" do
       result = collect(400)
 
@@ -37,11 +37,11 @@ RSpec.describe IronBank::CollectDebt::Service do
     end
   end
 
-  describe "when a step fails" do
-    # The transfer's guard refuses. The service returns the transfer's failed
+  describe "when a step declines" do
+    # The transfer's guard refuses. The service returns the transfer's declined
     # response as is, code and all, before the ledger entry and the final
     # `success`.
-    it "returns that step's failure as its own" do
+    it "returns that step's decline as its own" do
       result = collect(5_000)
 
       expect(result).to be_declined(:"treasury.insufficient_gold")
@@ -67,20 +67,20 @@ RSpec.describe IronBank::CollectDebt::Service do
   # What a step returns
   # ---------------------------------------------------------------------------
   #
-  # A Response is a success with data or a failure with an error. `success`
-  # and `failure` build them inside a service; outside one, `Response.new`
+  # A Response completes with data or a decline with an error. `success`
+  # and `decline` build them inside a service; outside one, `Response.new`
   # does. A caller asks `completed?` and reads `data` or `error`.
   describe Servus::Response do
     let(:complete) { described_class.new(data: { transferred: 5 }) }
-    let(:decline) { described_class.new(error: Servus::Codes.build(:record_not_found)) }
+    let(:decline) { described_class.new(reason: Servus::Codes.build(:record_not_found)) }
 
-    it "is a success when built with data" do
+    it "completes when built with data" do
       expect(success).to be_success
       expect(success.data.transferred).to eq(5)
       expect(success.reason).to be_nil
     end
 
-    it "is a failure when built with an error" do
+    it "declines when built with a reason" do
       expect(failure).to be_failure
       expect(failure.reason.code).to eq(:record_not_found)
       expect(failure.data).to be_nil

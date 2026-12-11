@@ -1,17 +1,17 @@
 # =============================================================================
-# The error catalog — Proving::Async (events, jobs and context)
+# The code catalog — Proving::Async (events, jobs and context)
 # =============================================================================
 #
-# The codes the Proving::Async services fail with. They live in their own file
+# The codes the Proving::Async services decline with. They live in their own file
 # so the proving work never touches another domain's catalog: the app reads
 # config/servus/codes/*.yml into one catalog.
 #
 # Features exercised:
-#   - A failure whose data the entry's schema checks (too_few_swords), and
+#   - A decline whose data the entry's schema checks (too_few_swords), and
 #     which an `emits ..., on: :decline` reports
 #   - A code raised with `error!` (banners_forbidden), which an
 #     `emits ..., on: :error!` reports before the exception leaves the call
-#   - A code a job's service fails with, so a job can finish on a failure
+#   - A code a job's service declines with, so a job can finish on a decline
 #     without ActiveJob retrying it (crossing_refused)
 
 codes:

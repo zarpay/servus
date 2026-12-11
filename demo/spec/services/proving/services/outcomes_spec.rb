@@ -3,18 +3,18 @@
 require "rails_helper"
 
 # =============================================================================
-# Responses, failures, and the schemas that check them
+# Responses, declines, and the schemas that check them
 # =============================================================================
 #
 # Features exercised:
 #   - Servus::Response: completed? / declined?, data by method and by key, nil data
-#   - `failure` from `call`, from a private method, inside a block, and in a
+#   - `decline` from `call`, from a private method, inside a block, and in a
 #     service another service calls
-#   - Codes, groups and kinds: what `failure` takes, and what `matches?` takes
+#   - Codes, groups and kinds: what `decline` takes, and what `matches?` takes
 #   - `data:` checked against the catalog entry's data schema
 #   - `message:`, catalog messages, I18n messages and their translations
-#   - A result schema and a failure schema with draft-07 `if`/`then`/`else`
-RSpec.describe "Proving::Services: responses and failures" do
+#   - A result schema and a decline schema with draft-07 `if`/`then`/`else`
+RSpec.describe "Proving::Services: responses and declines" do
   let!(:stark) { create(:house, name: "Stark") }
   let(:muster) { Proving::Services::MusterHost::Service }
   let(:claim)  { Proving::Services::ClaimThrone::Service }
@@ -26,7 +26,7 @@ RSpec.describe "Proving::Services: responses and failures" do
   describe "Servus::Response" do
     subject(:result) { muster.call(house: stark, banners: %w[Karstark Umber], orders: { march_to: "the Twins" }) }
 
-    it "is a success, and not a failure" do
+    it "completes, and not a decline" do
       expect(result.completed?).to be(true)
       expect(result.declined?).to be(false)
       expect(result.reason).to be_nil
@@ -68,7 +68,7 @@ RSpec.describe "Proving::Services: responses and failures" do
       expect { result.data.dragons }.to raise_error(NoMethodError)
     end
 
-    it "has nil data for a success with none" do
+    it "has nil data for a completed call with none" do
       expect(service { def call = success }.call.data).to be_nil
     end
 
@@ -77,22 +77,22 @@ RSpec.describe "Proving::Services: responses and failures" do
       expect(service { def call = complete("Winter") }.call.data).to eq("Winter")
     end
 
-    describe "a failure" do
+    describe "a decline" do
       subject(:failed) { muster.call(house: stark, season: "winter") }
 
-      it "is a failure, and not a success" do
+      it "is a decline, and not a completed call" do
         expect(failed.declined?).to be(true)
         expect(failed.completed?).to be(false)
       end
 
-      it "has nil data, the detail being on the error" do
+      it "has nil data, the detail being on the reason" do
         expect(failed.data).to be_nil
         expect(failed.reason).to be_a(Servus::Reason)
       end
     end
   end
 
-  describe "failure, from where it is called" do
+  describe "decline, from where it is called" do
     it "ends the service from call" do
       expect(muster.call(house: stark, season: "winter")).to be_declined(:"proving_services.host.winter_march")
     end
@@ -122,7 +122,7 @@ RSpec.describe "Proving::Services: responses and failures" do
             end
           end
           log << :after
-          success
+          complete
         end
       end
 
@@ -130,8 +130,8 @@ RSpec.describe "Proving::Services: responses and failures" do
       expect(log).to eq(["Stark", :ensured, :ensured])
     end
 
-    # A failure in a called service ends only that service. The caller gets
-    # a failed response and carries on.
+    # A decline in a called service ends only that service. The caller gets
+    # a declined response and carries on.
     it "ends only the service it is called in" do
       inner = muster
       klass = service do
@@ -172,13 +172,13 @@ RSpec.describe "Proving::Services: responses and failures" do
       expect { error.matches?(:"proving_services.ho") }.to raise_error(Servus::Codes::UnknownCodeError)
     end
 
-    it "refuses a group in failure" do
+    it "refuses a group in decline" do
       klass = service { def call = decline(:"proving_services.host") }
 
-      expect { klass.call }.to raise_error(Servus::Codes::UnknownCodeError, /not a code in the error catalog/)
+      expect { klass.call }.to raise_error(Servus::Codes::UnknownCodeError, /not a code in the code catalog/)
     end
 
-    it "refuses a kind in failure, and says it is a kind" do
+    it "refuses a kind in decline, and says it is a kind" do
       klass = service { def call = decline(:conflict) }
 
       expect { klass.call }.to raise_error(Servus::Codes::UnknownCodeError, /It is a kind/)
@@ -198,7 +198,7 @@ RSpec.describe "Proving::Services: responses and failures" do
   end
 
   describe "data: and the catalog's data schema" do
-    it "is on the error, read by method" do
+    it "is on the reason, read by method" do
       error = muster.call(house: stark, banners: []).reason
 
       expect(error.data.house).to eq("Stark")
@@ -226,10 +226,10 @@ RSpec.describe "Proving::Services: responses and failures" do
       klass = service { def call = decline(:"proving_services.roll_call.deserter", data: { house: 7 }) }
 
       expect { klass.call }
-        .to raise_error(Servus::InvalidResultError, %r{Invalid data for error proving_services.roll_call.deserter .*/house})
+        .to raise_error(Servus::InvalidResultError, %r{Invalid data for decline proving_services.roll_call.deserter .*/house})
     end
 
-    it "raises InvalidResultError for data the entry requires and the failure left out" do
+    it "raises InvalidResultError for data the entry requires and the decline left out" do
       klass = service { def call = decline(:"proving_services.roll_call.deserter") }
 
       expect { klass.call }.to raise_error(Servus::InvalidResultError, /value at root is not an object/)
@@ -243,7 +243,7 @@ RSpec.describe "Proving::Services: responses and failures" do
   end
 
   describe "the message" do
-    it "is the catalog's, as written, for a failure with no data" do
+    it "is the catalog's, as written, for a decline with no data" do
       expect(muster.call(house: stark, season: "winter").reason.message).to eq("No host marches in winter")
     end
 
@@ -342,7 +342,7 @@ RSpec.describe "Proving::Services: responses and failures" do
     end
   end
 
-  describe "the failure schema, with if/then" do
+  describe "the decline schema, with if/then" do
     def failing_with(code, data)
       stub_const("ProvingSpec::Claimant", Class.new(claim) { define_method(:call) { decline(code, data: data) } })
     end
@@ -355,7 +355,7 @@ RSpec.describe "Proving::Services: responses and failures" do
     # The catalog asks only for `house`; the service's schema asks for more.
     it "refuses a contested claim the catalog allows but the service's schema does not" do
       expect { failing_with(:"proving_services.throne.claim_contested", { house: "Stark" }).call(claimant: "Stark") }
-        .to raise_error(Servus::InvalidResultError, /Invalid failure proving_services.throne.claim_contested .*rival/)
+        .to raise_error(Servus::InvalidResultError, /Invalid decline proving_services.throne.claim_contested .*rival/)
     end
 
     it "asks nothing more of a code its if does not name" do
@@ -365,12 +365,12 @@ RSpec.describe "Proving::Services: responses and failures" do
 
     it "refuses a code its enum does not list" do
       expect { failing_with(:"proving_services.host.winter_march", nil).call(claimant: "Stark") }
-        .to raise_error(Servus::InvalidResultError, /Invalid failure proving_services.host.winter_march from ProvingSpec::Claimant/)
+        .to raise_error(Servus::InvalidResultError, /Invalid decline proving_services.host.winter_march from ProvingSpec::Claimant/)
     end
 
     # record_not_found is listed: it is what ApplicationService's rescue_from
     # turns a missing claimant into.
-    it "lets through a code a rescue_from fails with, when listed" do
+    it "lets through a code a rescue_from declines with, when listed" do
       expect(claim.call(claimant: "Targaryen")).to be_declined(:record_not_found)
     end
   end

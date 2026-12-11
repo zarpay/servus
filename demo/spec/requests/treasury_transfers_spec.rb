@@ -9,7 +9,7 @@ require "rails_helper"
 # Features exercised:
 #   - call_service with on.complete and on.decline
 #   - on.decline matching a code and a group, in the order written
-#   - A failure the action handles, and failures ApiController answers
+#   - A decline the action handles, and declines ApiController answers
 #   - rescue_from one kind's Servus::Error subclass
 #   - Each kind mapping to its own HTTP status
 #   - A custom kind and its status
@@ -20,12 +20,12 @@ require "rails_helper"
 # What these specs are really asserting
 # -----------------------------------------------------------------------------
 #
-# The action has two failure handlers: one for the code :insufficient_gold and
-# one for the rest of the `treasury` group. Every other failure is answered by
+# The action has two decline handlers: one for the code :insufficient_gold and
+# one for the rest of the `treasury` group. Every other decline is answered by
 # the one rescue_from in ApiController. In every case the status comes from
-# the service layer, through the kind of the code it failed with.
+# the service layer, through the kind of the code it declined with.
 #
-# So this file is the proof that the split holds: change what a service fails
+# So this file is the proof that the split holds: change what a service declines
 # with and the HTTP response follows, without touching the controller.
 RSpec.describe "POST /treasury/transfers" do
   let(:from_house) { create(:house) }
@@ -38,7 +38,7 @@ RSpec.describe "POST /treasury/transfers" do
          as: :json
   end
 
-  describe "a successful transfer" do
+  describe "a completed transfer" do
     before { post_transfer(250) }
 
     it "responds 201" do
@@ -59,8 +59,8 @@ RSpec.describe "POST /treasury/transfers" do
     end
   end
 
-  describe "a failure the action handles" do
-    # SufficientGoldGuard fails with treasury.insufficient_gold. The action's
+  describe "a decline the action handles" do
+    # SufficientGoldGuard declines with treasury.insufficient_gold. The action's
     # on.decline(:"treasury.insufficient_gold") names it by its full code.
     before { post_transfer(99_999) }
 
@@ -69,8 +69,8 @@ RSpec.describe "POST /treasury/transfers" do
     end
 
     # error.to_h: the code, the kind, the message and the data.
-    it "renders the error" do
-      error = response.parsed_body["error"]
+    it "renders the reason" do
+      error = response.parsed_body["reason"]
 
       expect(error["code"]).to eq("treasury.insufficient_gold")
       expect(error["kind"]).to eq("unprocessable")
@@ -88,8 +88,8 @@ RSpec.describe "POST /treasury/transfers" do
     end
   end
 
-  describe "a failure the group's handler answers" do
-    # TransferGold fails with treasury.house_rebellious, of kind forbidden,
+  describe "a decline the group's handler answers" do
+    # TransferGold declines with treasury.house_rebellious, of kind forbidden,
     # for a rebellious house. The action has no handler for that code, but it
     # is in the `treasury` group, so on.decline(:treasury) answers it, with
     # the status the catalog gives its kind.
@@ -98,9 +98,9 @@ RSpec.describe "POST /treasury/transfers" do
       post_transfer(10)
     end
 
-    it "responds with the status of the failure's kind" do
+    it "responds with the status of the decline's kind" do
       expect(response).to have_http_status(:forbidden)
-      expect(response.parsed_body["error"]).to include("code" => "treasury.house_rebellious", "kind" => "forbidden")
+      expect(response.parsed_body["reason"]).to include("code" => "treasury.house_rebellious", "kind" => "forbidden")
     end
 
     it "adds what the group's handler adds" do
@@ -109,7 +109,7 @@ RSpec.describe "POST /treasury/transfers" do
     end
   end
 
-  describe "a failure the action does not handle" do
+  describe "a decline the action does not handle" do
     # record_not_found is not in the `treasury` group, and the action has no
     # handler for it, so call_service raises Servus::Error and ApiController
     # renders it.
@@ -121,7 +121,7 @@ RSpec.describe "POST /treasury/transfers" do
 
     it "is answered by ApiController with the status of its kind" do
       expect(response).to have_http_status(:not_found)
-      expect(response.parsed_body.dig("error", "code")).to eq("record_not_found")
+      expect(response.parsed_body.dig("reason", "code")).to eq("record_not_found")
     end
 
     it "has none of the handlers' additions" do
@@ -143,7 +143,7 @@ RSpec.describe "POST /treasury/transfers" do
     end
 
     it "renders the code and the catalog's message" do
-      expect(response.parsed_body["error"]).to include("code" => "record_not_found", "message" => "No such record")
+      expect(response.parsed_body["reason"]).to include("code" => "record_not_found", "message" => "No such record")
     end
   end
 
@@ -160,8 +160,8 @@ RSpec.describe "POST /treasury/transfers" do
       expect(response).to have_http_status(451)
     end
 
-    it "interpolates the failure's data into the message" do
-      error = response.parsed_body["error"]
+    it "interpolates the decline's data into the message" do
+      error = response.parsed_body["reason"]
 
       expect(error["message"]).to eq("House #{from_house.name} is attainted and may not move gold")
       expect(error["data"]).to eq("name" => from_house.name)
@@ -176,7 +176,7 @@ RSpec.describe "POST /treasury/transfers" do
   describe "arguments that fail the schema" do
     # Invalid arguments are the client's mistake, not a business outcome: the
     # service raises Servus::InvalidArgumentsError rather than returning a
-    # failure. Servus tells Rails that exception is a 422, so it is answered
+    # decline. Servus tells Rails that exception is a 422, so it is answered
     # like ActiveRecord::RecordNotFound is answered with a 404.
     it "responds 422" do
       post_transfer(0)
@@ -190,8 +190,8 @@ end
 # POST /treasury/tributes — two services in one action
 # =============================================================================
 #
-# Without a block, call_service returns the data of a success and raises on a
-# failure. The action reads top to bottom, and the second service runs only if
+# Without a block, call_service returns the data of a completed call and raises on a
+# decline. The action reads top to bottom, and the second service runs only if
 # the first worked.
 RSpec.describe "POST /treasury/tributes" do
   let(:house) { create(:house) }
@@ -213,7 +213,7 @@ RSpec.describe "POST /treasury/tributes" do
     expect(Raven.last.message).to eq("A tribute of 100 dragons is paid")
   end
 
-  it "sends no raven when the transfer fails" do
+  it "sends no raven when the transfer declines" do
     expect { post_tribute(99_999) }.not_to change(Raven, :count)
 
     expect(response).to have_http_status(:unprocessable_content)
@@ -227,7 +227,7 @@ RSpec.describe "POST /treasury/tributes" do
 
     it "is answered with the status of its kind" do
       expect(response).to have_http_status(:service_unavailable)
-      expect(response.parsed_body.dig("error", "message")).to eq("No raven flies beyond the Wall")
+      expect(response.parsed_body.dig("reason", "message")).to eq("No raven flies beyond the Wall")
     end
 
     # The controller rescues Servus::Error::Unavailable itself. That handler
@@ -237,7 +237,7 @@ RSpec.describe "POST /treasury/tributes" do
     end
   end
 
-  # A failure of any other kind is not an Unavailable, so it still goes to
+  # A decline of any other kind is not an Unavailable, so it still goes to
   # ApiController.
   it "leaves other kinds to ApiController" do
     post_tribute(99_999)
@@ -245,9 +245,9 @@ RSpec.describe "POST /treasury/tributes" do
     expect(response.headers).not_to have_key("Retry-After")
   end
 
-  # raise_service_error asserts on the failure itself, for a spec that calls
+  # raise_service_error asserts on the decline itself, for a spec that calls
   # the code a controller would without going through HTTP.
-  it "raises a failure that names its code" do
+  it "raises a decline that names its code" do
     expect { raise Servus::Error.for(Ravens::DispatchMessage::Service.call(house_id: 999_999, message: "x")) }
       .to raise_service_error(:record_not_found)
   end

@@ -7,12 +7,12 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - `stream` returning a success whose data is a Servus::Stream
+#   - `stream` returning a completed call whose data is a Servus::Stream
 #   - The block running when the stream is read, not when the service is called
 #   - Servus::Stream as an Enumerable: each, map, first, lazy
-#   - `failure` inside a stream block ending the stream, and `stream.reason`
+#   - `decline` inside a stream block ending the stream, and `stream.reason`
 #   - A rescue_from exception raised while streaming
-#   - A failure before the stream starts
+#   - A decline before the stream starts
 #
 # -----------------------------------------------------------------------------
 # Why test a stream without a controller
@@ -46,7 +46,7 @@ RSpec.describe Ledger::StreamEntries::Service do
   end
 
   describe "calling the service" do
-    it "succeeds, with a stream as its data" do
+    it "completes, with a stream as its data" do
       expect(result).to be_completed
       expect(stream).to be_a(Servus::Stream)
     end
@@ -81,7 +81,7 @@ RSpec.describe Ledger::StreamEntries::Service do
       expect(stream.select { |entry| entry[:direction] == "debit" }.size).to eq(2)
     end
 
-    it "has no error when it ends cleanly" do
+    it "has no reason when it ends cleanly" do
       stream.to_a
 
       expect(stream.reason).to be_nil
@@ -107,20 +107,20 @@ RSpec.describe Ledger::StreamEntries::Service do
     end
   end
 
-  describe "a failure before the stream starts" do
-    # Nothing has been written, so this is an ordinary failure response. The
+  describe "a decline before the stream starts" do
+    # Nothing has been written, so this is an ordinary decline response. The
     # caller never sees a stream at all.
     before { vault.update!(sealed: true) }
 
-    it "is a failure, not a stream" do
+    it "is a decline, not a stream" do
       expect(result).to be_declined(:"ledger.vault_sealed")
       expect(result.data).to be_nil
     end
   end
 
-  describe "a failure part-way through" do
+  describe "a decline part-way through" do
     # The vault is sealed while the first entry is being read. The service
-    # checks before each entry and calls `failure`.
+    # checks before each entry and calls `decline`.
     let(:read) do
       [].tap do |values|
         stream.each do |value|
@@ -130,14 +130,14 @@ RSpec.describe Ledger::StreamEntries::Service do
       end
     end
 
-    # The response was a success when `call` returned and stays one. The
-    # failure belongs to the stream.
+    # The response was a completed call when `call` returned and stays one. The
+    # decline belongs to the stream.
     it "keeps what was read before it" do
       expect(read.size).to eq(1)
       expect(result).to be_completed
     end
 
-    it "leaves the failure on stream.reason" do
+    it "leaves the decline on stream.reason" do
       read
 
       expect(stream.reason).to be_a(Servus::Reason)
@@ -151,7 +151,7 @@ RSpec.describe Ledger::StreamEntries::Service do
     # The vault is destroyed while the first entry is being read, so the next
     # `vault.reload` raises ActiveRecord::RecordNotFound. ApplicationService
     # declares that exception with rescue_from, and the declaration holds
-    # inside a stream too: the stream ends with the failure it maps to.
+    # inside a stream too: the stream ends with the decline it maps to.
     let(:read) do
       [].tap do |values|
         stream.each do |value|
@@ -161,7 +161,7 @@ RSpec.describe Ledger::StreamEntries::Service do
       end
     end
 
-    it "ends the stream with the failure rescue_from declares" do
+    it "ends the stream with the decline rescue_from declares" do
       expect(read.size).to eq(1)
       expect(stream.reason.code).to eq(:record_not_found)
       expect(stream.reason.cause).to be_a(ActiveRecord::RecordNotFound)
@@ -172,7 +172,7 @@ RSpec.describe Ledger::StreamEntries::Service do
     # rescue_from covers what the service does, not what its reader does. The
     # reader's block runs between two of the service's writes, but an
     # exception it raises is the reader's own: it reaches the reader, even
-    # when it is one the service declares, and the stream records no failure.
+    # when it is one the service declares, and the stream records no decline.
     it "reaches the reader, not the service's rescue_from" do
       expect { stream.each { raise ActiveRecord::RecordNotFound, "the reader's own" } }
         .to raise_error(ActiveRecord::RecordNotFound, "the reader's own")

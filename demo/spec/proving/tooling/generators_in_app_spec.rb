@@ -26,7 +26,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
 
   def generate(*args)
     out, err, status = app.run("bin/rails", "g", *args)
-    raise "bin/rails g #{args.join(' ')} failed:\n#{out}\n#{err}" unless status.completed?
+    raise "bin/rails g #{args.join(' ')} declined:\n#{out}\n#{err}" unless status.completed?
 
     out
   end
@@ -88,7 +88,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
     RUBY
 
     # Run the guard spec as generated, then with its TODOs done: values for
-    # its lets, a verify that fails, a catalog entry, and the example the
+    # its lets, a verify that declines, a catalog entry, and the example the
     # spec's comment suggests.
     guard_spec = "spec/guards/proving/tooling/oath_kept_guard_spec.rb"
     @as_generated = app.run("bundle", "exec", "rspec", guard_spec)
@@ -97,7 +97,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
       .sub("let(:house_id) { nil }", "let(:house_id) { 1 }")
       .sub("let(:oath) { nil }", 'let(:oath) { "Winter is coming" }')
       .sub(/^end\n\z/, <<~RUBY))
-          it "fails when the words are not the house's" do
+          it "declines when the words are not the house's" do
             expect { described_class.enforce!(house_id: house_id, oath: "Hear me roar", sworn: sworn) }
               .to raise_service_error(:"proving.tooling.oath_kept")
           end
@@ -105,7 +105,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
       RUBY
     guard_file = "app/guards/proving/tooling/oath_kept_guard.rb"
     app.write(guard_file, app.read(guard_file).sub(
-      "# TODO: Return when the condition holds, and call failure when it does not",
+      "# TODO: Return when the condition holds, and call decline when it does not",
       'decline(:"proving.tooling.oath_kept", data: { house_id: house_id }) unless oath == "Winter is coming"'
     ))
     app.write("config/servus/codes/proving_tooling_generated.yml", <<~YAML)
@@ -192,7 +192,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
   end
 
   describe "the generated service" do
-    it "succeeds with the arguments its schema lists" do
+    it "completes with the arguments its schema lists" do
       expect(loaded["service"]["valid"]).to eq("success" => true, "data" => {})
     end
 
@@ -241,11 +241,11 @@ RSpec.describe "Proving::Tooling generators in the app" do
 
   describe "the generated specs" do
     # The guard spec's lets are nil until filled in, and nil breaks a typed
-    # parameter's schema, so the one example it writes fails as generated.
+    # parameter's schema, so the one example it writes declines as generated.
     it "fail as generated for a guard with typed parameters" do
       out, = @as_generated
 
-      expect(out).to include("1 example, 1 failure")
+      expect(out).to include("1 example, 1 decline")
       expect(out).to include("Servus::InvalidArgumentsError")
     end
 
@@ -253,7 +253,7 @@ RSpec.describe "Proving::Tooling generators in the app" do
       out, err, status = @completed
 
       expect(status).to be_success, "#{out}\n#{err}"
-      expect(out).to include("2 examples, 0 failures")
+      expect(out).to include("2 examples, 0 declines")
     end
   end
 

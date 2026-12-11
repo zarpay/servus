@@ -41,7 +41,7 @@ RSpec.describe Servus.config do
       expect(described_class.tests_dir).to eq("spec")
     end
 
-    # Relative paths, the error catalog's among them, are taken from here.
+    # Relative paths, the code catalog's among them, are taken from here.
     # The railtie sets it to the application root.
     it "takes relative paths from the application root" do
       expect(described_class.root).to eq(Rails.root.to_s)
@@ -104,7 +104,7 @@ RSpec.describe Servus.config do
         schema arguments: { type: "object" }
         emits :nobody_registered_this_event, on: :complete
 
-        def call = success
+        def call = complete
       end)
     end
 
@@ -246,7 +246,7 @@ RSpec.describe Servus.config do
     end
   end
 
-  describe "the error catalog" do
+  describe "the code catalog" do
     # The default is one file, config/servus/codes.yml. The initializer sets
     # a glob, relative to the application root, and every match is read into
     # one catalog. spec/errors/catalog_spec.rb covers the catalog itself.
@@ -263,10 +263,10 @@ RSpec.describe Servus.config do
       expect(Servus::Codes.catalog.kinds.status(:attainted)).to eq(451)
     end
 
-    # There is no open or strict mode: every failure names a catalog code.
+    # There is no open or strict mode: every decline names a catalog code.
     # Citadel::ConsultRecords refuses the forbidden stacks with its own
     # code, citadel.stacks_forbidden.
-    it "has no mode: every failure names a catalogued code" do
+    it "has no mode: every decline names a catalogued code" do
       house = create(:house)
 
       expect(described_class).not_to respond_to(:error_catalog)
@@ -274,10 +274,10 @@ RSpec.describe Servus.config do
         .to be_declined(:"citadel.stacks_forbidden").with_message("The forbidden stacks are closed")
     end
 
-    # A failure that names something other than a catalog code raises rather
-    # than failing: an uncatalogued failure is a programming mistake, not an
+    # A decline that names something other than a catalog code raises rather
+    # than declining: an uncatalogued decline is a programming mistake, not an
     # outcome.
-    it "refuses a failure that names a kind instead of a code" do
+    it "refuses a decline that names a kind instead of a code" do
       kindly = stub_const("Citadel::Kindly::Service", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
 

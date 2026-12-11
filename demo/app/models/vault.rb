@@ -7,8 +7,8 @@
 # that check belongs to a Servus guard
 # (`app/guards/sufficient_gold_guard.rb`), not to the model.
 #
-# Keeping the precondition out of the model is what lets the guard fail with a
-# code and a kind from the error catalog, which the controller then answers.
+# Keeping the precondition out of the model is what lets the guard decline with a
+# code and a kind from the code catalog, which the controller then answers.
 # A model-level `raise` could not carry that.
 class Vault < ApplicationRecord
   belongs_to :house

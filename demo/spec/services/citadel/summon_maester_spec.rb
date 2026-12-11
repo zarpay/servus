@@ -21,7 +21,7 @@ RSpec.describe Citadel::SummonMaester::Service do
       expect(Raven.last.house).to eq(house)
     end
 
-    it "reports an unknown key as a :record_not_found failure" do
+    it "reports an unknown key as a :record_not_found decline" do
       result = described_class.call(house: "House Nobody")
 
       expect(result).to be_declined(:record_not_found)
@@ -52,9 +52,9 @@ RSpec.describe Citadel::SummonMaester::Service do
   describe "complete(nil)" do
     subject(:result) { described_class.call(house: house.name) }
 
-    # A service that acts but has nothing to return. Still a success; `data` is
+    # A service that acts but has nothing to return. Still a completed call; `data` is
     # just nil.
-    it "is still a success" do
+    it "is still a completed call" do
       expect(result).to be_completed
       expect(result).to be_success
     end

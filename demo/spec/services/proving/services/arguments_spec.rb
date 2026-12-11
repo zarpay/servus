@@ -73,8 +73,8 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       expect(result.data.march_to).to eq("the Twins")
     end
 
-    # MusterHost's own default `banners: []` leads to the I18n-only failure.
-    it "fails on the default [] for banners, as for an empty one" do
+    # MusterHost's own default `banners: []` leads to the I18n-only decline.
+    it "declines on the default [] for banners, as for an empty one" do
       result = Proving::Services::MusterHost::Service.call(house: stark)
 
       expect(result).to be_declined(:"proving_services.host.no_banners")
@@ -180,7 +180,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     it "is a validation error when the schema forbids additional properties" do
       klass = service do
         schema arguments: { type: "object", additionalProperties: false, properties: { house: {} } }
-        def call = success
+        def call = complete
       end
 
       expect { klass.call(house: 1, dragons: 3) }
@@ -208,7 +208,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     it "takes no arguments either" do
       klass = service do
         schema arguments: { type: "object" }
-        def call = success
+        def call = complete
       end
 
       expect(klass.call).to be_completed
@@ -336,7 +336,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
             { type: "object", properties: { herald: { "type" => "string" } } }
           ]
         }
-        def call = success
+        def call = complete
       end
 
       expect { klass.call(id: 1, name: "Stark", standing: "loyal", herald: "Jory") }
@@ -402,7 +402,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       %w[display hash method class presence].each do |name|
         klass = service do
           schema arguments: { type: "object", properties: { name => {} } }
-          def call = success
+          def call = complete
         end
 
         expect { klass.call }.to raise_error(ArgumentError, /argument named "#{name}", which would replace Object##{name}/)
@@ -410,7 +410,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     end
 
     it "refuses a property that would replace a method Servus gives every service" do
-      { "success" => "Servus::Support::Outcomes", "failure" => "Servus::Support::Outcomes",
+      { "success" => "Servus::Support::Outcomes", "decline" => "Servus::Support::Outcomes",
         "logger" => "Servus::Base", "stream" => "Servus::Base" }.each do |name, owner|
         klass = service do
           schema arguments: { type: "object", properties: { name => {} } }
@@ -425,7 +425,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       %w[Gold gold-dragons 7kingdoms].each do |name|
         klass = service do
           schema arguments: { type: "object", properties: { name => {} } }
-          def call = success
+          def call = complete
         end
 
         expect { klass.call }.to raise_error(ArgumentError, /argument named "#{name}", which is not a valid Ruby name/)
@@ -449,7 +449,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       klass = service do
         schema arguments: { type: "object", properties: { house: {} } }
         def initialize(house:) = (@house = house)
-        def call = success
+        def call = complete
       end
 
       expect { klass.call(house: "Stark") }
@@ -459,7 +459,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     it "is raised even when initialize calls super" do
       klass = service do
         def initialize(**) = super
-        def call = success
+        def call = complete
       end
 
       expect { klass.call }.to raise_error(Servus::InitializerDefinedError)
@@ -486,7 +486,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
         klass = service do
           extend mod
           schema arguments: { type: "object", properties: { house: {} } }
-          def call = success
+          def call = complete
         end
 
         expect { klass.call(house: "Stark") }.to raise_error(Servus::InitializerDefinedError, /\(in #<Module/)
@@ -503,7 +503,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       it "is refused when prepended as well" do
         klass = service do
           prepend(Module.new { def initialize(**) = super })
-          def call = success
+          def call = complete
         end
 
         expect { klass.call }.to raise_error(Servus::InitializerDefinedError)
@@ -515,19 +515,19 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       klass = service do
         schema arguments: { type: "object", required: %w[house], properties: { house: {} } }
         def initialize(**) = nil
-        def call = success
+        def call = complete
       end
 
       expect { klass.call }.to raise_error(Servus::InvalidArgumentsError)
     end
 
     # It is raised while the service is built, before `call` runs, so no
-    # rescue_from turns it into a failure.
-    it "is not turned into a failure by a rescue_from StandardError" do
+    # rescue_from turns it into a decline.
+    it "is not turned into a decline by a rescue_from StandardError" do
       klass = service do
         rescue_from StandardError, use: :record_not_found
         def initialize(**) = nil
-        def call = success
+        def call = complete
       end
 
       expect { klass.call }.to raise_error(Servus::InitializerDefinedError)

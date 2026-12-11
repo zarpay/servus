@@ -1,8 +1,8 @@
 # =============================================================================
-# The error catalog — Proving::Tooling
+# The code catalog — Proving::Tooling
 # =============================================================================
 #
-# The codes the Proving::Tooling guards and services fail with. They exist to
+# The codes the Proving::Tooling guards and services decline with. They exist to
 # prove guards, configuration, logging and the manifest in a real app, so each
 # one has the shape a spec needs: a data schema the guard's data is checked
 # against, a message filled from that data, and kinds with different statuses.
@@ -38,7 +38,7 @@ codes:
             held: { type: integer }
             needed: { type: integer }
 
-      # A raven that never came back, turned into a failure by rescue_from.
+      # A raven that never came back, turned into a decline by rescue_from.
       raven_lost:
         kind: unavailable
         message: "The raven to the Citadel never returned"

@@ -1,9 +1,9 @@
 # Messages for the codes in config/servus/codes/proving_services.yml whose
 # catalog entry has none. Servus reads servus.codes.<code> ahead of the
-# catalog's message, and fills it from the failure's data.
+# catalog's message, and fills it from the decline's data.
 en:
   servus:
-    errors:
+    codes:
       proving_services:
         host:
           no_banners: "House %{house} raised no banners"

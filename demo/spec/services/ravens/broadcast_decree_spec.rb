@@ -40,7 +40,7 @@ RSpec.describe Ravens::BroadcastDecree::Service do
       expect(broadcast.data[:recipients].pluck(:name)).to contain_exactly("Tully", "Arryn")
     end
 
-    it "fails when no house is left to hear it" do
+    it "declines when no house is left to hear it" do
       House.where.not(id: issuer.id).destroy_all
 
       expect(broadcast).to be_declined(:"ravens.no_recipients").with_message("No house is left to hear the decree")
@@ -129,16 +129,16 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     end
 
     # The issuer does not exist. ApplicationService turns the exception into
-    # a :record_not_found failure, which the lambda matches.
+    # a :record_not_found decline, which the lambda matches.
     it "does not emit when the lambda returns true" do
       expect { described_class.call(house_id: 999_999, message: "Hello") }
         .not_to emit_event(:decree_unheard_event)
     end
   end
 
-  # With no `with:` and no block, a failure's payload is its error.
-  describe "the default failure payload" do
-    it "is the error" do
+  # With no `with:` and no block, a decline's payload is its error.
+  describe "the default decline payload" do
+    it "is the reason" do
       House.where.not(id: issuer.id).destroy_all
 
       expect { broadcast }

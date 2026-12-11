@@ -8,12 +8,12 @@ module Proving
     #
     # Features exercised:
     #   - call_service with on.decline for a group (`proving.tooling`), which
-    #     covers every code the guards fail with
-    #   - A failure the action has no handler for (:record_not_found), raised
+    #     covers every code the guards decline with
+    #   - A decline the action has no handler for (:record_not_found), raised
     #     as Servus::Error and rendered by ApiController's rescue_from
     #   - A guard enforced in a controller, outside any service, which raises
     #     Servus::Error of the guard's kind
-    #   - A stream whose guard fails halfway, sent as server-sent events
+    #   - A stream whose guard declines halfway, sent as server-sent events
     class VaultsController < ApiController
       include ActionController::Live
 
@@ -21,7 +21,7 @@ module Proving
       def show
         call_service(Proving::Tooling::InspectVault::Service, vault: params[:vault_id].to_i, needed: params.fetch(:needed, 0).to_i) do |on|
           on.complete { |data| render json: data }
-          on.decline(:"proving.tooling") { |error| render json: { error: error.to_h }, status: Servus::Codes.catalog.kinds.status(error.kind) }
+          on.decline(:"proving.tooling") { |reason| render json: { reason: reason.to_h }, status: Servus::Codes.catalog.kinds.status(reason.kind) }
         end
       end
 

@@ -3,7 +3,7 @@
 module Treasury
   module OpenVault
     # =========================================================================
-    # Treasury::OpenVault::Service — guards and plain failures, side by side
+    # Treasury::OpenVault::Service — guards and plain declines, side by side
     # =========================================================================
     #
     # Features exercised:
@@ -11,7 +11,7 @@ module Treasury
     #   - A guard enforced from a private method, which ends the service too
     #   - `decline(...) if ...` for the checks only this service makes
     #   - `lazily` with `optional: true`
-    #   - `success` with data built from an optional record
+    #   - `complete` with data built from an optional record
     #
     # -------------------------------------------------------------------------
     # An optional record
@@ -54,8 +54,8 @@ module Treasury
         Citadel::RecordedSigilGuard.enforce!(house: house)
         LoyalHouseGuard.enforce!(house: house)
 
-        # Rules only this service has are a `failure` each, with a code of
-        # their own. No `return` is needed: `failure` ends the service.
+        # Rules only this service has are a `decline` each, with a code of
+        # their own. No `return` is needed: `decline` ends the service.
         decline(:"treasury.house_attainted", data: { name: house.name }) if house.attainted?
         decline(:"treasury.vault_exists", data: { name: house.name }) if house.vault
 

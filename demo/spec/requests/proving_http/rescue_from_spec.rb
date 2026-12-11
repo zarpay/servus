@@ -11,7 +11,7 @@ require "rails_helper"
 #   - rescue_from a kind's subclass, declared later and so tried first
 #   - rescue_from the subclass of a kind this app's catalog adds
 #   - error! raised inside a service: on.decline never sees it, rescue_from does
-#   - failure.status, failure.reason and failure.message in a rescue_from block
+#   - decline.status, decline.reason and decline.message in a rescue_from block
 #
 # Every request goes to Proving::Http::RescuingController.
 RSpec.describe "Proving::Http: rescue_from Servus::Error", type: :request do
@@ -21,17 +21,17 @@ RSpec.describe "Proving::Http: rescue_from Servus::Error", type: :request do
     post "/proving/http/rescuing/petitions", params: { petitioner: "Ser Davos", verdict: verdict }.compact, as: :json
   end
 
-  it "answers a failure with the general handler, the status of its kind and the error" do
+  it "answers a decline with the general handler, the status of its kind and the reason" do
     petition("proving_http.petition.denied")
 
     expect(response).to have_http_status(:forbidden)
-    expect(json).to eq("error" => { "code" => "proving_http.petition.denied", "kind" => "forbidden",
+    expect(json).to eq("reason" => { "code" => "proving_http.petition.denied", "kind" => "forbidden",
                                     "message" => "The Hand denies Ser Davos",
                                     "data" => { "petitioner" => "Ser Davos" } },
-                       "rescued_as" => "failure")
+                       "rescued_as" => "decline")
   end
 
-  it "answers a not_found failure with the handler for its kind's subclass" do
+  it "answers a not_found decline with the handler for its kind's subclass" do
     petition("proving_http.kinds.not_found")
 
     expect(response).to have_http_status(:not_found)
@@ -39,7 +39,7 @@ RSpec.describe "Proving::Http: rescue_from Servus::Error", type: :request do
     expect(response.body).to eq("Not found: proving_http.kinds.not_found: No such petition was ever made")
   end
 
-  it "answers a failure of a kind the app adds with the handler for its subclass" do
+  it "answers a decline of a kind the app adds with the handler for its subclass" do
     petition("proving_http.kinds.oath_broken")
 
     expect(response).to have_http_status(418)
@@ -50,10 +50,10 @@ RSpec.describe "Proving::Http: rescue_from Servus::Error", type: :request do
     petition("proving_http.kinds.sworn_silence")
 
     expect(response).to have_http_status(499)
-    expect(json["rescued_as"]).to eq("failure")
+    expect(json["rescued_as"]).to eq("decline")
   end
 
-  it "has a Failure subclass for every kind, each a Servus::Error" do
+  it "has a Decline subclass for every kind, each a Servus::Error" do
     Servus::Codes.catalog.kinds.names.each do |kind|
       klass = Servus::Error.const_get(kind.to_s.camelize, false)
 
@@ -61,7 +61,7 @@ RSpec.describe "Proving::Http: rescue_from Servus::Error", type: :request do
     end
   end
 
-  it "renders the success when there is no failure" do
+  it "renders the success when there is no decline" do
     petition(nil)
 
     expect(response).to have_http_status(:created)

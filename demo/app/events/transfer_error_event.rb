@@ -16,7 +16,7 @@
 # that emits `:decline` never runs.
 #
 # So a service declaring both gets exactly one of them per call: `:decline`
-# when it returns a failure Response, `:error!` when it raises. That is worth
+# when it returns a decline Response, `:error!` when it raises. That is worth
 # knowing if you are counting events — a spec expecting both from one call will
 # wait forever.
 class TransferErrorEvent < Servus::Event

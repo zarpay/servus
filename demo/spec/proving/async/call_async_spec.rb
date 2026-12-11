@@ -80,7 +80,7 @@ RSpec.describe "Proving::Async call_async" do
 
   describe "arguments ActiveJob cannot serialize" do
     # A Proc is not data. ActiveJob refuses it, and call_async reports the
-    # refusal as a failure to enqueue, keeping ActiveJob's error as the cause.
+    # refusal as a decline to enqueue, keeping ActiveJob's error as the cause.
     it "are refused at the call site as JobEnqueueError" do
       error = nil
       begin
@@ -177,10 +177,10 @@ RSpec.describe "Proving::Async call_async" do
     end
   end
 
-  describe "a job's failure" do
-    # A failure is an outcome, not an exception: the job finishes and
+  describe "a job's decline" do
+    # A decline is an outcome, not an exception: the job finishes and
     # ActiveJob does not try it again.
-    it "finishes the job with a failure response" do
+    it "finishes the job with a decline response" do
       Proving::Async::SendRaven::Service.call_async(house_id: 999_999, message: "To nobody")
 
       calls = record_calls { perform_enqueued_jobs }
@@ -212,7 +212,7 @@ RSpec.describe "Proving::Async call_async" do
     # own errors through so as not to blame the enqueue for them (see the
     # example above, and the comment in Async::Call#enqueue_async), but wraps
     # any other exception as JobEnqueueError: the job was enqueued and ran, and
-    # the error says enqueueing failed.
+    # the error says enqueueing declined.
     it "lets an exception the service raised through as it is" do
       raiser = stub_const("Proving::Async::Raiser", Class.new(ApplicationService) do
         schema arguments: { type: "object" }

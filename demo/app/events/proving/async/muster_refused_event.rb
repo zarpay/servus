@@ -3,10 +3,10 @@
 module Proving
   module Async
     # ===========================================================================
-    # Proving::Async::MusterRefusedEvent — emitted on a failure
+    # Proving::Async::MusterRefusedEvent — emitted on a decline
     # ===========================================================================
     #
-    # Its payload is built by CallBanners' `refusal_payload`, from the failure.
+    # Its payload is built by CallBanners' `refusal_payload`, from the decline.
     # The house is told why, by raven, unless the message is empty.
     class MusterRefusedEvent < Servus::Event
       event_name :proving_async_muster_refused

@@ -7,7 +7,7 @@ module Ledger
   #
   # Features exercised:
   #   - call_service returning the value of the handler that ran
-  #   - A failure handler that does not render, which makes its step optional
+  #   - A decline handler that does not render, which makes its step optional
   #   - A handler that renders, which ends the action
   #   - after_action still running after a handler ended the action
   #
@@ -21,7 +21,7 @@ module Ledger
   #
   # A handler that does not render is just a block with a value. `call_service`
   # returns that value and the action carries on. That is how a step becomes
-  # optional: a failure the action can live with is turned into a fallback.
+  # optional: a decline the action can live with is turned into a fallback.
   class PostingsController < ApiController
     after_action :name_the_vault
 
@@ -31,7 +31,7 @@ module Ledger
         on.complete(&:entry)
 
         # Renders, so the action ends here. The balance below is never read.
-        on.decline(:"ledger.invalid_entry") { |error| render json: { error: error.to_h }, status: :unprocessable_entity }
+        on.decline(:"ledger.invalid_entry") { |reason| render json: { reason: reason.to_h }, status: :unprocessable_entity }
       end
 
       render json: { entry: entry.as_json, balance: balance }, status: :created
@@ -40,8 +40,8 @@ module Ledger
     private
 
     # The optional step. A sealed vault keeps its balance to itself, and a
-    # posting is still worth answering without it, so that one failure becomes
-    # nil. Any other failure has no handler and is raised.
+    # posting is still worth answering without it, so that one decline becomes
+    # nil. Any other decline has no handler and is raised.
     def balance
       call_service(Citadel::ConsultRecords::Service, house_id: params[:house_id].to_i) do |on|
         on.complete { |records| records.house.vault.gold_dragons }

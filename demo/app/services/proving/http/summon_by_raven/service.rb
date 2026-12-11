@@ -9,10 +9,10 @@ module Proving
       #
       # Features exercised:
       #   - `error!`, which raises Servus::Error out of `call` rather than
-      #     returning a failed response
+      #     returning a declined response
       #
       # A raven to a house nobody has heard of is lost. The service raises
-      # rather than returning a failure, so a controller's on.decline handlers
+      # rather than returning a decline, so a controller's on.decline handlers
       # never see it: call_service raises before it looks at the handlers, and
       # the controller's rescue_from (or Rails) answers.
       class Service < ApplicationService

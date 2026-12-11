@@ -38,7 +38,7 @@ RSpec.describe "Servus::Events::Bus.subscribe_all" do
       ])
     end
 
-    it "hears events from services, from SomeEvent.emit and from failures" do
+    it "hears events from services, from SomeEvent.emit and from declines" do
       heard = []
       subscribe { |name, *| heard << name }
 

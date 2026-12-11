@@ -58,7 +58,7 @@ RSpec.describe "Proving::Http: notifications per request", type: :request do
     end
   end
 
-  it "sends call.servus with :decline, the code and the kind, for a failure a handler answered" do
+  it "sends call.servus with :decline, the code and the kind, for a decline a handler answered" do
     calls = notifications("call.servus") { petition("proving_http.petition.denied") }
 
     expect(calls.size).to eq(1)
@@ -66,14 +66,14 @@ RSpec.describe "Proving::Http: notifications per request", type: :request do
                                    correlation_id: "req-onion")
   end
 
-  it "sends the same for a failure rescue_from answered" do
+  it "sends the same for a decline rescue_from answered" do
     calls = notifications("call.servus") { petition("proving_http.kinds.unavailable") }
 
     expect(calls.first).to include(outcome: :decline, code: :"proving_http.kinds.unavailable", kind: :unavailable)
   end
 
   # error! raises out of the call, so to the notification it is an exception
-  # like any other, without the code and kind a returned failure has. The
+  # like any other, without the code and kind a returned decline has. The
   # code is on the exception.
   it "sends :exception for error!, with the Servus::Error as the exception" do
     calls = notifications("call.servus") { get "/proving/http/summons/Unknown" }

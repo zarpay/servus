@@ -55,7 +55,7 @@ RSpec.describe "schema declarations" do
   end
 
   describe "what `schema` refuses" do
-    # A nil is usually a lookup that failed. Accepting it would leave the
+    # A nil is usually a lookup that declined. Accepting it would leave the
     # class unvalidated without a word.
     it "rejects a nil schema" do
       expect { Class.new(ApplicationService) { schema arguments: nil } }

@@ -10,9 +10,9 @@ require "rails_helper"
 #   - stream_body
 #   - stream_sse with named events and without, and the sse_events helper
 #     for reading its response
-#   - A failure part-way through each transport
-#   - A failure before the stream starts
-#   - A failure part-way through a stream
+#   - A decline part-way through each transport
+#   - A decline before the stream starts
+#   - A decline part-way through a stream
 #
 # -----------------------------------------------------------------------------
 # One service, two transports
@@ -81,21 +81,21 @@ RSpec.describe "GET /ledger/vaults/:vault_id/entries" do
     end
   end
 
-  describe "a failure before the stream starts" do
-    # Nothing has been sent, so this is an ordinary failure: call_service
+  describe "a decline before the stream starts" do
+    # Nothing has been sent, so this is an ordinary decline: call_service
     # raises it and ApiController answers with the status of its kind.
     before do
       vault.update!(sealed: true)
       get "/ledger/vaults/#{vault.id}/entries"
     end
 
-    it "is answered like any other failure" do
+    it "is answered like any other decline" do
       expect(response).to have_http_status(:conflict)
-      expect(response.parsed_body.dig("error", "code")).to eq("ledger.vault_sealed")
+      expect(response.parsed_body.dig("reason", "code")).to eq("ledger.vault_sealed")
     end
   end
 
-  describe "a failure part-way through" do
+  describe "a decline part-way through" do
     # The vault is sealed after the first entry is read. By then the status
     # has been sent, so it cannot change.
     before do
@@ -108,12 +108,12 @@ RSpec.describe "GET /ledger/vaults/:vault_id/entries" do
     describe "as server-sent events" do
       before { get "/ledger/vaults/#{vault.id}/entries/live" }
 
-      it "still answers 200, with what was read before the failure" do
+      it "still answers 200, with what was read before the decline" do
         expect(response).to have_http_status(:ok)
         expect(sse_events(response).map(&:event)).to eq(%w[entry error])
       end
 
-      it "ends with the error" do
+      it "ends with the reason" do
         expect(sse_events(response).last.data).to include("code" => "ledger.vault_sealed", "kind" => "conflict")
       end
     end
@@ -122,13 +122,13 @@ RSpec.describe "GET /ledger/vaults/:vault_id/entries" do
     describe "as unnamed server-sent events" do
       before { get "/ledger/vaults/#{vault.id}/entries/feed" }
 
-      it "ends with a named error event" do
-        expect(sse_events(response).map(&:event)).to eq([nil, "error"])
+      it "ends with a named decline event" do
+        expect(sse_events(response).map(&:event)).to eq([nil, "decline"])
       end
     end
 
     # A plain body has no such channel. stream_body sends what was written
-    # and stops; a format that needs to mark the failure does it in the
+    # and stops; a format that needs to mark the decline does it in the
     # action, from `stream.reason`.
     describe "as a response body" do
       before { get "/ledger/vaults/#{vault.id}/entries" }

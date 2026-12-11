@@ -21,7 +21,7 @@ RSpec.describe "guard messages and codes" do
   let(:house) { create(:house, name: "Tully") }
   let(:vault) { create(:vault, house: house, gold_dragons: 100) }
 
-  # Outside a service, enforce! raises the guard's failure, which carries
+  # Outside a service, enforce! raises the guard's decline, which carries
   # the error.
   def error_of(guard, **)
     guard.enforce!(**)
@@ -37,7 +37,7 @@ RSpec.describe "guard messages and codes" do
   end
 
   # A guard has no message of its own. It names a code, and the message is
-  # that code's, read the way any failure's is.
+  # that code's, read the way any decline's is.
   describe "message" do
     it "is the catalog entry's, as written, when the guard has no data" do
       expect(error_of(Citadel::RecordedSigilGuard, house: create(:house, :unmarked)).message)
@@ -81,7 +81,7 @@ RSpec.describe "guard messages and codes" do
     end
 
     # A placeholder the data does not fill is a bug in the guard, and reading
-    # the message says so. Raising the failure reads it.
+    # the message says so. Raising the decline reads it.
     it "raises when the data does not fill the message" do
       guard = stub_const("HalfFilledGuard", guard_failing_with(:quorum_not_met, data: { needed: 2 }))
 
@@ -96,16 +96,16 @@ RSpec.describe "guard messages and codes" do
     end
 
     # iron_bank.frozen has no message in the catalog or a locale file, and no
-    # guard in this app fails with it.
+    # guard in this app declines with it.
     it "is the kind in words for a code with no message anywhere" do
       guard = stub_const("FrozenGuard", guard_failing_with(:"iron_bank.frozen"))
 
       expect(error_of(guard).message).to eq("Locked")
     end
 
-    # A guard can pass a message of its own to `failure`, as a service can;
+    # A guard can pass a message of its own to `decline`, as a service can;
     # none in this app does.
-    it "is the one given to failure, when there is one" do
+    it "is the one given to decline, when there is one" do
       guard = stub_const("OutspokenGuard", guard_failing_with(:"ledger.vault_sealed", message: "Sealed by the king"))
 
       expect(error_of(guard).message).to eq("Sealed by the king")
@@ -113,7 +113,7 @@ RSpec.describe "guard messages and codes" do
   end
 
   describe "error" do
-    it "is the full code the guard gave failure" do
+    it "is the full code the guard gave decline" do
       create(:vault, house: house, gold_dragons: 1)
 
       expect(error_of(SponsorCanCoverGuard, sponsor: house, amount: 500).code)
@@ -137,11 +137,11 @@ RSpec.describe "guard messages and codes" do
       expect { guard.passes? }.to raise_error(Servus::Codes::UnknownCodeError, /vault_sealed/)
     end
 
-    it "carries the data the guard gave failure" do
+    it "carries the data the guard gave decline" do
       expect(error_of(QuorumGuard, witnesses: [], needed: 2).data.to_h).to eq(needed: 2, present: 0)
     end
 
-    # A guard's data has the contract of any failure's: the data schema of
+    # A guard's data has the contract of any decline's: the data schema of
     # its catalog entry, checked when the service's response is.
     it "has its data checked against the catalog entry's data schema" do
       guard = stub_const("HalfFilledGuard", guard_failing_with(:quorum_not_met, data: { needed: 2 }))

@@ -9,8 +9,8 @@ module Citadel
     # Features exercised:
     #   - A service with NO result schema (require_service_result_schema is off)
     #   - Deeply nested result data, read back through DataObject
-    #   - A failure whose message the catalog holds in more than one locale
-    #   - A failure that names a kind, before it has a code
+    #   - A decline whose message the catalog holds in more than one locale
+    #   - A decline that names a kind, before it has a code
     #
     # -------------------------------------------------------------------------
     # Why no result schema
@@ -25,7 +25,7 @@ module Citadel
     # not here.
     #
     # With `config.require_service_result_schema = true` this service would
-    # raise SchemaRequiredError on every successful call. That is the stricter
+    # raise SchemaRequiredError on every completed call. That is the stricter
     # posture, and most apps should take it; this one stays lenient so the
     # difference is visible.
     class Service < ApplicationService

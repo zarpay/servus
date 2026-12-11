@@ -13,7 +13,7 @@ module Proving
       #   - A sensitive argument (`seal_password`), filtered in logs and
       #     notifications by config.log_filter_parameters
       #   - No result schema, so config.require_service_result_schema decides
-      #     whether it may succeed
+      #     whether it may complete
       #   - `call_async`, for enqueue.servus
       #
       # A herald reads a proclamation in the square, after a maester has

@@ -50,7 +50,7 @@ RSpec.describe "emitting events" do
   end
 
   describe "conditional emission" do
-    # When the condition fails the event is skipped entirely — no payload is
+    # When the condition declines the event is skipped entirely — no payload is
     # built, no validation runs, nothing reaches the bus.
     it "skips the event when the condition is not met" do
       expect { transfer(100) }.not_to emit_event(:large_transfer_event)
@@ -62,14 +62,14 @@ RSpec.describe "emitting events" do
   end
 
   describe "the :decline trigger" do
-    # The default failure payload is `result.reason` — a Servus::Reason object,
+    # The default decline payload is `result.reason` — a Servus::Reason object,
     # not a Hash, which no object schema can validate. So this service builds
     # the payload with `with: :failure_payload`.
-    it "emits on a guard failure" do
+    it "emits on a guard decline" do
       expect { transfer(99_999) }.to emit_event(:transfer_failed_event)
     end
 
-    it "carries the built payload rather than the raw error" do
+    it "carries the built payload rather than the raw reason" do
       expect { transfer(99_999) }
         .to emit_event(:transfer_failed_event)
         .with(hash_including(reason: "treasury.insufficient_gold"))

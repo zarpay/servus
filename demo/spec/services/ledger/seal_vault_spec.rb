@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # =============================================================================
-# Ledger::SealVault — every way a guard can describe its failure
+# Ledger::SealVault — every way a guard can describe its decline
 # =============================================================================
 #
 # Features exercised:
@@ -30,7 +30,7 @@ RSpec.describe Ledger::SealVault::Service do
     end
 
     # `success` with nothing to say. The response's data is nil.
-    it "succeeds with no data" do
+    it "completes with no data" do
       expect(result.data).to be_nil
     end
   end
@@ -40,7 +40,7 @@ RSpec.describe Ledger::SealVault::Service do
 
     # `decline(:"ledger.vault_sealed")` names the full code. Being under
     # Ledger:: has no bearing on it.
-    it "fails with the full code it gives failure" do
+    it "declines with the full code it gives decline" do
       expect(result).to be_declined(:"ledger.vault_sealed")
       expect(result.reason.kind).to eq(:conflict)
     end
@@ -69,9 +69,9 @@ RSpec.describe Ledger::SealVault::Service do
       described_class.call(vault: create(:vault, house: create(:house, :unmarked)), witnesses: witnesses)
     end
 
-    # `decline(:"citadel.sigil_unrecorded")`, with no data: the failure
+    # `decline(:"citadel.sigil_unrecorded")`, with no data: the decline
     # carries none, and the entry gives its kind.
-    it "fails with citadel.sigil_unrecorded, of the unprocessable kind" do
+    it "declines with citadel.sigil_unrecorded, of the unprocessable kind" do
       expect(result).to be_declined(:"citadel.sigil_unrecorded")
       expect(result.reason.kind).to eq(:unprocessable)
       expect(result.reason.data).to be_nil
@@ -94,14 +94,14 @@ RSpec.describe Ledger::SealVault::Service do
     end
 
     # `verify` counts the witnesses it was given, and passes the count to
-    # `failure` as data, which fills the catalog message.
+    # `decline` as data, which fills the catalog message.
     it "fills the catalog message with the data the guard computes" do
       expect(result.reason.message).to eq("Needs 2 witnesses, has 1")
     end
   end
 
   describe "the missing vault" do
-    it "is the :record_not_found failure every service shares" do
+    it "is the :record_not_found decline every service shares" do
       result = described_class.call(vault: 0, witnesses: witnesses)
 
       expect(result).to be_declined(:record_not_found)

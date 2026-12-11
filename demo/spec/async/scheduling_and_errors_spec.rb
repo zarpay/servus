@@ -112,7 +112,7 @@ RSpec.describe "scheduling and refusing jobs" do
           }
         }
 
-        def call = success
+        def call = complete
       end)
     end
 

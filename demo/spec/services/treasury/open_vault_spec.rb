@@ -3,14 +3,14 @@
 require "rails_helper"
 
 # =============================================================================
-# Treasury::OpenVault — guards, plain failures and an optional lazy resolver
+# Treasury::OpenVault — guards, plain declines and an optional lazy resolver
 # =============================================================================
 #
 # Features exercised:
 #   - `schema(arguments:, result:)` declared in one call
 #   - `lazily` by id, a record passed straight through, and `optional: true`
 #   - Guard.enforce! from `call`, and from a private method
-#   - `failure` from `call` and from a private method, with the catalog codes
+#   - `decline` from `call` and from a private method, with the catalog codes
 #     treasury.house_attainted, treasury.vault_exists,
 #     treasury.sponsor_unknown and treasury.sponsor_without_vault
 #   - A guard whose catalog message is translated in a locale file
@@ -70,9 +70,9 @@ RSpec.describe Treasury::OpenVault::Service do
     end
   end
 
-  # The checks only this service makes are a `failure` each, with a code of
+  # The checks only this service makes are a `decline` each, with a code of
   # their own in config/servus/codes/treasury.yml.
-  describe "failure in call" do
+  describe "decline in call" do
     it "ends the service for an attainted house" do
       result = described_class.call(house: create(:house, :attainted, name: "Reyne"))
 
@@ -92,9 +92,9 @@ RSpec.describe Treasury::OpenVault::Service do
     end
   end
 
-  # vouch_for_balance! is private. Its failures end the service from there;
+  # vouch_for_balance! is private. Its declines end the service from there;
   # `call` does not look at what it returns.
-  describe "failure in a private method" do
+  describe "decline in a private method" do
     it "ends the service for an opening balance with no sponsor, with treasury.sponsor_unknown" do
       result = described_class.call(house: house, opening_balance: 50)
 
@@ -121,19 +121,19 @@ RSpec.describe Treasury::OpenVault::Service do
     end
   end
 
-  # A guard enforced from the private method, after the two failures above.
+  # A guard enforced from the private method, after the two declines above.
   describe "SponsorCanCoverGuard.enforce! from a private method" do
     subject(:result) { described_class.call(house: house, sponsor: "Tully", opening_balance: 5_000) }
 
     before { create(:house, :with_vault, name: "Tully") }
 
-    it "ends the service with the code the guard gives failure" do
+    it "ends the service with the code the guard gives decline" do
       expect(result).to be_declined(:"treasury.sponsor_cannot_cover")
       expect(house.reload.vault).to be_nil
     end
 
     # The message is the catalog entry's, filled with the data the guard
-    # gives `failure`. config/locales/es.yml translates it, and the
+    # gives `decline`. config/locales/es.yml translates it, and the
     # reader's locale picks.
     it "speaks the current locale" do
       expect(result.reason.message).to eq("House Tully cannot cover an opening balance of 5000 dragons")

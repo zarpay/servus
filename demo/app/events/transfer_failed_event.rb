@@ -8,7 +8,7 @@
 #   - Events for the :decline and :error! emission triggers
 #
 # -----------------------------------------------------------------------------
-# Why failure payloads need a builder
+# Why decline payloads need a builder
 # -----------------------------------------------------------------------------
 #
 # The default payload for the :complete trigger is `result.data` — a Hash, which
@@ -18,7 +18,7 @@
 # Servus::Reason *object*, not a Hash. It will not satisfy a
 # `type: 'object', properties: {...}` schema.
 #
-# So any failure event with a schema needs its producer to build the payload —
+# So any decline event with a schema needs its producer to build the payload —
 # see `failure_payload` in Treasury::TransferGold::Service, which both triggers
 # share via `with:`.
 class TransferFailedEvent < Servus::Event

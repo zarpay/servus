@@ -9,11 +9,11 @@ module Proving
       #
       # Features exercised:
       #   - A service that writes inside an ActiveRecord transaction
-      #   - `failure` before the first write, so there is nothing to undo
+      #   - `decline` before the first write, so there is nothing to undo
       #   - `error!` inside the transaction, which raises and so rolls it back
       #   - An exception inside the transaction (ActiveRecord::RecordInvalid)
       #     that rolls it back and that ApplicationService's `rescue_from`
-      #     then turns into a failure, keeping the exception as its cause
+      #     then turns into a decline, keeping the exception as its cause
       #   - `requires_new: true`, so the rollback holds when a caller runs this
       #     service inside a transaction of its own
       #
@@ -21,9 +21,9 @@ module Proving
       # Why the checks come before the transaction
       # ---------------------------------------------------------------------------
       #
-      # `failure` is a `throw`, not an exception. Leaving a `transaction` block
+      # `decline` is a `throw`, not an exception. Leaving a `transaction` block
       # with one commits the block, as `return` and `break` do. So a condition
-      # the service can check up front is checked up front, with `failure`.
+      # the service can check up front is checked up front, with `decline`.
       # Anything found once the writes have started raises: `error!`, or the
       # exception ActiveRecord raises itself.
       #
@@ -31,7 +31,7 @@ module Proving
       # The payment
       # ---------------------------------------------------------------------------
       #
-      #   1. A sealed house vault: failure, nothing written.
+      #   1. A sealed house vault: decline, nothing written.
       #   2. The crown's vault is credited.
       #   3. The house's vault is debited. Vault validates that its gold never
       #      goes below zero, so a vault that cannot pay raises

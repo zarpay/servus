@@ -8,7 +8,7 @@ require "rails_helper"
 #
 # Features exercised:
 #   - Production boot: eager_load true, every service, guard, event and job
-#     loaded at boot, the catalog read and the Failure statuses registered
+#     loaded at boot, the catalog read and the Decline statuses registered
 #   - `bin/rails zeitwerk:check`: the app's files, Proving::Tooling's
 #     included, define the constants their paths name
 #   - A job named by a process with eager loading off: the documented

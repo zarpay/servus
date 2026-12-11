@@ -8,13 +8,13 @@ require "rails_helper"
 #
 # Features exercised:
 #   - Every exception class Servus raises for a broken contract
-#   - Servus::Error, the exception form of a failure
+#   - Servus::Error, the exception form of a decline
 #
 # -----------------------------------------------------------------------------
 # Raised, not returned
 # -----------------------------------------------------------------------------
 #
-# A failure is an outcome: the service ran and said no, and the caller gets a
+# A decline is an outcome: the service ran and said no, and the caller gets a
 # Response. Everything in this file is a mistake in the code or in the request
 # instead, and is raised.
 #
@@ -51,8 +51,8 @@ RSpec.describe "the exceptions Servus raises" do
       expect { careless.call }.to raise_error(Servus::InvalidResultError, /IronBank::Careless/)
     end
 
-    # A failure has a contract too: the data schema of its catalog entry.
-    it "is raised for failure data that breaks the catalog entry" do
+    # A decline has a contract too: the data schema of its catalog entry.
+    it "is raised for decline data that breaks the catalog entry" do
       loan = stub_const("IronBank::Loans::Sloppy", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
 
@@ -94,7 +94,7 @@ RSpec.describe "the exceptions Servus raises" do
       herald = stub_const("Ravens::Herald", Class.new(ApplicationService) do
         emits :nobody_registered_this_event, on: :complete
 
-        def call = success
+        def call = complete
       end)
 
       expect { herald.call }.to raise_error(Servus::SchemaRequiredError, /nobody_registered_this_event/)
@@ -118,7 +118,7 @@ RSpec.describe "the exceptions Servus raises" do
           @vault = vault
         end
 
-        def call = success
+        def call = complete
       end)
 
       expect { handwritten.call(vault: vault) }
@@ -142,23 +142,23 @@ RSpec.describe "the exceptions Servus raises" do
 
   describe "Servus::Error" do
     let(:response) { IronBank::Loans::Request::Service.call(house: create(:house), amount: 50_000) }
-    let(:decline) { Servus::Error.for(response) }
+    let(:error) { Servus::Error.for(response) }
 
-    # Failure.for picks the subclass named after the error's kind, so a
+    # Decline.for picks the subclass named after the error's kind, so a
     # `rescue` or a `rescue_from` can be as broad or as narrow as it likes.
-    it "is built from a failed response, as the subclass of its kind" do
-      expect(failure).to be_a(Servus::Error::PaymentRequired)
-      expect(failure).to be_a(Servus::Error)
+    it "is built from a declined response, as the subclass of its kind" do
+      expect(error).to be_a(Servus::Error::PaymentRequired)
+      expect(error).to be_a(Servus::Error)
     end
 
-    it "carries the response, its error and the status of the kind" do
-      expect(failure.response).to equal(response)
-      expect(failure.reason).to equal(response.reason)
-      expect(failure.status).to eq(402)
+    it "carries the response, its reason and the status of the kind" do
+      expect(error.response).to equal(response)
+      expect(error.reason).to equal(response.reason)
+      expect(error.status).to eq(402)
     end
 
-    it "reads as the error does" do
-      expect(failure.message).to eq(response.reason.to_s)
+    it "reads as the reason does" do
+      expect(error.message).to eq(response.reason.to_s)
     end
 
     # What the railtie gives Rails: every kind's subclass, and its status.

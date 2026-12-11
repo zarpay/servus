@@ -1,5 +1,5 @@
 # =============================================================================
-# The error catalog — Proving::Http, the petitions heard at the Red Keep
+# The code catalog — Proving::Http, the petitions heard at the Red Keep
 # =============================================================================
 #
 # The codes the Proving::Http controllers answer with. Their specs prove the
@@ -94,7 +94,7 @@ codes:
         message: "The raven was lost over the Neck"
 
     # -------------------------------------------------------------------------
-    # The Night's Watch stream fails part-way with this one.
+    # The Night's Watch stream declines part-way with this one.
     # -------------------------------------------------------------------------
     watch:
       wall_breached:

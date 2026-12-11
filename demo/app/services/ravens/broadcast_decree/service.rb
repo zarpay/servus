@@ -9,7 +9,7 @@
 #     option: queue: and priority:, wait_until:, and wait:
 #   - emits ..., if: and unless: naming a method (a Symbol)
 #   - emits ..., unless: with a lambda
-#   - emits ..., on: :decline with the default payload (the error)
+#   - emits ..., on: :decline with the default payload (the reason)
 #   - A result schema and async settings inherited from Ravens::CourierService
 #   - `examples` (a list) in a schema, and a $ref whose target has an example
 #
@@ -32,8 +32,8 @@
 # A Symbol condition names a method on the service, which is given the result.
 # A lambda is run on the service instance and given the result too.
 #
-# `emits :decree_unheard_event, on: :decline` builds no payload: on a failure
-# the default payload is the response's error.
+# `emits :decree_unheard_event, on: :decline` builds no payload: on a decline
+# the default payload is the response's reason.
 module Ravens
   module BroadcastDecree
     class Service < Ravens::CourierService

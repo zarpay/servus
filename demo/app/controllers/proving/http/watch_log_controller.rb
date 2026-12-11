@@ -9,7 +9,7 @@ module Proving
     # Features exercised:
     #   - stream_body in a controller WITHOUT ActionController::Live: the body
     #     is a lazy Enumerator that Rack reads after the action has returned
-    #   - A failure part-way: the body ends, the failure is logged
+    #   - A decline part-way: the body ends, the decline is logged
     #
     # Compare WatchController: there the stream is read inside the action.
     # Here it is read by the server once the action is over, so the spec

@@ -6,24 +6,24 @@ module Citadel
   # ===========================================================================
   #
   # Features exercised:
-  #   - call_service without a block, returning the data of a success
-  #   - Calling a second service only after the first succeeds
+  #   - call_service without a block, returning the data of a completed call
+  #   - Calling a second service only after the first completes
   #
   # ---------------------------------------------------------------------------
   # One call_service per action
   # ---------------------------------------------------------------------------
   #
   # The maester is not summoned to a house whose records could not be
-  # consulted. Without a block, `call_service` returns the data of a success
-  # and raises Servus::Error for a failure, which ApiController answers; so
-  # the second call only happens after the first succeeded.
+  # consulted. Without a block, `call_service` returns the data of a completed call
+  # and raises Servus::Error for a decline, which ApiController answers; so
+  # the second call only happens after the first completed.
   class SummonsController < ApiController
     # POST /citadel/houses/:house_id/summons
     def create
       records = call_service(Citadel::ConsultRecords::Service, house_id: params[:house_id].to_i)
 
       call_service(Citadel::SummonMaester::Service, house: records.house.name) do |on|
-        # SummonMaester succeeds with no data, so there is nothing to render.
+        # SummonMaester completes with no data, so there is nothing to render.
         on.complete { head :accepted }
       end
     end

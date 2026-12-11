@@ -1,5 +1,5 @@
 # =============================================================================
-# The error catalog — the Iron Bank
+# The code catalog — the Iron Bank
 # =============================================================================
 #
 # Features exercised:
@@ -9,7 +9,7 @@
 #       declined   has no message here; config/locales/en.yml supplies it
 #       defaulted  has a message here AND one in the locale file, which wins
 #       frozen     has no message anywhere, so it reads as its kind in words
-#   - A data schema checked alongside a service's own `failure:` schema
+#   - A data schema checked alongside a service's own `decline:` schema
 
 codes:
   iron_bank:

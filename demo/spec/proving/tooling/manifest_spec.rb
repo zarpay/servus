@@ -28,10 +28,10 @@ RSpec.describe "Proving::Tooling manifest" do
   def service_entry(name) = manifest[:services].find { |entry| entry[:name] == name }
   def event_entry(name)   = manifest[:events].find { |entry| entry[:name] == name }
   def guard_entry(name)   = manifest[:guards].find { |entry| entry[:name] == name }
-  def code_entry(code)    = manifest[:errors][:codes].find { |entry| entry[:code] == code }
+  def code_entry(code)    = manifest[:codes][:codes].find { |entry| entry[:code] == code }
 
-  it "has services, events, guards and errors" do
-    expect(manifest.keys).to eq(%i[services events guards errors])
+  it "has services, events, guards and codes" do
+    expect(manifest.keys).to eq(%i[services events guards codes])
   end
 
   it "is the same as Servus::Manifest.new.to_h" do
@@ -159,11 +159,11 @@ RSpec.describe "Proving::Tooling manifest" do
     end
 
     it "lists every kind with its status" do
-      expect(manifest[:errors][:kinds]).to include(conflict: 409, unprocessable: 422, forbidden: 403, unavailable: 503)
+      expect(manifest[:codes][:kinds]).to include(conflict: 409, unprocessable: 422, forbidden: 403, unavailable: 503)
     end
 
     it "lists every code in the catalog" do
-      expect(manifest[:errors][:codes].size).to eq(Servus::Codes.catalog.codes.size)
+      expect(manifest[:codes][:codes].size).to eq(Servus::Codes.catalog.codes.size)
     end
   end
 
@@ -200,14 +200,14 @@ RSpec.describe "Proving::Tooling manifest" do
     end
 
     it "prints the manifest as JSON" do
-      expect(printed.keys).to eq(%w[services events guards errors])
+      expect(printed.keys).to eq(%w[services events guards codes])
     end
 
     it "prints the JSON form of each entry" do
       herald = printed["services"].find { |entry| entry["name"] == "Proving::Tooling::Herald::Service" }
 
       expect(herald["emits"]).to eq([{ "event" => "proclamation_read_event", "on" => "success", "conditional" => false }])
-      expect(printed["errors"]["codes"]).to include(include("code" => "proving.tooling.purse_too_light", "status" => 422))
+      expect(printed["codes"]["codes"]).to include(include("code" => "proving.tooling.purse_too_light", "status" => 422))
     end
 
     it "prints what Servus.manifest returns" do

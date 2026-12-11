@@ -9,7 +9,7 @@ module Ledger
     # Features exercised:
     #   - The `lazily` DSL: by :id, by another column, and with an Array
     #   - Nested result data and DataObject method access
-    #   - A failure whose `data:` is validated by its catalog entry
+    #   - A decline whose `data:` is validated by its catalog entry
     #
     # -------------------------------------------------------------------------
     # What `lazily` is for
@@ -30,7 +30,7 @@ module Ledger
     #
     # A missing record raises ActiveRecord::RecordNotFound, which
     # ApplicationService's `rescue_from` converts into a :record_not_found
-    # failure.
+    # decline.
     class Service < ApplicationService
       schema(
         arguments: {
@@ -85,9 +85,9 @@ module Ledger
         )
       rescue ActiveRecord::RecordInvalid => e
         # Caught here rather than by ApplicationService's rescue_from so the
-        # failure can carry data. The catalog entry for ledger.invalid_entry
+        # decline can carry data. The catalog entry for ledger.invalid_entry
         # declares that data: leave out `detail` and the service raises
-        # InvalidResultError rather than returning a bad failure. The same
+        # InvalidResultError rather than returning a bad decline. The same
         # value fills %{detail} in the entry's message.
         decline(:"ledger.invalid_entry", data: { detail: e.record.errors.full_messages.to_sentence })
       end

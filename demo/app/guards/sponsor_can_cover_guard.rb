@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # =============================================================================
-# SponsorCanCoverGuard — a translated message, filled from the failure's data
+# SponsorCanCoverGuard — a translated message, filled from the decline's data
 # =============================================================================
 #
 # Features exercised:

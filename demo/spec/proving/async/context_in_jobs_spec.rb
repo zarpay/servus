@@ -239,7 +239,7 @@ RSpec.describe "Proving::Async context in jobs" do
     context "with a default_context that raises" do
       around { |example| with_servus_config(default_context: -> { raise KeyError, "no lord of the castle" }) { example.run } }
 
-      it "fails the job before the service runs" do
+      it "declines the job before the service runs" do
         Proving::Async::Herald::Service.call_async(house: house)
 
         calls = record_calls { expect { perform_enqueued_jobs }.to raise_error(KeyError, "no lord of the castle") }

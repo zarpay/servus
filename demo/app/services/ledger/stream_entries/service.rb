@@ -7,10 +7,10 @@ module Ledger
     # =========================================================================
     #
     # Features exercised:
-    #   - `stream`, returning a success whose data is a Servus::Stream
+    #   - `stream`, returning a completed call whose data is a Servus::Stream
     #   - A `stream` schema for the values written
     #   - `stream_validation`, choosing how many values are checked
-    #   - A failure before the stream starts, and one in the middle of it
+    #   - A decline before the stream starts, and one in the middle of it
     #
     # -------------------------------------------------------------------------
     # What streaming is for
@@ -28,15 +28,15 @@ module Ledger
     # another.
     #
     # -------------------------------------------------------------------------
-    # Two places to fail
+    # Two places to decline
     # -------------------------------------------------------------------------
     #
-    # Before `stream`, nothing has been sent, so a failure is an ordinary
-    # failure response and the controller answers with its status.
+    # Before `stream`, nothing has been sent, so a decline is an ordinary
+    # decline response and the controller answers with its status.
     #
-    # Inside the block the response is already a success and values may have
-    # been read. `failure` is the same call in both places: inside the block
-    # it ends the stream there and leaves the failure on `stream.reason`. An exception this service declares with rescue_from does
+    # Inside the block the response is already a completed call and values may have
+    # been read. `decline` is the same call in both places: inside the block
+    # it ends the stream there and leaves the decline on `stream.reason`. An exception this service declares with rescue_from does
     # the same, so a vault deleted mid-read ends the stream with
     # :record_not_found rather than a broken connection.
     class Service < ApplicationService

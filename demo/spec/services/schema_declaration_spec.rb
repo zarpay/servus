@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - The four kinds: arguments, result, failure, stream
+#   - The four kinds: arguments, result, decline, stream
 #   - Several kinds in one call, and one kind per call
 #   - `schema_for`, the one reader
 #   - Symbol and String keys read alike
@@ -21,7 +21,7 @@ RSpec.describe "the schema macro" do
       expect(Treasury::OpenVault::Service.schema_for(:result)[:required]).to include("vault_id")
     end
 
-    it "reads a failure schema" do
+    it "reads a decline schema" do
       expect(IronBank::Loans::Request::Service.schema_for(:decline)[:type]).to eq("object")
     end
 
@@ -75,7 +75,7 @@ RSpec.describe "the schema macro" do
   end
 
   describe "what schema refuses" do
-    # A nil is nearly always a lookup that failed, so it is not read as
+    # A nil is nearly always a lookup that declined, so it is not read as
     # "no schema".
     it "raises for a nil schema" do
       expect { Class.new(ApplicationService) { schema result: nil } }

@@ -8,7 +8,7 @@ module IronBank
     #
     # Features exercised:
     #   - Calling other services and checking each response
-    #   - A failure from an inner service becoming this service's failure
+    #   - A decline from an inner service becoming this service's decline
     #   - A full code in a nested group: :"iron_bank.loans.defaulted"
     #   - A message the catalog and I18n both supply, where I18n wins
     #
@@ -18,8 +18,8 @@ module IronBank
     #
     # Collecting a debt is a transfer followed by a ledger entry. Both already
     # exist as services, so this one calls them in order and checks each
-    # response. A failed response is returned as it is, so it becomes this
-    # service's own: a debtor without the gold fails here with
+    # response. A declined response is returned as it is, so it becomes this
+    # service's own: a debtor without the gold declines here with
     # treasury.insufficient_gold, the transfer's code, untouched.
     class Service < ApplicationService
       schema(

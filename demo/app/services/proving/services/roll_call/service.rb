@@ -8,12 +8,12 @@ module Proving
       # =======================================================================
       #
       # Features exercised:
-      #   - `stream do |out|`: a success whose data is a Servus::Stream, read
+      #   - `stream do |out|`: a completed call whose data is a Servus::Stream, read
       #     after `call` has returned
       #   - A `stream` schema with a `$ref` into a shared fragment, and
       #     `stream_validation :all`, so every value is checked
-      #   - `failure` in the middle of a stream: the values before it were read,
-      #     and the error is on `stream.reason`
+      #   - `decline` in the middle of a stream: the values before it were read,
+      #     and the reason is on `stream.reason`
       #   - `lazily` with `by:` and `optional: true` over an Array of names
       #
       # ---------------------------------------------------------------------------

@@ -45,7 +45,7 @@ module Proving
         )
 
         # Whatever else goes wrong, the court hears that the herald lost his
-        # voice. The exception is kept on `error.cause`.
+        # voice. The exception is kept on `reason.cause`.
         #
         # This is the catch-all a base class is tempted to write. It does not
         # see arguments that break the schema (they raise before `call` runs)

@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - call.servus: every key, for a success, a failure, a guard's failure, a
+#   - call.servus: every key, for a completed call, a decline, a guard's decline, a
 #     rescued exception, an exception and a throw through the call
 #   - The call tree: id, causation_id and correlation_id across a nested
 #     call, an event and a job
@@ -27,7 +27,7 @@ RSpec.describe "Proving::Tooling notifications" do
   end
 
   describe "call.servus" do
-    it "carries every documented key for a success" do
+    it "carries every documented key for a completed call" do
       event = servus_notifications("call.servus") { inspect_vault.call(vault: vault.id, needed: 1) }.sole
 
       expect(event.payload.keys).to contain_exactly(
@@ -264,16 +264,16 @@ RSpec.describe "Proving::Tooling notifications" do
       end
 
       expect(events.map(&:name)).to eq(%w[call.servus stream.servus])
-      expect(events.last.payload).to eq(service: Proving::Tooling::CountCoins::Service, written: 1, error: nil)
+      expect(events.last.payload).to eq(service: Proving::Tooling::CountCoins::Service, written: 1, reason: nil)
     end
 
-    it "carries the guard's error of a stream that failed" do
+    it "carries the guard's reason of a stream that declined" do
       event = servus_notifications("stream.servus") do
         Proving::Tooling::CountCoins::Service.call(vault_ids: [vault.id, sealed.id]).data.to_a
       end.sole
 
       expect(event.payload[:written]).to eq(1)
-      expect(event.payload[:error].code).to eq(:"proving.tooling.seal_broken")
+      expect(event.payload[:reason].code).to eq(:"proving.tooling.seal_broken")
     end
 
     # The guide: "exception, exception_object: set by ActiveSupport when

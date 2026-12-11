@@ -15,7 +15,7 @@ require "rails_helper"
 #   1. A request arrives at a controller that contains no business logic.
 #   2. `call_service` calls the service, which validates its arguments against
 #      a schema built from shared fragments.
-#   3. Preconditions — a guard and three `failure`s — would end it with
+#   3. Preconditions — a guard and three `decline`s — would end it with
 #      structured errors.
 #   4. The body runs — business logic only, no defensive checks.
 #   5. The result is validated against the result schema.
@@ -105,15 +105,15 @@ RSpec.describe "a gold transfer, end to end" do
   end
 
   describe "when a precondition refuses" do
-    # A rebellious house may not move gold: the service fails with
+    # A rebellious house may not move gold: the service declines with
     # treasury.house_rebellious, whose kind is forbidden.
     before { stark.update!(standing: "rebellious") }
 
-    it "reports the failure's code, with the status of its kind" do
+    it "reports the decline's code, with the status of its kind" do
       post_transfer(600)
 
       expect(response).to have_http_status(:forbidden)
-      expect(response.parsed_body.dig("error", "code")).to eq("treasury.house_rebellious")
+      expect(response.parsed_body.dig("reason", "code")).to eq("treasury.house_rebellious")
     end
 
     it "moves no gold" do
@@ -121,7 +121,7 @@ RSpec.describe "a gold transfer, end to end" do
     end
 
     # The reactions belong to the success path, so nothing downstream happened
-    # either. A failure is contained.
+    # either. A decline is contained.
     it "triggers no reactions" do
       expect { post_transfer(600) }.not_to change(LedgerEntry, :count)
       expect { post_transfer(600) }.not_to change(Raven, :count)

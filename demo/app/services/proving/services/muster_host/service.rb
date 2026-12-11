@@ -12,9 +12,9 @@ module Proving
       #     no schema of its own, and takes exactly what its parent lists
       #   - Defaults: `banners` [], `orders` {}, `season` "summer"
       #   - Reading arguments through their private readers
-      #   - `failure` from `call` with no data (the catalog's message as written)
-      #   - `failure` from a private method, with data, whose message is in I18n
-      #   - `failure` with data that fills a catalog message, translated in the
+      #   - `decline` from `call` with no data (the catalog's message as written)
+      #   - `decline` from a private method, with data, whose message is in I18n
+      #   - `decline` with data that fills a catalog message, translated in the
       #     Spanish locale file
       #
       # ---------------------------------------------------------------------------
@@ -44,7 +44,7 @@ module Proving
 
         private
 
-        # Ends the service from here: `failure` needs no `return` in `call`.
+        # Ends the service from here: `decline` needs no `return` in `call`.
         def require_banners!
           return if banners.any?
 

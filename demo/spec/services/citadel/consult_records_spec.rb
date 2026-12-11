@@ -9,11 +9,11 @@ require "rails_helper"
 # Features exercised:
 #   - A service with no result schema
 #   - Response#data as a DataObject: method access at every depth
-#   - failure with a full catalog code, whose entry gives the kind and message
+#   - decline with a full catalog code, whose entry gives the kind and message
 RSpec.describe Citadel::ConsultRecords::Service do
   let(:house) { create(:house, name: "Stark") }
 
-  describe "the data of a success" do
+  describe "the data of a completed call" do
     subject(:data) { described_class.call(house_id: house.id, depth: "full").data }
 
     before do
@@ -56,9 +56,9 @@ RSpec.describe Citadel::ConsultRecords::Service do
     expect(described_class.call(house_id: house.id)).to be_completed
   end
 
-  describe "the failures" do
+  describe "the declines" do
     # The service names the full code of the catalog entry.
-    it "fails with citadel.vault_sealed for a sealed vault" do
+    it "declines with citadel.vault_sealed for a sealed vault" do
       create(:vault, :sealed, house: house)
 
       result = described_class.call(house_id: house.id)
@@ -67,9 +67,9 @@ RSpec.describe Citadel::ConsultRecords::Service do
       expect(result.data).to be_nil
     end
 
-    # Every failure names a catalog code. The kind and the message come from
+    # Every decline names a catalog code. The kind and the message come from
     # the entry.
-    it "fails with citadel.stacks_forbidden for the forbidden stacks" do
+    it "declines with citadel.stacks_forbidden for the forbidden stacks" do
       error = described_class.call(house_id: house.id, depth: "forbidden").reason
 
       expect(error.code).to eq(:"citadel.stacks_forbidden")
@@ -77,7 +77,7 @@ RSpec.describe Citadel::ConsultRecords::Service do
       expect(error.message).to eq("The forbidden stacks are closed")
     end
 
-    it "fails with :record_not_found for a house that does not exist" do
+    it "declines with :record_not_found for a house that does not exist" do
       expect(described_class.call(house_id: 999_999)).to be_declined(:record_not_found)
     end
   end

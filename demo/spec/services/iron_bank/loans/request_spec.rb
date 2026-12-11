@@ -10,7 +10,7 @@ require "rails_helper"
 #   - A full code in a group inside a group, matched by either group
 #   - The four sources of a message, and which wins
 #   - A message resolved in the reader's locale, when it is read
-#   - A service's `failure:` schema checked alongside the catalog's data schema
+#   - A service's `decline:` schema checked alongside the catalog's data schema
 RSpec.describe IronBank::Loans::Request::Service do
   let(:house) { create(:house, name: "Stark") }
 
@@ -52,21 +52,21 @@ RSpec.describe IronBank::Loans::Request::Service do
   #
   # The first of these that exists is used:
   #
-  #   1. `message:` given to `failure`
+  #   1. `message:` given to `decline`
   #   2. The I18n key servus.codes.<code>
   #   3. The catalog entry's `message`
   #   4. The kind in words
   describe "the message" do
     # 1. The service passes `message:` when there is a plea.
-    it "is the one given to failure, when there is one" do
+    it "is the one given to decline, when there is one" do
       result = described_class.call(house: house, amount: 20_000, plea: "Winter is coming")
 
       expect(result.reason.message).to eq("The Iron Bank is unmoved by 'Winter is coming'")
     end
 
     # 2. iron_bank.loans.declined has no message in the catalog. The one in
-    #    config/locales/en.yml is used, filled from the failure's data.
-    it "comes from I18n, interpolated with the failure's data" do
+    #    config/locales/en.yml is used, filled from the decline's data.
+    it "comes from I18n, interpolated with the decline's data" do
       result = described_class.call(house: house, amount: 20_000)
 
       expect(result.reason.message).to eq("The Iron Bank will not lend 20000 dragons to House Stark")
@@ -94,7 +94,7 @@ RSpec.describe IronBank::Loans::Request::Service do
       expect(described_class.call(house: house, amount: 5).reason.message).to eq("Locked")
     end
 
-    # The message is not built when the service fails. It is resolved each
+    # The message is not built when the service declines. It is resolved each
     # time it is read, so one error reads differently to different readers.
     it "is resolved in the reader's locale, when it is read" do
       error = described_class.call(house: house, amount: 20_000).reason
@@ -115,13 +115,13 @@ RSpec.describe IronBank::Loans::Request::Service do
   end
 
   # ---------------------------------------------------------------------------
-  # Two schemas, one failure
+  # Two schemas, one decline
   # ---------------------------------------------------------------------------
   #
-  # The catalog entry requires `amount`. The service's own failure schema
+  # The catalog entry requires `amount`. The service's own decline schema
   # lists its codes, and requires `house` for the Iron Bank's own. Both are checked, and the error says which was broken.
-  describe "failure data" do
-    it "satisfies the catalog entry and the service's failure schema" do
+  describe "decline data" do
+    it "satisfies the catalog entry and the service's decline schema" do
       result = described_class.call(house: house, amount: 20_000)
 
       expect(result).to be_declined(:"iron_bank.loans.declined").with_data(house: "Stark", amount: 20_000)
@@ -133,34 +133,34 @@ RSpec.describe IronBank::Loans::Request::Service do
       end)
 
       expect { broken.call(house: house, amount: 1) }
-        .to raise_error(Servus::InvalidResultError, /Invalid data for error iron_bank\.loans\.declined/)
+        .to raise_error(Servus::InvalidResultError, /Invalid data for decline iron_bank\.loans\.declined/)
     end
 
-    it "is refused when it breaks the service's failure schema" do
+    it "is refused when it breaks the service's decline schema" do
       broken = stub_const("IronBank::Loans::NoHouse::Service", Class.new(described_class) do
         def call = decline(:"iron_bank.loans.declined", data: { amount: 1 })
       end)
 
       expect { broken.call(house: house, amount: 1) }
-        .to raise_error(Servus::InvalidResultError, %r{Invalid failure iron_bank\.loans\.declined .*`/data`})
+        .to raise_error(Servus::InvalidResultError, %r{Invalid decline iron_bank\.loans\.declined .*`/data`})
     end
 
-    it "is refused for a code the failure schema does not list" do
+    it "is refused for a code the decline schema does not list" do
       broken = stub_const("IronBank::Loans::Frozen::Service", Class.new(described_class) do
         def call = decline(:"treasury.vault_sealed")
       end)
 
       expect { broken.call(house: house, amount: 1) }
-        .to raise_error(Servus::InvalidResultError, %r{Invalid failure treasury\.vault_sealed .*`/code`})
+        .to raise_error(Servus::InvalidResultError, %r{Invalid decline treasury\.vault_sealed .*`/code`})
     end
 
-    # The house rule is only for the Iron Bank's own codes, so the failures
+    # The house rule is only for the Iron Bank's own codes, so the declines
     # ApplicationService shares, which carry no house, still pass.
-    it "lets through a listed shared failure that carries no house" do
+    it "lets through a listed shared decline that carries no house" do
       expect(described_class.call(house: 999_999, amount: 1)).to be_declined(:record_not_found)
     end
 
-    # A spec that stubs this service builds the failure it would return. The
+    # A spec that stubs this service builds the decline it would return. The
     # error is built from the catalog, so its kind and message are the real ones.
     it "is what servus_declined_response builds for a stub" do
       stand_in = servus_declined_response(:"iron_bank.loans.declined", data: { house: "Stark", amount: 20_000 })

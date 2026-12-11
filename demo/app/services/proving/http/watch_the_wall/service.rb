@@ -9,8 +9,8 @@ module Proving
       #
       # Features exercised:
       #   - `stream`, read by a controller as server-sent events and as a body
-      #   - A failure before the stream starts (an ordinary failure response)
-      #   - A failure part-way through the stream (`stream.reason`)
+      #   - A decline before the stream starts (an ordinary decline response)
+      #   - A decline part-way through the stream (`stream.reason`)
       #   - An exception nothing declares, raised part-way through
       #   - String values, of two lines each, as well as Hashes
       #   - Servus.context read while the stream is produced, which is after
@@ -40,7 +40,7 @@ module Proving
         stream_validation :all
 
         def call
-          # Before the stream: nothing has been sent, so this is an ordinary failure.
+          # Before the stream: nothing has been sent, so this is an ordinary decline.
           decline(:"proving_http.petition.court.adjourned") if nights.zero?
 
           stream do |out|

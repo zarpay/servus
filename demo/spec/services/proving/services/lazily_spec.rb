@@ -51,7 +51,7 @@ RSpec.describe "Proving::Services: lazily" do
       expect(queries).to eq(1)
     end
 
-    it "fails with record_not_found for an id no record has, keeping the exception" do
+    it "declines with record_not_found for an id no record has, keeping the exception" do
       result = muster.call(house: 0, banners: %w[Umber])
 
       expect(result).to be_declined(:record_not_found)
@@ -113,7 +113,7 @@ RSpec.describe "Proving::Services: lazily" do
       expect(claim.call(claimant: stark).data.ruler).to eq("Stark")
     end
 
-    it "fails with record_not_found for a value no record has" do
+    it "declines with record_not_found for a value no record has" do
       result = claim.call(claimant: "Targaryen")
 
       expect(result).to be_declined(:record_not_found)
@@ -130,7 +130,7 @@ RSpec.describe "Proving::Services: lazily" do
       expect(claim.call(claimant: "Stark", rival: nil)).to be_completed
     end
 
-    it "resolves a name no house has to nil, rather than failing" do
+    it "resolves a name no house has to nil, rather than declining" do
       expect(claim.call(claimant: "Stark", rival: "Targaryen")).to be_completed
     end
 
@@ -167,7 +167,7 @@ RSpec.describe "Proving::Services: lazily" do
       expect(result.data.allies).to eq(%w[Arryn Tully])
     end
 
-    it "leaves out a name that finds nothing, rather than failing" do
+    it "leaves out a name that finds nothing, rather than declining" do
       result = siege.call(house: stark, castle: "Riverrun", allies: %w[Tully Frey], gold_dragons: 0)
 
       expect(result.data.allies).to eq(%w[Tully])
@@ -231,7 +231,7 @@ RSpec.describe "Proving::Services: lazily" do
     end
 
     it "does not query for a value that is never read" do
-      # MusterHost fails in winter before it reads `house`.
+      # MusterHost declines in winter before it reads `house`.
       expect(queries_during { muster.call(house: 0, season: "winter") }).to eq(0)
     end
   end

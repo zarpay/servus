@@ -70,7 +70,7 @@ module Citadel
 
         # A service that performs an action but has nothing meaningful to
         # return. `complete(nil)` is legal and idiomatic: the Response is still
-        # a success, `data` is just nil.
+        # a completed call, `data` is just nil.
         #
         # This is one reason `require_service_result_schema` is left off in
         # this app — with it on, a service returning nil would still need a

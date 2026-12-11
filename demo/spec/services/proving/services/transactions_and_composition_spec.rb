@@ -7,11 +7,11 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - `failure` inside a transaction commits it (as documented): it is a
+#   - `decline` inside a transaction commits it (as documented): it is a
 #     `throw`, which ActiveRecord treats as a normal exit
 #   - `error!`, and any exception, roll it back
-#   - An exception rolled back and then turned into a failure by rescue_from
-#   - A service that calls another service, and passes its failed response
+#   - An exception rolled back and then turned into a decline by rescue_from
+#   - A service that calls another service, and passes its declined response
 #     through unchanged
 #   - The calls of a composed service in one transaction, all or nothing,
 #     with ActiveRecord::Rollback
@@ -36,7 +36,7 @@ RSpec.describe "Proving::Services: transactions and composition" do
     stub_const("ProvingSpec::Transaction#{SecureRandom.hex(4).upcase}", Class.new(ApplicationService, &body))
   end
 
-  describe "failure inside a transaction" do
+  describe "decline inside a transaction" do
     # The pitfall the docs warn about, shown with a service written to fall
     # into it. PayTithe checks before it writes for this reason.
     let(:careless) do
@@ -52,7 +52,7 @@ RSpec.describe "Proving::Services: transactions and composition" do
 
     before { stark }
 
-    it "ends the service with the failure" do
+    it "ends the service with the decline" do
       expect(careless.call).to be_declined(:"proving_services.host.winter_march")
     end
 
@@ -113,7 +113,7 @@ RSpec.describe "Proving::Services: transactions and composition" do
     describe "a sealed vault, checked before the first write" do
       let(:vault) { create(:vault, :sealed, house: stark, gold_dragons: 100) }
 
-      it "fails, writing nothing" do
+      it "declines, writing nothing" do
         expect(paid).to be_declined(:"proving_services.tithe.vault_sealed")
         expect(paid.reason.message).to eq("The vault of House Stark is sealed; no tithe can leave it")
         expect(crown.reload.gold_dragons).to eq(1_000)
@@ -124,7 +124,7 @@ RSpec.describe "Proving::Services: transactions and composition" do
     describe "a vault that cannot pay" do
       subject(:paid) { pay.call(vault: vault, crown_vault: crown, tithe: 150) }
 
-      it "fails with record_invalid, through ApplicationService's rescue_from block" do
+      it "declines with record_invalid, through ApplicationService's rescue_from block" do
         expect(paid).to be_declined(:record_invalid)
         expect(paid.reason.message).to eq("Gold dragons must be greater than or equal to 0")
         expect(paid.reason.data.errors).to eq(["Gold dragons must be greater than or equal to 0"])
@@ -182,7 +182,7 @@ RSpec.describe "Proving::Services: transactions and composition" do
             @crown.deposit!(150)
             @vault.withdraw!(150)
           end
-          success
+          complete
         end
       end
 
@@ -203,11 +203,11 @@ RSpec.describe "Proving::Services: transactions and composition" do
       expect([vault.reload.gold_dragons, other.reload.gold_dragons]).to eq([50, 250])
     end
 
-    describe "when one tithe fails" do
+    describe "when one tithe declines" do
       # The second vault (by id) holds 300; the first only 100.
       subject(:result) { collect.call(vaults: [vault.id, other.id], crown_vault: crown.id, tithe: 200) }
 
-      it "returns PayTithe's failure unchanged" do
+      it "returns PayTithe's decline unchanged" do
         expect(result).to be_declined(:record_invalid)
         expect(result.reason.cause).to be_a(ActiveRecord::RecordInvalid)
         expect(result.reason.data.errors).to eq(["Gold dragons must be greater than or equal to 0"])
@@ -232,7 +232,7 @@ RSpec.describe "Proving::Services: transactions and composition" do
         expect(LedgerEntry.count).to eq(0)
       end
 
-      it "passes a sealed vault's failure through, with its data" do
+      it "passes a sealed vault's decline through, with its data" do
         sealed = create(:vault, :sealed, house: create(:house, name: "Frey"))
 
         result = collect.call(vaults: [sealed.id], crown_vault: crown.id, tithe: 10)
@@ -248,7 +248,7 @@ RSpec.describe "Proving::Services: transactions and composition" do
 
       it "raises the same Servus::Error to the caller" do
         expect { collect.call(vaults: [vault.id, other.id], crown_vault: crown.id, tithe: 10) }
-          .to raise_error(Servus::Error::Internal) { |failure| expect(failure.reason.code).to eq(:"proving_services.tithe.crown_vault_sealed") }
+          .to raise_error(Servus::Error::Internal) { |error| expect(error.reason.code).to eq(:"proving_services.tithe.crown_vault_sealed") }
       end
 
       it "rolls everything back" do
@@ -258,16 +258,16 @@ RSpec.describe "Proving::Services: transactions and composition" do
       end
     end
 
-    # A failure passed through is checked against the passing service's own
-    # failure schema, as one it made itself would be.
-    it "is checked against the composing service's failure schema" do
+    # A decline passed through is checked against the passing service's own
+    # decline schema, as one it made itself would be.
+    it "is checked against the composing service's decline schema" do
       strict = stub_const("ProvingSpec::StrictCollector", Class.new(collect) do
         schema decline: { type: "object", properties: { code: { "enum" => %w[record_not_found] } } }
       end)
       sealed = create(:vault, :sealed, house: create(:house, name: "Frey"))
 
       expect { strict.call(vaults: [sealed.id], crown_vault: crown.id, tithe: 10) }
-        .to raise_error(Servus::InvalidResultError, /Invalid failure proving_services.tithe.vault_sealed from ProvingSpec::StrictCollector/)
+        .to raise_error(Servus::InvalidResultError, /Invalid decline proving_services.tithe.vault_sealed from ProvingSpec::StrictCollector/)
     end
 
     it "is refused an empty list by its schema" do

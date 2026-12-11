@@ -20,7 +20,7 @@
 # Here it is honest: the event means "somebody asked for a raven", and its
 # payload is exactly a raven request. There is nothing to translate.
 #
-# If either side drifts, the failure is loud rather than silent: the service's
+# If either side drifts, the decline is loud rather than silent: the service's
 # argument schema rejects the payload and raises a ValidationError.
 #
 # -----------------------------------------------------------------------------

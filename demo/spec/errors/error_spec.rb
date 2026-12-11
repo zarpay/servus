@@ -3,14 +3,14 @@
 require "rails_helper"
 
 # =============================================================================
-# Servus::Reason — what a failure is
+# Servus::Reason — what a decline is
 # =============================================================================
 #
 # Features exercised:
 #   - Every reader on an error: code, kind, message, data, entry and cause
 #   - matches?, by full code, group and kind:, and what it refuses
 #   - to_h and as_json, the shape a controller renders
-#   - A code with no message anywhere, and a failure with no code
+#   - A code with no message anywhere, and a decline with no code
 #
 # -----------------------------------------------------------------------------
 # A value, not an exception
@@ -18,13 +18,13 @@ require "rails_helper"
 #
 # `result.reason` is a plain object. Nothing was raised to make it, and nothing
 # about it is HTTP: the status belongs to the kind and is looked up when a
-# controller needs it. The same error answers a web request, fails a job and
+# controller needs it. The same error answers a web request, declines a job and
 # reads well in a console.
 RSpec.describe Servus::Reason do
   let(:house) { create(:house, name: "Bolton", attainted: true) }
   let(:vault) { create(:vault, house: house) }
 
-  # A failure made with a code and data, by `failure` in the flagship service.
+  # A decline made with a code and data, by `decline` in the flagship service.
   subject(:error) do
     Treasury::TransferGold::Service
       .call(from_vault_id: vault.id, to_vault_id: create(:vault).id, gold_dragons: 5)
@@ -63,7 +63,7 @@ RSpec.describe Servus::Reason do
       expect(error.to_s).to eq("treasury.house_attainted: House Bolton is attainted and may not move gold")
     end
 
-    # What a console and a failed expectation show.
+    # What a console and a declined expectation show.
     it "inspects as its class, code, kind and message" do
       expect(error.inspect).to eq(
         '#<Servus::Reason treasury.house_attainted (attainted) "House Bolton is attainted and may not move gold">'
@@ -145,7 +145,7 @@ RSpec.describe Servus::Reason do
     end
   end
 
-  describe "a guard's failure" do
+  describe "a guard's decline" do
     subject(:error) do
       Treasury::TransferGold::Service
         .call(from_vault_id: create(:vault, gold_dragons: 1).id, to_vault_id: create(:vault).id, gold_dragons: 5)
@@ -153,15 +153,15 @@ RSpec.describe Servus::Reason do
     end
 
     # Nothing marks it: it is an error like any other, with the code and data
-    # the guard gave `failure`.
-    it "is an ordinary error, with the code and data the guard gave failure" do
+    # the guard gave `decline`.
+    it "is an ordinary reason, with the code and data the guard gave decline" do
       expect(error).to be_an_instance_of(Servus::Reason)
       expect(error.code).to eq(:"treasury.insufficient_gold")
       expect(error.data.to_h).to eq(balance: 1, needed: 5)
     end
   end
 
-  describe "a failure from a rescued exception" do
+  describe "a decline from a rescued exception" do
     subject(:error) { Citadel::ConsultRecords::Service.call(house_id: 999_999).reason }
 
     # Nothing about the exception leaks into the message. It is kept whole on
@@ -187,8 +187,8 @@ RSpec.describe Servus::Reason do
     end
   end
 
-  # Every failure names a catalog code; a kind alone is not enough.
-  describe "a failure that names only a kind" do
+  # Every decline names a catalog code; a kind alone is not enough.
+  describe "a decline that names only a kind" do
     it "cannot be built" do
       expect { Servus::Codes.build(kind: :conflict, message: "The gates are shut") }
         .to raise_error(ArgumentError)

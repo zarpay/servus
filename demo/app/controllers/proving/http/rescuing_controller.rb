@@ -15,18 +15,18 @@ module Proving
     #     of this app's own in place of Rails's 422 page
     #   - error! raised by a service: on.decline never sees it
     class RescuingController < ApplicationController
-      rescue_from Servus::Error do |failure|
-        render json: { error: failure.reason.to_h, rescued_as: "failure" }, status: failure.status
+      rescue_from Servus::Error do |error|
+        render json: { reason: error.reason.to_h, rescued_as: "decline" }, status: error.status
       end
 
       # Declared later, so Rails tries it before the general one above.
-      rescue_from Servus::Error::NotFound do |failure|
-        render plain: "Not found: #{failure.message}", status: failure.status
+      rescue_from Servus::Error::NotFound do |error|
+        render plain: "Not found: #{error.message}", status: error.status
       end
 
       # A kind this app adds in config/servus/codes/proving_http.yml.
-      rescue_from Servus::Error::OathBroken do |failure|
-        render json: { error: failure.reason.to_h, rescued_as: "oath_broken" }, status: failure.status
+      rescue_from Servus::Error::OathBroken do |error|
+        render json: { reason: error.reason.to_h, rescued_as: "oath_broken" }, status: error.status
       end
 
       # The message lists what the schema refused. It is the client's input, so
@@ -46,7 +46,7 @@ module Proving
       # GET /proving/http/rescuing/summons/:house
       #
       # The handler below never runs. error! raises inside the service, so
-      # call_service has no response to give the handlers: the failure goes
+      # call_service has no response to give the handlers: the decline goes
       # straight to rescue_from.
       def summon
         call_service(Proving::Http::SummonByRaven::Service, house: params[:house]) do |on|

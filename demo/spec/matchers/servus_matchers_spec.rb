@@ -10,7 +10,7 @@ require "rails_helper"
 #   - be_completed
 #   - be_declined, by code, group and kind
 #   - its chains: .with_message and .with_data
-#   - a guard's failure, matched like any other
+#   - a guard's decline, matched like any other
 #   - have_schema for every kind of schema
 #   - emit_event, with .with
 #   - call_service, with .with and .async
@@ -36,7 +36,7 @@ RSpec.describe "Servus test helpers" do
     )
   end
 
-  # A service with a `failure` schema, for have_schema.
+  # A service with a `decline` schema, for have_schema.
   let(:failing_service) do
     stub_const("MatcherSpec::Refuse", Class.new(Servus::Base) do
       schema(
@@ -53,15 +53,15 @@ RSpec.describe "Servus test helpers" do
   end
 
   describe "be_completed" do
-    it "passes for a successful Response" do
+    it "passes for a completed Response" do
       expect(transfer(10)).to be_completed
     end
 
-    it "fails for a failure" do
+    it "fails for a declined Response" do
       expect(transfer(99_999)).not_to be_completed
     end
 
-    # A value that is not a Response is neither a success nor a failure, and
+    # A value that is not a Response is neither a completed call nor a decline, and
     # the message says what it was given.
     it "fails for anything that is not a Response" do
       expect(transferred: 10).not_to be_completed
@@ -80,11 +80,11 @@ RSpec.describe "Servus test helpers" do
       )
     end
 
-    it "passes for any failure when given no arguments" do
+    it "passes for any decline when given no arguments" do
       expect(transfer(99_999)).to be_declined
     end
 
-    # Narrowed to a code, which is how you assert that the RIGHT failure
+    # Narrowed to a code, which is how you assert that the RIGHT decline
     # happened rather than just that something went wrong. The matcher asks
     # `error.matches?`, so everything below is also what `on.decline` accepts
     # in a controller.
@@ -97,7 +97,7 @@ RSpec.describe "Servus test helpers" do
     end
 
     # A code is written in full. Its last segment alone is not a name in the
-    # catalog, so the matcher raises rather than quietly failing to match.
+    # catalog, so the matcher raises rather than quietly declining to match.
     it "takes a code in full, not its last segment" do
       expect(transfer(99_999)).to be_declined(:"treasury.insufficient_gold")
 
@@ -112,7 +112,7 @@ RSpec.describe "Servus test helpers" do
       expect(missing_vault).not_to be_declined(:treasury)
     end
 
-    # A kind is the broadest match: any failure of that category, whatever
+    # A kind is the broadest match: any decline of that category, whatever
     # its code. It is given as `kind:`, never in a code's place.
     it "narrows to a kind" do
       expect(missing_vault).to be_declined(kind: :not_found)
@@ -130,10 +130,10 @@ RSpec.describe "Servus test helpers" do
         .with_message("The vault is sealed; records cannot be consulted")
     end
 
-    # `.with_data` compares the failure's data, which lives on the error:
-    # `result.data` is nil for a failed response. It takes RSpec matchers as
+    # `.with_data` compares the decline's data, which lives on the error:
+    # `result.data` is nil for a declined response. It takes RSpec matchers as
     # well as literal values.
-    it "chains the failure's data" do
+    it "chains the decline's data" do
       attainted = create(:vault, house: create(:house, :attainted, name: "Reyne"), gold_dragons: 100)
       result = Treasury::TransferGold::Service.call(
         from_vault_id: attainted.id, to_vault_id: to_vault.id, gold_dragons: 1
@@ -156,10 +156,10 @@ RSpec.describe "Servus test helpers" do
     end
   end
 
-  # There is no separate matcher for guards. A failed guard is an ordinary
-  # failure, so be_declined and its chains match it by its code.
-  describe "be_declined for a guard's failure" do
-    it "matches it by the code the guard gave failure" do
+  # There is no separate matcher for guards. A declined guard is an ordinary
+  # decline, so be_declined and its chains match it by its code.
+  describe "be_declined for a guard's decline" do
+    it "matches it by the code the guard gave decline" do
       expect(transfer(99_999)).to be_declined(:"treasury.insufficient_gold")
     end
 
@@ -182,10 +182,10 @@ RSpec.describe "Servus test helpers" do
       expect(Ledger::StreamEntries::Service).to have_schema(:stream)
     end
 
-    # No service in this app declares a `failure` schema: the shape of a
-    # failure's data is declared per code, in the error catalog. A service
+    # No service in this app declares a `decline` schema: the shape of a
+    # decline's data is declared per code, in the code catalog. A service
     # can still declare one, and it is checked as well as the catalog's.
-    it "checks a failure schema where a service declares one" do
+    it "checks a decline schema where a service declares one" do
       expect(failing_service).to have_schema(:decline)
       expect(Treasury::TransferGold::Service).not_to have_schema(:decline)
     end
@@ -211,7 +211,7 @@ RSpec.describe "Servus test helpers" do
       expect(Ravens::BroadcastDecree::Service).to have_schema(:result)
     end
 
-    # The matcher compiles the schema, so a broken $ref fails here rather than
+    # The matcher compiles the schema, so a broken $ref declines here rather than
     # at the first call in production. That makes it a useful CI guard.
     it "surfaces a broken ref rather than passing" do
       broken = stub_const("BrokenRefService", Class.new(Servus::Base) do
@@ -267,7 +267,7 @@ RSpec.describe "Servus test helpers" do
     # Note the outer service still returns its OWN Response. That matters: the
     # matcher stubs the inner service, so `Citadel::ConsultRecords::Service.call`
     # returns nil here. A service whose `call` returns nil rather than a
-    # Response fails inside Servus, where the outcome is logged, with
+    # Response declines inside Servus, where the outcome is logged, with
     # `undefined method 'declined?' for nil` — an error that points at Servus
     # rather than at the service that forgot to return.
     it "expects a synchronous call without .async" do
@@ -287,17 +287,17 @@ RSpec.describe "Servus test helpers" do
   describe "response builders" do
     # For stubbing a collaborator: a Response shaped like the real thing,
     # without running it.
-    it "builds a success Response with the data given" do
+    it "builds a completed Response with the data given" do
       result = servus_completed_response(transferred: 50)
 
       expect(result).to be_completed
       expect(result.data.transferred).to eq(50)
     end
 
-    # `servus_declined_response` builds the error a service's `failure` would:
+    # `servus_declined_response` builds the error a service's `decline` would:
     # the code is a full catalog code, and the kind and message come from its
     # entry. The data lands on `error.data`, not `result.data`.
-    it "builds a failure Response from a catalog code" do
+    it "builds a declined Response from a catalog code" do
       result = servus_declined_response(:"ravens.unreachable", data: { destination: "the Wall" })
 
       expect(result)

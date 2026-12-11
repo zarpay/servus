@@ -10,7 +10,7 @@ require "rails_helper"
 #   - A `stream` schema, and Servus::InvalidStreamError
 #   - stream_validation :all, :first and :off
 #   - config.stream_validation as the default for every service
-#   - failure inside a stream block, with data and with a message of its own
+#   - decline inside a stream block, with data and with a message of its own
 #   - An exception no rescue_from declares
 #
 # -----------------------------------------------------------------------------
@@ -123,8 +123,8 @@ RSpec.describe "stream validation" do
     end
   end
 
-  describe "failure inside a stream block" do
-    # `failure` ends the service wherever it is called, a stream block
+  describe "decline inside a stream block" do
+    # `decline` ends the service wherever it is called, a stream block
     # included. It names the full code, and the catalog entry both checks the
     # data and interpolates it into the message.
     let(:service) do
@@ -155,7 +155,7 @@ RSpec.describe "stream validation" do
       expect(service.call(ending: "code").data.to_a).to eq(["a raven over the Neck"])
     end
 
-    it "fails with a catalog code, its data and its message" do
+    it "declines with a catalog code, its data and its message" do
       error = read("code").reason
 
       expect(error.code).to eq(:"ravens.unreachable")
@@ -163,7 +163,7 @@ RSpec.describe "stream validation" do
       expect(error.message).to eq("No raven can reach the Wall")
     end
 
-    it "fails with a message of its own in place of the catalog's" do
+    it "declines with a message of its own in place of the catalog's" do
       error = read("message").reason
 
       expect(error.code).to eq(:upstream_timeout)
@@ -171,8 +171,8 @@ RSpec.describe "stream validation" do
       expect(error.message).to eq("The rookery fell silent")
     end
 
-    # The catalog entry's data schema is enforced here as it is for `failure`.
-    it "checks the failure's data against the catalog entry" do
+    # The catalog entry's data schema is enforced here as it is for `decline`.
+    it "checks the decline's data against the catalog entry" do
       expect { read("bad_data") }.to raise_error(Servus::InvalidResultError, /ravens.unreachable/)
     end
   end

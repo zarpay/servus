@@ -4,7 +4,7 @@ require "rails_helper"
 require "tmpdir"
 
 # =============================================================================
-# The error catalog — how it is read and how codes are found
+# The code catalog — how it is read and how codes are found
 # =============================================================================
 #
 # Features exercised:
@@ -93,12 +93,12 @@ RSpec.describe Servus::Codes do
     end
 
     # Rails is told the status of each kind, through the Servus::Error
-    # subclass for it. This is why an unhandled failure gets the right status.
+    # subclass for it. This is why an unhandled decline gets the right status.
     it "are what Servus::Error answers with" do
-      failure = Servus::Error.for(Servus::Response.new(reason: described_class.build(:upstream_timeout)))
+      error = Servus::Error.for(Servus::Response.new(reason: described_class.build(:upstream_timeout)))
 
-      expect(failure).to be_a(Servus::Error::Timeout)
-      expect(failure.status).to eq(504)
+      expect(error).to be_a(Servus::Error::Timeout)
+      expect(error.status).to eq(504)
       expect(ActionDispatch::ExceptionWrapper.rescue_responses["Servus::Error::Attainted"]).to eq(451)
     end
   end
@@ -108,8 +108,8 @@ RSpec.describe Servus::Codes do
   # ---------------------------------------------------------------------------
   #
   # A code is the full dotted path to its entry, wherever it is written: in
-  # `failure`, in a guard's `failure`, in `rescue_from use:`. Nothing is looked
-  # up from the failing class's namespace.
+  # `decline`, in a guard's `decline`, in `rescue_from use:`. Nothing is looked
+  # up from the declining class's namespace.
   describe "looking up a code" do
     it "finds a full code from anywhere" do
       expect(described_class.build(:"treasury.insufficient_gold").code).to eq(:"treasury.insufficient_gold")
@@ -152,7 +152,7 @@ RSpec.describe Servus::Codes do
     it "raises, and suggests the code it was probably meant to be" do
       expect { described_class.build(:insuficient_gold) }
         .to raise_error(Servus::Codes::UnknownCodeError,
-                        ':insuficient_gold is not a code in the error catalog. ' \
+                        ':insuficient_gold is not a code in the code catalog. ' \
                         'Did you mean :"treasury.insufficient_gold"?')
     end
 
@@ -262,7 +262,7 @@ RSpec.describe Servus::Codes do
       expect(Servus::Codes::UnknownKindError).to be < Servus::Codes::InvalidCatalogError
     end
 
-    # A reload that fails leaves the catalog that was loaded in place.
+    # A reload that declines leaves the catalog that was loaded in place.
     it "keeps the last good catalog when a reload fails" do
       before = described_class.catalog
       write("a.yml", "codes:
@@ -274,12 +274,12 @@ RSpec.describe Servus::Codes do
   end
 
   # ---------------------------------------------------------------------------
-  # Every failure has a code
+  # Every decline has a code
   # ---------------------------------------------------------------------------
   #
-  # There is no failure without a catalog code. An exception has none of its
-  # own, so a rescue_from that turns it into a failure names one.
-  describe "a failure with no code of its own" do
+  # There is no decline without a catalog code. An exception has none of its
+  # own, so a rescue_from that turns it into a decline names one.
+  describe "a decline with no code of its own" do
     # ApplicationService maps Timeout::Error with `use: :upstream_timeout`,
     # a catalog code whose kind is timeout.
     it "is the catalogued code a rescue_from names" do

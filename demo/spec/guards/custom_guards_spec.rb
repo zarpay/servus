@@ -11,14 +11,14 @@ require "rails_helper"
 #     private method the service calls
 #   - Guard.passes?, answering true or false and ending nothing
 #   - Guard.enforce! outside a service, raising Servus::Error
-#   - The catalog code and kind a failed guard carries out to the caller
-#   - A guard failure being an ordinary failure
+#   - The catalog code and kind a declined guard carries out to the caller
+#   - A guard decline being an ordinary decline
 #   - `schema arguments:` on a guard: arguments checked before it is built,
-#     and `failure` being private
+#     and `decline` being private
 #
 # Guards are mostly tested through a service, because that is where they run:
-# `enforce!` ends the running service with the guard's failure, exactly as
-# `failure` does, and `Servus::Base.call` returns it.
+# `enforce!` ends the running service with the guard's decline, exactly as
+# `decline` does, and `Servus::Base.call` returns it.
 RSpec.describe "guards" do
   # A minimal service whose only job is to run one guard. Real services do more,
   # but a focused fixture keeps the assertions about the guard.
@@ -73,10 +73,10 @@ RSpec.describe "guards" do
       expect(vault.reload.gold_dragons).to eq(100)
     end
 
-    # The whole reason this is a guard: the failure carries the code the guard
-    # gave `failure`, and the kind the catalog gives that code. A controller
+    # The whole reason this is a guard: the decline carries the code the guard
+    # gave `decline`, and the kind the catalog gives that code. A controller
     # answers from those without knowing anything about vaults.
-    it "carries its catalog code and kind on the error" do
+    it "carries its catalog code and kind on the reason" do
       error = gold_service.call(vault: vault, amount: 500).reason
 
       expect(error.code).to eq(:"treasury.insufficient_gold")
@@ -85,7 +85,7 @@ RSpec.describe "guards" do
 
     # A guard has no message of its own. The catalog entry's message,
     # "Vault holds %{balance} dragons, needs %{needed}", is filled from the
-    # data the guard gives `failure`.
+    # data the guard gives `decline`.
     it "fills the catalog message with the guard's data" do
       result = gold_service.call(vault: vault, amount: 500)
 
@@ -94,9 +94,9 @@ RSpec.describe "guards" do
         .with_data(balance: 100, needed: 500)
     end
 
-    # Nothing marks a guard's failure: it is the failure the service would
-    # have returned had it called `failure` with the same code and data.
-    it "is an ordinary failure, the same as one the service returns itself" do
+    # Nothing marks a guard's decline: it is the decline the service would
+    # have returned had it called `decline` with the same code and data.
+    it "is an ordinary decline, the same as one the service returns itself" do
       plain = stub_const("GuardSpec::PlainFailure", Class.new(Servus::Base) do
         schema arguments: { type: "object" }
 
@@ -174,19 +174,19 @@ RSpec.describe "guards" do
     end
   end
 
-  # Outside a service there is nothing to end, so enforce! raises the failure,
+  # Outside a service there is nothing to end, so enforce! raises the decline,
   # as `error!` does. Useful in a policy object, a job or a console.
   describe "enforce! outside a service" do
     let(:vault) { create(:vault, gold_dragons: 1) }
 
-    it "raises Servus::Error with the guard's error" do
+    it "raises Servus::Error with the guard's reason" do
       expect { SufficientGoldGuard.enforce!(vault: vault, amount: 999) }
         .to raise_service_error(:"treasury.insufficient_gold", kind: :unprocessable)
     end
 
-    it "raises the Failure subclass of the error's kind, with its status" do
+    it "raises the Servus::Error subclass of the reason's kind, with its status" do
       expect { SufficientGoldGuard.enforce!(vault: vault, amount: 999) }
-        .to raise_error(Servus::Error::Unprocessable) { |failure| expect(failure.status).to eq(422) }
+        .to raise_error(Servus::Error::Unprocessable) { |error| expect(error.status).to eq(422) }
     end
 
     it "returns nil when the guard passes" do
@@ -199,7 +199,7 @@ RSpec.describe "guards" do
       expect(house_service.call(house: create(:house))).to be_completed
     end
 
-    it "fails for a rebellious one" do
+    it "declines for a rebellious one" do
       result = house_service.call(house: create(:house, :rebellious))
 
       expect(result).to be_declined(:disloyal_house)
@@ -230,7 +230,7 @@ RSpec.describe "guards" do
     let(:vault) { create(:vault, gold_dragons: 100) }
 
     # The guard's arguments schema is checked before the guard is built. A
-    # missing argument is a caller bug, raised, not a failure.
+    # missing argument is a caller bug, raised, not a decline.
     it "raises Servus::InvalidArgumentsError for a missing argument" do
       expect { SufficientGoldGuard.passes?(vault: vault) }
         .to raise_error(Servus::InvalidArgumentsError, /SufficientGoldGuard.*amount/m)
@@ -256,9 +256,9 @@ RSpec.describe "guards" do
       expect { SufficientGoldGuard.new(vault: vault, amount: 1) }.to raise_error(NoMethodError, /private/)
     end
 
-    # `verify` is what enforce! and passes? run; `failure` only ends `verify`,
+    # `verify` is what enforce! and passes? run; `decline` only ends `verify`,
     # so nothing outside the guard can call it.
-    it "keeps failure private" do
+    it "keeps decline private" do
       guard = SufficientGoldGuard.send(:new, vault: vault, amount: 1)
 
       expect(guard).to respond_to(:verify)

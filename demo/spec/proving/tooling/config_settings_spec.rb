@@ -14,8 +14,8 @@ require "rails_helper"
 #     in call.servus and enqueue.servus; event payloads left alone
 #   - stream_validation: :first, :all, :off, and a service's own setting
 #     over the config
-#   - require_service_result_schema: true and false, for a success, a
-#     failure and a stream
+#   - require_service_result_schema: true and false, for a completed call, a
+#     decline and a stream
 #   - require_event_payload_schema: true and false
 #   - codes_path: one file, a glob, a recursive glob, an absolute path, and
 #     a path that matches nothing; root
@@ -70,10 +70,10 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
         lines = servus_log { everything }
 
         expect(lines.grep(/Calling /).size).to eq(6)
-        expect(lines.grep(/succeeded in/).size).to eq(4)
-        expect(lines.grep(/failed in/).size).to eq(1)
+        expect(lines.grep(/completed in/).size).to eq(4)
+        expect(lines.grep(/declined in/).size).to eq(1)
         expect(lines.grep(/Event :proclamation_read_event/).size).to eq(1)
-        expect(lines.grep(/stream failed after 1 values/).size).to eq(1)
+        expect(lines.grep(/stream declined after 1 values/).size).to eq(1)
         expect(lines.grep(/validation error/).size).to eq(1)
       end
     end
@@ -116,7 +116,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
 
         ActiveSupport::Notifications.subscribed(callback, "call.servus") { inspect_vault.call(vault: vault, needed: 100) }
 
-        expect(lines).to eq(["Proving::Tooling::InspectVault::Service failure proving.tooling.purse_too_light"])
+        expect(lines).to eq(["Proving::Tooling::InspectVault::Service decline proving.tooling.purse_too_light"])
       end
     end
 
@@ -354,7 +354,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
   # Herald has no result schema; InspectVault has one.
   describe "require_service_result_schema" do
     context "when false (the app's setting)" do
-      it "lets a service with no result schema succeed" do
+      it "lets a service with no result schema complete" do
         expect(herald.call(vault_id: vault.id, proclamation: "Hear me")).to be_completed
       end
     end
@@ -373,20 +373,20 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
         expect(lines.last).to start_with("ERROR Proving::Tooling::Herald::Service uncaught exception: Servus::SchemaRequiredError - ")
       end
 
-      it "lets a service with one succeed" do
+      it "lets a service with one complete" do
         expect(inspect_vault.call(vault: vault)).to be_completed
       end
 
-      # Only a success needs the schema: a failure is checked against the
-      # catalog, so Herald's failure (from InspectVault) goes through.
-      it "lets the failure of a service with no result schema through" do
+      # Only a completed call needs the schema: a decline is checked against the
+      # catalog, so Herald's decline (from InspectVault) goes through.
+      it "lets the decline of a service with no result schema through" do
         expect(herald.call(vault_id: create(:vault, :sealed).id, proclamation: "Hear me"))
           .to be_declined(:"proving.tooling.seal_broken")
       end
 
       # A stream's data is a Servus::Stream, whose values its stream schema
       # checks; no result schema is asked for.
-      it "lets a stream service with no result schema succeed" do
+      it "lets a stream service with no result schema complete" do
         expect(Proving::Tooling::CountCoins::Service.call(vault_ids: [vault.id])).to be_completed
       end
 
@@ -507,7 +507,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
     end
 
     # Nothing complains about a path that matches no file: the catalog is
-    # empty, and every failure then raises UnknownCodeError.
+    # empty, and every decline then raises UnknownCodeError.
     it "gives an empty catalog for a path that matches nothing" do
       Servus.config.codes_path = "config/servus/no_such_catalog.yml"
 

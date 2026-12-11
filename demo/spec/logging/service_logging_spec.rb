@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - The call / success / failure log lines, a guard's failure included
+#   - The call / success / decline log lines, a guard's decline included
 #   - The lines for invalid arguments and for an uncaught exception
 #   - A service writing through its own `logger`
 #   - Servus.logger, config.logger, and a logger assigned to one class
@@ -39,7 +39,7 @@ RSpec.describe "logging" do
     Rails.logger = original
   end
 
-  describe "a successful call" do
+  describe "a completed call" do
     subject(:log) do
       captured_log do
         Treasury::TransferGold::Service.call(
@@ -58,11 +58,11 @@ RSpec.describe "logging" do
     # The queries the call ran, and their time, come from the same counters
     # as Rails' own "ActiveRecord: 1.2ms (5 queries)" request line.
     it "logs the outcome with a duration and the database work" do
-      expect(log).to match(/Treasury::TransferGold::Service succeeded in [\d.]+ms \(\d+ queries, [\d.]+ms db\)/)
+      expect(log).to match(/Treasury::TransferGold::Service completed in [\d.]+ms \(\d+ queries, [\d.]+ms db\)/)
     end
   end
 
-  describe "a guard failure" do
+  describe "a guard decline" do
     subject(:log) do
       captured_log do
         Treasury::TransferGold::Service.call(
@@ -71,13 +71,13 @@ RSpec.describe "logging" do
       end
     end
 
-    # A guard's failure is an ordinary failure, and gets the failure line, at
+    # A guard's decline is an ordinary decline, and gets the decline line, at
     # warn, naming the code and the guard's message.
-    it "logs the failure line, with the guard's code and message" do
+    it "logs the decline line, with the guard's code and message" do
       expect(log).to match(
-        /Treasury::TransferGold::Service failed in [\d.]+ms \(\d+ quer(?:y|ies), [\d.]+ms db\) with error: treasury\.insufficient_gold: Vault holds 1000 dragons, needs 99999/
+        /Treasury::TransferGold::Service declined in [\d.]+ms \(\d+ quer(?:y|ies), [\d.]+ms db\) with reason: treasury\.insufficient_gold: Vault holds 1000 dragons, needs 99999/
       )
-      expect(log).not_to include("guard failed")
+      expect(log).not_to include("guard declined")
     end
   end
 
@@ -111,7 +111,7 @@ RSpec.describe "logging" do
   end
 
   describe "a stream" do
-    # The call is logged as a success as soon as the service returns, because
+    # The call is logged as a completed call as soon as the service returns, because
     # it has: the stream exists. The stream gets a line of its own when a read
     # of it ends, with how many values were written.
     let(:vault) { create(:vault) }
@@ -129,11 +129,11 @@ RSpec.describe "logging" do
       expect(captured_log { stream }).not_to include("streamed")
     end
 
-    # A stream that fails part-way is a warning, with where it stopped.
-    it "logs a stream that failed, and why" do
+    # A stream that declines part-way is a warning, with where it stopped.
+    it "logs a stream that declined, and why" do
       log = captured_log { stream.each { vault.update!(sealed: true) } }
 
-      expect(log).to match(/Ledger::StreamEntries::Service stream failed after 1 values with error: .*vault_sealed/)
+      expect(log).to match(/Ledger::StreamEntries::Service stream declined after 1 values with reason: .*vault_sealed/)
     end
   end
 
@@ -147,13 +147,13 @@ RSpec.describe "logging" do
     end
   end
 
-  describe "a failure" do
+  describe "a decline" do
     # The line reads `<code>: <message>`.
-    it "logs the failure with a duration, as a warning" do
+    it "logs the decline with a duration, as a warning" do
       log = captured_log { Citadel::ConsultRecords::Service.call(house_id: house.id, depth: "forbidden") }
 
       expect(log).to match(
-        /Citadel::ConsultRecords::Service failed in [\d.]+ms \(\d+ quer(?:y|ies), [\d.]+ms db\) with error: citadel\.stacks_forbidden: The forbidden stacks are closed/
+        /Citadel::ConsultRecords::Service declined in [\d.]+ms \(\d+ quer(?:y|ies), [\d.]+ms db\) with reason: citadel\.stacks_forbidden: The forbidden stacks are closed/
       )
     end
   end
@@ -191,7 +191,7 @@ RSpec.describe "logging" do
       log = captured_log { Citadel::AssessStanding::Service.call(house: house) }
 
       expect(log).to include("Assessing House #{house.name}")
-      expect(log).to include("Citadel::AssessStanding::Service succeeded")
+      expect(log).to include("Citadel::AssessStanding::Service completed")
     end
   end
 
@@ -216,7 +216,7 @@ RSpec.describe "logging" do
       it "receives the lines" do
         rails_log = captured_log { Citadel::CountRavens::Service.call(house: house) }
 
-        expect(io.string).to include("Citadel::CountRavens::Service succeeded")
+        expect(io.string).to include("Citadel::CountRavens::Service completed")
         expect(rails_log).not_to include("Citadel::CountRavens::Service")
       end
     end

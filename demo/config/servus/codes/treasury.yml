@@ -1,12 +1,12 @@
 # =============================================================================
-# The error catalog — Treasury
+# The code catalog — Treasury
 # =============================================================================
 #
 # Features exercised:
 #   - A group. Each code is the dotted path to its entry.
 #   - A `description`, which is for the team and never shown to a client
-#   - A message interpolated with the failure's data
-#   - A data schema, which the failure's data is validated against
+#   - A message interpolated with the decline's data
+#   - A data schema, which the decline's data is validated against
 #   - An entry of a custom kind
 
 codes:

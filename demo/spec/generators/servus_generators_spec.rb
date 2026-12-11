@@ -53,7 +53,7 @@ RSpec.describe "Servus generators" do
   describe "servus:install" do
     before { generate(Servus::Generators::InstallGenerator) }
 
-    it "writes the error catalog where Servus reads it by default" do
+    it "writes the code catalog where Servus reads it by default" do
       expect(File).to exist(File.join(root, Servus::Config::DEFAULT_CODES_PATH))
     end
 

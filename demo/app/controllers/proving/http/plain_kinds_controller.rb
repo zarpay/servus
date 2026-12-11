@@ -19,7 +19,7 @@ module Proving
     class PlainKindsController < ApplicationController
       # GET /proving/http/plain/kinds/:kind
       #
-      # The petition always fails, so call_service always raises: the action
+      # The petition always declines, so call_service always raises: the action
       # needs nothing after it.
       def show
         call_service(Proving::Http::Petition::Service,

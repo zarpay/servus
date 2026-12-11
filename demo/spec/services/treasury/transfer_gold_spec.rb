@@ -9,10 +9,10 @@ require "rails_helper"
 # Features exercised:
 #   - Argument and result schema validation, including $ref resolution
 #   - Sibling-merge tightening a shared fragment at one call site
-#   - SufficientGoldGuard.enforce! and `failure` in private methods, ending the
-#     service with a failure that carries a code and a kind
-#   - failure with checked data and a custom kind
-#   - rescue_from converting an exception into a failure Response
+#   - SufficientGoldGuard.enforce! and `decline` in private methods, ending the
+#     service with a decline that carries a code and a kind
+#   - decline with checked data and a custom kind
+#   - rescue_from converting an exception into a declined Response
 #   - Lockdown: .new and #call are unavailable
 #   - The Response object and DataObject access
 RSpec.describe Treasury::TransferGold::Service do
@@ -25,10 +25,10 @@ RSpec.describe Treasury::TransferGold::Service do
     described_class.call(from_vault_id: from.id, to_vault_id: to.id, gold_dragons: amount)
   end
 
-  describe "a successful transfer" do
+  describe "a completed transfer" do
     subject(:result) { transfer(250) }
 
-    it "returns a successful Response" do
+    it "returns a completed Response" do
       expect(result).to be_completed
     end
 
@@ -49,8 +49,8 @@ RSpec.describe Treasury::TransferGold::Service do
   describe "argument validation" do
     # The schema runs before the service is even constructed, which is what
     # lets `call` assume its inputs. A ValidationError is a caller bug, not a
-    # business outcome — hence a raise rather than a failure Response.
-    it "raises rather than failing when a required argument is missing" do
+    # business outcome — hence a raise rather than a declined Response.
+    it "raises rather than declining when a required argument is missing" do
       expect { described_class.call(from_vault_id: from_vault.id, gold_dragons: 5) }
         .to raise_error(Servus::ValidationError, /to_vault_id/)
     end
@@ -74,7 +74,7 @@ RSpec.describe Treasury::TransferGold::Service do
   end
 
   describe "preconditions" do
-    # Not a guard: a `failure` in the private refuse_rebellious_house!. It
+    # Not a guard: a `decline` in the private refuse_rebellious_house!. It
     # ends the service all the same.
     it "refuses to move gold for a rebellious house" do
       from_house.update!(standing: "rebellious")
@@ -104,7 +104,7 @@ RSpec.describe Treasury::TransferGold::Service do
 
     # The matcher takes what `error.matches?` takes: the full code, the
     # group, or the kind as a keyword.
-    it "matches the failure by full code, group or kind" do
+    it "matches the decline by full code, group or kind" do
       result = transfer(99_999)
 
       expect(result).to be_declined(:"treasury.insufficient_gold")
@@ -113,7 +113,7 @@ RSpec.describe Treasury::TransferGold::Service do
     end
 
     # A guard's message comes from its catalog entry, filled with the data
-    # the guard gives `failure`.
+    # the guard gives `decline`.
     it "carries the catalog message, filled with the guard's data" do
       expect(transfer(99_999)).to be_declined(:"treasury.insufficient_gold")
         .with_message("Vault holds 1000 dragons, needs 99999")
@@ -124,15 +124,15 @@ RSpec.describe Treasury::TransferGold::Service do
     end
   end
 
-  describe "failure" do
+  describe "decline" do
     # Not a guard: the service ends itself from a private method, which
-    # `failure` can do because it ends the service wherever it is called. The
+    # `decline` can do because it ends the service wherever it is called. The
     # code is written in full.
     subject(:result) { transfer(10) }
 
     before { from_house.update!(attainted: true) }
 
-    it "fails with the catalog code" do
+    it "declines with the catalog code" do
       expect(result).to be_declined(:"treasury.house_attainted")
     end
 
@@ -158,7 +158,7 @@ RSpec.describe Treasury::TransferGold::Service do
 
     # Inherited from ApplicationService. Without it, the RecordNotFound raised
     # by `Vault.find` would escape and 500 the request.
-    it "turns a missing record into a :record_not_found failure" do
+    it "turns a missing record into a :record_not_found decline" do
       expect(result).to be_declined(:record_not_found)
     end
 
@@ -169,7 +169,7 @@ RSpec.describe Treasury::TransferGold::Service do
 
     # The message comes from the catalog, so the exception's text does not
     # leak to a client. The exception itself is kept for logging.
-    it "keeps the exception as the error's cause" do
+    it "keeps the exception as the reason's cause" do
       expect(result.reason.message).to eq("No such record")
       expect(result.reason.cause).to be_a(ActiveRecord::RecordNotFound)
     end
@@ -191,9 +191,9 @@ RSpec.describe Treasury::TransferGold::Service do
       expect(described_class).to have_schema(:result)
     end
 
-    # The shape of a failure's data is declared per code, in the error
-    # catalog, so this service needs no failure schema of its own.
-    it "leaves failure data to the catalog" do
+    # The shape of a decline's data is declared per code, in the error
+    # catalog, so this service needs no decline schema of its own.
+    it "leaves decline data to the catalog" do
       expect(described_class).not_to have_schema(:decline)
       expect(Servus::Codes.catalog[:"treasury.house_attainted"].data).to include("required" => ["name"])
     end

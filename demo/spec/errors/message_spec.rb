@@ -10,7 +10,7 @@ require "rails_helper"
 #   - A catalog message translated in a locale file, read in a locale that
 #     has no translation
 #   - A catalog message that is not a String, refused
-#   - A message whose template names data the failure did not carry
+#   - A message whose template names data the decline did not carry
 #   - A message read more than once, in different locales
 #
 # spec/services/iron_bank/loans/request_spec.rb proves the order the message
@@ -21,8 +21,8 @@ require "rails_helper"
 # -----------------------------------------------------------------------------
 #
 # An error keeps its code and its data, and builds the message when it is
-# read. So one failure can be logged in English and rendered in Spanish, and a
-# failure that crossed a job boundary is worded for whoever finally reads it.
+# read. So one decline can be logged in English and rendered in Spanish, and a
+# decline that crossed a job boundary is worded for whoever finally reads it.
 RSpec.describe "a catalog message" do
   let(:directory) { Dir.mktmpdir("servus-messages") }
 
@@ -78,20 +78,20 @@ RSpec.describe "a catalog message" do
     before { catalog("codes:
   gate_shut:\n    kind: conflict\n    message: \"The %{gate} gate is shut\"\n") }
 
-    it "is filled from the failure's data" do
+    it "is filled from the decline's data" do
       expect(Servus::Codes.build(:gate_shut, data: { gate: "Dragon" }).message).to eq("The Dragon gate is shut")
     end
 
-    # This entry declares no data schema, so nothing stopped the failure being
+    # This entry declares no data schema, so nothing stopped the decline being
     # built without `gate`. Reading its message raises rather than printing a
     # hole. An entry that interpolates should require the data it names, as
     # every entry in this app's catalog does: then the service raises
-    # InvalidResultError at the failure, not later at the reader.
-    it "raises when the failure did not carry it" do
+    # InvalidResultError at the decline, not later at the reader.
+    it "raises when the decline did not carry it" do
       expect { Servus::Codes.build(:gate_shut).message }.to raise_error(I18n::MissingInterpolationArgument)
     end
 
-    it "is not read at all when the failure brings its own message" do
+    it "is not read at all when the decline brings its own message" do
       expect(Servus::Codes.build(:gate_shut, message: "Shut.").message).to eq("Shut.")
     end
   end

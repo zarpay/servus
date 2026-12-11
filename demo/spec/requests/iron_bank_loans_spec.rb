@@ -45,7 +45,7 @@ RSpec.describe "The Iron Bank" do
     end
 
     # on.decline(:"iron_bank.loans.declined", :"iron_bank.frozen"): one handler, two codes.
-    describe "one handler for several failures" do
+    describe "one handler for several declines" do
       it "runs for the first name" do
         request_loan(amount: 50_000)
 
@@ -63,7 +63,7 @@ RSpec.describe "The Iron Bank" do
 
       # A missing house is neither, so it is raised and ApiController
       # answers it.
-      it "does not run for a failure it does not name" do
+      it "does not run for a decline it does not name" do
         post "/iron_bank/loans", params: { house: 999_999, amount: 500 }, as: :json
 
         expect(response).to have_http_status(:not_found)

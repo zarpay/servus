@@ -7,11 +7,11 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - `stream do |out|`: a success whose data is a Servus::Stream, run only
+#   - `stream do |out|`: a completed call whose data is a Servus::Stream, run only
 #     when read, and again on every read
 #   - The `stream` schema, with `stream_validation` :all, :first and :off, set
 #     on a service, inherited, and taken from `config.stream_validation`
-#   - `failure` in the middle of a stream; its data checked against the catalog
+#   - `decline` in the middle of a stream; its data checked against the catalog
 #   - `error!`, a `rescue_from`'d exception and an undeclared one in a stream
 #   - An exception raised by the code reading the stream
 #
@@ -42,7 +42,7 @@ RSpec.describe "Proving::Services: streams" do
   describe "a stream that reaches the end" do
     subject(:result) { roll_call.call }
 
-    it "is a success whose data is a Servus::Stream" do
+    it "completes whose data is a Servus::Stream" do
       expect(result).to be_completed
       expect(result.data).to be_a(Servus::Stream)
     end
@@ -55,7 +55,7 @@ RSpec.describe "Proving::Services: streams" do
       ])
     end
 
-    it "has no error" do
+    it "has no reason" do
       result.data.to_a
 
       expect(result.data.reason).to be_nil
@@ -89,12 +89,12 @@ RSpec.describe "Proving::Services: streams" do
     end
   end
 
-  describe "failure in the middle of a stream" do
+  describe "decline in the middle of a stream" do
     before { create(:house, :attainted, name: "Reyne") }
 
     let(:stream) { roll_call.call.data }
 
-    it "is still a success when called: nothing has run yet" do
+    it "is still a completed call when called: nothing has run yet" do
       expect(roll_call.call).to be_completed
     end
 
@@ -102,7 +102,7 @@ RSpec.describe "Proving::Services: streams" do
       expect(stream.to_a.map { |value| value[:house] }).to eq(%w[Greyjoy])
     end
 
-    it "puts the failure on stream.reason" do
+    it "puts the decline on stream.reason" do
       stream.to_a
 
       expect(stream.reason).to be_a(Servus::Reason)
@@ -115,7 +115,7 @@ RSpec.describe "Proving::Services: streams" do
       expect { stream.each { |_value| nil } }.not_to raise_error
     end
 
-    it "clears the error on a read that reaches the end" do
+    it "clears the reason on a read that reaches the end" do
       stream.to_a
       House.find_by!(name: "Reyne").update!(attainted: false)
 
@@ -124,7 +124,7 @@ RSpec.describe "Proving::Services: streams" do
       expect(stream.reason).to be_nil
     end
 
-    it "checks the failure's data against the catalog, raising to the reader" do
+    it "checks the decline's data against the catalog, raising to the reader" do
       klass = service { def call = stream { |out| out << 1; decline(:"proving_services.roll_call.deserter", data: { house: 1 }) } }
 
       expect { klass.call.data.to_a }.to raise_error(Servus::InvalidResultError, /proving_services.roll_call.deserter/)
@@ -140,7 +140,7 @@ RSpec.describe "Proving::Services: streams" do
       expect(read).to eq([1])
     end
 
-    it "one the service declares with rescue_from ends it with a failure, keeping the cause" do
+    it "one the service declares with rescue_from ends it with a decline, keeping the cause" do
       klass = service { def call = stream { |out| out << 1; House.find(0) } }
       stream = klass.call.data
 
@@ -149,7 +149,7 @@ RSpec.describe "Proving::Services: streams" do
       expect(stream.reason.cause).to be_a(ActiveRecord::RecordNotFound)
     end
 
-    it "one a rescue_from block answers with a success is raised, as a stream cannot succeed early" do
+    it "one a rescue_from block answers with a completed call is raised, as a stream cannot complete early" do
       klass = service do
         rescue_from(KeyError) { |_exception| complete(recovered: true) }
         def call = stream { |out| out << 1; {}.fetch(:raven) }

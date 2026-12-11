@@ -12,11 +12,11 @@ module Proving
       #   - Guard.enforce! from `call` (SealIntactGuard)
       #   - Guard.enforce! from a private method (PurseWeightGuard)
       #   - Guard.enforce! from a rescue_from block, which keeps the rescued
-      #     exception as the failure's cause
+      #     exception as the decline's cause
       #   - Guard.passes? in `call`, which ends nothing
       #   - `lazily` handing a record to a guard that also takes an id
-      #   - A result schema, and a failure schema listing every code the
-      #     guards can fail with
+      #   - A result schema, and a decline schema listing every code the
+      #     guards can decline with
       #
       # The Westeros story: a maester inspects a vault before the Small Council
       # trusts its books. The seal must be intact and the purse heavy enough.
@@ -44,8 +44,8 @@ module Proving
               maester_on_leave: { "type" => "boolean" }
             }
           },
-          # Every code this service can fail with, the guards' included. A
-          # guard's failure is checked against this as the service's own is.
+          # Every code this service can decline with, the guards' included. A
+          # guard's decline is checked against this as the service's own is.
           decline: {
             type: "object",
             properties: {
@@ -65,7 +65,7 @@ module Proving
 
         # A block that enforces a guard. The block does not see the service,
         # only the exception, so the guard is given the vault's id the
-        # exception carries. When the seal is broken the guard's failure is
+        # exception carries. When the seal is broken the guard's decline is
         # the response, and the RavenLost exception is its cause.
         rescue_from RavenLost do |exception|
           Proving::Tooling::SealIntactGuard.enforce!(vault: exception.vault_id)
@@ -91,7 +91,7 @@ module Proving
         private
 
         # From a private method: nothing checks what this returns, because a
-        # failed guard ends the service from here.
+        # declined guard ends the service from here.
         def weigh_purse!
           Proving::Tooling::PurseWeightGuard.enforce!(held: vault.gold_dragons, needed: needed)
         end

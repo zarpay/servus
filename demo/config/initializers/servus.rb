@@ -51,18 +51,19 @@ Servus.configure do |config|
   config.require_event_payload_schema     = true
 
   # ---------------------------------------------------------------------------
-  # The error catalog
+  # The code catalog
   # ---------------------------------------------------------------------------
   #
   # `codes_path` is where the catalog is read from: a path or a glob,
   # relative to `config.root`, which the railtie sets to Rails.root. The
-  # default is one file, config/servus/codes.yml. This app splits its catalog
-  # by domain, so it uses a glob and every match is read into one catalog.
+  # default, config/servus/codes/**/*.yml, also reads subfolders. This app
+  # splits its catalog by domain into files at the top of that folder, and
+  # every match is read into one catalog.
   # Servus::Codes.files lists what was read, and Servus::Codes.reload! reads
   # it again.
   #
-  # Every failure names the full code of an entry in the catalog, so every
-  # failure a service can produce is written down here.
+  # Every decline names the full code of an entry in the catalog, so every
+  # decline a service can produce is written down here.
   #
   # `rails g servus:install` writes a starter catalog and this initializer.
   config.codes_path = "config/servus/codes/*.yml"
@@ -114,7 +115,7 @@ Servus.configure do |config|
   # Logging
   # ---------------------------------------------------------------------------
   #
-  # On by default: one line as a call starts, one as it succeeds or fails
+  # On by default: one line as a call starts, one as it completes or declines
   # (with the queries it ran), and one per stream and event. Set it to false
   # when the app logs or traces from the call.servus and emit.servus
   # notifications itself.

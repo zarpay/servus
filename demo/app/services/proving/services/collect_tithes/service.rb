@@ -9,10 +9,10 @@ module Proving
       #
       # Features exercised:
       #   - A service calling another service, once per vault
-      #   - A failed response passed through unchanged: the caller sees the
-      #     code, kind, message and data PayTithe failed with
+      #   - A declined response passed through unchanged: the caller sees the
+      #     code, kind, message and data PayTithe declined with
       #   - Every call in one transaction, rolled back with
-      #     ActiveRecord::Rollback when any of them fails, so the crown takes
+      #     ActiveRecord::Rollback when any of them declines, so the crown takes
       #     all the tithes or none
       #   - `error!` in a called service: Servus::Error passes through this
       #     service untouched (no rescue_from here covers it) and rolls the
@@ -20,13 +20,13 @@ module Proving
       #   - `lazily` over an Array of ids
       #
       # ---------------------------------------------------------------------------
-      # Why ActiveRecord::Rollback, and not `failure`
+      # Why ActiveRecord::Rollback, and not `decline`
       # ---------------------------------------------------------------------------
       #
-      # Returning, or calling `failure`, from inside the transaction block would
+      # Returning, or calling `decline`, from inside the transaction block would
       # commit the tithes already paid. Raising ActiveRecord::Rollback undoes
       # them; `transaction` swallows that exception, and the service returns
-      # the failed response after the block.
+      # the declined response after the block.
       class Service < ApplicationService
         schema arguments: {
           type: "object",

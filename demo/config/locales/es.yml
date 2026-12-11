@@ -3,7 +3,7 @@
 # translations live here, under servus.codes.<code>.
 es:
   servus:
-    errors:
+    codes:
       treasury:
         sponsor_cannot_cover: "La Casa %{sponsor} no puede cubrir un saldo inicial de %{amount} dragones"
       citadel:

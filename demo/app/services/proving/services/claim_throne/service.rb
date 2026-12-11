@@ -9,10 +9,10 @@ module Proving
       #
       # Features exercised:
       #   - `lazily` by name, required (`claimant`) and optional (`rival`)
-      #   - `failure` from `call` and from a private method
-      #   - `failure` with `message:`, which replaces the catalog's
-      #   - A failure whose message is only in I18n, translated into Spanish
-      #   - A failure schema that lists the codes (`code` enum) and, with
+      #   - `decline` from `call` and from a private method
+      #   - `decline` with `message:`, which replaces the catalog's
+      #   - A decline whose message is only in I18n, translated into Spanish
+      #   - A decline schema that lists the codes (`code` enum) and, with
       #     draft-07 `if`/`then`, asks more of one code's data than the
       #     catalog entry does
       #   - A result schema with `if`/`then`/`else`
@@ -21,12 +21,12 @@ module Proving
       # The claim
       # ---------------------------------------------------------------------------
       #
-      #   attainted claimant             failure, throne.claimant_attainted
-      #   a rival that is not loyal      failure, throne.claim_contested,
+      #   attainted claimant             decline, throne.claimant_attainted
+      #   a rival that is not loyal      decline, throne.claim_contested,
       #                                  with a message naming the rebellion
-      #   any other rival                failure, throne.claim_contested
-      #   a neutral claimant, no rival   success, not crowned, with a reason
-      #   a loyal claimant, no rival     success, crowned, with a ruler
+      #   any other rival                decline, throne.claim_contested
+      #   a neutral claimant, no rival   complete, not crowned, with a reason
+      #   a loyal claimant, no rival     complete, crowned, with a ruler
       class Service < ApplicationService
         CODES = %w[
           proving_services.throne.claimant_attainted

@@ -11,7 +11,7 @@ module Proving
       #   - An arguments schema that params from a controller must satisfy:
       #     strings, an integer, an array and a nested object
       #   - A default for an argument the client left out
-      #   - `failure` with any code of the proving_http catalog
+      #   - `decline` with any code of the proving_http catalog
       #   - A nested service call, so a request makes two calls
       #
       # -----------------------------------------------------------------------
@@ -21,7 +21,7 @@ module Proving
       # The Proving::Http controllers exist to prove the controller layer, not
       # the Hand's judgement. So the petition carries the verdict it should
       # get: a catalog code under proving_http, or nothing to be granted. That
-      # lets one service fail with every kind and every handler shape, through
+      # lets one service decline with every kind and every handler shape, through
       # real routes, without a service per code.
       class Service < ApplicationService
         schema arguments: {

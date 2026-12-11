@@ -35,8 +35,8 @@ RSpec.describe Proving::Async::CrossNarrowSea::Service do
     expect(described_class.servus_job_class.queue_name).to eq("narrow_sea")
   end
 
-  describe "a job that fails and then succeeds" do
-    it "is tried again until the crossing succeeds" do
+  describe "a job that declines and then completes" do
+    it "is tried again until the crossing completes" do
       perform_enqueued_jobs { cross(storms: 2) }
 
       expect([ravens_to("the_narrow_sea"), ravens_to("braavos")]).to eq([2, 1])
@@ -69,7 +69,7 @@ RSpec.describe Proving::Async::CrossNarrowSea::Service do
 
   describe "a job that runs out of attempts" do
     # After the third storm retry_on gives up and lets the exception out of
-    # the job, where the queue backend would record the failure.
+    # the job, where the queue backend would record the decline.
     #
     # perform_enqueued_jobs's block form reports an escaping exception through
     # a Minitest-only logger helper, which RSpec examples do not have. So the
@@ -109,9 +109,9 @@ RSpec.describe Proving::Async::CrossNarrowSea::Service do
     end
   end
 
-  describe "a job whose service fails" do
-    # A failure is a response, not an exception: no retry_on applies.
-    it "finishes on the first attempt with the failure" do
+  describe "a job whose service declines" do
+    # A decline is a response, not an exception: no retry_on applies.
+    it "finishes on the first attempt with the decline" do
       calls = record_calls { perform_enqueued_jobs { cross(storms: 3, becalmed: true) } }
 
       expect(calls.sole.response).to be_declined(:"proving_async.crossing_refused")

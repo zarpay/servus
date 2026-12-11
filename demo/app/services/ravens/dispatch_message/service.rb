@@ -9,7 +9,7 @@ module Ravens
     # Features exercised:
     #   - A service designed to be enqueued rather than called inline
     #   - The generated named job class (Ravens::DispatchMessage::ServiceJob)
-    #   - `error!` — halting by exception rather than returning a failure
+    #   - `error!` — halting by exception rather than returning a decline
     #
     # -------------------------------------------------------------------------
     # Why this one is called asynchronously
@@ -40,9 +40,9 @@ module Ravens
       async { queue_as :ravens }
 
       def call
-        # `error!` halts by raising rather than returning a failure Response.
+        # `error!` halts by raising rather than returning a decline Response.
         #
-        # The distinction matters: a failure is an outcome the caller should
+        # The distinction matters: a decline is an outcome the caller should
         # handle, while `error!` says the situation is not recoverable and
         # should propagate. In a job that means the job fails and ActiveJob's
         # retry policy takes over — which is what you want for a genuinely
@@ -50,7 +50,7 @@ module Ravens
         #
         # Note it also fires any `on: :error!` emissions before raising.
         #
-        # It raises Servus::Error, which carries the failed response. An
+        # It raises Servus::Error, which carries the declined response. An
         # error is an exception, not an outcome: it has a code and a message,
         # and no data, so its catalog entry's message needs none.
         error!(:"ravens.beyond_the_wall") if unreachable?

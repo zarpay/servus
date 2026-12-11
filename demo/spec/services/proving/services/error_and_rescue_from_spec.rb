@@ -8,12 +8,12 @@ require "rails_helper"
 #
 # Features exercised:
 #   - `error!`: raises Servus::Error of its kind's subclass, carrying the
-#     failed response; `message:`; no `data:`; a code whose message needs data
-#   - `rescue_from` with `use:` a code, and with a block (`failure`, `success`,
+#     declined response; `message:`; no `data:`; a code whose message needs data
+#   - `rescue_from` with `use:` a code, and with a block (`decline`, `success`,
 #     a guard, or nothing a response is made of)
 #   - The exception kept as `error.cause`
 #   - What `rescue_from` does not catch, even `rescue_from StandardError`:
-#     invalid arguments, an invalid result, invalid failure data, a
+#     invalid arguments, an invalid result, invalid decline data, a
 #     handwritten initialize
 #   - Which declaration answers when more than one covers the exception
 #
@@ -37,7 +37,7 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
       expect { collect }.to raise_error(Servus::Error::Internal)
     end
 
-    it "carries the failed response, its error, and the kind's status" do
+    it "carries the declined response, its reason, and the kind's status" do
       expect { collect }.to raise_error(Servus::Error) do |failure|
         expect(failure.response).to be_declined(:"proving_services.tithe.crown_vault_sealed")
         expect(failure.reason.kind).to eq(:internal)
@@ -107,7 +107,7 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
   end
 
   describe "rescue_from with use: a code" do
-    it "fails with the code, the kind and message of its entry, keeping the cause" do
+    it "declines with the code, the kind and message of its entry, keeping the cause" do
       result = Proving::Services::MusterHost::Service.call(house: 0, banners: %w[Umber])
 
       expect(result).to be_declined(:record_not_found)
@@ -145,7 +145,7 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
   end
 
   describe "rescue_from with a block" do
-    it "fails with what the block's failure gives, the data checked, the cause kept" do
+    it "declines with what the block's decline gives, the data checked, the cause kept" do
       hoarse = stub_const("ProvingSpec::Hoarse", Class.new(herald) { def call = raise(IOError, "hoarse") })
 
       result = hoarse.call(id: stark.id, name: "Stark", standing: "loyal")
@@ -156,7 +156,7 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
       expect(result.reason.message).to eq("The herald lost his voice")
     end
 
-    it "recovers with a success the block returns" do
+    it "recovers with a completed call the block returns" do
       klass = service do
         rescue_from(KeyError) { |exception| complete(recovered: exception.key.to_s) }
         def call = {}.fetch(:raven)
@@ -183,7 +183,7 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
       expect { klass.call }.to raise_error(ArgumentError, "worse")
     end
 
-    it "ends with a guard's failure, given the cause" do
+    it "ends with a guard's decline, given the cause" do
       klass = service do
         rescue_from(KeyError) { |_exception| LoyalHouseGuard.enforce!(house: House.create!(name: "Bolton", standing: "rebellious")) }
         def call = {}.fetch(:raven)
@@ -195,7 +195,7 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
       expect(result.reason.cause).to be_a(KeyError)
     end
 
-    it "checks the block's failure data against the catalog" do
+    it "checks the block's decline data against the catalog" do
       klass = service do
         rescue_from(KeyError) { |_exception| decline(:"proving_services.herald.voice_lost", data: { exception: 1 }) }
         def call = {}.fetch(:raven)
@@ -205,7 +205,7 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
     end
 
     # The block runs apart from the service: it has `success` and
-    # `failure`, not the service's arguments or methods.
+    # `decline`, not the service's arguments or methods.
     it "cannot read the service's arguments" do
       klass = service do
         schema arguments: { type: "object", properties: { house: {} } }
@@ -232,7 +232,7 @@ RSpec.describe "Proving::Services: error! and rescue_from" do
       expect { klass.call(id: stark.id, name: "Stark", standing: "loyal") }.to raise_error(Servus::InvalidResultError)
     end
 
-    it "failure data that breaks the catalog entry" do
+    it "decline data that breaks the catalog entry" do
       klass = stub_const("ProvingSpec::Garbled", Class.new(herald) { def call = decline(:"proving_services.herald.voice_lost", data: {}) })
 
       expect { klass.call(id: stark.id, name: "Stark", standing: "loyal") }.to raise_error(Servus::InvalidResultError)

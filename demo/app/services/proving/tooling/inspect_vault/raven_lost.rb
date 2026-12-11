@@ -5,7 +5,7 @@ module Proving
     module InspectVault
       # Raised when the raven sent to the Citadel about a vault never returns.
       # It carries the vault's id, so the rescue_from block that turns it into
-      # a failure can run a guard on that vault.
+      # a decline can run a guard on that vault.
       class RavenLost < StandardError
         attr_reader :vault_id
 

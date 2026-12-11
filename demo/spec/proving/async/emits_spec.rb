@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # =============================================================================
-# `emits` — what a service emits on success, failure and error!
+# `emits` — what a service emits on success, decline and error!
 # =============================================================================
 #
 # Proving::Async::CallBanners::Service declares five events across the three
@@ -51,7 +51,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
       expect(events.map(&:name).tally.values).to all(eq(1))
     end
 
-    it "emits nothing on :decline or :error! when the call succeeds" do
+    it "emits nothing on :decline or :error! when the call completes" do
       expect { call_banners(swords: 250) }
         .to not_emit_event(:proving_async_muster_refused)
         .and not_emit_event(:proving_async_muster_forbidden)
@@ -92,14 +92,14 @@ RSpec.describe Proving::Async::CallBanners::Service do
     end
   end
 
-  describe "on failure" do
-    it "emits with `with:` and an if: method that picks the failure" do
+  describe "on decline" do
+    it "emits with `with:` and an if: method that picks the decline" do
       expect { call_banners(swords: 3) }
         .to emit_event(:proving_async_muster_refused)
         .with(house_id: house.id, swords: 3, message: "House Tully can raise only 3 swords")
     end
 
-    it "emits nothing for a failure the if: method does not pick" do
+    it "emits nothing for a decline the if: method does not pick" do
       events = record_events do
         expect(described_class.call(house_id: 999_999, swords: 300)).to be_declined(:record_not_found)
       end
@@ -113,7 +113,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
       expect(events.map(&:name)).to eq([:proving_async_muster_refused])
     end
 
-    it "enqueues the failure event's reaction" do
+    it "enqueues the decline event's reaction" do
       expect { call_banners(swords: 3) }
         .to have_enqueued_job(Proving::Async::SendRaven::ServiceJob)
         .on_queue("refusals")
@@ -207,7 +207,7 @@ RSpec.describe Proving::Async::CallBanners::Service do
     end
   end
 
-  # One schema failing stops what is left of the sequence. The events before
+  # One schema declining stops what is left of the sequence. The events before
   # it were emitted, and their reactions enqueued, before the bad payload
   # was found.
   describe "a payload that breaks its event's schema" do

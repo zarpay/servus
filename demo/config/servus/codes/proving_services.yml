@@ -3,9 +3,9 @@
 # =============================================================================
 #
 # The services under app/services/proving/services exist to prove what a
-# service itself does: its arguments, `lazily`, `failure`, `error!`,
-# `rescue_from`, result and failure schemas, streams, composition and
-# transactions. Every way they can fail is written down here.
+# service itself does: its arguments, `lazily`, `decline`, `error!`,
+# `rescue_from`, result and decline schemas, streams, composition and
+# transactions. Every way they can decline is written down here.
 #
 # Features exercised in this file:
 #   - Codes nested two groups deep (`proving_services.host.winter_march`), so a
@@ -13,13 +13,13 @@
 #   - An entry with a message, an entry with none (its message is in
 #     config/locales/proving_services.en.yml), and an entry whose message is
 #     translated into Spanish in config/locales/proving_services.es.yml
-#   - `data` schemas a failure's data is checked against
+#   - `data` schemas a decline's data is checked against
 #   - Entries meant for `error!`, whose messages need no data
 
 codes:
   proving_services:
     host:
-      # No data, so `failure` gives the message as written.
+      # No data, so `decline` gives the message as written.
       winter_march:
         kind: conflict
         message: "No host marches in winter"
@@ -63,7 +63,7 @@ codes:
         kind: internal
         message: "The herald's house and its id do not match"
 
-      # What HeraldHouse's catch-all rescue_from fails with.
+      # What HeraldHouse's catch-all rescue_from declines with.
       voice_lost:
         kind: unavailable
         message: "The herald lost his voice"
@@ -83,7 +83,7 @@ codes:
           properties:
             house: { type: string }
 
-      # The catalog asks only for the house. ClaimThrone's failure schema asks
+      # The catalog asks only for the house. ClaimThrone's decline schema asks
       # for the rival too: a service may be stricter than the catalog.
       claim_contested:
         kind: conflict

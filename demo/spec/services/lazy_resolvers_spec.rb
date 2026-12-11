@@ -39,7 +39,7 @@ RSpec.describe "lazily" do
       expect(Citadel::CountRavens::Service.call(house: house).data.house).to eq("Stark")
     end
 
-    it "fails as :record_not_found for an id that does not exist" do
+    it "declines as :record_not_found for an id that does not exist" do
       result = Citadel::CountRavens::Service.call(house: 0)
 
       expect(result).to be_declined(:record_not_found)
@@ -47,8 +47,8 @@ RSpec.describe "lazily" do
     end
 
     # There is no id to look up, so `lazily` raises its own error.
-    # Citadel::ArchiveService maps it to the same failure.
-    it "fails as :record_not_found for nil" do
+    # Citadel::ArchiveService maps it to the same decline.
+    it "declines as :record_not_found for nil" do
       result = Citadel::CountRavens::Service.call(house: nil)
 
       expect(result).to be_declined(:record_not_found)

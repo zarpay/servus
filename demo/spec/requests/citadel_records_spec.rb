@@ -3,29 +3,29 @@
 require "rails_helper"
 
 # =============================================================================
-# GET /citadel/records/:house_id — a different envelope for failures
+# GET /citadel/records/:house_id — a different envelope for declines
 # =============================================================================
 #
 # Features exercised:
 #   - on.decline matching a kind
-#   - on.decline with no name, matching every other failure
+#   - on.decline with no name, matching every other decline
 #   - A message the catalog holds in more than one locale
-#   - A failure answered with the status its catalog entry's kind gives it
+#   - A decline answered with the status its catalog entry's kind gives it
 #
 # -----------------------------------------------------------------------------
 # The point of this file
 # -----------------------------------------------------------------------------
 #
-# The transfers controller leaves most failures to ApiController, which
-# renders `{ error: { ... } }`. This one answers every failure itself, in a
+# The transfers controller leaves most declines to ApiController, which
+# renders `{ error: { ... } }`. This one answers every decline itself, in a
 # JSON:API-shaped `{ errors: [{ code:, detail:, status: }] }`.
 #
 # Not one service changed. The wire format is the controller's decision, and
-# the services keep deciding only what failed.
+# the services keep deciding only what declined.
 RSpec.describe "GET /citadel/records/:house_id" do
   let(:house) { create(:house) }
 
-  describe "a successful consultation" do
+  describe "a completed consultation" do
     let!(:vault) { create(:vault, house: house, gold_dragons: 500) }
 
     before { get "/citadel/records/#{house.id}" }
@@ -45,7 +45,7 @@ RSpec.describe "GET /citadel/records/:house_id" do
   end
 
   describe "a sealed vault" do
-    # The service fails with citadel.vault_sealed. Its kind is conflict, so the status is 409: the
+    # The service declines with citadel.vault_sealed. Its kind is conflict, so the status is 409: the
     # controller reads it from the catalog and never names it.
     let!(:vault) { create(:vault, house: house, sealed: true) }
 
@@ -59,7 +59,7 @@ RSpec.describe "GET /citadel/records/:house_id" do
       body = response.parsed_body
 
       expect(body).to have_key("errors")
-      expect(body).not_to have_key("error")
+      expect(body).not_to have_key("reason")
 
       error = body["errors"].first
       expect(error["code"]).to eq("citadel.vault_sealed")
@@ -89,7 +89,7 @@ RSpec.describe "GET /citadel/records/:house_id" do
     end
   end
 
-  describe "a forbidden failure" do
+  describe "a forbidden decline" do
     # citadel.stacks_forbidden is of the forbidden kind in the catalog. The
     # catch-all handler renders its code and takes the status from its kind.
     before do
