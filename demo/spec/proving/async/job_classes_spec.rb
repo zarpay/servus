@@ -93,7 +93,7 @@ RSpec.describe "Proving::Async generated job classes" do
       Proving::Async.send(:remove_const, :Sentinel) if Proving::Async.const_defined?(:Sentinel, false)
       Proving::Async.const_set(:Sentinel, Module.new)
       Proving::Async::Sentinel.const_set(:VERSION, version)
-      eval(source, TOPLEVEL_BINDING, "sentinel.rb") # rubocop:disable Security/Eval
+      eval(source, TOPLEVEL_BINDING, "sentinel.rb")
       Proving::Async::Sentinel::Service
     end
 

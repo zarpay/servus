@@ -36,8 +36,8 @@ RSpec.describe "a catalog message" do
   end
 
   def catalog(yaml)
-    File.write(File.join(directory, "errors.yml"), yaml)
-    Servus.config.codes_path = File.join(directory, "errors.yml")
+    File.write(File.join(directory, "codes.yml"), yaml)
+    Servus.config.codes_path = File.join(directory, "codes.yml")
     Servus::Codes.reload!
   end
 
@@ -64,7 +64,7 @@ RSpec.describe "a catalog message" do
         .to eq("The ledger of a sealed vault cannot be read")
     end
 
-    # The 1.x form, a Hash of locales, stops the catalog from loading and says
+    # A Hash of locales stops the catalog from loading, and the error says
     # where the translations go instead.
     it "is refused in the catalog as a Hash of locales" do
       expect { catalog("codes:

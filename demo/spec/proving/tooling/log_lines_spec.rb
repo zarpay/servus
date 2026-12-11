@@ -16,8 +16,7 @@ require "rails_helper"
 #   - A rescue_from that turns an exception into a decline: no exception line
 #   - The event line, and the stream lines
 #   - The level of each line
-#   - A record in the arguments (the guide says "Vault#1"; see the pending
-#     examples)
+#   - A record in the arguments, logged with inspect
 #
 # Every line is read from a real ActiveSupport::Logger that writes
 # "LEVEL message" to a StringIO (spec/support/proving_tooling.rb).
@@ -262,7 +261,7 @@ RSpec.describe "Proving::Tooling log lines" do
     end
   end
 
-  # Arguments are logged with inspect, as in 1.x. Filtering hides secrets;
+  # Arguments are logged with inspect. Filtering hides secrets;
   # pass ids rather than records to keep the line short.
   describe "a record in the arguments" do
     it "is logged with inspect" do

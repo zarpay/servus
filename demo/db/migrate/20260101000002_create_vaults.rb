@@ -3,8 +3,7 @@
 # =============================================================================
 #
 # `gold_dragons` is a plain integer. This demo is about Servus, not about money
-# representation — the sibling `amounts` gem exists for that. Keeping it an
-# integer means a schema can describe it with a bare
+# representation. Keeping it an integer means a schema can describe it with a bare
 # `{ type: 'integer', minimum: 0 }` and the reader's attention stays on the
 # service layer.
 #

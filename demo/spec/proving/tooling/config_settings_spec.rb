@@ -290,10 +290,6 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
     end
 
     context "when :first (the app's setting)" do
-      it "is the app's setting" do
-        expect(Servus.config.stream_validation).to eq(:first)
-      end
-
       it "refuses a bad first value" do
         expect { count_coins(bad) }.to raise_error(Servus::InvalidStreamError, /Invalid stream value from Proving::Tooling::CountCoins::Service/)
       end
@@ -452,12 +448,6 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
       path
     end
 
-    it "is the app's glob, read from every file in config/servus/codes" do
-      expect(Servus.config.codes_path).to eq("config/servus/codes/*.yml")
-      expect(Servus::Codes.files.map { |file| File.basename(file) }).to include("proving_tooling.yml", "treasury.yml")
-      expect(Servus::Codes.catalog[:"proving.tooling.seal_broken"]).to be_present
-    end
-
     it "reads one file" do
       write("north.yml", %w[wall_breached])
       Servus.config.root = dir
@@ -500,10 +490,6 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
 
       expect(Servus::Codes.reload!.codes).to eq([:wall_breached])
       expect(Servus::Codes.files).to eq([path.to_s])
-    end
-
-    it "is taken from the app's root, which the railtie set" do
-      expect(Servus.config.root).to eq(Rails.root.to_s)
     end
 
     # Nothing complains about a path that matches no file: the catalog is

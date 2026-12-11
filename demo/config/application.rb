@@ -23,8 +23,8 @@ module Demo
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
 
-    # The error catalog holds one message in Spanish, to show a message being
-    # resolved in the reader's locale.
+    # The locale files hold Spanish messages for a few catalog codes, to show a
+    # message being resolved in the reader's locale.
     config.i18n.available_locales = %i[en es]
 
     # Please, add to the `ignore` list any other `lib` subdirectories that do

@@ -4,8 +4,8 @@
 # ActiveJob adapter selection
 # =============================================================================
 #
-# Since Servus 1.0, event invocation ALWAYS enqueues — there is no inline
-# option. That makes the adapter choice a per-spec decision:
+# Event invocation always enqueues: there is no inline option. That makes
+# the adapter choice a per-spec decision:
 #
 #   default (`:test`)   jobs are recorded, not run. Use when the assertion is
 #                       "this was enqueued, on this queue, with these args".

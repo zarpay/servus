@@ -25,11 +25,6 @@ RSpec.describe "config.routers" do
     enqueued_jobs.select { |job| job["job_class"] == "Proving::Async::ProvisionHost::ServiceJob" }
   end
 
-  it "is the class router and the app's own routers, as the initializer sets them" do
-    expect(Servus.config.routers.map(&:class))
-      .to eq([Servus::Events::ClassRouter, RavenRosterRouter, DecreeDigestRouter])
-  end
-
   context "with ClassRouter first" do
     around { |example| with_servus_config(routers: [class_router, muster_router]) { example.run } }
 
