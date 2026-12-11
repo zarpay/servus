@@ -1,6 +1,6 @@
-## [Unreleased]
+## [2.0.0] - 2026-12-11
 
-Servus 2.0. [Upgrading to 2.0](https://zarpay.github.io/servus/getting-started/upgrading)
+[Upgrading to 2.0](https://zarpay.github.io/servus/getting-started/upgrading)
 walks through the breaking changes in the order to make them.
 
 A service now completes or declines. A decline is a value with a code and a
