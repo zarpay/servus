@@ -18,8 +18,8 @@ Service.call(**args)
   ├── Instantiate the service
   ├── Run your `call` method
   ├── Validate the result against schema (if defined)
-  ├── Log complete or decline with duration
   ├── Emit events (if defined)
+  ├── Log complete or decline with duration
   │
   └── Return Response
 ```

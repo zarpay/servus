@@ -18,6 +18,7 @@ module Servus
         end
       end
 
+      # @api private
       # @return [Proc, nil] the handler for a completion
       attr_reader :complete_block
 
@@ -58,6 +59,7 @@ module Servus
         @decline_handlers << DeclineHandler.new(names, kinds, block)
       end
 
+      # @api private
       # @param reason [Servus::Reason]
       # @return [Proc, nil] the first handler declared for the reason
       def decline_block_for(reason)

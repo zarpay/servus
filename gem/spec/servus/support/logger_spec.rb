@@ -48,13 +48,6 @@ RSpec.describe Servus::Support::Logger do
     end
   end
 
-  describe 'removed call logging' do
-    it 'no longer offers the per-call logging methods; LogSubscriber writes those lines' do
-      %i[log_call log_result log_success log_failure log_event log_validation_error log_stream log_exception]
-        .each { |method| expect(described_class).not_to respond_to(method) }
-    end
-  end
-
   describe '.log_parameters' do
     it 'returns arguments verbatim by default' do
       expect(described_class.log_parameters({ token: 'ps_supersecret', name: 'ok' }))

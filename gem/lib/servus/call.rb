@@ -18,8 +18,6 @@ module Servus
   #
   # @api private
   class Call
-    Validator = Schema::Validator
-
     # @param service_class [Class] a {Servus::Base} subclass
     # @param args [Hash] the keyword arguments the service was called with
     def initialize(service_class, args)
@@ -39,10 +37,10 @@ module Servus
     attr_reader :service_class, :args
 
     def perform
-      Validator.validate_arguments!(service_class, args)
+      Schema::Validator.validate_arguments!(service_class, args)
       instance = Support::Arguments.build(service_class, args)
       response = respond(instance)
-      Validator.validate_result!(service_class, response)
+      Schema::Validator.validate_result!(service_class, response)
       Events::Emitter.emit_result_events!(instance, response)
       response
     end

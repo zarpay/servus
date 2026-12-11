@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Servus's manifest: {Servus.manifest}.
 module Servus
   # A description of everything Servus knows about an application: its
   # services, events, guards and code catalog, as plain JSON-ready data.
@@ -150,8 +149,6 @@ module Servus
         queue: queue,
         priority: job.priority
       }
-    rescue Servus::Events::Errors::Error
-      nil
     end
 
     # Every event class the bus knows, once each, sorted by event name.

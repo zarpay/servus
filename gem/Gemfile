@@ -2,14 +2,14 @@
 
 source 'https://rubygems.org'
 
-# Specify your gem's dependencies in servus.gemspec
+# The runtime dependencies are in servus.gemspec.
 gemspec
 
-gem 'activesupport'
 gem 'rake', '~> 13.0'
 
-# Development and test dependencies
 group :development, :test do
+  # The Rails parts Servus integrates with, each loaded only when present.
+  gem 'actionpack'
   gem 'activejob'
   gem 'activerecord'
   gem 'railties'
@@ -17,16 +17,13 @@ group :development, :test do
 
   gem 'minitest'
   gem 'rspec', '~> 3.0'
-  gem 'rspec-rails' # gives you `have_enqueued_job` matcher
+  gem 'rspec-rails' # request specs, and the `have_enqueued_job` matcher
   gem 'simplecov', require: false
 
-  # Yard
+  # YARD, with redcarpet to render the README and webrick for `yard server`.
   gem 'redcarpet', require: false
-  gem 'webrick', require: false # Required for yard server
+  gem 'webrick', require: false
   gem 'yard', require: false
-  gem 'yardstick', require: false
 
-  # Rubocop
   gem 'rubocop', require: false
-  gem 'rubocop-yard', require: false
 end

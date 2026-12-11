@@ -45,7 +45,7 @@ module Servus
         #
         # @yield evaluated in the job class
         # @return [Class<Servus::Extensions::Async::Job>] the job class
-        # @raise [ArgumentError] without a block, or given options (the 1.x form)
+        # @raise [ArgumentError] without a block, or given anything but a block
         #
         # @example
         #   async do
@@ -125,7 +125,7 @@ module Servus
         # +"#{ServiceConst}Job"+. It subclasses the parent service's job, so
         # {#async} configuration is inherited along the service hierarchy.
         def build_servus_job_class
-          raise Servus::Events::Errors::AnonymousServiceError.for(self) if name.nil?
+          raise Errors::AnonymousServiceError.for(self) if name.nil?
 
           klass                = Class.new(parent_servus_job_class)
           klass.servus_service = self

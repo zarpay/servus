@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Globals
 require 'active_support'
 require 'active_support/core_ext/class/attribute'
 require 'active_support/core_ext/class/subclasses'
@@ -9,6 +8,7 @@ require 'active_support/core_ext/object/deep_dup'
 require 'active_support/core_ext/object/json'
 require 'active_support/core_ext/string/inflections'
 require 'active_support/i18n'
+
 # Servus namespace, and the entry points an application calls on it.
 module Servus
   class << self
@@ -69,10 +69,10 @@ module Servus
   end
 end
 
-# Railtie
+# The Rails integration, when Servus is loaded in a Rails application.
 require_relative 'servus/railtie' if defined?(Rails::Railtie)
 
-# Config
+# Configuration and context
 require_relative 'servus/config'
 require_relative 'servus/context'
 
@@ -85,15 +85,19 @@ require_relative 'servus/schema/declaration'
 require_relative 'servus/schema/compiler'
 require_relative 'servus/schema'
 
-# Support
+# Logging
 require_relative 'servus/support/logger'
 require_relative 'servus/support/log_subscriber'
+
+# Responses, reasons and the code catalog
 require_relative 'servus/support/data_object'
 require_relative 'servus/exceptions'
 require_relative 'servus/error'
 require_relative 'servus/codes'
 require_relative 'servus/response'
 require_relative 'servus/stream'
+
+# What a service is built from
 require_relative 'servus/support/outcomes'
 require_relative 'servus/schema/validator'
 require_relative 'servus/support/rescuer'
@@ -108,7 +112,7 @@ require_relative 'servus/events/metadata'
 require_relative 'servus/events/emitter'
 require_relative 'servus/event'
 
-# Routing
+# Event routing
 require_relative 'servus/events/router'
 require_relative 'servus/events/invocation'
 require_relative 'servus/events/class_router'
@@ -121,7 +125,7 @@ require_relative 'servus/guard'
 require_relative 'servus/extensions/async/errors'
 require_relative 'servus/extensions/lazily/errors'
 
-# Core
+# Services
 require_relative 'servus/version'
 require_relative 'servus/call'
 require_relative 'servus/base'

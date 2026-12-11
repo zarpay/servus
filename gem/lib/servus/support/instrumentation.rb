@@ -92,8 +92,9 @@ module Servus
       def database_counters
         return unless defined?(ActiveRecord::RuntimeRegistry)
 
-        stats = ActiveRecord::RuntimeRegistry.stats
-        [stats.queries_count, stats.cached_queries_count, stats.sql_runtime]
+        counters = ActiveRecord::RuntimeRegistry.stats
+
+        [counters.queries_count, counters.cached_queries_count, counters.sql_runtime]
       end
 
       # The database work done since +before+ was read. Rails resets its SQL

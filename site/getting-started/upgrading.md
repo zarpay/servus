@@ -6,7 +6,7 @@ Servus 2.0 renames a service's two outcomes and changes how a controller answers
 
 ## Before you start
 
-- Ruby 3.3 or later is required.
+- Ruby 3.3 or later and ActiveSupport 8.1 or later are required.
 - `json_schemer` is the only schema validator and is a dependency of Servus. Remove `json-schema` from your Gemfile if nothing else uses it, and remove `config.schema_validator` from your initializer.
 - Run `rails g servus:install`. It writes an empty code catalog at `config/servus/codes/codes.yml` and an initializer with the new settings commented out. Every decline in 2.0 names an entry in that catalog.
 
@@ -208,8 +208,8 @@ end
 
   ```ruby
   # 1.x: the first that covers it wins
-  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"
-  rescue_from StandardError, use: :"treasury.ledger_unavailable"
+  rescue_from ActiveRecord::RecordNotFound, use: NotFoundError
+  rescue_from StandardError, use: ServiceUnavailableError
 
   # 2.0: the last that covers it wins
   rescue_from StandardError, use: :"treasury.ledger_unavailable"
@@ -717,6 +717,8 @@ See [Async Execution](/features/async-execution).
   GoldTransferredEvent.emit({ transferred: 50 })
   ```
 
+- The default payload of an `on: :decline` or `on: :error!` event is `result.reason`, a `Servus::Reason`, where 1.x passed the error. An `enqueue` block reads `payload.code`, `payload.message` and `payload.data`.
+
 - The 1.0 shims are removed. `invoke` on an Event class is an ordinary `NoMethodError`, and `async:` on `enqueue` is refused as any unknown option is.
 
 ### Move the enricher to the context
@@ -806,6 +808,7 @@ The schema example fixtures are removed: `servus_arguments_example`, `servus_res
 
 - `servus:event` and `servus:guard` write specs to `spec/events` and `spec/guards`. 1.x wrote them to `spec/app/events` and `spec/app/guards`. Existing specs keep working where they are.
 - Namespaced events and guards keep the namespace in the path: `app/events/treasury/gold_transferred_event.rb`.
+- Generated classes nest one module per part of the namespace (`module Treasury`, then `module TransferGold`), where 1.x wrote `module Treasury::TransferGold`.
 - `servus:service` writes the arguments schema and `call`, with no `initialize` or `attr_reader`.
 - `servus:guard` writes a guard with an empty `verify`, and a spec that calls `passes?`.
 
@@ -815,7 +818,6 @@ Servus's log lines come from a subscriber to its [notifications](/features/instr
 
 - A completed call logs `completed in 12.4ms`, where 1.x logged `succeeded in 0.012s`, and a decline logs `declined in 8.1ms with reason: <code>: <message>`, where 1.x logged `failed in 0.008s with error: <message>`. Update any log search or alert that matches the old words or the seconds.
 - A call that ran database queries adds them: `completed in 12.4ms (5 queries, 1.8ms db)`.
-
 - `Servus::Events::Bus.enable_logging!` is removed. The event line is always written; delete any call to it.
 - `config.logging = false` turns every Servus line off, for an application that logs from the notifications itself.
 - The bracketed value in an event line is the event's id, `metadata.id`, where 1.x showed the notification id.
@@ -824,10 +826,11 @@ See [Logging](/features/logging).
 
 ## Smaller changes
 
-- The decline log line names the reason as `<code>: <message>`.
 - `require 'servus'` no longer loads the controller helpers. The Railtie loads them.
 - The `sig/` RBS stub is removed.
 - `Servus::Base::Logger`, `Base::Emitter` and `Base::Validator` are removed. A bare `Logger` inside a service now means Ruby's `::Logger`. Use `logger` for the service's logger, or write `Servus::Support::Logger` in full.
+- `complete`, `decline`, `error!`, `stream` and `logger` are private on a service instance.
+- `Servus::Events::Errors::AnonymousServiceError` is now `Servus::Extensions::Async::Errors::AnonymousServiceError`.
 - The emitter's helpers on a service instance, such as `emit_events_for` and `build_event_payload`, are private. They were marked `@api private` in 1.x.
 
 ## New in 2.0
@@ -837,6 +840,8 @@ Nothing here needs a change on upgrade.
 - [Streaming](/features/streaming): a service returns a stream of values, and a controller sends it as a response body or as server-sent events. `stream_validation` and `config.stream_validation` take `:first`, `:all` or `:off`, and raise `ArgumentError` for any other value, a String such as `"all"` included.
 - Messages from [I18n](/features/code-catalog#i18n), resolved in the reader's locale.
 - `call_service` returns the data and sets `@result`, so one action can [call several services](/rails/controllers#several-services-in-one-action).
-- [Instrumentation](/features/instrumentation): `call.servus`, `enqueue.servus` and `emit.servus` notifications. `call.servus` carries each call's id, the id of the call it was made in, its correlation id, outcome (`:complete`, `:decline` or `:exception`), the decline's code and duration.
+- [Instrumentation](/features/instrumentation): `call.servus`, `enqueue.servus`, `emit.servus` and `stream.servus` notifications. `call.servus` carries each call's id, the id of the call it was made in, its correlation id, outcome (`:complete`, `:decline` or `:exception`), the decline's code and duration.
 - [Context](/features/context): `Servus.with_context` sets who is acting for every service, event and job a block leads to, and one correlation id ties them together. `config.default_context` sets it for every controller action, with the request id as the correlation id, and for jobs enqueued outside any context.
 - The [manifest](/reference/manifest): `Servus.manifest`, `rails servus:manifest` and `rails "servus:describe[Name]"`.
+- [Minitest assertions](/testing/minitest): `assert_completed`, `assert_declined` and the rest, one for each RSpec matcher.
+- A [RuboCop plugin](/rails/rubocop): `Servus/KnownCode`, `Servus/NoInitialize` and `Servus/UncheckedResponse`.

@@ -219,7 +219,7 @@ The response then takes the same path as any decline: its data is checked agains
 
 ```ruby
 class Treasury::Audit::Service < Servus::Base
-  rescue_from StandardError, use: :"treasury.audit_failed"
+  rescue_from StandardError, use: :"treasury.ledger_unavailable"
 
   def call
     Ledger::Check::Service.call(ledger_id: "not an integer")   # raises InvalidArgumentsError

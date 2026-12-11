@@ -82,7 +82,7 @@ One entry per service:
     { "event": "gold_transferred_event", "on": "complete", "conditional": false }
   ],
   "lazily": {},
-  "async": null
+  "async": { "job": "Treasury::TransferGold::ServiceJob", "queue": "default", "priority": null }
 }
 ```
 
@@ -100,7 +100,7 @@ One entry per registered event:
 
 ### Guards
 
-One entry per guard, by `name`.
+One entry per guard: its `name` and `schemas`.
 
 ### Codes
 

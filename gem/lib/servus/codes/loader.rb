@@ -5,7 +5,7 @@ module Servus
     # Reads catalog files into a {Catalog}, and refuses a file that cannot be
     # used as written. Used by {Catalog.load}.
     #
-    # Under +errors+, a hash with a +kind+ key is an entry and any other hash
+    # Under +codes+, a hash with a +kind+ key is an entry and any other hash
     # is a group. An entry's code is the dotted path to it.
     #
     # @api private
@@ -74,7 +74,7 @@ module Servus
       end
 
       # Walks a group, building an entry for each one found at any depth.
-      # +parent_code+ is the group's own code, nil for the +errors+ section.
+      # +parent_code+ is the group's own code, nil for the +codes+ section.
       def entries_in_group(group, path, parent_code)
         group.flat_map do |name, value|
           code = [parent_code, name].compact.join('.')

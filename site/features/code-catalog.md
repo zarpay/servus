@@ -32,7 +32,7 @@ Servus reads every `.yml` file under `config/servus/codes/`: at boot in Rails, a
 
 ## Entries and groups
 
-Under `errors:`, a hash with a `kind` key is an **entry**. Any other hash is a **group**. An entry's code is the dotted path to it, so the catalog can be flat, nested, or both:
+Under `codes:`, a hash with a `kind` key is an **entry**. Any other hash is a **group**. An entry's code is the dotted path to it, so the catalog can be flat, nested, or both:
 
 ```yaml
 codes:
@@ -184,7 +184,7 @@ Servus.configure do |config|
 end
 ```
 
-With a glob, every matching file is read into one catalog. Each file may hold `kinds:` and `errors:`. Two files that declare the same code stop the catalog from loading. When two files give one kind a status, the later file wins.
+With a glob, every matching file is read into one catalog. Each file may hold `kinds:` and `codes:`. Two files that declare the same code stop the catalog from loading. When two files give one kind a status, the later file wins.
 
 A path or glob that matches no file is not an error. The catalog has no codes, and every `decline` then raises `Servus::Codes::UnknownCodeError`.
 
@@ -198,10 +198,10 @@ The catalog does not load when:
 - an entry's kind is not defined, which raises `Servus::Codes::UnknownKindError`
 - an entry is malformed: it has no `kind` (or a misspelled one), it is empty, its `kind` is not a name, it has a key other than `kind`, `message`, `description` and `data`, or its `message` is not a String. Each raises `Servus::Codes::InvalidCatalogError`.
 
-All of these are `Servus::Codes::InvalidCatalogError`s and name the file and the entry, for example:
+All of these are `Servus::Codes::InvalidCatalogError`s and name the file, by its full path, and the entry, for example:
 
 ```
-config/servus/codes/treasury.yml: treasury.insufficient_funds has status:, which an entry does not take. An entry takes kind:, message:, description:, data:.
+/app/config/servus/codes/treasury.yml: treasury.insufficient_funds has status:, which an entry does not take. An entry takes kind:, message:, description:, data:.
 ```
 
 ## Reloading

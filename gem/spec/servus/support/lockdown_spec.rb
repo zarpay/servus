@@ -32,8 +32,4 @@ RSpec.describe Servus::Support::Lockdown do
     result = service_class.call
     expect(result).to be_completed
   end
-
-  it 'has no setting that turns it off' do
-    expect(Servus.config).not_to respond_to(:lockdown_enabled=)
-  end
 end

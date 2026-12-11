@@ -19,14 +19,6 @@ AllCops:
 Lint/ConstantDefinitionInBlock:
   Enabled: false
 
-Lint/ConstantReassignment:
-  Exclude:
-    - 'spec/**/*'
-
-Lint/MissingSuper:
-  Exclude:
-    - 'spec/**/*'
-
 Metrics/BlockLength:
   Exclude:
     - 'spec/**/*'

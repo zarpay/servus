@@ -13,9 +13,18 @@ module Servus
       ].freeze
 
       class << self
+        # Gives the class +rescue_from+ and the list of its declarations.
+        #
         # @api private
+        # @param base [Class]
+        # @return [void]
         def included(base)
-          base.class_attribute :rescuable_configs, default: []
+          base.class_attribute(
+            :rescuable_configs,
+            default: [],
+            instance_accessor: false,
+            instance_predicate: false
+          )
           base.extend(ClassMethods)
         end
 
@@ -108,14 +117,14 @@ module Servus
         # block receives the exception and returns +complete(...)+ or calls
         # +decline+.
         #
-        # @param errors [Array<Class>] the exception classes to rescue
+        # A +use:+ code missing from the catalog raises
+        # {Servus::Codes::UnknownCodeError} when an exception is rescued with it.
+        #
+        # @param exceptions [Array<Class>] the exception classes to rescue
         # @param use [Symbol, nil] the full code of a catalog entry; required without a block
         # @yieldparam exception [StandardError]
         # @return [void]
         # @raise [ArgumentError] when given neither +use:+ nor a block
-        #
-        # A +use:+ code missing from the catalog raises
-        # {Servus::Codes::UnknownCodeError} when an exception is rescued with it.
         #
         # @example
         #   rescue_from Net::OpenTimeout, Timeout::Error, use: :"ledger.unavailable"
@@ -123,10 +132,10 @@ module Servus
         #   rescue_from ActiveRecord::RecordInvalid do |exception|
         #     decline(:"records.invalid", data: { errors: exception.record.errors.to_hash })
         #   end
-        def rescue_from(*errors, use: nil, &block)
+        def rescue_from(*exceptions, use: nil, &block)
           raise ArgumentError, 'rescue_from needs use: with a code, or a block' unless use || block
 
-          self.rescuable_configs += [Declaration.new(errors, use, block)]
+          self.rescuable_configs += [Declaration.new(exceptions, use, block)]
         end
       end
     end

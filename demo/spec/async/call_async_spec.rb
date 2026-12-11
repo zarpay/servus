@@ -58,7 +58,7 @@ RSpec.describe "asynchronous execution" do
     # worker by its serialized class name, and an anonymous class has none.
     it "cannot be generated for an anonymous service" do
       expect { Class.new(Servus::Base).call_async(x: 1) }
-        .to raise_error(Servus::Events::Errors::AnonymousServiceError, /anonymous/)
+        .to raise_error(Servus::Extensions::Async::Errors::AnonymousServiceError, /anonymous/)
     end
   end
 

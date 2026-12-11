@@ -438,7 +438,7 @@ RSpec.describe Servus::Base, 'event emission' do
       end
     end
 
-    it 'backwards compatible: always emits when no condition is given' do
+    it 'always emits when no condition is given' do
       service_class = stub_const(
         'UnconditionalEmitService',
         Class.new(Servus::Base) do

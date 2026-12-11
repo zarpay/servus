@@ -114,10 +114,6 @@ RSpec.describe Servus::Config do
       Servus.config.logging = false
       expect(Servus.config.logging).to be false
     end
-
-    it 'no longer offers an event payload enricher' do
-      expect(Servus.config).not_to respond_to(:event_payload_enricher=, :enrich_event_payload)
-    end
   end
 
   describe '#log_filter_parameters' do

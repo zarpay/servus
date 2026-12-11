@@ -1,13 +1,18 @@
-/.bundle/
-/.yardoc
-/_yardoc/
-coverage/
-/doc/
-/pkg/
-/builds/
-/spec/reports/
-/tmp/
+# Generated files of the gem, under gem/. The demo app and the docs site
+# keep their own lists in demo/.gitignore and site/.gitignore.
+/gem/.bundle/
+/gem/vendor/bundle/
+/gem/.yardoc/
+/gem/_yardoc/
+/gem/doc/
+/gem/pkg/
+/gem/tmp/
+*.gem
 
-# rspec failure tracking
+# Test runs
+coverage/
 .rspec_status
-gemfiles/*.lock
+
+# Claude Code worktrees and local settings
+/.claude/worktrees/
+/.claude/settings.local.json

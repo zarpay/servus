@@ -12,6 +12,23 @@ module Servus
         # unreachable or misconfigured.
         class JobEnqueueError < AsyncError; end
 
+        # Raised when a service has no name. ActiveJob resolves a job by its
+        # class name, so a +Class.new(Servus::Base)+ must be assigned to a
+        # constant before it can be enqueued.
+        class AnonymousServiceError < AsyncError
+          class << self
+            # @param service [Class] the anonymous service
+            # @return [AnonymousServiceError]
+            def for(service)
+              new(
+                "Cannot generate a job class for #{service.inspect}: it is anonymous. " \
+                'ActiveJob resolves jobs by class name, so a service must be assigned ' \
+                'to a constant before it can be enqueued.'
+              )
+            end
+          end
+        end
+
         # Raised by +call_async+ when the service's generated job has no name
         # because the application already owns the constant. No worker could
         # deserialize such a job.

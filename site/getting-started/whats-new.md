@@ -279,7 +279,7 @@ A catalog that cannot be used as written stops loading, naming the file and the 
 
 ```ruby
 # Servus::Codes::InvalidCatalogError:
-# config/servus/codes/codes.yml: treasury.insufficient_funds has no kind:. An entry takes kind:,
+# /app/config/servus/codes/codes.yml: treasury.insufficient_funds has no kind:. An entry takes kind:,
 # message:, description:, data:; a group holds only entries and groups.
 ```
 
@@ -693,7 +693,7 @@ event.payload[:transferred]               # unchanged; the notification adds eve
 
 - `enqueue` raises `ArgumentError` when the Event class loads for an option other than `queue:`, `wait:`, `wait_until:`, `priority:`, `if:`, `unless:`. A router's `Invocation` refuses unknown options too (1.x dropped them).
 - A `subscribe_all` subscriber that raises no longer reaches the emitting code: its error goes to `Rails.error`, and the other subscribers still run.
-- `on: :success` and `on: :failure` are `on: :complete` and `on: :decline`. The default `on: :decline` / `on: :error!` payload is `result.reason`, a `Servus::Reason`.
+- `on: :success` and `on: :failure` are `on: :complete` and `on: :decline`. The default `on: :decline` / `on: :error!` payload is `result.reason`, a `Servus::Reason`: an `enqueue` block reads `payload.code` and `payload.data`.
 - `Bus.registered_events` lists every registered Event class.
 - Removed: the 1.0 shims (`Event.invoke`, the `enqueue(async:)` error). The emitter's helpers on a service (`emit_events_for`, `build_event_payload`, ...) are private.
 
@@ -752,7 +752,7 @@ end
 | --- | --- | --- |
 | `call.servus` | around every call | `service`, `args`, `id`, `causation_id`, `correlation_id`, `outcome` (`:complete`/`:decline`/`:exception`), `response`, `code`, `kind`, `duration_ms`; with ActiveRecord also `db_queries`, `db_cached_queries`, `db_runtime_ms` |
 | `enqueue.servus` | around every `call_async`, only while subscribed | `service`, `args`, `job` |
-| `emit.servus` | around every event dispatched | `payload`, `metadata` |
+| `emit.servus` | around every event dispatched | the payload's own keys, `metadata` |
 | `stream.servus` | when a stream's read ends | `service`, `written`, `reason` |
 
 Log lines are in milliseconds, count database work, and name the decline's code:
@@ -829,9 +829,10 @@ expect { Treasury::SettleLedger::Service.call(ledger_id: 1) }
   .to call_service(Audit::Record::Service)   # Audit::Record runs; the caller gets its response (1.x: nil)
 ```
 
-- `raise_service_error` cannot be combined with `.and`, like `raise_error`.
-
+- `raise_service_error` combines with `.and change { ... }`, but not with `raise_error` or a second `raise_service_error`.
+- `call_service` no longer needs rspec-mocks. `require "servus/testing/rspec"` loads the RSpec helpers alone; `require "servus/testing"` still loads them.
 - Fixed: `expect { ... }.not_to call_service(...)` passes when the service is not called (it always failed in 1.x).
+- Fixed: an expectation that fails inside the block of `emit_event` or `call_service` fails the example (1.x swallowed it).
 - Removed: `servus_arguments_example`, `servus_result_example`, `servus_failure_example` and `Servus::Testing::ExampleExtractor`.
 
 ### Minitest
@@ -848,7 +849,7 @@ end
 assert_completed result
 assert_declined result, :"treasury.insufficient_funds", data: { available: 10 }
 
-event = assert_emits_event(:gold_transferred) { transfer }   # returns the event
+event = assert_emits_event(:gold_transferred_event) { transfer }   # returns the event
 assert_equal "user:1", event.metadata.actor
 
 assert_service_called(Ravens::Dispatch::Service, with: { house_id: 1 }, async: true) { post decrees_path }
@@ -867,12 +868,12 @@ plugins:
 
 ```ruby
 decline(:"treasury.insufficent_funds")
-#        ^ Servus/KnownCode: not a code in the code catalog.
+#        ^ Servus/KnownCode: `treasury.insufficent_funds` is not a code in the code catalog.
 #          Did you mean `treasury.insufficient_funds`?
 
 class Treasury::Open::Service < ApplicationService
   def initialize(house:) = @house = house
-  # ^ Servus/NoInitialize: declare arguments in `schema arguments:`.
+  # ^ Servus/NoInitialize: Declare arguments in `schema arguments:`. Servus builds `initialize` from it.
 end
 ```
 
@@ -920,6 +921,7 @@ end
 - The code catalog loads at boot and reloads in development when a catalog file changes.
 - `require 'servus'` no longer loads the controller helpers; the Railtie does.
 - Guards are autoloaded, not required from `config.guards_dir`.
+- Fixed: Event classes register again on every reload. In 1.x the console's `reload!` left the event bus empty.
 
 ## Upgrading
 

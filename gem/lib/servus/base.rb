@@ -59,8 +59,6 @@ module Servus
     #     )
     declare_schemas :arguments, :result, :decline, :stream
 
-    class_attribute :stream_validation_mode, instance_accessor: false
-
     class << self
       # Sets the logger for this class and every service below it. +nil+
       # returns the class to the logger it inherits.
@@ -91,7 +89,18 @@ module Servus
       # @return [void]
       # @raise [ArgumentError] for any other value
       def stream_validation(mode)
-        self.stream_validation_mode = Stream.checked_validation_mode(mode)
+        @stream_validation_mode = Stream.checked_validation_mode(mode)
+      end
+
+      # The mode {.stream_validation} set on this service class, else the one
+      # it inherits.
+      #
+      # @return [Symbol, nil] nil when no class set one, and +config.stream_validation+ applies
+      def stream_validation_mode
+        return @stream_validation_mode if @stream_validation_mode
+        return superclass.stream_validation_mode if superclass <= Servus::Base
+
+        nil
       end
 
       # Runs the service and returns its response.
@@ -110,6 +119,8 @@ module Servus
         Servus::Call.new(self, args).run
       end
     end
+
+    private
 
     # @return [::Logger] the logger of this service's class
     # @see .logger

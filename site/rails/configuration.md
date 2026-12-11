@@ -63,7 +63,7 @@ Servus.configure do |config|
   config.require_service_result_schema = false  # default: false
   config.require_event_payload_schema  = false  # default: false
 
-  # ── Request Context ─────────────────────────────────────────────────
+  # ── Default Context ─────────────────────────────────────────────────
   # The context work runs in when none was carried: a lambda that returns
   # a Hash for Servus.with_context (actor, an optional correlation_id, and
   # any other keys as attributes). It runs around each controller action,

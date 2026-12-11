@@ -199,6 +199,23 @@ RSpec.describe Servus::Stream do
       Servus.config.stream_validation = :first
     end
 
+    it 'has no mode of its own until the service sets one' do
+      expect(service.stream_validation_mode).to be_nil
+    end
+
+    it "gives a subclass its parent's mode" do
+      subclass = Class.new(service(stream_validation: :all))
+
+      expect(subclass.stream_validation_mode).to eq(:all)
+    end
+
+    it "keeps a subclass's own mode from its parent" do
+      parent   = service(stream_validation: :all)
+      subclass = Class.new(parent) { stream_validation :off }
+
+      expect([parent.stream_validation_mode, subclass.stream_validation_mode]).to eq(%i[all off])
+    end
+
     it 'refuses a mode it does not know on a service' do
       expect { service(stream_validation: :everything) }
         .to raise_error(ArgumentError, /stream validation must be one of \[:first, :all, :off\]/)

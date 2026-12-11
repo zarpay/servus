@@ -75,8 +75,6 @@ RSpec.describe Servus::Events::Invocation do
 
       before { allow(service_class).to receive(:respond_to?).with(:call_async).and_return(false) }
 
-      # Without ActiveJob this used to be a bare NoMethodError raised from inside
-      # the emitting service's after_call.
       it 'raises naming the service and what to do' do
         expect { invocation.enqueue }
           .to raise_error(

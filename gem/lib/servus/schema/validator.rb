@@ -11,8 +11,9 @@ module Servus
     # +^...$+ covers the whole value. A failed check raises a subclass of
     # {Servus::ValidationError}.
     module Validator
-      # Formats accepted without a check. The ones draft-07 added are here
-      # too, as draft-06, which Servus read schemas as before, ignored them.
+      # Formats accepted without a check: a +format+ naming one of these is an
+      # annotation. The formats left out (+date-time+, +ipv4+, +ipv6+...) are
+      # checked, +uri+ leniently: relative references pass.
       UNCHECKED_FORMATS = %w[
         email
         hostname
@@ -29,8 +30,8 @@ module Servus
         regex
       ].freeze
 
-      # +contentEncoding+ and +contentMediaType+ stay annotations, as in
-      # draft-06: every encoding and media type is accepted, unchecked.
+      # +contentEncoding+ and +contentMediaType+ are annotations: every
+      # encoding and media type is accepted, unchecked.
       # json_schemer looks each one up with +fetch+, and a Hash cannot answer
       # +fetch+ for every key, so this object answers it with a check that
       # always passes.

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Servus namespace
 module Servus
   # Global settings for Servus. Read them through {Servus.config} and change
   # them in a {Servus.configure} block.

@@ -14,7 +14,7 @@ module Servus
     #         kind: unprocessable
     #         message: "Only %{available} gold dragons available"
     #
-    # Under +errors+, a hash with a +kind+ key is an entry and any other hash
+    # Under +codes+, a hash with a +kind+ key is an entry and any other hash
     # is a group. An entry's code is the dotted path to it.
     class Catalog
       # @return [Servus::Codes::Kinds]

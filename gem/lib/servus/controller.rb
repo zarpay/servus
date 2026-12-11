@@ -27,6 +27,8 @@ module Servus
     HALT = :servus_halt
 
     # Calls a service and handles its response with the block's handlers.
+    # The whole response is kept in +@result+, for views and for anything
+    # later in the action.
     #
     # @param service_class [Class]
     # @param params [Hash, ActionController::Parameters] the service's arguments

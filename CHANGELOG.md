@@ -20,8 +20,7 @@ Breaking:
   - `result.success?` and `result.failure?` are `result.completed?` and
     `result.declined?`.
   - `result.error` is `result.reason`, a `Servus::Reason` value in place of a
-    `Servus::Support::Errors::ServiceError`. `Response.new(error:)` is
-    `Response.new(reason:)`.
+    `Servus::Support::Errors::ServiceError`.
   - The `Servus::Support::Errors` classes are gone. A decline names a code from
     the code catalog, and `error!` raises `Servus::Error`, one subclass per
     kind, such as `Servus::Error::NotFound`.
@@ -33,14 +32,12 @@ Breaking:
   - `schema failure:` is `schema decline:`.
   - Log lines read `completed in ...` and `declined in ... with reason: ...`,
     where they read `succeeded in ...` and `failed in ... with error: ...`.
-- The code catalog is read from `config/servus/codes/**/*.yml` by default, set
-  with `config.codes_path`.
-
 ### Requirements
 
 Breaking:
 
 - Ruby 3.3 or later is required.
+- ActiveSupport 8.1 or later is required. 1.x allowed 8.0.
 - `json_schemer` is the only schema validator and is now a dependency.
   `json-schema` and `config.schema_validator` are removed.
 - The `sig/` RBS stub is removed.
@@ -59,16 +56,18 @@ Breaking:
   raises `Servus::Error`, which carries the declined `response` and its
   `reason`, in place of the error class itself. It takes no `data:`: an error is
   an exception, carries no data, and no schema checks it.
-- `result.reason` is a `Servus::Reason`, not an exception. Decline data lives
-  on the reason: `result.reason.data` holds it and `result.data` is `nil` for a
-  declined response.
+- Decline data lives on the reason: `result.reason.data` holds it and
+  `result.data` is `nil` for a declined response.
 - `Servus::Support::Response` is now `Servus::Response`, built with
-  `Response.new(data:)` or `Response.new(reason:)`.
+  `Response.new(data:)` or `Response.new(reason:)` in place of the positional
+  `Response.new(success, data, error)`.
 - `Servus::Base.before_call`, `.after_call` and `.benchmark` are removed. The
   steps of a call live in `Servus::Call`.
 - Lockdown is always on and `config.lockdown_enabled` is removed: `.new` and
   the instance `#call` are private, and `Service.call` is the only way to run a
   service.
+- `complete`, `decline`, `error!`, `stream` and `logger` are private on a
+  service instance. They are for the service's own code.
 - `Servus::Base::Logger`, `Base::Emitter` and `Base::Validator` are removed.
   Inside a service they hid Ruby's own names, so a bare `Logger` meant Servus's
   logger. Use `logger` (the service's logger) or the full constant name.
@@ -109,7 +108,7 @@ Breaking:
 Added:
 
 - The code catalog, the YAML files under `config/servus/codes/`: `kinds:` to
-  add a kind or change a status, and `errors:` holding entries, flat or nested
+  add a kind or change a status, and `codes:` holding entries, flat or nested
   in groups. An entry's code is the dotted path to it. An entry has a `kind`
   and may have a `message` (a String in the default language, interpolated
   with the decline's data), a `description` for the team and a `data` schema
@@ -129,8 +128,8 @@ Added:
 - `reason.cause`.
 - `Servus::Codes.build(code, message:, data:)` builds the reason a decline
   would carry.
-- `config.codes_path` (a path or a glob, relative to `config.root`) and
-  `config.root`.
+- `config.codes_path` (a path or a glob, relative to `config.root`; the
+  default is `config/servus/codes/**/*.yml`) and `config.root`.
 - One `Servus::Error` subclass per kind, such as `Servus::Error::NotFound`,
   with `error.status` and `error.reason`.
 
@@ -232,8 +231,8 @@ Breaking:
   as `{ code:, kind:, data: }`, where 1.x checked the failure's data alone:
   rules for the data move under `properties.data`. It checks every decline,
   where 1.x skipped a failure without data, so a data rule such as `required`
-  now applies to declines whose `data` is `null` too; use `anyOf` on the code
-  to limit it. A `code` enum lists the codes a service can decline with, and a
+  now applies to declines whose `data` is `null` too; use `if` and `then` on
+  the code to limit it. A `code` enum lists the codes a service can decline with, and a
   decline with any other code raises `Servus::InvalidResultError`:
   `Invalid decline <code> from <Service>`.
 
@@ -329,6 +328,9 @@ Breaking:
   priority:).call_async(**args)`, as with ActiveJob's `set(...).perform_later`;
   `set` raises `ArgumentError` for any other option. A scheduling option left
   in `call_async` is passed to the service as an argument.
+- `Servus::Events::Errors::AnonymousServiceError` is now
+  `Servus::Extensions::Async::Errors::AnonymousServiceError`. `call_async`
+  raises it, so it sits with the other async errors.
 - `job_options:` is removed, from `call_async`, from `enqueue` and from a
   router's `Invocation` options.
 - `async` takes only a block, evaluated in the job class, for the service's
@@ -386,6 +388,9 @@ Added:
   `attributes` and `service`. Subscribers get it; the payload schema and
   `enqueue` blocks do not.
 - `Bus.registered_events` lists every registered Event class.
+- `Servus::Events::Errors::InvalidArgumentsError`, raised when the arguments
+  for an enqueued service are not a Hash. A decline's default payload is a
+  `Servus::Reason`, so an `enqueue` for one needs a block.
 
 Changed:
 
@@ -397,8 +402,8 @@ Changed:
 
 Breaking:
 
-- `be_declined` (1.x: `be_service_failure`) and `raise_service_error` take a
-  full code or a group, or `kind:` as a keyword, in place of an error class.
+- `be_declined` (1.x: `be_service_failure`) takes a full code or a group, or
+  `kind:` as a keyword, in place of an error class.
 - `be_guard_failure` is removed. Use `be_declined(:"code")`.
 - The schema example fixtures are removed: `servus_arguments_example`,
   `servus_result_example`, `servus_failure_example` and
@@ -428,8 +433,10 @@ Added:
 - `be_declined(...).with_data(...)`.
 - `emit_event(...).with_metadata(...)` matches the event's metadata as a hash.
   With `.with`, one emitted event must match both.
-- The `raise_service_error` matcher, for request specs. Like `raise_error`,
-  it cannot be combined with `.and`.
+- The `raise_service_error` matcher, for request specs. It takes a full code
+  or a group, or `kind:`, as `be_declined` does. It combines with
+  `.and change { ... }`, but not with `raise_error` or a second
+  `raise_service_error`.
 - `Servus::Testing::StreamHelpers`: `sse_events`. Each event's data is parsed
   from JSON when it is JSON, else kept as the text sent, its `data:` lines
   joined by newlines.
@@ -566,8 +573,8 @@ Added:
     `db_cached_queries` and `db_runtime_ms`, nested calls included.
   - `enqueue.servus` around every `call_async`, with the `service`, the
     filtered `args` and the `job`.
-  - `emit.servus` around every event dispatched, with the `payload` and its
-    `metadata`. An event dispatched during a service call is sent inside that
+  - `emit.servus` around every event dispatched, with the payload's own keys
+    and the event's `metadata`. An event dispatched during a service call is sent inside that
     call's `call.servus`.
 
   ```ruby
@@ -585,7 +592,8 @@ Changed:
 - Servus's log lines are written by a subscriber to `call.servus`,
   `stream.servus` and `emit.servus`. A call left by a `throw` from outside
   Servus, such as Warden's, writes no finishing line.
-- The decline log line names the reason as `<code>: <message>`.
+- The decline log line names the reason as `<code>: <message>`, where 1.x
+  logged the message alone.
 - A call's duration is logged in milliseconds (`completed in 12.4ms`), where
   1.x logged seconds (`succeeded in 0.012s`), which showed fast calls as
   `0.0s`.
