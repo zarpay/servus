@@ -102,6 +102,22 @@ RSpec.describe Servus::Testing::Matchers do
     end
   end
 
+  describe 'emit_event matcher under not_to' do
+    it 'fails the example when an expectation inside the block fails' do
+      expect { expect { expect(1).to eq(2) }.not_to emit_event(:anything) }
+        .to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected: 2/)
+    end
+  end
+
+  describe 'call_service matcher under not_to' do
+    it 'fails the example when an expectation inside the block fails' do
+      service_class = Class.new(Servus::Base)
+
+      expect { expect { expect(1).to eq(2) }.not_to call_service(service_class) }
+        .to raise_error(RSpec::Expectations::ExpectationNotMetError, /expected: 2/)
+    end
+  end
+
   describe 'call_service matcher' do
     it 'passes when service is called with matching arguments' do
       service_class = Class.new(Servus::Base) do

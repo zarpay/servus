@@ -20,7 +20,7 @@ end
 #   expect { service.call }
 #     .to emit_event(:gold_transferred)
 #     .with_metadata(hash_including(actor: "gid://app/User/1"))
-RSpec::Matchers.define :emit_event do |event_class_or_symbol|
+RSpec::Matchers.define :emit_event do |_event_class_or_symbol|
   supports_block_expectations
 
   chain :with do |payload|
@@ -33,31 +33,46 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
     @expected_metadata = metadata
   end
 
-  match do |block|
-    @captured_events = []
+  # Defined as matches? rather than with +match+: RSpec's +match+ rescues an
+  # expectation that fails inside it and returns false, which under +not_to+
+  # would pass. A failing expectation in the block must fail the example.
+  def matches?(block)
+    @captured_events = capture_events(&block)
+    @event_name      = event_name_of(expected)
 
-    # Every emitted event publishes a +servus.events.<name>+ notification.
+    @named_events   = @captured_events.select { |event| event[:name] == @event_name }
+    @matching_event = @named_events.find { |event| servus_event_matches?(event) }
+
+    !@matching_event.nil?
+  end
+
+  # Runs the block and returns the events it emitted. Every emitted event
+  # publishes a +servus.events.<name>+ notification.
+  def capture_events
+    events = []
+
     subscription = ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |*, data|
       metadata = data[:metadata]
-      @captured_events << {
+      events << {
         name: metadata.name,
         payload: data.except(:metadata),
         metadata: metadata
       }
     end
 
-    block.call
-
-    @event_name = if event_class_or_symbol.is_a?(Symbol)
-                    event_class_or_symbol
-                  else
-                    event_class_or_symbol.event_name
-                  end
-
-    @named_events   = @captured_events.select { |event| event[:name] == @event_name }
-    @matching_event = @named_events.find { |event| servus_event_matches?(event) }
+    yield
+    events
   ensure
     ActiveSupport::Notifications.unsubscribe(subscription) if subscription
+  end
+
+  # The matcher's argument is a symbol or an Event class.
+  def event_name_of(event_class_or_symbol)
+    if event_class_or_symbol.is_a?(Symbol)
+      event_class_or_symbol
+    else
+      event_class_or_symbol.event_name
+    end
   end
 
   # True when the event matches both +with+ and +with_metadata+, each only
@@ -115,8 +130,10 @@ RSpec::Matchers.define :call_service do |service_class|
     @expect_async = true
   end
 
-  match do |block|
-    @calls = record_calls(service_class)
+  # Defined as matches? for the same reason as emit_event's: an expectation
+  # that fails in the block must fail the example, also under +not_to+.
+  def matches?(block)
+    @calls = record_calls(expected)
     block.call
     @calls.any? { |args| @expected_args.nil? || values_match?(@expected_args, args) }
   end

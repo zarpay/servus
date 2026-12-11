@@ -834,6 +834,28 @@ expect { Treasury::SettleLedger::Service.call(ledger_id: 1) }
 - Fixed: `expect { ... }.not_to call_service(...)` passes when the service is not called (it always failed in 1.x).
 - Removed: `servus_arguments_example`, `servus_result_example`, `servus_failure_example` and `Servus::Testing::ExampleExtractor`.
 
+## RuboCop plugin
+
+```yaml
+# .rubocop.yml
+plugins:
+  - servus:
+      require_path: rubocop/servus
+```
+
+```ruby
+decline(:"treasury.insufficent_funds")
+#        ^ Servus/KnownCode: not a code in the code catalog.
+#          Did you mean `treasury.insufficient_funds`?
+
+class Treasury::Open::Service < ApplicationService
+  def initialize(house:) = @house = house
+  # ^ Servus/NoInitialize: declare arguments in `schema arguments:`.
+end
+```
+
+`Servus/UncheckedResponse` (off by default) flags `Service.call(...).data` read without checking `completed?`. See [RuboCop Plugin](/rails/rubocop).
+
 ## Generators
 
 Generated code follows 2.0: the arguments schema is the declaration, and classes nest one module per namespace.
