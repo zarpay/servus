@@ -125,7 +125,7 @@ module Servus
         # +"#{ServiceConst}Job"+. It subclasses the parent service's job, so
         # {#async} configuration is inherited along the service hierarchy.
         def build_servus_job_class
-          raise Servus::Events::Errors::AnonymousServiceError.for(self) if name.nil?
+          raise Errors::AnonymousServiceError.for(self) if name.nil?
 
           klass                = Class.new(parent_servus_job_class)
           klass.servus_service = self

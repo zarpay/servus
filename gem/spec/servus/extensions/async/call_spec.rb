@@ -124,11 +124,11 @@ RSpec.describe Servus::Extensions::Async::Call, '.call_async', type: :job do
 
   it 'lets an event error through as well' do
     allow(job_class).to receive(:perform_later)
-      .and_raise(Servus::Events::Errors::AnonymousServiceError, 'anonymous')
+      .and_raise(Servus::Extensions::Async::Errors::AnonymousServiceError, 'anonymous')
 
     expect do
       AsyncEmailService.call_async(test: 'data')
-    end.to raise_error(Servus::Events::Errors::AnonymousServiceError)
+    end.to raise_error(Servus::Extensions::Async::Errors::AnonymousServiceError)
   end
 
   describe 'a job constant the application already owns' do
@@ -318,7 +318,7 @@ RSpec.describe Servus::Extensions::Async::Call, '.call_async', type: :job do
     # there is nothing to serialize for a class with no name.
     it 'raises a named error rather than NoMethodError on nil' do
       expect { Class.new(Servus::Base).call_async(test: 'data') }
-        .to raise_error(Servus::Events::Errors::AnonymousServiceError, /anonymous/)
+        .to raise_error(Servus::Extensions::Async::Errors::AnonymousServiceError, /anonymous/)
     end
   end
 end

@@ -31,8 +31,8 @@ jobs:
           working-directory: gem
           bundler-cache: true
 
-      - name: Verify test suite
-        run: bundle exec rspec
+      - name: Verify the specs, the tests and RuboCop
+        run: bundle exec rake
 
       - name: Publish gem to RubyGems.org
         uses: rubygems/release-gem@v1

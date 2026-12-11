@@ -25,20 +25,20 @@ RSpec.describe Servus::Events::Errors do
     end
   end
 
-  describe described_class::AnonymousServiceError do
-    subject(:error) { described_class.for(Class.new(Servus::Base)) }
+  describe described_class::InvalidArgumentsError do
+    subject(:error) { described_class.for(String, Integer, Object.new) }
 
-    it 'explains why a name is required' do
-      expect(error.message).to include('resolves jobs by class name')
+    it 'names the service, the event and what the arguments were' do
+      expect(error.message).to include('Cannot enqueue Integer from String', 'a Object, not a Hash')
     end
 
     it 'says what to do about it' do
-      expect(error.message).to include('assigned', 'constant')
+      expect(error.message).to include('Give enqueue a block')
     end
   end
 
   it 'gives both errors a common ancestor' do
-    expect([described_class::AsyncBackendMissingError, described_class::AnonymousServiceError])
+    expect([described_class::AsyncBackendMissingError, described_class::InvalidArgumentsError])
       .to all(be < described_class::Error)
   end
 end

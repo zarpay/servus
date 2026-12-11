@@ -153,7 +153,11 @@ RSpec.describe Servus::Base do
 
     # What +decline+ ends the service with.
     def decline_of(...)
-      catch(:service_declined) { TestServiceV2.send(:new).decline(...) }
+      catch(:service_declined) { TestServiceV2.send(:new).send(:decline, ...) }
+    end
+
+    it "is private: it is for the service's own code" do
+      expect { TestServiceV2.send(:new).decline(:account_frozen) }.to raise_error(NoMethodError, /private method/)
     end
 
     it 'ends the service: nothing after it runs' do

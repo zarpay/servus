@@ -283,21 +283,6 @@ RSpec.describe Servus::Support::Instrumentation do
       )
     end
 
-    it 'reads the counters from the registry itself, where Rails 8.0 keeps them' do
-      counters = Struct.new(:queries_count, :cached_queries_count, :sql_runtime).new(0, 0, 0.0)
-      stub_const('ActiveRecord::RuntimeRegistry', counters)
-      counted = service('CountedOnRails80') do
-        define_method(:call) do
-          counters.queries_count += 3
-          complete({})
-        end
-      end
-
-      event = notifications('call.servus') { counted.call }.sole
-
-      expect(event.payload).to include(db_queries: 3, db_cached_queries: 0, db_runtime_ms: 0.0)
-    end
-
     let(:uuid) { /\A[0-9a-f-]{36}\z/ }
 
     let(:inner) { service('InnerCall') { def call = complete({}) } }

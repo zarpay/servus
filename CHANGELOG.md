@@ -37,6 +37,7 @@ Breaking:
 Breaking:
 
 - Ruby 3.3 or later is required.
+- ActiveSupport 8.1 or later is required. 1.x allowed 8.0.
 - `json_schemer` is the only schema validator and is now a dependency.
   `json-schema` and `config.schema_validator` are removed.
 - The `sig/` RBS stub is removed.
@@ -65,6 +66,8 @@ Breaking:
 - Lockdown is always on and `config.lockdown_enabled` is removed: `.new` and
   the instance `#call` are private, and `Service.call` is the only way to run a
   service.
+- `complete`, `decline`, `error!`, `stream` and `logger` are private on a
+  service instance. They are for the service's own code.
 - `Servus::Base::Logger`, `Base::Emitter` and `Base::Validator` are removed.
   Inside a service they hid Ruby's own names, so a bare `Logger` meant Servus's
   logger. Use `logger` (the service's logger) or the full constant name.
@@ -325,6 +328,9 @@ Breaking:
   priority:).call_async(**args)`, as with ActiveJob's `set(...).perform_later`;
   `set` raises `ArgumentError` for any other option. A scheduling option left
   in `call_async` is passed to the service as an argument.
+- `Servus::Events::Errors::AnonymousServiceError` is now
+  `Servus::Extensions::Async::Errors::AnonymousServiceError`. `call_async`
+  raises it, so it sits with the other async errors.
 - `job_options:` is removed, from `call_async`, from `enqueue` and from a
   router's `Invocation` options.
 - `async` takes only a block, evaluated in the job class, for the service's
@@ -382,6 +388,9 @@ Added:
   `attributes` and `service`. Subscribers get it; the payload schema and
   `enqueue` blocks do not.
 - `Bus.registered_events` lists every registered Event class.
+- `Servus::Events::Errors::InvalidArgumentsError`, raised when the arguments
+  for an enqueued service are not a Hash. A decline's default payload is a
+  `Servus::Reason`, so an `enqueue` for one needs a block.
 
 Changed:
 

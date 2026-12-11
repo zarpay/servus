@@ -6,7 +6,7 @@ Servus 2.0 renames a service's two outcomes and changes how a controller answers
 
 ## Before you start
 
-- Ruby 3.3 or later is required.
+- Ruby 3.3 or later and ActiveSupport 8.1 or later are required.
 - `json_schemer` is the only schema validator and is a dependency of Servus. Remove `json-schema` from your Gemfile if nothing else uses it, and remove `config.schema_validator` from your initializer.
 - Run `rails g servus:install`. It writes an empty code catalog at `config/servus/codes/codes.yml` and an initializer with the new settings commented out. Every decline in 2.0 names an entry in that catalog.
 
@@ -829,6 +829,8 @@ See [Logging](/features/logging).
 - `require 'servus'` no longer loads the controller helpers. The Railtie loads them.
 - The `sig/` RBS stub is removed.
 - `Servus::Base::Logger`, `Base::Emitter` and `Base::Validator` are removed. A bare `Logger` inside a service now means Ruby's `::Logger`. Use `logger` for the service's logger, or write `Servus::Support::Logger` in full.
+- `complete`, `decline`, `error!`, `stream` and `logger` are private on a service instance.
+- `Servus::Events::Errors::AnonymousServiceError` is now `Servus::Extensions::Async::Errors::AnonymousServiceError`.
 - The emitter's helpers on a service instance, such as `emit_events_for` and `build_event_payload`, are private. They were marked `@api private` in 1.x.
 
 ## New in 2.0

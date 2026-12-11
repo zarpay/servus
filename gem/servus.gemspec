@@ -28,9 +28,9 @@ Gem::Specification.new do |spec|
   # The RuboCop plugin in lib/rubocop/servus.rb. RuboCop loads it; the runtime never does.
   spec.metadata['default_lint_roller_plugin'] = 'RuboCop::Servus::Plugin'
 
-  spec.files         = Dir.glob('lib/**/*').reject { |path| File.directory?(path) }
+  spec.files         = Dir.glob('lib/**/*').reject { |path| File.directory?(path) } + ['LICENSE.txt']
   spec.require_paths = ['lib']
 
-  spec.add_dependency 'activesupport', '>= 8.0'
-  spec.add_dependency 'json_schemer', '>= 2.0'
+  spec.add_dependency 'activesupport', '>= 8.1'
+  spec.add_dependency 'json_schemer', '>= 2.0', '< 3'
 end

@@ -18,7 +18,7 @@ In a Rails application, the install generator writes a starter [code catalog](/f
 rails g servus:install
 ```
 
-Requires Ruby 3.3+ and ActiveSupport 8.0+. Rails integration is automatic via Railtie; Servus core works in any Ruby application, though has more features enabled in Rails.
+Requires Ruby 3.3+ and ActiveSupport 8.1+. Rails integration is automatic via Railtie; Servus core works in any Ruby application, though has more features enabled in Rails.
 
 ## Generate a service
 

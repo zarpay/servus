@@ -120,6 +120,8 @@ module Servus
       end
     end
 
+    private
+
     # @return [::Logger] the logger of this service's class
     # @see .logger
     def logger

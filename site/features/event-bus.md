@@ -246,7 +246,7 @@ end
 
 Each `enqueue` block maps the event payload to the service's keyword arguments. A single Event class can enqueue multiple services — they all react to the same event. If no block is given, the full payload is passed through as params.
 
-A decline's default payload reaches the block, and `if:` / `unless:`, as the `Servus::Reason` itself. Read it with `payload.code` and `payload.data`, and give the `enqueue` a block: a Reason cannot be passed through as params.
+A decline's default payload reaches the block, and `if:` / `unless:`, as the `Servus::Reason` itself. Read it with `payload.code` and `payload.data`, and give the `enqueue` a block that returns the service's arguments. Without one, the emit raises `Servus::Events::Errors::InvalidArgumentsError`.
 
 ### Everything is enqueued
 

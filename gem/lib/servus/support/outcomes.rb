@@ -5,6 +5,8 @@ module Servus
     # How a service says how it ended: it returns {#complete}, or calls
     # {#decline}, which ends it from wherever it is called.
     module Outcomes
+      private
+
       # A completed response, for +call+ to return.
       #
       # @param data [Object, nil] what the service produced, usually a Hash
@@ -37,8 +39,6 @@ module Servus
       def decline(code, message: nil, data: nil)
         throw :service_declined, declined_response(code, message:, data:)
       end
-
-      private
 
       # The declined response {#decline} ends the service with.
       def declined_response(code, **)

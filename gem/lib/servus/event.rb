@@ -112,10 +112,14 @@ module Servus
 
         matching.map do |invocation|
           scheduling_options = invocation[:options].except(:if, :unless)
+          service            = invocation[:service_class]
+          arguments          = invocation[:mapper].call(payload)
+
+          raise Servus::Events::Errors::InvalidArgumentsError.for(self, service, arguments) unless arguments.is_a?(Hash)
 
           Servus::Events::Invocation.new(
-            service: invocation[:service_class],
-            params: invocation[:mapper].call(payload),
+            service: service,
+            params: arguments,
             options: scheduling_options
           )
         end

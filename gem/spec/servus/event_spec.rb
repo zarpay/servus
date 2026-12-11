@@ -477,6 +477,33 @@ RSpec.describe Servus::Event, :inline_jobs do
       invocation = event_class.invocations_for({ user_id: 1 }).first
       expect(invocation.options.keys).not_to include(:if, :unless)
     end
+
+    it 'raises a clear error for a Reason payload passed through without a block' do
+      dummy_service = named_service
+      reason        = Servus::Codes.build(:account_frozen)
+
+      event_class = Class.new(described_class) do
+        event_name :account_declined
+
+        enqueue dummy_service
+      end
+
+      expect { event_class.invocations_for(reason) }
+        .to raise_error(Servus::Events::Errors::InvalidArgumentsError, /are a Servus::Reason, not a Hash/)
+    end
+
+    it 'raises the same error for a block that does not return a Hash' do
+      dummy_service = named_service
+
+      event_class = Class.new(described_class) do
+        event_name :user_created
+
+        enqueue(dummy_service) { |payload| payload[:user_id] }
+      end
+
+      expect { event_class.invocations_for({ user_id: 1 }) }
+        .to raise_error(Servus::Events::Errors::InvalidArgumentsError, /are a Integer, not a Hash/)
+    end
   end
 
   describe '.emit' do
