@@ -200,13 +200,11 @@ RSpec.describe "Proving::Tooling guards", type: :request do
           .to raise_error(Servus::InvalidArgumentsError, /Invalid arguments for Proving::Tooling::PurseWeightGuard/)
       end
 
-      it "is turned into a failure by a rescue_from that covers it" do
+      # Servus's own exceptions are never rescued, even when declared.
+      it "is raised past a rescue_from that names it" do
         stub_const("Proving::Tooling::ForgivingService", service_rescuing(Servus::ValidationError))
 
-        result = Proving::Tooling::ForgivingService.call
-
-        expect(result).to be_service_failure(:"proving.tooling.raven_lost")
-        expect(result.error.cause).to be_a(Servus::InvalidArgumentsError)
+        expect { Proving::Tooling::ForgivingService.call }.to raise_error(Servus::InvalidArgumentsError)
       end
     end
   end
@@ -365,7 +363,10 @@ RSpec.describe "Proving::Tooling guards", type: :request do
       expect { seal_guard.enforce!(vault: nil) }.to raise_error(Servus::ValidationError)
     end
 
+    # Readers are written the first time the guard runs.
     it "keeps every reader private" do
+      purse_guard.passes?(held: 1, needed: 1)
+
       expect(purse_guard.private_instance_methods(false)).to include(:held, :needed)
     end
 

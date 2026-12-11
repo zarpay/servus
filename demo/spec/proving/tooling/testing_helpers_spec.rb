@@ -155,8 +155,6 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
     # so RSpec lets it combine, and the matchers after the first report that
     # nothing was raised.
     it "refuses a compound expectation, as raise_error does" do
-      pending "gem bug: raise_service_failure does not declare expects_call_stack_jump?, so .and passes it nothing"
-
       expect {
         expect { Proving::Tooling::SealIntactGuard.enforce!(vault: sealed) }
           .to raise_service_failure(:"proving.tooling.seal_broken")

@@ -104,8 +104,6 @@ RSpec.describe "Proving::Tooling notifications" do
 
       context "with logging on" do
         it "reaches its catch" do
-          pending "gem bug: LogSubscriber#log_outcome calls payload[:response].error for an :exception outcome with no exception_object, raising NoMethodError"
-
           expect(deserter_events.sole.payload[:outcome]).to eq(:exception)
         end
       end
@@ -282,8 +280,6 @@ RSpec.describe "Proving::Tooling notifications" do
     # reading raises". The stream carries a reader's exception out of the
     # notification with a throw, so ActiveSupport never sees it.
     it "carries the exception of a reader that raised, and no count" do
-      pending "gem bug: stream.servus has no exception_object when the reader raises (the exception is thrown past the notification)"
-
       stream = Proving::Tooling::CountCoins::Service.call(vault_ids: [vault.id]).data
 
       event = servus_notifications("stream.servus") do

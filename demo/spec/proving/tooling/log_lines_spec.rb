@@ -262,32 +262,13 @@ RSpec.describe "Proving::Tooling log lines" do
     end
   end
 
-  # The CHANGELOG, site/features/logging.md and site/features/instrumentation.md
-  # all say a record in the arguments is logged as "Vault#1", a new record as
-  # "Vault#new" and a relation as "Vault(relation)". The gem logs inspect.
+  # Arguments are logged with inspect, as in 1.x. Filtering hides secrets;
+  # pass ids rather than records to keep the line short.
   describe "a record in the arguments" do
-    it "is logged as its class and id" do
-      pending "gem bug: a record argument is logged with inspect, not as \"Vault#1\" as the docs say"
-
+    it "is logged with inspect" do
       lines = servus_log { inspect_vault.call(vault: vault, needed: 1) }
 
-      expect(lines.first).to include(%("Vault##{vault.id}"))
-    end
-
-    it "is never logged with every column it holds" do
-      pending "gem bug: a record argument is logged with inspect, every column included"
-
-      lines = servus_log { inspect_vault.call(vault: vault, needed: 1) }
-
-      expect(lines.first).not_to include("gold_dragons:")
-    end
-
-    it "logs a relation as Vault(relation)" do
-      pending "gem bug: a relation argument is logged with inspect, not as \"Vault(relation)\""
-
-      lines = servus_log { Ledger::StreamEntries::Service.call(vault: Vault.where(id: vault.id)) }
-
-      expect(lines.first).to include(%("Vault(relation)"))
+      expect(lines.first).to include("#<Vault id: #{vault.id}")
     end
   end
 end

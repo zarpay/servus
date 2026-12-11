@@ -13,6 +13,8 @@ module Servus
         # @return [void]
         # @raise [RuntimeError] if the name is already registered
         def register_event(name, event_class)
+          return if events[name].equal?(event_class)
+
           if events.key?(name)
             raise "Event :#{name} is already registered to #{events[name]}. Cannot register #{event_class}"
           end

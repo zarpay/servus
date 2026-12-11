@@ -57,8 +57,6 @@ module Servus
       writer = Writer.new(@service_class, &consumer)
       Context.within(**@context.to_h) { read_into(writer) }
       self
-    rescue Writer::ReaderRaised => e
-      raise e.cause
     end
 
     private
@@ -68,6 +66,11 @@ module Servus
         @error = produce(writer)
 
         payload.merge!(written: writer.written, error: error)
+      rescue Writer::ReaderRaised => e
+        # The service's block has been left, rolling back any transaction in
+        # it. The reader's exception goes on as itself, so stream.servus
+        # carries it as its exception_object.
+        raise e.cause
       end
     end
 

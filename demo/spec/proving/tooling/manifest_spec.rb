@@ -71,8 +71,6 @@ RSpec.describe "Proving::Tooling manifest" do
     # ActiveJob 8.1 keeps that default as a lambda, which the manifest reads
     # as "a queue chosen at enqueue time" and shows as nil.
     it "shows the queue its job runs on" do
-      pending "gem bug: the manifest shows queue nil for a job on ActiveJob's default queue"
-
       expect(entry[:async][:queue]).to eq("default")
     end
 

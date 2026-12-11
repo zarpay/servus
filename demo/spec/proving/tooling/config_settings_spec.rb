@@ -337,16 +337,12 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
     # check off without a word.
     context "when given a value it does not know" do
       it "refuses it when it is set" do
-        pending "gem bug: config.stream_validation accepts any value, and an unknown one (\"all\", :everything) turns the check off"
-
         expect { Servus.config.stream_validation = "all" }.to raise_error(ArgumentError)
       ensure
         Servus.config.stream_validation = :first
       end
 
       it "refuses it on a service" do
-        pending "gem bug: stream_validation on a service accepts any value, and an unknown one turns the check off"
-
         expect { Class.new(ApplicationService) { stream_validation :everything } }.to raise_error(ArgumentError)
       end
     end

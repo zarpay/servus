@@ -246,14 +246,10 @@ RSpec.describe "Proving::Tooling boot and reload" do
       end
 
       it "keeps every Event class registered" do
-        pending "gem bug: after reload! (Rails.application.reloader.reload!) in development the event bus is empty"
-
         expect(reloaded["events"]).to eq(reloaded["before"]["events"])
       end
 
       it "lets a service emit after reloading" do
-        pending "gem bug: after reload! in development a service that emits raises Servus::SchemaRequiredError"
-
         expect(reloaded["emitted"]).to eq("emitted")
       end
     end
@@ -311,10 +307,9 @@ RSpec.describe "Proving::Tooling boot and reload" do
     end
   end
 
-  # The railtie forgets registered events before each reload only when
-  # Rails.env is development. An app that turns reloading on in another
-  # environment (a "staging" that reloads, or a test env with reloading on)
-  # registers each Event class a second time on reload, which raises.
+  # An app can turn reloading on in another environment: a "staging" that
+  # reloads, or a test env with reloading on. Reloading there must not
+  # register an Event class a second time.
   describe "reloading in an environment other than development" do
     let(:staging) { "config/environments/staging.rb" }
 
@@ -329,9 +324,7 @@ RSpec.describe "Proving::Tooling boot and reload" do
     end
 
     it "keeps every Event class registered once" do
-      pending "gem bug: the railtie clears the event bus on reload only when Rails.env.development?, so reloading elsewhere raises \"Event ... is already registered\""
-
-      result = app.runner(<<~RUBY, env: { "RAILS_ENV" => "staging" })
+      result = app.runner(<<~RUBY, env: { "RAILS_ENV" => "staging", "SECRET_KEY_BASE" => "staging-secret" })
         outcome = begin
           Rails.application.reloader.reload!
           "reloaded"
