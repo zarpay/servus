@@ -89,11 +89,16 @@ module Servus
       # ActiveRecord's per-thread query counters, as
       # +[queries, cached queries, SQL runtime in ms]+, or nil without
       # ActiveRecord.
+      #
+      # Rails 8.1 keeps the counters on the registry's +stats+ object, and
+      # Rails 8.0 on the registry itself.
       def database_counters
         return unless defined?(ActiveRecord::RuntimeRegistry)
 
-        stats = ActiveRecord::RuntimeRegistry.stats
-        [stats.queries_count, stats.cached_queries_count, stats.sql_runtime]
+        registry = ActiveRecord::RuntimeRegistry
+        counters = registry.respond_to?(:stats) ? registry.stats : registry
+
+        [counters.queries_count, counters.cached_queries_count, counters.sql_runtime]
       end
 
       # The database work done since +before+ was read. Rails resets its SQL
