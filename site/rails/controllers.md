@@ -74,7 +74,7 @@ end
 
 A name is matched with [`error.matches?`](/features/error-handling#the-error). `kind:` takes one kind or an array of them, and a handler with both names and `kind:` matches either. With no names and no `kind:`, the handler matches every failure.
 
-Names are checked against the catalog when the handlers are declared. A name that is neither a code nor a group raises `Servus::Errors::UnknownCodeError`, and an unknown kind raises `ArgumentError`, so a typo fails the first time the action runs.
+Names are checked against the catalog when the handlers are declared. A name that is neither a code nor a group raises `Servus::Errors::UnknownCodeError`, and an unknown kind raises `ArgumentError`, so a typo fails the first time the action runs. The handlers are declared before the service runs, so the action fails before the service writes anything.
 
 ### Failures the action does not handle
 
@@ -172,7 +172,7 @@ call_service Reports::LedgerExport::Service, report_params do |on|
 end
 ```
 
-See [Streaming](/features/streaming#in-a-controller).
+See [Streaming](/features/streaming#in-a-controller). The stream's block runs in the action's context, also when Rack reads a `stream_body` after the action has returned.
 
 ## Default context
 
@@ -187,7 +187,7 @@ end
 
 The lambda takes no arguments and runs inside the controller, so it can call the controller's methods and read `Current`. It returns a Hash for [`Servus.with_context`](/features/context#servus-with-context): `actor:`, an optional `correlation_id:`, and any other keys as attributes. The request id (`request.request_id`) is the correlation id unless the Hash names one, so a request's log lines, its services and their events share it.
 
-It runs around the action alone, after the `before_action` callbacks, which is where `Current.user` is usually set. A service called from a `before_action` or an `after_action` runs outside it. Return ids or GlobalID strings, not records: the values travel with jobs.
+It runs around the action alone, after the `before_action` callbacks, which is where `Current.user` is usually set. A service called from a `before_action` or an `after_action` runs outside it. Prefer ids or GlobalID strings to records: the values travel with jobs, and a record may be deleted before a job runs.
 
 The same lambda runs for a Servus job enqueued outside any context. See [The default context](/features/context#the-default-context).
 

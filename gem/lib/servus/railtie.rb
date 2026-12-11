@@ -86,8 +86,8 @@ module Servus
       end
     end
 
-    # Runs at boot, and again before each request after the app's code has
-    # reloaded in development.
+    # Runs at boot, and again after the app's code reloads, in any
+    # environment that reloads.
     config.to_prepare do
       # Read the error catalog at boot, and again whenever one of its files changes.
       Servus::Errors.reload!

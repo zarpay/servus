@@ -63,7 +63,7 @@ One entry per service:
 | `rescue_from` | Each declaration: its `exceptions`, the `code` it uses, and `handled_by`, `:code` or `:block` |
 | `emits` | Each event it emits: the `event`, `on` (`:success`, `:failure` or `:error!`) and whether it is `conditional` |
 | `lazily` | Each [lazy resolver](/features/lazy-resolvers): the class it `finds`, the key it finds `by`, and whether it is `optional` |
-| `async` | The service's job: its `job` class name, `queue` and `priority`, or `nil` without ActiveJob |
+| `async` | The service's job: its `job` class name, `queue` and `priority`, or `nil` without ActiveJob. A job on ActiveJob's default queue shows its name, `"default"`. A queue chosen by a block of the app's own shows as `nil` |
 
 ```json
 {

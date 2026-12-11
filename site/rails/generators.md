@@ -81,6 +81,8 @@ rails g servus:guard sufficient_balance
 
 The generated class inherits from `Servus::Guard` with an empty `verify`, and comments showing the `schema arguments:` to declare and the `failure` to call with a code from your [error catalog](/features/error-catalog). Services call it by name, as `SufficientBalanceGuard.enforce!(...)` or `SufficientBalanceGuard.passes?(...)`, and Rails autoloads it. See [Guards](/features/guards).
 
+Parameters given as `name:type` go into the guard's schema. The generated spec sets each one with a `let` to `nil`, so with a typed parameter (`amount:integer`) the spec fails with `Servus::InvalidArgumentsError` until its `let`s are filled in. See [the generated guard spec](/reference/generators#servus-guard).
+
 ## Configuration
 
 All generators respect the directory settings in `Servus.configure`. If you've changed `events_dir`, `guards_dir`, `services_dir`, or `tests_dir`, the generated file paths follow those settings. Specs mirror the source directory under `tests_dir`, without the leading `app/`. With the settings below, `rails g servus:guard sufficient_balance` writes `app/rules/sufficient_balance_guard.rb` and `test/rules/sufficient_balance_guard_spec.rb`:

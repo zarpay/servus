@@ -60,6 +60,8 @@ errors:
 
 Translations of the message go in your locale files under `servus.errors.treasury.insufficient_funds`, as for [any code](/features/error-catalog#i18n). A code that is not in the catalog raises `Servus::Errors::UnknownCodeError` when the guard fails.
 
+The data is checked when a service, or a service's stream, ends with the guard's failure, as it checks its own: data that breaks the schema raises `Servus::InvalidResultError`. `enforce!` outside a service and `passes?` do not check it.
+
 `failure` ends `verify` wherever it is called, so `verify` can hand the work to private methods, and one guard can fail with more than one code:
 
 ```ruby

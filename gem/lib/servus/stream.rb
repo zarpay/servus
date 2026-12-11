@@ -76,7 +76,9 @@ module Servus
 
     # Runs the service's block. A +failure+ or a guard in it ends the stream,
     # as it would end the call. So does an exception the service declared
-    # with +rescue_from+. Any other exception is raised to the reader.
+    # with +rescue_from+, when the declaration fails with it; a block that
+    # returns a success re-raises it. Any other exception is raised to the
+    # reader.
     #
     # @return [Servus::Error, nil] the error the stream ended with
     def produce(writer)

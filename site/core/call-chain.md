@@ -142,7 +142,7 @@ A failed guard is logged the same way, with its code and message.
 
 ## Exception handling
 
-An exception raised anywhere in the chain is logged, then handed to the service's [`rescue_from`](/features/error-handling) declarations. One the service does not declare is re-raised to the caller.
+An exception raised by `call` is handed to the service's [`rescue_from`](/features/error-handling) declarations. One the service does not declare is logged and re-raised to the caller. So are Servus's own, `Servus::Failure` and `Servus::ValidationError`, which `rescue_from` never rescues.
 
 ### `ValidationError`
 

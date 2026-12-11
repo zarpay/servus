@@ -72,7 +72,24 @@ rows = stream.to_a
 stream.error  # => #<Servus::Error treasury.ledger_locked (locked) ...>
 ```
 
-An exception the service declares with [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) fails the stream the same way. Any other exception is raised to whoever is reading.
+An exception the service declares with [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) fails the stream the same way, when its block calls `failure` or it has `use:`. A block that returns a `success` cannot end a stream, so the exception is raised to the reader. Any other exception is raised to whoever is reading.
+
+An exception raised by the code reading the stream reaches that code as itself. It leaves the service's block as an exception, so a transaction around the writes rolls back:
+
+```ruby
+stream do |out|
+  ActiveRecord::Base.transaction do
+    rows.each do |row|
+      row.update!(exported: true)
+      out << row.slice(:id, :amount)   # the reader raises here
+    end
+  end                                  # the updates roll back
+end
+```
+
+## Context
+
+The block runs in the context of the call that returned the stream, however late the stream is read. A controller's `stream_body` is read after the action has returned, and the block still sees the request's actor, attributes and correlation id. Its `causation_id` is the call that returned the stream, so calls and events made in the block join that call's tree.
 
 ## Stream schema
 
@@ -144,7 +161,9 @@ class LedgerExportsController < ApplicationController
 end
 ```
 
-Each value is one event, named by `event:` and carrying the value as JSON. When a stream fails part-way, the client gets one last event named `error`, carrying the error:
+Each value is one event, named by `event:`. A Hash or any other non-String value is sent as JSON. A String is sent as it is, one `data:` line for each of its lines, as Rails' `SSE#write` does.
+
+When a stream fails part-way with a catalog failure (`failure`, a guard, or a `rescue_from`), the client gets one last event named `error`, carrying the error:
 
 ```
 event: row
@@ -153,6 +172,8 @@ data: {"id":1,"amount":50}
 event: error
 data: {"code":"treasury.ledger_locked","kind":"locked","message":"The ledger is locked","data":{"locked_at":"2026-12-10T09:00:00Z"}}
 ```
+
+An exception the service does not declare ends the events with no `error` event. The client cannot tell it from a clean end. Rails logs the exception, and `stream.servus` carries it as `exception_object`.
 
 ## What is reported
 

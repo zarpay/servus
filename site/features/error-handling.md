@@ -210,6 +210,41 @@ result.error.cause    # => #<ActiveRecord::RecordNotFound: Couldn't find Account
 
 The response then takes the same path as any failure: its data is checked against the catalog entry and the service's failure schema, it is logged as `failed`, and the service's `on: :failure` events fire. A `rescue_from` covers what the service's code raises; arguments that break the schema still raise `Servus::InvalidArgumentsError`.
 
+### What `rescue_from` never rescues
+
+`rescue_from` never rescues Servus's own exceptions, even `rescue_from StandardError`:
+
+- `Servus::Failure`, from `error!`. A called service's `error!` too.
+- `Servus::ValidationError`: invalid arguments, results or stream values. A called service's too, though it is raised inside `call`.
+
+```ruby
+class Treasury::Audit::Service < Servus::Base
+  rescue_from StandardError, use: :"treasury.audit_failed"
+
+  def call
+    Ledger::Check::Service.call(ledger_id: "not an integer")   # raises InvalidArgumentsError
+  end
+end
+
+Treasury::Audit::Service.call   # => raises Servus::InvalidArgumentsError, not a failure
+```
+
+The list is `Servus::Support::Rescuer::NEVER_RESCUED`.
+
+### Which declaration wins
+
+The last declaration that covers the exception wins, as in Rails. Declare the general one first and the specific one after it. A subclass's declarations come after its parent's, so they win:
+
+```ruby
+class ApplicationService < Servus::Base
+  rescue_from StandardError, use: :"treasury.ledger_unavailable"
+end
+
+class Treasury::PostEntry::Service < ApplicationService
+  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"   # wins for RecordNotFound
+end
+```
+
 The message comes from the catalog, not from the exception. The exception's text often holds details a client should not see, so it is kept on `error.cause` for logs and debugging and never rendered.
 
 ### With a block
@@ -225,6 +260,8 @@ end
 ```
 
 `failure` in a block takes the same arguments it does in `call` and ends the service the same way. The exception is kept on `error.cause` here too.
+
+The block runs in a context of its own, not in the service. It cannot read the service's arguments or call its private methods; it raises `NameError` if it tries. It has the exception, `success`, `failure` and guards.
 
 Blocks can return a `success` too — this allows recovering from certain exceptions:
 

@@ -95,6 +95,8 @@ Treasury::TransferGold::Service.call(
 # from_account returns the same object — no SQL executed
 ```
 
+A record of another model is not passed through. It is handed to `find`, and ActiveRecord raises `ArgumentError` (`You are passing an instance of ActiveRecord::Base to find`).
+
 ### Scalar (Integer, String) — resolves via `.find` or `.find_by!`
 
 ```ruby
@@ -255,7 +257,7 @@ Returns an empty ActiveRecord relation — no error. This is intentional for bat
 
 ## Why this matters
 
-Without `lazily`, you either accept an ID (and always query, even when the caller had the record) or accept an instance (and break async execution, which needs serializable arguments). Teams end up writing the resolution boilerplate in every service, or splitting sync and async paths.
+Without `lazily`, you either accept an ID (and always query, even when the caller had the record) or accept an instance (and every caller, a job included, must load it first). Teams end up writing the resolution boilerplate in every service, or splitting sync and async paths.
 
 `lazily` eliminates that choice. One parameter, one service, both paths. The service is indifferent to how it's called — which is the same principle behind `.call` and `.call_async` sharing the same lifecycle.
 

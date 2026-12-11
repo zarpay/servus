@@ -40,6 +40,7 @@ Use the reader rather than the instance variable. Readers are private, so caller
 The rules:
 
 - **Arguments come only from the schema.** An argument the schema does not list raises `ArgumentError` (`unknown keyword: :x`), as an unknown keyword does for any Ruby method. A schema with `additionalProperties: false` refuses it first, with `Servus::InvalidArgumentsError`.
+- **Only top-level `properties`.** Properties inside `allOf` are not arguments: a call passing one passes validation, then raises `ArgumentError` (`unknown keyword: :x`).
 - **No schema, no arguments.** A service without an `arguments` schema takes none: `Service.call` with any argument raises `ArgumentError`.
 - **Static defaults go in the schema.** `memo: { type: "string", default: "" }` gives `memo` the value `""` when it is not passed. Each call gets its own copy, so a default `[]` or `{}` is never shared.
 - **Computed defaults go in `call`.** A schema default is a fixed value, so a default such as `Time.current` belongs in `call` or a private method: `at || Time.current`.

@@ -30,7 +30,7 @@ A service names the guard it uses, as `SufficientBalanceGuard.enforce!(...)`, an
 
 ## Event classes
 
-The Railtie requires every `*_event.rb` file under the configured `events_dir` (default: `app/events`), at boot and after each reload. In development, the event bus is cleared first so a reloaded class registers its name again. After loading, the Railtie calls `ensure_registered!` on each Event subclass to infer event names from classes that didn't set one explicitly:
+The Railtie requires every `*_event.rb` file under the configured `events_dir` (default: `app/events`), at boot and after each reload. On a reload, in any environment that reloads, the event bus is cleared first, and every loaded Event class registers its name again. A class that didn't set a name gets one inferred from the class. Registering is safe to repeat, so the console's `reload!`, which prepares the app twice, leaves every event registered:
 
 ```
 app/events/gold_transferred_event.rb  →  GoldTransferredEvent  (event name: :gold_transferred_event)

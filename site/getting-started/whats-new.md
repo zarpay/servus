@@ -295,6 +295,25 @@ result.error.cause  # => #<Timeout::Error: execution expired>
 - A rescued failure is validated, logged as `failed` and fires `on: :failure` events, like any other. 1.x skipped all three.
 - It covers only what `call` raises. Invalid arguments, an exception in `initialize` and a result that breaks its schema now raise to the caller.
 
+It never rescues `error!` or a validation error, a called service's included. The last declaration that covers the exception wins, as in Rails (1.x used the first):
+
+```ruby
+class ApplicationService < Servus::Base
+  rescue_from StandardError, use: :"treasury.ledger_unavailable"
+end
+
+class Treasury::PostEntry::Service < ApplicationService
+  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"   # declared later: wins
+
+  def call
+    error!(:"treasury.ledger_unbalanced") unless ledger.balanced?   # raises Servus::Failure, never rescued
+    # ...
+  end
+end
+```
+
+- A block runs on its own, not in the service: it cannot read the service's arguments or private methods.
+
 ## Guards
 
 A guard is a class with an `arguments` schema and a `verify`, called by name. Its failure is an ordinary failure with a catalog code.
@@ -532,8 +551,11 @@ event: error
 data: {"code":"treasury.ledger_locked","kind":"locked","message":"The ledger is locked","data":{"locked_at":"2026-12-10T09:00:00Z"}}
 ```
 
-- `failure`, a guard's `enforce!` or a declared `rescue_from` exception ends the stream; an exception from the reader reaches the reader.
-- `stream_validation :all`, `:first` (default) or `:off` per service; `config.stream_validation` for all. A bad value raises `Servus::InvalidStreamError`.
+- `failure`, a guard's `enforce!` or a declared `rescue_from` exception ends the stream, and `stream_sse` sends the `error` event. An undeclared exception ends the events with no `error` event.
+- An exception from the reader reaches the reader as itself, and a transaction around the writes rolls back.
+- The block runs in the context of the call that returned the stream, however late it is read: the request's actor and correlation id, with that call as its cause.
+- `stream_sse` sends a Hash as JSON and a String as it is.
+- `stream_validation :all`, `:first` (default) or `:off` per service; `config.stream_validation` for all. Any other value raises `ArgumentError`. A bad stream value raises `Servus::InvalidStreamError`.
 - A read logs `... streamed 3 values` or `... stream failed after 2 values with error: ...`, and sends `stream.servus`.
 
 ## Async jobs
@@ -572,6 +594,7 @@ Payments::Charge::Service.set(job_options: {})
 :::
 
 - A service may now have an argument called `queue`, `wait`, `wait_until` or `priority`.
+- `call_async` raises `JobEnqueueError` only when the job cannot be enqueued. Under the `:inline` adapter the service's own exception reaches the caller as itself (1.x wrapped it).
 - `job_options:` is removed from `call_async`, `enqueue` and a router's `Invocation`. `async` without a block raises `ArgumentError`.
 - Fixed: `async` in a class body works in development without requiring `ActiveJob::Base`, and the async and lazy-resolver error classes load with `require 'servus'`, so `rescue_from` can name them early.
 
@@ -648,6 +671,18 @@ Servus.context.causation_id    # => the id of this call
 ```
 
 ```ruby
+Servus.with_context(actor: "gid://treasury/User/7", via: :api) do
+  Treasury::TransferGold::Service.call_async(from_account: 1, to_account: 2, gold_dragons: 50)
+end
+
+# on the worker, inside the service:
+Servus.context.actor           # => "gid://treasury/User/7"
+Servus.context.attributes      # => { via: :api }   a Symbol stays a Symbol
+Servus.context.causation_id    # => the id of this call
+# the job's call.servus payload[:causation_id] is the call that enqueued it
+```
+
+```ruby
 # config/initializers/servus.rb: for every controller action (request id as correlation id)
 # and every job enqueued outside a context (job id as correlation id)
 Servus.configure do |config|
@@ -655,8 +690,9 @@ Servus.configure do |config|
 end
 ```
 
-- A job from `call_async` or an event carries the context and runs in it again, with the enqueuing call or event as its `causation_id`.
-- A call outside any context starts a new correlation. Pass ids or GlobalID strings, not records: values travel with jobs.
+- A job from `call_async` or an event carries the context and runs in it again, with the enqueuing call or event as its call's cause. The context goes through ActiveJob's serializers, so Symbols, Times and records arrive as themselves.
+- An event emitted outside any context has a correlation id of its own, and its reactions' calls have the event as their cause.
+- A call outside any context starts a new correlation. Prefer ids or GlobalID strings to records: values travel with jobs.
 
 ## Instrumentation and logging
 
@@ -740,7 +776,15 @@ expect { Payments::Charge::Service.set(queue: :low_priority).call_async(order_id
   .to call_service(Payments::Charge::Service).with(order_id: 456).async   # sees set(...) too
 
 sse_events(response).map(&:event)   # => ["row", "error"]   (Servus::Testing::StreamHelpers)
+sse_events(response).first.data     # => { "id" => 1, "amount" => 50 }; a String event's data is its text
 ```
+
+```ruby
+expect { Treasury::SettleLedger::Service.call(ledger_id: 1) }
+  .to call_service(Audit::Record::Service)   # stubs .call: the caller gets nil back
+```
+
+- `raise_service_failure` cannot be combined with `.and`, like `raise_error`.
 
 - Fixed: `expect { ... }.not_to call_service(...)` passes when the service is not called (it always failed in 1.x).
 - Removed: `servus_arguments_example`, `servus_result_example`, `servus_failure_example` and `Servus::Testing::ExampleExtractor`.
