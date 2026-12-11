@@ -162,7 +162,7 @@ RSpec.describe Servus::Codes do
         .to raise_error(Servus::Codes::UnknownCodeError, /"citadel.vault_sealed", :"ledger.vault_sealed"/)
     end
 
-    # A 1.x habit: text where the code goes. Text belongs in `message:`.
+    # Text where the code goes. Text belongs in `message:`.
     it "raises for a String in the code's place" do
       expect { described_class.build("The vault is sealed") }
         .to raise_error(Servus::Codes::UnknownCodeError, /"The vault is sealed" is not a code/)

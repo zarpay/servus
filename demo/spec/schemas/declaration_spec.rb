@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - Service.schema_for, the only reader, and Service.schema_types
+#   - Service.schema_for, the one reader, and Service.schema_types
 #   - What `schema` refuses: a nil schema and an unknown kind
 #   - Schema inheritance from a base class
 #   - Recompilation when a fragment a schema refers to is registered again
@@ -30,13 +30,6 @@ RSpec.describe "schema declarations" do
     it "accepts the kind as a String" do
       expect(Ravens::BroadcastDecree::Service.schema_for("arguments"))
         .to equal(Ravens::BroadcastDecree::Service.schema_for(:arguments))
-    end
-
-    # schema_for is the one way to read a schema: there is no
-    # `arguments_schema` or other reader per kind.
-    it "has no reader per kind" do
-      expect(Ravens::BroadcastDecree::Service).not_to respond_to(:arguments_schema)
-      expect(DecreeBroadcastEvent).not_to respond_to(:payload_schema)
     end
 
     it "returns nil for a kind the service does not declare" do

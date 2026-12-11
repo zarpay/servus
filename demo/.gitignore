@@ -4,8 +4,9 @@
 # belong in git's global ignore instead:
 # `$XDG_CONFIG_HOME/git/ignore` or `~/.config/git/ignore`
 
-# Ignore bundler config.
+# Ignore bundler config, and gems installed into the app (as CI does).
 /.bundle
+/vendor/bundle
 
 # Ignore all environment files.
 /.env*

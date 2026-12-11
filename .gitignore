@@ -1,12 +1,18 @@
-.bundle/
-coverage/
-
-# rspec failure tracking
-.rspec_status
-
-# The gem: generated YARD docs and built gems
+# Generated files of the gem, under gem/. The demo app and the docs site
+# keep their own lists in demo/.gitignore and site/.gitignore.
+/gem/.bundle/
+/gem/vendor/bundle/
 /gem/.yardoc/
+/gem/_yardoc/
 /gem/doc/
 /gem/pkg/
-/gem/builds/
-/gem/*.gem
+/gem/tmp/
+*.gem
+
+# Test runs
+coverage/
+.rspec_status
+
+# Claude Code worktrees and local settings
+/.claude/worktrees/
+/.claude/settings.local.json

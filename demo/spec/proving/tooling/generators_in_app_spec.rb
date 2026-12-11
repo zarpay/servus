@@ -123,10 +123,15 @@ RSpec.describe "Proving::Tooling generators in the app" do
     # The directory settings: move guards, events and specs, generate into
     # them, and boot.
     initializer = "config/initializers/servus.rb"
-    app.write(initializer, app.read(initializer)
-      .sub('config.events_dir   = "app/events"', 'config.events_dir   = "app/heralds"')
-      .sub('config.guards_dir   = "app/guards"', 'config.guards_dir   = "app/policies"')
-      .sub('config.tests_dir    = "spec"', 'config.tests_dir    = "test_specs"'))
+    moved_directories = <<~RUBY
+
+      Servus.configure do |config|
+        config.events_dir = "app/heralds"
+        config.guards_dir = "app/policies"
+        config.tests_dir  = "test_specs"
+      end
+    RUBY
+    app.write(initializer, app.read(initializer) + moved_directories)
     @moved = {
       guard: generate("servus:guard", "proving/tooling/banner_raised", "house_id:integer"),
       event: generate("servus:event", "proving/tooling/banner_seen")

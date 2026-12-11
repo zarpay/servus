@@ -7,12 +7,9 @@
 # Loaded automatically via `--require spec_helper` in `.rspec`.
 #
 # Keep this file Rails-free. Anything needing ActiveRecord, the models, or the
-# Rails-only parts of Servus belongs in `rails_helper.rb`.
-#
-# That split is not just tidiness — a good chunk of Servus works in plain Ruby
-# (services, schemas, guards, the event bus, `rescue_from`), and specs that
-# require only this file *prove* it. If one of those specs ever needs
-# `rails_helper`, something that used to work outside Rails no longer does.
+# Rails-only parts of Servus belongs in `rails_helper.rb`. A spec that reads
+# only files, as spec/coverage_matrix_spec.rb does, runs without booting the
+# app.
 
 require "simplecov"
 SimpleCov.start "rails" do

@@ -41,7 +41,7 @@
 # A guard declares its arguments as a service does, in an arguments schema.
 # Servus builds the guard from it: each property is set from the argument
 # given and read back through a private reader, so `verify` says `vault`
-# rather than `vault`. A guard writes no `initialize`.
+# rather than `@vault`. A guard writes no `initialize`.
 #
 # `enforce!` and `passes?` check the arguments against the schema before the
 # guard is built, so a nil vault raises Servus::InvalidArgumentsError rather

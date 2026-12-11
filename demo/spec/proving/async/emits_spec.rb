@@ -80,13 +80,13 @@ RSpec.describe Proving::Async::CallBanners::Service do
     # A condition that is not met stops the event before its payload is
     # built: the `with:` method never runs.
     it "does not build the payload of an event it skips" do
-      expect_any_instance_of(described_class).not_to receive(:quiet_payload) # rubocop:disable RSpec/AnyInstance
+      expect_any_instance_of(described_class).not_to receive(:quiet_payload)
 
       call_banners(swords: 250, proclaimed: true)
     end
 
     it "builds it when the event is emitted" do
-      expect_any_instance_of(described_class).to receive(:quiet_payload).and_call_original # rubocop:disable RSpec/AnyInstance
+      expect_any_instance_of(described_class).to receive(:quiet_payload).and_call_original
 
       call_banners(swords: 250, proclaimed: false)
     end

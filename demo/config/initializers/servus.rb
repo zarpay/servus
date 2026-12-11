@@ -4,10 +4,24 @@
 # Servus configuration and schema registry
 # =============================================================================
 #
-# This file is the gem's configuration surface. It does two jobs:
+# This file does two jobs:
 #
-#   1. Sets every option on `Servus.config`, with a note on what each one does.
+#   1. Sets the options this app changes on `Servus.config`.
 #   2. Registers the shared schema fragments that services reference by `$ref`.
+#
+# Settings left at their defaults are not written here:
+#
+#   - `services_dir`, `events_dir`, `guards_dir`, `tests_dir`: app/services,
+#     app/events, app/guards and spec. The railtie loads every `*_event.rb`
+#     under `events_dir` on boot and reload; the other three are read only by
+#     the generators.
+#   - `require_service_result_schema`: false, so a service may return data no
+#     schema checks, as Citadel::ConsultRecords::Service does.
+#   - `stream_validation`: :first, which checks the first value a stream
+#     writes. Ledger::StreamEntries::Service chooses :all for itself.
+#   - `logging`: true. One line as a call starts, one as it completes or
+#     declines, and one per stream and event.
+#   - `logger`: unset, so Servus writes through `Rails.logger`.
 #
 # Read this first — every other file in the app assumes what is set here.
 
@@ -15,40 +29,16 @@ require Rails.root.join("config/schemas/westeros")
 
 Servus.configure do |config|
   # ---------------------------------------------------------------------------
-  # Directory settings
-  # ---------------------------------------------------------------------------
-  #
-  # These do two different jobs, which is easy to miss:
-  #
-  #   - `events_dir` is eager-required by the railtie on every boot and
-  #     reload. Event classes must live under it, matching `*_event.rb`, or
-  #     they never register with the Bus.
-  #   - `services_dir`, `guards_dir` and `tests_dir` are used only by the
-  #     generators. Services and guards are named where they are used, so
-  #     Rails autoloads them like any other class.
-  config.services_dir = "app/services"
-  config.events_dir   = "app/events"
-  config.guards_dir   = "app/guards"
-  config.tests_dir    = "spec"
-
-  # ---------------------------------------------------------------------------
   # Schema enforcement
   # ---------------------------------------------------------------------------
   #
-  # Both default to false. There is no setting for arguments: a service or a
-  # guard takes only the arguments its `arguments:` schema lists, and one
-  # with no arguments schema takes none.
+  # An event must have a payload schema, so one without a contract is refused
+  # rather than emitted unchecked. The default is false.
   #
-  # This demo turns on payload enforcement so that an event without a
-  # contract fails loudly rather than silently validating nothing — which is
-  # the whole argument behind inline schemas.
-  #
-  # `require_service_result_schema` is deliberately left OFF so the harness can
-  # also demonstrate a service that returns unvalidated data (see
-  # `Citadel::ConsultRecords::Service`). Turning both on is the stricter
-  # posture most production apps should adopt.
-  config.require_service_result_schema    = false
-  config.require_event_payload_schema     = true
+  # There is no setting for arguments: a service or a guard takes only the
+  # arguments its `arguments:` schema lists, and one with no arguments schema
+  # takes none.
+  config.require_event_payload_schema = true
 
   # ---------------------------------------------------------------------------
   # The code catalog
@@ -67,15 +57,6 @@ Servus.configure do |config|
   #
   # `rails g servus:install` writes a starter catalog and this initializer.
   config.codes_path = "config/servus/codes/*.yml"
-
-  # ---------------------------------------------------------------------------
-  # Streams
-  # ---------------------------------------------------------------------------
-  #
-  # How many values of a stream are checked against a service's `stream`
-  # schema: :first (the default), :all or :off. A service can choose for
-  # itself, as Ledger::StreamEntries does.
-  config.stream_validation = :first
 
   # ---------------------------------------------------------------------------
   # Log filtering
@@ -110,27 +91,6 @@ Servus.configure do |config|
   config.default_context = lambda do
     { actor: Current.house&.to_global_id&.to_s, via: is_a?(ActionController::Metal) ? "api" : "job" }
   end
-
-  # ---------------------------------------------------------------------------
-  # Logging
-  # ---------------------------------------------------------------------------
-  #
-  # On by default: one line as a call starts, one as it completes or declines
-  # (with the queries it ran), and one per stream and event. Set it to false
-  # when the app logs or traces from the call.servus and emit.servus
-  # notifications itself.
-  config.logging = true
-
-  # ---------------------------------------------------------------------------
-  # Logger
-  # ---------------------------------------------------------------------------
-  #
-  # Left unset, so Servus writes through `Rails.logger`. Assign a logger here
-  # to send every service's lines somewhere else, or assign one to a single
-  # service class with `self.logger = ...` and its subclasses follow.
-  # `Servus.logger` is whichever of those is in effect.
-  #
-  # config.logger = ActiveSupport::Logger.new(Rails.root.join("log/servus.log"))
 
   # ---------------------------------------------------------------------------
   # Routers

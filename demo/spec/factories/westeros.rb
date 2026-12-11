@@ -4,12 +4,7 @@
 # Factories
 # =============================================================================
 #
-# Deliberately plain. In the `amounts` demo the factories double as a catalog
-# of every input shape the gem accepts, because that gem's surface IS the
-# casting of values.
-#
-# Servus's surface is the service layer, so its equivalent catalog lives in the
-# service specs instead. These factories exist only to give those specs realistic
+# Deliberately plain. These factories exist only to give the specs realistic
 # records to act on. Traits cover the states guards care about.
 FactoryBot.define do
   factory :house do

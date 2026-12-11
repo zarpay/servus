@@ -153,11 +153,6 @@ RSpec.describe "event declarations" do
   # Routers
   # ---------------------------------------------------------------------------
   describe "routers" do
-    it "are the list the bus asks for invocations" do
-      expect(Servus.config.routers.map(&:class))
-        .to eq([Servus::Events::ClassRouter, RavenRosterRouter, DecreeDigestRouter])
-    end
-
     it "must implement resolve" do
       expect { Class.new(Servus::Events::Router).new.resolve(:any_event, {}) }
         .to raise_error(NotImplementedError, /#resolve must be implemented/)

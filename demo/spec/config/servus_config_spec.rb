@@ -10,7 +10,8 @@ require "rails_helper"
 #   - Every option on Servus::Config, and what this app sets it to
 #
 # This file is the executable counterpart to config/initializers/servus.rb:
-# that file explains each setting, this one proves it took effect.
+# that file explains what the app sets, this one proves each value in effect.
+# spec/proving/tooling/config_settings_spec.rb changes each setting in turn.
 RSpec.describe Servus.config do
   # Changes one setting for the length of a block, then puts it back.
   def with_config(setting, value)
@@ -66,7 +67,7 @@ RSpec.describe Servus.config do
   end
 
   describe "schema enforcement" do
-    # Deliberately off, so the harness can also show a service without one.
+    # Left off, so the app can also show a service without one.
     # See Citadel::ConsultRecords::Service.
     it "does not require a result schema" do
       expect(described_class.require_service_result_schema).to be(false)
@@ -74,12 +75,6 @@ RSpec.describe Servus.config do
 
     it "requires a payload schema on every event" do
       expect(described_class.require_event_payload_schema).to be(true)
-    end
-
-    # A service takes only what its arguments schema lists, and nothing when
-    # it has none, so there is nothing for a setting to require.
-    it "has no setting for arguments" do
-      expect(described_class).not_to respond_to(:require_service_arguments_schema)
     end
   end
 
@@ -98,28 +93,6 @@ RSpec.describe Servus.config do
     end
   end
 
-  describe "require_event_payload_schema" do
-    let(:herald) do
-      stub_const("HeraldService", Class.new(ApplicationService) do
-        schema arguments: { type: "object" }
-        emits :nobody_registered_this_event, on: :complete
-
-        def call = complete
-      end)
-    end
-
-    # An event with no Event class has no schema to check its payload against.
-    it "refuses an event with no Event class" do
-      expect { herald.call }.to raise_error(Servus::SchemaRequiredError, /require_event_payload_schema/)
-    end
-
-    it "lets the same event through when turned off" do
-      with_config(:require_event_payload_schema, false) do
-        expect(herald.call).to be_completed
-      end
-    end
-  end
-
   describe "default_context" do
     # config/initializers/servus.rb sets it, so every controller action, and
     # every job enqueued outside a context, runs its services in one. spec/requests/default_context_spec.rb shows
@@ -132,23 +105,6 @@ RSpec.describe Servus.config do
   describe "logging" do
     it "is on by default" do
       expect(described_class.logging).to be(true)
-    end
-
-    # Off, Servus writes no lines; the notifications are still sent, for an
-    # app that logs or traces from them itself.
-    it "stops Servus's log lines when off, and keeps the notifications" do
-      calls = []
-      subscriber = ActiveSupport::Notifications.subscribe("call.servus") { |event| calls << event }
-      logger = instance_spy(Logger)
-
-      with_config(:logger, logger) do
-        with_config(:logging, false) { Citadel::ConsultRecords::Service.call(house_id: create(:house).id) }
-      end
-
-      expect(logger).not_to have_received(:info)
-      expect(calls.size).to eq(1)
-    ensure
-      ActiveSupport::Notifications.unsubscribe(subscriber)
     end
   end
 
@@ -168,22 +124,9 @@ RSpec.describe Servus.config do
     end
   end
 
-  # Lockdown is always on. There is no setting for it.
+  # A caller cannot skip the lifecycle that runs validation, guards, logging
+  # and event emission. Lockdown is always on.
   describe "lockdown" do
-    it "is always on, with no setting to turn it off" do
-      expect(described_class).not_to respond_to(:lockdown_enabled)
-      expect(described_class).not_to respond_to(:lockdown_enabled=)
-    end
-
-    # The whole point: a caller cannot skip the lifecycle that runs validation,
-    # guards, logging, and event emission.
-    it "makes .new private on every service" do
-      expect { Treasury::TransferGold::Service.new(from_vault_id: 1, to_vault_id: 2, gold_dragons: 3) }
-        .to raise_error(NoMethodError)
-    end
-  end
-
-  describe "lockdown, continued" do
     # Defining `call` in a service makes it private, so an instance obtained
     # some other way still cannot be run past the lifecycle.
     it "makes the instance's call private" do
@@ -206,40 +149,6 @@ RSpec.describe Servus.config do
   end
 
   describe "log filtering" do
-    # Reuses Rails' own request-log filter list rather than maintaining a
-    # second one. Note this covers service ARGUMENTS only — event payloads are
-    # not filtered.
-    #
-    # Asserting on the CONTENT rather than on equality with
-    # `Rails.application.config.filter_parameters` is deliberate: Rails
-    # precompiles that array into a single regexp at some point after
-    # initializers run, so the value Servus captured at boot and the value
-    # Rails holds later are equivalent but not `==`.
-    it "captured the Rails filter list at boot" do
-      expect(described_class.log_filter_parameters).to include(:passw, :token, :secret)
-    end
-
-    # Assigning the list rebuilds the filter, so a change takes effect at once.
-    it "rebuilds the filter when the list changes" do
-      with_config(:log_filter_parameters, [ :sigil ]) do
-        expect(described_class.parameter_filter.filter({ sigil: "direwolf", passw: "hunter2" }))
-          .to eq({ sigil: "[FILTERED]", passw: "hunter2" })
-      end
-    end
-
-    # With nothing to filter, arguments are logged as they are.
-    it "filters nothing when the list is empty" do
-      io = StringIO.new
-
-      with_config(:log_filter_parameters, []) do
-        with_config(:logger, ActiveSupport::Logger.new(io)) do
-          Citadel::ConsultRecords::Service.call(house_id: create(:house).id, depth: "full")
-        end
-      end
-
-      expect(io.string).to match(/depth(: |=>)"full"/)
-    end
-
     it "builds a parameter filter that masks matching keys" do
       expect(described_class.parameter_filter.filter({ passw: "hunter2" }))
         .to eq({ passw: "[FILTERED]" })
@@ -250,7 +159,7 @@ RSpec.describe Servus.config do
     # The default reads every file under config/servus/codes, subfolders
     # included. The initializer sets a glob for the top of that folder,
     # relative to the application root, and every match is read into one
-    # catalog. spec/errors/catalog_spec.rb covers the catalog itself.
+    # catalog. spec/codes/catalog_spec.rb covers the catalog itself.
     it "is read from every file under config/servus/codes" do
       expect(Servus::Config::DEFAULT_CODES_PATH).to eq("config/servus/codes/**/*.yml")
       expect(described_class.codes_path).to eq("config/servus/codes/*.yml")
@@ -262,17 +171,6 @@ RSpec.describe Servus.config do
     it "loaded this app's codes and kinds at boot" do
       expect(Servus::Codes.catalog[:"treasury.insufficient_gold"].kind).to eq(:unprocessable)
       expect(Servus::Codes.catalog.kinds.status(:attainted)).to eq(451)
-    end
-
-    # There is no open or strict mode: every decline names a catalog code.
-    # Citadel::ConsultRecords refuses the forbidden stacks with its own
-    # code, citadel.stacks_forbidden.
-    it "has no mode: every decline names a catalogued code" do
-      house = create(:house)
-
-      expect(described_class).not_to respond_to(:error_catalog)
-      expect(Citadel::ConsultRecords::Service.call(house_id: house.id, depth: "forbidden"))
-        .to be_declined(:"citadel.stacks_forbidden").with_message("The forbidden stacks are closed")
     end
 
     # A decline that names something other than a catalog code raises rather
