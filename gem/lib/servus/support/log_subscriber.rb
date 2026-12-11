@@ -11,6 +11,11 @@ module Servus
     #
     # @api private
     class LogSubscriber
+      # The keys of an +emit.servus+ notification that are not the event's
+      # payload: what Servus adds, and what ActiveSupport adds when a handler
+      # raises.
+      NOT_EVENT_PAYLOAD = %i[metadata exception exception_object].freeze
+
       class << self
         # Subscribes to Servus's notifications. Safe to call more than once:
         # only the first call subscribes.
@@ -99,7 +104,7 @@ module Servus
 
         metadata      = payload[:metadata]
         took          = "#{duration_ms.round(1)}ms"
-        event_payload = payload.except(:metadata).inspect
+        event_payload = payload.except(*NOT_EVENT_PAYLOAD).inspect
 
         Logger.logger.info("[#{metadata.id}] Event :#{metadata.name} (#{took}) #{event_payload}")
       end

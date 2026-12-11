@@ -176,6 +176,25 @@ RSpec.describe Servus::Support::LogSubscriber do
     ensure
       ActiveSupport::Notifications.unsubscribe(subscription)
     end
+
+    it 'logs only the payload when a handler raises' do
+      Servus.config.logger = logger
+      router               = Class.new do
+        def resolve(*)
+          raise 'boom'
+        end
+      end
+      allow(Servus.config).to receive(:routers).and_return([router.new])
+
+      begin
+        Servus::Events::Bus.send(:emit, :vault_opened, { vault_id: 7 })
+      rescue RuntimeError
+        nil
+      end
+
+      payload = Regexp.escape({ vault_id: 7 }.inspect)
+      expect(logger).to have_received(:info).with(/Event :vault_opened \([\d.]+ms\) #{payload}\z/)
+    end
   end
 
   context 'when config.logging is false' do

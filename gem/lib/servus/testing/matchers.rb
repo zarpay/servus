@@ -199,9 +199,9 @@ end
 RSpec::Matchers.define :raise_service_error do |expected_name = nil, kind: nil|
   supports_block_expectations
 
-  # Like raise_error: the block stops at the raise, so RSpec refuses to
-  # combine this matcher with .and, where every later matcher would see
-  # nothing happen.
+  # Like raise_error: the block stops at the raise. RSpec lets this matcher
+  # be combined with others through .and, but not with a second matcher
+  # that also expects a raise.
   def expects_call_stack_jump?
     true
   end
