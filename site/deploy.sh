@@ -16,7 +16,7 @@ if [ -z "$dir" ]; then
   # Clear the root, except git's data, GitHub Pages' own files and the
   # directories that belong to other versions.
   find "$pages" -mindepth 1 -maxdepth 1 \
-    ! -name .git ! -name .nojekyll ! -name CNAME ! -name next ! -name v1 \
+    ! -name .git ! -name .nojekyll ! -name CNAME ! -name v1 \
     -exec rm -rf {} +
   target="$pages"
 else
