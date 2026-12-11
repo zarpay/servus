@@ -9,7 +9,7 @@ module Proving
     # Features exercised:
     #   - call_service in an ActionController::API controller, which has no
     #     respond_to and no templates
-    #   - rescue_from Servus::Failure: one JSON envelope for every failure an
+    #   - rescue_from Servus::Error: one JSON envelope for every failure an
     #     action did not handle, with the status of its kind
     #   - A before_action that sets Current.house, which
     #     config.default_context turns into the actor
@@ -19,8 +19,8 @@ module Proving
     class ApiController < ActionController::API
       before_action :find_acting_house
 
-      rescue_from Servus::Failure do |failure|
-        render json: { error: failure.error.to_h }, status: failure.status
+      rescue_from Servus::Error do |failure|
+        render json: { error: failure.reason.to_h }, status: failure.status
       end
 
       private

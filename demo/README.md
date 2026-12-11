@@ -46,7 +46,7 @@ step builds on the last.
 | File | What it teaches |
 |---|---|
 | `config/initializers/servus.rb` | Every config option and what it does. Registers the shared schema fragments. Start here. |
-| `config/servus/errors/*.yml` | The error catalog, split by domain: kinds, a custom kind, a changed default, nested codes, messages, data schemas |
+| `config/servus/codes/*.yml` | The error catalog, split by domain: kinds, a custom kind, a changed default, nested codes, messages, data schemas |
 | `config/locales/en.yml`, `es.yml` | Messages from I18n, for guards and for catalog codes |
 | `config/schemas/westeros.rb` | Reusable schema fragments, and why they live in `config/` |
 | `app/services/application_service.rb` | An abstract base, and `rescue_from` by code, by kind and with a block |
@@ -74,7 +74,7 @@ step builds on the last.
 | `app/services/citadel/archive_service.rb` | An abstract base that shares a schema; its two subclasses override and inherit it |
 | `app/services/citadel/assess_standing/service.rb` | Guards as questions: `passes?` |
 | `app/services/citadel/count_ravens/service.rb` | A service that declares nothing |
-| `app/services/citadel/summon_maester/service.rb` | `lazily` by a natural key and with an Array; `success(nil)` |
+| `app/services/citadel/summon_maester/service.rb` | `lazily` by a natural key and with an Array; `complete(nil)` |
 | `app/services/citadel/consult_records/service.rb` | No result schema and what that costs; a failure that names only a kind |
 | `app/services/iron_bank/loans/request/service.rb` | Codes from a nested group, every source of a message, a service-level failure schema |
 | `app/services/iron_bank/collect_debt/service.rb` | One service made of two others, with `Response#then` |
@@ -97,7 +97,7 @@ step builds on the last.
 
 | File | What it teaches |
 |---|---|
-| `app/controllers/api_controller.rb` | One `rescue_from Servus::Failure` for every failure no action handles |
+| `app/controllers/api_controller.rb` | One `rescue_from Servus::Error` for every failure no action handles |
 | `app/controllers/treasury/transfers_controller.rb` | `call_service` with handlers by code and by group, a per-kind `rescue_from`, two services in one action |
 | `app/controllers/treasury/payments_controller.rb` | `respond_to` in handlers, and a format with no branch |
 | `app/controllers/citadel/records_controller.rb` | A different failure envelope: matching a kind, and a catch-all |
@@ -123,7 +123,7 @@ step builds on the last.
 | **Treasury** | `Vault` | The flagship path. Full schema DSL, guards, a custom kind, all emission triggers, `async`, `call_service` |
 | **Ravens** | `Raven` | Reactions. Enqueued work, scheduling options, `error!`, `call_async` from app code |
 | **Ledger** | `LedgerEntry` | Records. `lazily`, nested `DataObject` access, catalog-validated failure data, streaming |
-| **Citadel** | `House` | Edges. No result schema, schema inheritance, custom error envelope, a message per locale, `success(nil)` |
+| **Citadel** | `House` | Edges. No result schema, schema inheritance, custom error envelope, a message per locale, `complete(nil)` |
 | **Iron Bank** | — | The error catalog in depth. Nested groups, relative codes, message precedence, composition |
 
 ## Feature coverage
@@ -145,7 +145,7 @@ bin/rails g servus:event treasury/ledger_settled
 bin/rails g servus:guard vault_unsealed
 ```
 
-`servus:install` writes a starter `config/servus/errors.yml` and
+`servus:install` writes a starter `config/servus/codes.yml` and
 `config/initializers/servus.rb`; this app already has both. The others honour
 `config.services_dir`, `events_dir`, `guards_dir`, and `tests_dir`. Pass
 `--no-docs` to skip the YARD and TODO scaffolding.
@@ -161,11 +161,11 @@ Things that cost real time to work out, each explained where it bites:
 | `ensure_registered!` does not strip the `Event` suffix: `GoldTransferredEvent` infers `:gold_transferred_event`. | `app/events/gold_transferred_event.rb` |
 | A generated `ServiceJob` constant is not a file — it only exists once its service has loaded. | `spec/async/call_async_spec.rb` |
 | `call_async` silently eats a service argument named `queue`, `wait`, `wait_until`, `priority`, or `job_options`. | `spec/async/call_async_spec.rb` |
-| A service returning nil instead of a `Response` fails inside `Servus::Call` with `undefined method 'failure?' for nil`, not in your service. | `spec/matchers/servus_matchers_spec.rb` |
+| A service returning nil instead of a `Response` fails inside `Servus::Call` with `undefined method 'declined?' for nil`, not in your service. | `spec/matchers/servus_matchers_spec.rb` |
 | A failure with no catalog entry has its kind as its code, not `nil`. | `spec/requests/citadel_records_spec.rb` |
 | `stream_sse` needs `ActionController::Live` included in the controller. | `app/controllers/ledger/entries_controller.rb` |
 | `enqueue ..., wait_until:` on an Event class is read once, when the class loads, so it names one fixed moment. Schedule from a router instead. | `app/routers/decree_digest_router.rb` |
-| `event_payload_enricher` is given a `Servus::Error`, not a Hash, for a default failure payload. | `config/initializers/servus.rb` |
+| `event_payload_enricher` is given a `Servus::Reason`, not a Hash, for a default failure payload. | `config/initializers/servus.rb` |
 | A catalog message that interpolates a key its data schema does not require raises when the message is read, not when the failure is built. | `spec/errors/message_spec.rb` |
 | A required `lazily` argument that is nil raises Lazily's own `NotFoundError`, which `rescue_from ActiveRecord::RecordNotFound` does not catch. | `app/services/citadel/archive_service.rb` |
 | `call_service(...).with(...)` on an async call must include the scheduling options. | `spec/matchers/servus_matchers_spec.rb` |

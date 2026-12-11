@@ -7,8 +7,8 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - on.failure matching a kind
-#   - on.failure with no name, matching every other failure
+#   - on.decline matching a kind
+#   - on.decline with no name, matching every other failure
 #   - A message the catalog holds in more than one locale
 #   - A failure answered with the status its catalog entry's kind gives it
 #
@@ -81,7 +81,7 @@ RSpec.describe "GET /citadel/records/:house_id" do
   describe "a house that is not there" do
     before { get "/citadel/records/999999" }
 
-    # on.failure(kind: :not_found) matches the kind, so it catches :record_not_found
+    # on.decline(kind: :not_found) matches the kind, so it catches :record_not_found
     # and would catch any other not_found code. It comes before the catch-all.
     it "is answered by the handler for its kind" do
       expect(response).to have_http_status(:not_found)

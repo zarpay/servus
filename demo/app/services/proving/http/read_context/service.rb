@@ -19,7 +19,7 @@ module Proving
         def call
           context = Servus.context
 
-          success(
+          complete(
             correlation_id: context.correlation_id,
             causation_id: context.causation_id,
             actor: context.actor,

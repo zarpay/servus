@@ -9,7 +9,7 @@
 #     option: queue: and priority:, wait_until:, and wait:
 #   - emits ..., if: and unless: naming a method (a Symbol)
 #   - emits ..., unless: with a lambda
-#   - emits ..., on: :failure with the default payload (the error)
+#   - emits ..., on: :decline with the default payload (the error)
 #   - A result schema and async settings inherited from Ravens::CourierService
 #   - `examples` (a list) in a schema, and a $ref whose target has an example
 #
@@ -32,7 +32,7 @@
 # A Symbol condition names a method on the service, which is given the result.
 # A lambda is run on the service instance and given the result too.
 #
-# `emits :decree_unheard_event, on: :failure` builds no payload: on a failure
+# `emits :decree_unheard_event, on: :decline` builds no payload: on a failure
 # the default payload is the response's error.
 module Ravens
   module BroadcastDecree
@@ -48,16 +48,16 @@ module Ravens
         }
       }
 
-      emits :decree_broadcast_event, on: :success, unless: :scheduled?
-      emits :urgent_decree_event, on: :success, if: :urgent?
-      emits :decree_unheard_event, on: :failure, unless: ->(result) { result.error.matches?(:record_not_found) }
+      emits :decree_broadcast_event, on: :complete, unless: :scheduled?
+      emits :urgent_decree_event, on: :complete, if: :urgent?
+      emits :decree_unheard_event, on: :decline, unless: ->(result) { result.reason.matches?(:record_not_found) }
 
       def call
-        failure(:"ravens.no_recipients") if recipients.empty?
+        decline(:"ravens.no_recipients") if recipients.empty?
 
         recipients.each { |house| send_raven_to(house) }
 
-        success(
+        complete(
           ravens_sent: recipients.size,
           issued_by: issuer.id,
           urgent: urgent,

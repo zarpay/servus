@@ -21,14 +21,14 @@ RSpec.describe Treasury::OpenVault::Service do
     it "opens an empty vault for a house given by id" do
       result = described_class.call(house: house.id)
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(result.data.gold_dragons).to eq(0)
       expect(house.reload.vault.id).to eq(result.data.vault_id)
     end
 
     # `lazily` returns a record it is handed without a query.
     it "takes the House itself as readily as its id" do
-      expect(described_class.call(house: house)).to be_service_success
+      expect(described_class.call(house: house)).to be_completed
     end
   end
 
@@ -57,7 +57,7 @@ RSpec.describe Treasury::OpenVault::Service do
     it "ends the service for a house with no sigil" do
       result = described_class.call(house: create(:house, :unmarked))
 
-      expect(result).to be_service_failure(:"citadel.sigil_unrecorded")
+      expect(result).to be_declined(:"citadel.sigil_unrecorded")
       expect(Vault.count).to eq(0)
     end
   end
@@ -66,17 +66,17 @@ RSpec.describe Treasury::OpenVault::Service do
     it "ends the service for a rebellious house" do
       result = described_class.call(house: create(:house, :rebellious))
 
-      expect(result).to be_service_failure(:disloyal_house, kind: :forbidden)
+      expect(result).to be_declined(:disloyal_house, kind: :forbidden)
     end
   end
 
   # The checks only this service makes are a `failure` each, with a code of
-  # their own in config/servus/errors/treasury.yml.
+  # their own in config/servus/codes/treasury.yml.
   describe "failure in call" do
     it "ends the service for an attainted house" do
       result = described_class.call(house: create(:house, :attainted, name: "Reyne"))
 
-      expect(result).to be_service_failure(:"treasury.house_attainted", kind: :attainted)
+      expect(result).to be_declined(:"treasury.house_attainted", kind: :attainted)
         .with_data(name: "Reyne")
     end
 
@@ -85,7 +85,7 @@ RSpec.describe Treasury::OpenVault::Service do
 
       result = described_class.call(house: house)
 
-      expect(result).to be_service_failure(:"treasury.vault_exists", kind: :conflict)
+      expect(result).to be_declined(:"treasury.vault_exists", kind: :conflict)
         .with_message("House Arryn already has a vault")
         .with_data(name: "Arryn")
       expect(Vault.where(house: house).count).to eq(1)
@@ -98,7 +98,7 @@ RSpec.describe Treasury::OpenVault::Service do
     it "ends the service for an opening balance with no sponsor, with treasury.sponsor_unknown" do
       result = described_class.call(house: house, opening_balance: 50)
 
-      expect(result).to be_service_failure(:"treasury.sponsor_unknown", kind: :not_found)
+      expect(result).to be_declined(:"treasury.sponsor_unknown", kind: :not_found)
         .with_message("No house of that name can sponsor the opening balance")
       expect(house.reload.vault).to be_nil
     end
@@ -107,7 +107,7 @@ RSpec.describe Treasury::OpenVault::Service do
     it "is treasury.sponsor_unknown for a sponsor name no house bears" do
       result = described_class.call(house: house, sponsor: "Reyne", opening_balance: 50)
 
-      expect(result).to be_service_failure(:"treasury.sponsor_unknown")
+      expect(result).to be_declined(:"treasury.sponsor_unknown")
     end
 
     it "ends the service for a sponsor with no vault of its own, with treasury.sponsor_without_vault" do
@@ -115,7 +115,7 @@ RSpec.describe Treasury::OpenVault::Service do
 
       result = described_class.call(house: house, sponsor: "Frey", opening_balance: 50)
 
-      expect(result).to be_service_failure(:"treasury.sponsor_without_vault", kind: :unprocessable)
+      expect(result).to be_declined(:"treasury.sponsor_without_vault", kind: :unprocessable)
         .with_message("House Frey has no vault to cover an opening balance")
         .with_data(sponsor: "Frey")
     end
@@ -128,7 +128,7 @@ RSpec.describe Treasury::OpenVault::Service do
     before { create(:house, :with_vault, name: "Tully") }
 
     it "ends the service with the code the guard gives failure" do
-      expect(result).to be_service_failure(:"treasury.sponsor_cannot_cover")
+      expect(result).to be_declined(:"treasury.sponsor_cannot_cover")
       expect(house.reload.vault).to be_nil
     end
 
@@ -136,11 +136,11 @@ RSpec.describe Treasury::OpenVault::Service do
     # gives `failure`. config/locales/es.yml translates it, and the
     # reader's locale picks.
     it "speaks the current locale" do
-      expect(result.error.message).to eq("House Tully cannot cover an opening balance of 5000 dragons")
+      expect(result.reason.message).to eq("House Tully cannot cover an opening balance of 5000 dragons")
     end
 
     it "speaks Spanish when asked" do
-      message = I18n.with_locale(:es) { result.error.message }
+      message = I18n.with_locale(:es) { result.reason.message }
 
       expect(message).to eq("La Casa Tully no puede cubrir un saldo inicial de 5000 dragones")
     end

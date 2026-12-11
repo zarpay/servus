@@ -28,10 +28,10 @@ module Ledger
     # POST /ledger/vaults/:vault_id/postings
     def create
       entry = call_service(Ledger::RecordEntry::Service, entry_params) do |on|
-        on.success(&:entry)
+        on.complete(&:entry)
 
         # Renders, so the action ends here. The balance below is never read.
-        on.failure(:"ledger.invalid_entry") { |error| render json: { error: error.to_h }, status: :unprocessable_entity }
+        on.decline(:"ledger.invalid_entry") { |error| render json: { error: error.to_h }, status: :unprocessable_entity }
       end
 
       render json: { entry: entry.as_json, balance: balance }, status: :created
@@ -44,8 +44,8 @@ module Ledger
     # nil. Any other failure has no handler and is raised.
     def balance
       call_service(Citadel::ConsultRecords::Service, house_id: params[:house_id].to_i) do |on|
-        on.success { |records| records.house.vault.gold_dragons }
-        on.failure(:"citadel.vault_sealed") { nil }
+        on.complete { |records| records.house.vault.gold_dragons }
+        on.decline(:"citadel.vault_sealed") { nil }
       end
     end
 

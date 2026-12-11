@@ -8,11 +8,11 @@ module Proving
       # =======================================================================
       #
       # Features exercised:
-      #   - `error!`, which raises Servus::Failure out of `call` rather than
+      #   - `error!`, which raises Servus::Error out of `call` rather than
       #     returning a failed response
       #
       # A raven to a house nobody has heard of is lost. The service raises
-      # rather than returning a failure, so a controller's on.failure handlers
+      # rather than returning a failure, so a controller's on.decline handlers
       # never see it: call_service raises before it looks at the handlers, and
       # the controller's rescue_from (or Rails) answers.
       class Service < ApplicationService
@@ -27,7 +27,7 @@ module Proving
         def call
           error!(:"proving_http.raven.lost") if house == "Unknown"
 
-          success(summoned: house)
+          complete(summoned: house)
         end
       end
     end

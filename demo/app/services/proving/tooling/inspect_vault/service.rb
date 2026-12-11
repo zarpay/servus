@@ -46,7 +46,7 @@ module Proving
           },
           # Every code this service can fail with, the guards' included. A
           # guard's failure is checked against this as the service's own is.
-          failure: {
+          decline: {
             type: "object",
             properties: {
               code: {
@@ -70,7 +70,7 @@ module Proving
         rescue_from RavenLost do |exception|
           Proving::Tooling::SealIntactGuard.enforce!(vault: exception.vault_id)
 
-          failure(:"proving.tooling.raven_lost")
+          decline(:"proving.tooling.raven_lost")
         end
 
         def call
@@ -81,7 +81,7 @@ module Proving
 
           weigh_purse!
 
-          success(
+          complete(
             vault_id: vault.id,
             gold_dragons: vault.gold_dragons,
             maester_on_leave: Proving::Tooling::MaestersLeaveGuard.passes?

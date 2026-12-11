@@ -7,12 +7,12 @@ module Proving
     # =========================================================================
     #
     # Features exercised:
-    #   - call_service with on.failure for a group (`proving.tooling`), which
+    #   - call_service with on.decline for a group (`proving.tooling`), which
     #     covers every code the guards fail with
     #   - A failure the action has no handler for (:record_not_found), raised
-    #     as Servus::Failure and rendered by ApiController's rescue_from
+    #     as Servus::Error and rendered by ApiController's rescue_from
     #   - A guard enforced in a controller, outside any service, which raises
-    #     Servus::Failure of the guard's kind
+    #     Servus::Error of the guard's kind
     #   - A stream whose guard fails halfway, sent as server-sent events
     class VaultsController < ApiController
       include ActionController::Live
@@ -20,15 +20,15 @@ module Proving
       # GET /proving/tooling/vaults/:vault_id?needed=N
       def show
         call_service(Proving::Tooling::InspectVault::Service, vault: params[:vault_id].to_i, needed: params.fetch(:needed, 0).to_i) do |on|
-          on.success { |data| render json: data }
-          on.failure(:"proving.tooling") { |error| render json: { error: error.to_h }, status: Servus::Errors.catalog.kinds.status(error.kind) }
+          on.complete { |data| render json: data }
+          on.decline(:"proving.tooling") { |error| render json: { error: error.to_h }, status: Servus::Codes.catalog.kinds.status(error.kind) }
         end
       end
 
       # GET /proving/tooling/vaults/:vault_id/seal
       #
       # No service: the guard is the whole check. Outside a service there is
-      # nothing for enforce! to end, so it raises Servus::Failure::Conflict,
+      # nothing for enforce! to end, so it raises Servus::Error::Conflict,
       # and ApiController renders it with the kind's status.
       def seal
         Proving::Tooling::SealIntactGuard.enforce!(vault: params[:vault_id].to_i)

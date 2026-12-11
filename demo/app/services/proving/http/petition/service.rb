@@ -43,9 +43,9 @@ module Proving
         }
 
         def call
-          failure(verdict.to_sym, data: { petitioner: petitioner }) if verdict
+          decline(verdict.to_sym, data: { petitioner: petitioner }) if verdict
 
-          success(
+          complete(
             petitioner: petitioner,
             plea: plea,
             gold: gold,

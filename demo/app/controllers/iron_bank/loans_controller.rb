@@ -8,7 +8,7 @@ module IronBank
   # Features exercised:
   #   - call_service with no params
   #   - call_service given permitted params as they are
-  #   - on.failure naming several failures in one handler
+  #   - on.decline naming several failures in one handler
   #
   # ---------------------------------------------------------------------------
   # What call_service takes
@@ -33,9 +33,9 @@ module IronBank
     # failure that matches any of them; each name is a full code or a group.
     def create
       call_service(IronBank::Loans::Request::Service, loan_params) do |on|
-        on.success { |loan| render json: { loan: loan.as_json }, status: :created }
+        on.complete { |loan| render json: { loan: loan.as_json }, status: :created }
 
-        on.failure(:"iron_bank.loans.declined", :"iron_bank.frozen") do |error|
+        on.decline(:"iron_bank.loans.declined", :"iron_bank.frozen") do |error|
           render json: { refused: error.message, by: "Iron Bank of Braavos" }, status: :payment_required
         end
       end

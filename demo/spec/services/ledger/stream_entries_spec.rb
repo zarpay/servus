@@ -10,7 +10,7 @@ require "rails_helper"
 #   - `stream` returning a success whose data is a Servus::Stream
 #   - The block running when the stream is read, not when the service is called
 #   - Servus::Stream as an Enumerable: each, map, first, lazy
-#   - `failure` inside a stream block ending the stream, and `stream.error`
+#   - `failure` inside a stream block ending the stream, and `stream.reason`
 #   - A rescue_from exception raised while streaming
 #   - A failure before the stream starts
 #
@@ -47,7 +47,7 @@ RSpec.describe Ledger::StreamEntries::Service do
 
   describe "calling the service" do
     it "succeeds, with a stream as its data" do
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(stream).to be_a(Servus::Stream)
     end
 
@@ -84,7 +84,7 @@ RSpec.describe Ledger::StreamEntries::Service do
     it "has no error when it ends cleanly" do
       stream.to_a
 
-      expect(stream.error).to be_nil
+      expect(stream.reason).to be_nil
     end
 
     # `first` stops reading once it has what it asked for. The service's block
@@ -113,7 +113,7 @@ RSpec.describe Ledger::StreamEntries::Service do
     before { vault.update!(sealed: true) }
 
     it "is a failure, not a stream" do
-      expect(result).to be_service_failure(:"ledger.vault_sealed")
+      expect(result).to be_declined(:"ledger.vault_sealed")
       expect(result.data).to be_nil
     end
   end
@@ -134,16 +134,16 @@ RSpec.describe Ledger::StreamEntries::Service do
     # failure belongs to the stream.
     it "keeps what was read before it" do
       expect(read.size).to eq(1)
-      expect(result).to be_service_success
+      expect(result).to be_completed
     end
 
-    it "leaves the failure on stream.error" do
+    it "leaves the failure on stream.reason" do
       read
 
-      expect(stream.error).to be_a(Servus::Error)
-      expect(stream.error.code).to eq(:"ledger.vault_sealed")
-      expect(stream.error.kind).to eq(:conflict)
-      expect(stream.error.message).to eq("The ledger of a sealed vault cannot be read")
+      expect(stream.reason).to be_a(Servus::Reason)
+      expect(stream.reason.code).to eq(:"ledger.vault_sealed")
+      expect(stream.reason.kind).to eq(:conflict)
+      expect(stream.reason.message).to eq("The ledger of a sealed vault cannot be read")
     end
   end
 
@@ -163,8 +163,8 @@ RSpec.describe Ledger::StreamEntries::Service do
 
     it "ends the stream with the failure rescue_from declares" do
       expect(read.size).to eq(1)
-      expect(stream.error.code).to eq(:record_not_found)
-      expect(stream.error.cause).to be_a(ActiveRecord::RecordNotFound)
+      expect(stream.reason.code).to eq(:record_not_found)
+      expect(stream.reason.cause).to be_a(ActiveRecord::RecordNotFound)
     end
   end
 
@@ -177,7 +177,7 @@ RSpec.describe Ledger::StreamEntries::Service do
       expect { stream.each { raise ActiveRecord::RecordNotFound, "the reader's own" } }
         .to raise_error(ActiveRecord::RecordNotFound, "the reader's own")
 
-      expect(stream.error).to be_nil
+      expect(stream.reason).to be_nil
     end
   end
 end

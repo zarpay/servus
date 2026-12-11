@@ -5,7 +5,7 @@
 # Features exercised:
 #   - A code a service raises with `error!` rather than returns
 
-errors:
+codes:
   ravens:
     no_recipients:
       kind: not_found

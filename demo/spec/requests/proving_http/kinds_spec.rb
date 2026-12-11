@@ -10,7 +10,7 @@ require "rails_helper"
 #   - Each kind in the catalog (the 20 defaults, the two this app changes or
 #     adds in shared.yml, and the two proving_http.yml adds) answered with
 #     its status, through a real route
-#   - An ActionController::API controller with rescue_from Servus::Failure:
+#   - An ActionController::API controller with rescue_from Servus::Error:
 #     the JSON envelope the client sees
 #   - An ActionController::Base controller with no rescue_from: Rails answers
 #     from rescue_responses, with the debug page locally and the public page
@@ -23,12 +23,12 @@ RSpec.describe "Proving::Http: every kind's status", type: :request do
   # Every kind proving_http.yml has a code for: proving_http.kinds.<kind>.
   # The examples are generated from the catalog, so a kind given a code there
   # later is covered without editing this file.
-  kinds = Servus::Errors.catalog.kinds.to_h.select do |kind, _status|
-    Servus::Errors.catalog[:"proving_http.kinds.#{kind}"]
+  kinds = Servus::Codes.catalog.kinds.to_h.select do |kind, _status|
+    Servus::Codes.catalog[:"proving_http.kinds.#{kind}"]
   end
 
   it "has a proving_http.kinds code for every default kind and every kind this app adds" do
-    expected = Servus::Errors::Kinds::DEFAULTS.keys + %i[attainted oath_broken sworn_silence]
+    expected = Servus::Codes::Kinds::DEFAULTS.keys + %i[attainted oath_broken sworn_silence]
 
     expect(kinds.keys).to match_array(expected)
   end
@@ -37,7 +37,7 @@ RSpec.describe "Proving::Http: every kind's status", type: :request do
     expect(kinds).to include(oath_broken: 418, sworn_silence: 499, attainted: 451, timeout: 504)
   end
 
-  describe "an API controller with rescue_from Servus::Failure" do
+  describe "an API controller with rescue_from Servus::Error" do
     kinds.each do |kind, status|
       it "answers a #{kind} failure with #{status} and the error as JSON" do
         get "/proving/http/kinds/#{kind}"
@@ -48,7 +48,7 @@ RSpec.describe "Proving::Http: every kind's status", type: :request do
           "error" => {
             "code" => "proving_http.kinds.#{kind}",
             "kind" => kind.to_s,
-            "message" => Servus::Errors.catalog[:"proving_http.kinds.#{kind}"].message,
+            "message" => Servus::Codes.catalog[:"proving_http.kinds.#{kind}"].message,
             "data" => { "petitioner" => "Ser Davos" }
           }
         )
@@ -90,7 +90,7 @@ RSpec.describe "Proving::Http: every kind's status", type: :request do
       it "shows the failure's code and message, and never the description" do
         get "/proving/http/plain/kinds/forbidden"
 
-        expect(response.body).to include("Servus::Failure::Forbidden")
+        expect(response.body).to include("Servus::Error::Forbidden")
         expect(response.body).to include("proving_http.kinds.forbidden: The Hand will not hear you")
         expect(response.body).not_to include("SECRET")
       end
@@ -125,7 +125,7 @@ RSpec.describe "Proving::Http: every kind's status", type: :request do
 
       # Rails has public pages for 400, 404, 406, 422 and 500 only. Any other
       # kind gets its status and an empty body: an app that wants more adds
-      # public/<status>.html, or rescues Servus::Failure itself.
+      # public/<status>.html, or rescues Servus::Error itself.
       it "has an empty body for a kind with no public page" do
         get "/proving/http/plain/kinds/locked"
 
@@ -146,7 +146,7 @@ RSpec.describe "Proving::Http: every kind's status", type: :request do
           get "/proving/http/plain/kinds/#{kind}", headers: { "Accept" => "application/json" }
 
           expect(response.body).not_to include("SECRET")
-          expect(response.body).not_to include(Servus::Errors.catalog[:"proving_http.kinds.#{kind}"].message)
+          expect(response.body).not_to include(Servus::Codes.catalog[:"proving_http.kinds.#{kind}"].message)
         end
       end
     end
@@ -173,7 +173,7 @@ RSpec.describe "Proving::Http: every kind's status", type: :request do
     it "is the Failure subclass of its kind, raised out of the request" do
       with_exceptions_raised do
         expect { get "/proving/http/plain/summons/Unknown" }
-          .to raise_error(Servus::Failure::NotFound) { |failure| expect(failure.error.code).to eq(:"proving_http.raven.lost") }
+          .to raise_error(Servus::Error::NotFound) { |failure| expect(failure.reason.code).to eq(:"proving_http.raven.lost") }
       end
     end
 

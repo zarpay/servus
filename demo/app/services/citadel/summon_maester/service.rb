@@ -9,7 +9,7 @@ module Citadel
     # Features exercised:
     #   - lazily with `by:` a column other than the primary key
     #   - lazily with an Array argument, resolving to a relation
-    #   - `success(nil)` — a service that acts but returns nothing
+    #   - `complete(nil)` — a service that acts but returns nothing
     #
     # A separate service from Ledger::RecordEntry because `lazily` has three
     # distinct behaviours and cramming them into one service would make none of
@@ -69,13 +69,13 @@ module Citadel
         )
 
         # A service that performs an action but has nothing meaningful to
-        # return. `success(nil)` is legal and idiomatic: the Response is still
+        # return. `complete(nil)` is legal and idiomatic: the Response is still
         # a success, `data` is just nil.
         #
         # This is one reason `require_service_result_schema` is left off in
         # this app — with it on, a service returning nil would still need a
         # result schema describing nothing.
-        success(nil)
+        complete(nil)
       end
     end
   end

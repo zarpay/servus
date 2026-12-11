@@ -7,10 +7,10 @@
 # one has the shape a spec needs: a data schema the guard's data is checked
 # against, a message filled from that data, and kinds with different statuses.
 #
-# Every code sits under the `proving.tooling` group, so `be_service_failure`
-# and `on.failure` can match the whole group at once.
+# Every code sits under the `proving.tooling` group, so `be_declined`
+# and `on.decline` can match the whole group at once.
 
-errors:
+codes:
   proving:
     tooling:
       # SealIntactGuard. The data schema is strict on purpose: a guard whose

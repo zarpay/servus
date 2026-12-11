@@ -7,10 +7,10 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - `failure(code, data:)` in a guard's `verify`: the full catalog code, and
+#   - `decline(code, data:)` in a guard's `verify`: the full catalog code, and
 #     the data
 #   - The message, which comes from the catalog entry the code names, or from
-#     its translation under servus.errors.<code>, interpolated with the data
+#     its translation under servus.codes.<code>, interpolated with the data
 #   - The data, checked against the catalog entry's data schema
 #   - A code the catalog does not have
 #   - A guard that forgets `verify`
@@ -26,13 +26,13 @@ RSpec.describe "guard messages and codes" do
   def error_of(guard, **)
     guard.enforce!(**)
     nil
-  rescue Servus::Failure => e
-    e.error
+  rescue Servus::Error => e
+    e.reason
   end
 
   def guard_failing_with(code, **options)
     Class.new(Servus::Guard) do
-      define_method(:verify) { failure(code, **options) }
+      define_method(:verify) { decline(code, **options) }
     end
   end
 
@@ -50,8 +50,8 @@ RSpec.describe "guard messages and codes" do
     end
 
     # disloyal_house has no message in the catalog; config/locales/en.yml
-    # holds it under servus.errors.disloyal_house.
-    it "is read from servus.errors.<code> in I18n when the catalog has none" do
+    # holds it under servus.codes.disloyal_house.
+    it "is read from servus.codes.<code> in I18n when the catalog has none" do
       house.update!(standing: "neutral")
 
       expect(error_of(LoyalHouseGuard, house: house).message)
@@ -134,7 +134,7 @@ RSpec.describe "guard messages and codes" do
     it "raises for a code that is not in the catalog" do
       guard = stub_const("Ledger::ShortGuard", guard_failing_with(:vault_sealed))
 
-      expect { guard.passes? }.to raise_error(Servus::Errors::UnknownCodeError, /vault_sealed/)
+      expect { guard.passes? }.to raise_error(Servus::Codes::UnknownCodeError, /vault_sealed/)
     end
 
     it "carries the data the guard gave failure" do

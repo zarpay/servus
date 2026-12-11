@@ -6,7 +6,7 @@ module Treasury
   # ===========================================================================
   #
   # Features exercised:
-  #   - respond_to inside on.success and on.failure
+  #   - respond_to inside on.complete and on.decline
   #   - A failure handler with no branch for the request's format
   #   - A custom kind answered by Rails with the catalog's status
   #
@@ -27,14 +27,14 @@ module Treasury
     # POST /treasury/payments
     def create
       call_service(Treasury::TransferGold::Service, payment_params) do |on|
-        on.success do |data|
+        on.complete do |data|
           respond_to do |format|
             format.html { render :receipt, status: :created }
             format.json { render json: { payment: data.as_json }, status: :created }
           end
         end
 
-        on.failure(:"treasury.insufficient_gold") do |error|
+        on.decline(:"treasury.insufficient_gold") do |error|
           respond_to do |format|
             format.html { render :refused, status: :unprocessable_entity, locals: { error: error } }
           end

@@ -5,9 +5,9 @@
 # Features exercised:
 #   - A message in the default language, translated in a locale file:
 #     config/locales/es.yml holds the Spanish one under
-#     servus.errors.citadel.vault_sealed, and the reader's locale picks it.
+#     servus.codes.citadel.vault_sealed, and the reader's locale picks it.
 
-errors:
+codes:
   citadel:
     vault_sealed:
       kind: conflict

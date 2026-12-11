@@ -8,7 +8,7 @@ require "rails_helper"
 #
 # Features exercised:
 #   - Every exception class Servus raises for a broken contract
-#   - Servus::Failure, the exception form of a failure
+#   - Servus::Error, the exception form of a failure
 #
 # -----------------------------------------------------------------------------
 # Raised, not returned
@@ -42,7 +42,7 @@ RSpec.describe "the exceptions Servus raises" do
   describe "Servus::InvalidResultError" do
     let(:careless) do
       stub_const("IronBank::Careless", Class.new(IronBank::Terms::Service) do
-        def call = success(limit: "plenty")
+        def call = complete(limit: "plenty")
       end)
     end
 
@@ -56,7 +56,7 @@ RSpec.describe "the exceptions Servus raises" do
       loan = stub_const("IronBank::Loans::Sloppy", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
 
-        def call = failure(:"iron_bank.loans.defaulted", data: { house: 7 })
+        def call = decline(:"iron_bank.loans.defaulted", data: { house: 7 })
       end)
 
       expect { loan.call }.to raise_error(Servus::InvalidResultError, /error iron_bank.loans.defaulted/)
@@ -92,7 +92,7 @@ RSpec.describe "the exceptions Servus raises" do
     # was wrong, the declaration is missing.
     it "is raised for an event with no payload schema, where one is required" do
       herald = stub_const("Ravens::Herald", Class.new(ApplicationService) do
-        emits :nobody_registered_this_event, on: :success
+        emits :nobody_registered_this_event, on: :complete
 
         def call = success
       end)
@@ -140,36 +140,36 @@ RSpec.describe "the exceptions Servus raises" do
     end
   end
 
-  describe "Servus::Failure" do
+  describe "Servus::Error" do
     let(:response) { IronBank::Loans::Request::Service.call(house: create(:house), amount: 50_000) }
-    let(:failure) { Servus::Failure.for(response) }
+    let(:decline) { Servus::Error.for(response) }
 
     # Failure.for picks the subclass named after the error's kind, so a
     # `rescue` or a `rescue_from` can be as broad or as narrow as it likes.
     it "is built from a failed response, as the subclass of its kind" do
-      expect(failure).to be_a(Servus::Failure::PaymentRequired)
-      expect(failure).to be_a(Servus::Failure)
+      expect(failure).to be_a(Servus::Error::PaymentRequired)
+      expect(failure).to be_a(Servus::Error)
     end
 
     it "carries the response, its error and the status of the kind" do
       expect(failure.response).to equal(response)
-      expect(failure.error).to equal(response.error)
+      expect(failure.reason).to equal(response.reason)
       expect(failure.status).to eq(402)
     end
 
     it "reads as the error does" do
-      expect(failure.message).to eq(response.error.to_s)
+      expect(failure.message).to eq(response.reason.to_s)
     end
 
     # What the railtie gives Rails: every kind's subclass, and its status.
     it "lists the status of every kind's subclass" do
-      expect(Servus::Failure.statuses)
-        .to include("Servus::Failure::NotFound" => 404, "Servus::Failure::Attainted" => 451)
+      expect(Servus::Error.statuses)
+        .to include("Servus::Error::NotFound" => 404, "Servus::Error::Attainted" => 451)
     end
 
     it "is what error! raises" do
       expect { Ravens::DispatchMessage::Service.call(house_id: 1, message: "x", destination: "beyond_the_wall") }
-        .to raise_error(Servus::Failure::Unavailable)
+        .to raise_error(Servus::Error::Unavailable)
     end
   end
 end

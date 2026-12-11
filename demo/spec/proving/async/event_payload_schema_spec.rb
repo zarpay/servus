@@ -19,8 +19,8 @@ RSpec.describe "config.require_event_payload_schema" do
   let(:gossip) do
     stub_const("Proving::Async::Gossip", Class.new(ApplicationService) do
       schema arguments: { type: "object" }
-      emits :proving_async_unheard_whisper, on: :success
-      def call = success(whisper: "The queen's children are not the king's")
+      emits :proving_async_unheard_whisper, on: :complete
+      def call = complete(whisper: "The queen's children are not the king's")
     end)
   end
 

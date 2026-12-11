@@ -7,14 +7,14 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - call_service with on.success and on.failure
-#   - on.failure matching a code and a group, in the order written
+#   - call_service with on.complete and on.decline
+#   - on.decline matching a code and a group, in the order written
 #   - A failure the action handles, and failures ApiController answers
-#   - rescue_from one kind's Servus::Failure subclass
+#   - rescue_from one kind's Servus::Error subclass
 #   - Each kind mapping to its own HTTP status
 #   - A custom kind and its status
 #   - Invalid arguments answered with a 422
-#   - The raise_service_failure matcher
+#   - The raise_service_error matcher
 #
 # -----------------------------------------------------------------------------
 # What these specs are really asserting
@@ -45,7 +45,7 @@ RSpec.describe "POST /treasury/transfers" do
       expect(response).to have_http_status(:created)
     end
 
-    # on.success is given the data and renders it.
+    # on.complete is given the data and renders it.
     it "returns the service's result data" do
       body = response.parsed_body
 
@@ -61,7 +61,7 @@ RSpec.describe "POST /treasury/transfers" do
 
   describe "a failure the action handles" do
     # SufficientGoldGuard fails with treasury.insufficient_gold. The action's
-    # on.failure(:"treasury.insufficient_gold") names it by its full code.
+    # on.decline(:"treasury.insufficient_gold") names it by its full code.
     before { post_transfer(99_999) }
 
     it "responds with the status the handler chose" do
@@ -91,7 +91,7 @@ RSpec.describe "POST /treasury/transfers" do
   describe "a failure the group's handler answers" do
     # TransferGold fails with treasury.house_rebellious, of kind forbidden,
     # for a rebellious house. The action has no handler for that code, but it
-    # is in the `treasury` group, so on.failure(:treasury) answers it, with
+    # is in the `treasury` group, so on.decline(:treasury) answers it, with
     # the status the catalog gives its kind.
     before do
       from_house.update!(standing: "rebellious")
@@ -111,7 +111,7 @@ RSpec.describe "POST /treasury/transfers" do
 
   describe "a failure the action does not handle" do
     # record_not_found is not in the `treasury` group, and the action has no
-    # handler for it, so call_service raises Servus::Failure and ApiController
+    # handler for it, so call_service raises Servus::Error and ApiController
     # renders it.
     before do
       post "/treasury/transfers",
@@ -167,7 +167,7 @@ RSpec.describe "POST /treasury/transfers" do
       expect(error["data"]).to eq("name" => from_house.name)
     end
 
-    # on.failure(:treasury) matches every code under that group.
+    # on.decline(:treasury) matches every code under that group.
     it "is handled by the group's handler" do
       expect(response.parsed_body["appeal_to"]).to eq("Master of Coin")
     end
@@ -220,8 +220,8 @@ RSpec.describe "POST /treasury/tributes" do
   end
 
   # Ravens::DispatchMessage ends with `error!`, which raises from inside the
-  # service. What it raises is the Servus::Failure subclass of the error's
-  # kind, here Servus::Failure::Unavailable.
+  # service. What it raises is the Servus::Error subclass of the error's
+  # kind, here Servus::Error::Unavailable.
   describe "a service that raised with error!" do
     before { post_tribute(100, destination: "beyond_the_wall") }
 
@@ -230,7 +230,7 @@ RSpec.describe "POST /treasury/tributes" do
       expect(response.parsed_body.dig("error", "message")).to eq("No raven flies beyond the Wall")
     end
 
-    # The controller rescues Servus::Failure::Unavailable itself. That handler
+    # The controller rescues Servus::Error::Unavailable itself. That handler
     # is more specific than ApiController's, so it is the one that ran.
     it "is rescued by the handler for its kind's subclass" do
       expect(response.headers["Retry-After"]).to eq("3600")
@@ -245,10 +245,10 @@ RSpec.describe "POST /treasury/tributes" do
     expect(response.headers).not_to have_key("Retry-After")
   end
 
-  # raise_service_failure asserts on the failure itself, for a spec that calls
+  # raise_service_error asserts on the failure itself, for a spec that calls
   # the code a controller would without going through HTTP.
   it "raises a failure that names its code" do
-    expect { raise Servus::Failure.for(Ravens::DispatchMessage::Service.call(house_id: 999_999, message: "x")) }
-      .to raise_service_failure(:record_not_found)
+    expect { raise Servus::Error.for(Ravens::DispatchMessage::Service.call(house_id: 999_999, message: "x")) }
+      .to raise_service_error(:record_not_found)
   end
 end

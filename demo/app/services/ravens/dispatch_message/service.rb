@@ -50,7 +50,7 @@ module Ravens
         #
         # Note it also fires any `on: :error!` emissions before raising.
         #
-        # It raises Servus::Failure, which carries the failed response. An
+        # It raises Servus::Error, which carries the failed response. An
         # error is an exception, not an outcome: it has a code and a message,
         # and no data, so its catalog entry's message needs none.
         error!(:"ravens.beyond_the_wall") if unreachable?
@@ -62,7 +62,7 @@ module Ravens
           dispatched_at: Time.current
         )
 
-        success(raven_id: raven.id, dispatched_at: raven.dispatched_at.iso8601)
+        complete(raven_id: raven.id, dispatched_at: raven.dispatched_at.iso8601)
       end
 
       private

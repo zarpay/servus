@@ -27,26 +27,26 @@ RSpec.describe "a catalog message" do
   let(:directory) { Dir.mktmpdir("servus-messages") }
 
   around do |example|
-    path, loaded = Servus.config.errors_path, Servus::Errors.catalog
+    path, loaded = Servus.config.codes_path, Servus::Codes.catalog
     example.run
   ensure
-    Servus.config.errors_path = path
-    Servus::Errors.catalog = loaded
+    Servus.config.codes_path = path
+    Servus::Codes.catalog = loaded
     FileUtils.rm_rf(directory)
   end
 
   def catalog(yaml)
     File.write(File.join(directory, "errors.yml"), yaml)
-    Servus.config.errors_path = File.join(directory, "errors.yml")
-    Servus::Errors.reload!
+    Servus.config.codes_path = File.join(directory, "errors.yml")
+    Servus::Codes.reload!
   end
 
   # A catalog message is one String, in the default language. Its
-  # translations live in the locale files, under servus.errors.<code>.
+  # translations live in the locale files, under servus.codes.<code>.
   describe "a message translated in a locale file" do
-    let(:sealed) { Citadel::ConsultRecords::Service.call(house_id: create(:vault, sealed: true).house_id).error }
+    let(:sealed) { Citadel::ConsultRecords::Service.call(house_id: create(:vault, sealed: true).house_id).reason }
 
-    # config/servus/errors/citadel.yml has the English; config/locales/es.yml
+    # config/servus/codes/citadel.yml has the English; config/locales/es.yml
     # has the Spanish.
     it "is read in the current locale" do
       expect(I18n.with_locale(:es) { sealed.message }).to start_with("La bóveda")
@@ -60,24 +60,26 @@ RSpec.describe "a catalog message" do
 
     # ledger.vault_sealed has no Spanish translation.
     it "falls back to the catalog's message in a locale with no translation" do
-      expect(I18n.with_locale(:es) { Servus::Errors.build(:"ledger.vault_sealed").message })
+      expect(I18n.with_locale(:es) { Servus::Codes.build(:"ledger.vault_sealed").message })
         .to eq("The ledger of a sealed vault cannot be read")
     end
 
     # The 1.x form, a Hash of locales, stops the catalog from loading and says
     # where the translations go instead.
     it "is refused in the catalog as a Hash of locales" do
-      expect { catalog("errors:\n  gate_shut:\n    kind: conflict\n    message:\n      en: The gate is shut\n") }
-        .to raise_error(Servus::Errors::InvalidCatalogError,
-                        /gate_shut has a message that is not a String.*servus\.errors\.gate_shut/)
+      expect { catalog("codes:
+  gate_shut:\n    kind: conflict\n    message:\n      en: The gate is shut\n") }
+        .to raise_error(Servus::Codes::InvalidCatalogError,
+                        /gate_shut has a message that is not a String.*servus\.codes\.gate_shut/)
     end
   end
 
   describe "a template that names data" do
-    before { catalog("errors:\n  gate_shut:\n    kind: conflict\n    message: \"The %{gate} gate is shut\"\n") }
+    before { catalog("codes:
+  gate_shut:\n    kind: conflict\n    message: \"The %{gate} gate is shut\"\n") }
 
     it "is filled from the failure's data" do
-      expect(Servus::Errors.build(:gate_shut, data: { gate: "Dragon" }).message).to eq("The Dragon gate is shut")
+      expect(Servus::Codes.build(:gate_shut, data: { gate: "Dragon" }).message).to eq("The Dragon gate is shut")
     end
 
     # This entry declares no data schema, so nothing stopped the failure being
@@ -86,20 +88,21 @@ RSpec.describe "a catalog message" do
     # every entry in this app's catalog does: then the service raises
     # InvalidResultError at the failure, not later at the reader.
     it "raises when the failure did not carry it" do
-      expect { Servus::Errors.build(:gate_shut).message }.to raise_error(I18n::MissingInterpolationArgument)
+      expect { Servus::Codes.build(:gate_shut).message }.to raise_error(I18n::MissingInterpolationArgument)
     end
 
     it "is not read at all when the failure brings its own message" do
-      expect(Servus::Errors.build(:gate_shut, message: "Shut.").message).to eq("Shut.")
+      expect(Servus::Codes.build(:gate_shut, message: "Shut.").message).to eq("Shut.")
     end
   end
 
   describe "an entry's description" do
-    before { catalog("errors:\n  gate_shut:\n    kind: conflict\n    description: Raised after curfew.\n") }
+    before { catalog("codes:
+  gate_shut:\n    kind: conflict\n    description: Raised after curfew.\n") }
 
     # It is a note for the team, readable on the entry and never shown.
     it "is on the entry, and is not the message" do
-      error = Servus::Errors.build(:gate_shut)
+      error = Servus::Codes.build(:gate_shut)
 
       expect(error.entry.description).to eq("Raised after curfew.")
       expect(error.message).to eq("Conflict")

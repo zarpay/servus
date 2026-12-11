@@ -14,7 +14,7 @@ require "rails_helper"
 #     ActionController::API controller and an ActionController::Base one,
 #     locally and in production
 #   - A controller that rescues it to give the client a body of its own
-#   - The exception is not a Servus::Failure: rescue_from Servus::Failure
+#   - The exception is not a Servus::Error: rescue_from Servus::Error
 #     does not see it, and nothing is logged as a failure
 RSpec.describe "Proving::Http: invalid arguments", type: :request do
   include ProvingHttpHelpers
@@ -63,9 +63,9 @@ RSpec.describe "Proving::Http: invalid arguments", type: :request do
       end
     end
 
-    it "is a Servus::ValidationError and not a Servus::Failure" do
+    it "is a Servus::ValidationError and not a Servus::Error" do
       expect(Servus::InvalidArgumentsError.ancestors).to include(Servus::ValidationError)
-      expect(Servus::InvalidArgumentsError.ancestors).not_to include(Servus::Failure)
+      expect(Servus::InvalidArgumentsError.ancestors).not_to include(Servus::Error)
     end
 
     it "passes once the params satisfy the schema" do
@@ -75,7 +75,7 @@ RSpec.describe "Proving::Http: invalid arguments", type: :request do
     end
   end
 
-  describe "in an API controller whose rescue_from Servus::Failure does not see it" do
+  describe "in an API controller whose rescue_from Servus::Error does not see it" do
     it "is answered by Rails with a 422, not the controller's envelope" do
       post "/proving/http/petitions", params: { petition: { petitioner: "Ser Davos", gold: -5 } }, as: :json
 

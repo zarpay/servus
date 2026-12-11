@@ -29,17 +29,17 @@ module Proving
         MINIMUM_SWORDS   = 1_000
 
         def call
-          failure(:"proving_services.host.winter_march") if season == "winter"
+          decline(:"proving_services.host.winter_march") if season == "winter"
           require_banners!
 
           host = [house.name, *banners]
           swords = host.size * SWORDS_PER_HOUSE
           swords /= 2 if season == "autumn"
           if swords < MINIMUM_SWORDS
-            failure(:"proving_services.host.too_small", data: { house: house.name, swords: swords, needed: MINIMUM_SWORDS })
+            decline(:"proving_services.host.too_small", data: { house: house.name, swords: swords, needed: MINIMUM_SWORDS })
           end
 
-          success(house: house.name, host: host, swords: swords, season: season, march_to: march_to)
+          complete(house: house.name, host: host, swords: swords, season: season, march_to: march_to)
         end
 
         private
@@ -48,7 +48,7 @@ module Proving
         def require_banners!
           return if banners.any?
 
-          failure(:"proving_services.host.no_banners", data: { house: house.name })
+          decline(:"proving_services.host.no_banners", data: { house: house.name })
         end
 
         # `orders` is the caller's Hash, or this call's copy of the default {}.

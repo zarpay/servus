@@ -155,7 +155,7 @@ RSpec.describe "Proving::Http: streaming responses", type: :request do
       get "/proving/http/watch", params: { nights: 3, breach_at: 3 }
 
       expect(sent.map(&:first)).to eq(%w[call.servus stream.servus])
-      expect(sent.first.last).to eq(outcome: :success)
+      expect(sent.first.last).to eq(outcome: :complete)
       expect(sent.last.last[:written]).to eq(2)
       expect(sent.last.last[:error].code).to eq(:"proving_http.watch.wall_breached")
     ensure

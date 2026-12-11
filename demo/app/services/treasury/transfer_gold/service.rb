@@ -79,29 +79,29 @@ module Treasury
       # The default success payload is `result.data`, which here happens to
       # match GoldTransferredEvent's schema exactly, so no builder is needed.
       # The other two need shaping, so they use a block and a `with:` method.
-      emits :gold_transferred_event, on: :success
+      emits :gold_transferred_event, on: :complete
 
       # A second event on the same trigger, with a payload built by a block.
       # The block is instance_exec'd, so it can call the service's own methods
       # as well as read `result`.
-      emits :vault_audited_event, on: :success do |result|
+      emits :vault_audited_event, on: :complete do |result|
         { vault_id: from_vault.id, balance: result.data.from_balance }
       end
 
       # Conditional: only fires for transfers the Iron Bank would care about.
       # When the condition fails the event is skipped entirely — no payload is
       # built and nothing reaches the bus.
-      emits :large_transfer_event, on: :success,
+      emits :large_transfer_event, on: :complete,
             if: ->(result) { result.data.transferred >= 500 }
 
-      # The failure trigger's default payload is `result.error`, which is a
-      # Servus::Error rather than a Hash, so an event with an object payload
+      # The failure trigger's default payload is `result.reason`, which is a
+      # Servus::Reason rather than a Hash, so an event with an object payload
       # schema needs a builder. This one names a private method.
-      emits :transfer_failed_event, on: :failure, with: :failure_payload
+      emits :transfer_failed_event, on: :decline, with: :failure_payload
 
       # Fired by `error!` immediately before it raises. Note this never
-      # coincides with :failure — an `error!` exits by exception, so the
-      # normal after-call path that emits :failure never runs.
+      # coincides with :decline — an `error!` exits by exception, so the
+      # normal after-call path that emits :decline never runs.
       emits :transfer_error_event, on: :error!, with: :failure_payload
 
       # -----------------------------------------------------------------------
@@ -125,7 +125,7 @@ module Treasury
         # not hold, whether it is a guard, a `failure` here or a `failure` in
         # a private method; none of them needs a `return`.
         refuse_rebellious_house!
-        failure(:"treasury.vault_sealed") if from_vault.sealed?
+        decline(:"treasury.vault_sealed") if from_vault.sealed?
         SufficientGoldGuard.enforce!(vault: from_vault, amount: gold_dragons)
         refuse_attainted_house!
 
@@ -135,7 +135,7 @@ module Treasury
           to_vault.deposit!(gold_dragons)
         end
 
-        success(
+        complete(
           transferred: gold_dragons,
           from_balance: from_vault.gold_dragons,
           to_balance: to_vault.gold_dragons
@@ -150,7 +150,7 @@ module Treasury
         house = from_vault.house
         return if %w[loyal neutral].include?(house.standing)
 
-        failure(:"treasury.house_rebellious", data: { name: house.name })
+        decline(:"treasury.house_rebellious", data: { name: house.name })
       end
 
       # Its catalog entry has a data schema, so leaving out `name` raises, and
@@ -158,7 +158,7 @@ module Treasury
       def refuse_attainted_house!
         house = from_vault.house
 
-        failure(:"treasury.house_attainted", data: { name: house.name }) if house.attainted?
+        decline(:"treasury.house_attainted", data: { name: house.name }) if house.attainted?
       end
 
       # Raises ActiveRecord::RecordNotFound for a bad id, which
@@ -172,14 +172,14 @@ module Treasury
         @to_vault ||= Vault.find(to_vault_id)
       end
 
-      # Shared by the :failure and :error! emissions. Both triggers hand a
+      # Shared by the :decline and :error! emissions. Both triggers hand a
       # Response whose `data` is nil and whose `error` carries the detail, so
       # the payload has to be built from the error rather than the data.
       def failure_payload(result)
         {
           from_vault_id: from_vault_id,
-          reason: result.error.code.to_s,
-          detail: result.error.message
+          reason: result.reason.code.to_s,
+          detail: result.reason.message
         }
       end
     end

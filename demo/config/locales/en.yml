@@ -1,6 +1,6 @@
 # The scope Servus reads:
 #
-#   servus.errors.<code>  the message of a catalog code. It is used ahead of
+#   servus.codes.<code>  the message of a catalog code. It is used ahead of
 #                         the entry's own message in the catalog, and behind a
 #                         `message:` given where the failure is made.
 #

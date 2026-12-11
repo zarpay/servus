@@ -185,7 +185,7 @@ RSpec.describe "Proving::Async call_async" do
 
       calls = record_calls { perform_enqueued_jobs }
 
-      expect(calls.sole.response).to be_service_failure(:record_not_found)
+      expect(calls.sole.response).to be_declined(:record_not_found)
       expect(enqueued_jobs).to be_empty
     end
   end

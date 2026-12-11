@@ -45,7 +45,7 @@ module Proving
 
         def call
           house = House.find(house_id)
-          failure(:"proving_async.crossing_refused") if becalmed
+          decline(:"proving_async.crossing_refused") if becalmed
 
           lost = house.ravens.where(destination: "the_narrow_sea").count
           if lost < storms
@@ -56,7 +56,7 @@ module Proving
           raise RavenShotDown, "archers on the walls of Braavos" if archers
 
           raven = house.ravens.create!(message: "Safe in Braavos", destination: "braavos", dispatched_at: Time.current)
-          success(raven_id: raven.id, storms_met: lost)
+          complete(raven_id: raven.id, storms_met: lost)
         end
       end
     end

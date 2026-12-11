@@ -22,7 +22,7 @@ RSpec.describe "the schema macro" do
     end
 
     it "reads a failure schema" do
-      expect(IronBank::Loans::Request::Service.schema_for(:failure)[:type]).to eq("object")
+      expect(IronBank::Loans::Request::Service.schema_for(:decline)[:type]).to eq("object")
     end
 
     it "reads a stream schema" do
@@ -31,7 +31,7 @@ RSpec.describe "the schema macro" do
 
     it "is nil for a kind the service did not declare" do
       expect(Ledger::SealVault::Service.schema_for(:result)).to be_nil
-      expect(Ledger::SealVault::Service.schema_for(:failure)).to be_nil
+      expect(Ledger::SealVault::Service.schema_for(:decline)).to be_nil
       expect(Ledger::SealVault::Service.schema_for(:stream)).to be_nil
     end
 

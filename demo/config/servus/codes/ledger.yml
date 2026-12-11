@@ -8,7 +8,7 @@
 #     citadel.vault_sealed are different codes, and each service names its
 #     own in full
 
-errors:
+codes:
   ledger:
     invalid_entry:
       kind: unprocessable

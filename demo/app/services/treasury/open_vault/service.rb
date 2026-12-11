@@ -9,7 +9,7 @@ module Treasury
     # Features exercised:
     #   - Guards shared with other services, enforced from `call`
     #   - A guard enforced from a private method, which ends the service too
-    #   - `failure(...) if ...` for the checks only this service makes
+    #   - `decline(...) if ...` for the checks only this service makes
     #   - `lazily` with `optional: true`
     #   - `success` with data built from an optional record
     #
@@ -56,14 +56,14 @@ module Treasury
 
         # Rules only this service has are a `failure` each, with a code of
         # their own. No `return` is needed: `failure` ends the service.
-        failure(:"treasury.house_attainted", data: { name: house.name }) if house.attainted?
-        failure(:"treasury.vault_exists", data: { name: house.name }) if house.vault
+        decline(:"treasury.house_attainted", data: { name: house.name }) if house.attainted?
+        decline(:"treasury.vault_exists", data: { name: house.name }) if house.vault
 
         vouch_for_balance! if opening_balance.positive?
 
         vault = Vault.create!(house: house, gold_dragons: opening_balance)
 
-        success(vault_id: vault.id, gold_dragons: vault.gold_dragons, sponsored_by: sponsor&.name)
+        complete(vault_id: vault.id, gold_dragons: vault.gold_dragons, sponsored_by: sponsor&.name)
       end
 
       private
@@ -73,8 +73,8 @@ module Treasury
       # these ends the service from here, a private method: `call` does not
       # check what this returns.
       def vouch_for_balance!
-        failure(:"treasury.sponsor_unknown") unless sponsor
-        failure(:"treasury.sponsor_without_vault", data: { sponsor: sponsor.name }) unless sponsor.vault
+        decline(:"treasury.sponsor_unknown") unless sponsor
+        decline(:"treasury.sponsor_without_vault", data: { sponsor: sponsor.name }) unless sponsor.vault
         SponsorCanCoverGuard.enforce!(sponsor: sponsor, amount: opening_balance)
       end
     end

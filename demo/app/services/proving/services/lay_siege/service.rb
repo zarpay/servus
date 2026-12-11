@@ -35,10 +35,10 @@ module Proving
 
         def call
           if gold_dragons.positive? && war_chest.nil?
-            failure(:"proving_services.siege.no_war_chest", data: { castle: castle, gold_dragons: gold_dragons })
+            decline(:"proving_services.siege.no_war_chest", data: { castle: castle, gold_dragons: gold_dragons })
           end
 
-          success(
+          complete(
             house: house.name,
             castle: castle,
             allies: allies.map(&:name).sort,

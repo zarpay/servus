@@ -29,7 +29,7 @@ RSpec.describe "Proving::Async generated job classes" do
     end
 
     it "still lets the service be called" do
-      expect(Proving::Async::RelieveWatch.call(house_id: house.id)).to be_service_success
+      expect(Proving::Async::RelieveWatch.call(house_id: house.id)).to be_completed
     end
 
     it "refuses call_async at the call site, naming the constant" do
@@ -81,7 +81,7 @@ RSpec.describe "Proving::Async generated job classes" do
               class Service < ApplicationService
                 schema arguments: { type: "object", required: %w[house_id], properties: { house_id: { "type" => "integer" } } }
                 async { queue_as :sentinels }
-                def call = success(version: VERSION)
+                def call = complete(version: VERSION)
               end
             end
           end
@@ -164,7 +164,7 @@ RSpec.describe "Proving::Async generated job classes" do
       Proving::Async.module_eval(<<~RUBY, __FILE__, __LINE__ + 1)
         class #{name} < ApplicationService
           schema arguments: { type: "object" }
-          def call = success(name: "#{name}")
+          def call = complete(name: "#{name}")
         end
       RUBY
       Proving::Async.const_get(name)

@@ -46,8 +46,8 @@ module Citadel
       def call
         house = House.find(house_id)
 
-        failure(:"citadel.vault_sealed") if house.vault&.sealed?
-        failure(:"citadel.stacks_forbidden") if depth == "forbidden"
+        decline(:"citadel.vault_sealed") if house.vault&.sealed?
+        decline(:"citadel.stacks_forbidden") if depth == "forbidden"
 
         # Nested structure on purpose. On the other side this reads as
         # `result.data.house.vault.gold_dragons` — DataObject re-wraps nested
@@ -56,7 +56,7 @@ module Citadel
         #
         # Arrays of hashes are wrapped element-wise, so
         # `result.data.house.ravens.first.message` works too.
-        success(
+        complete(
           house: {
             id: house.id,
             name: house.name,

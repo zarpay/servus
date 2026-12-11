@@ -7,7 +7,7 @@
 # Features exercised:
 #   - A payload schema for the default failure payload
 #
-# Ravens::BroadcastDecree emits this with `on: :failure` and no `with:`, so
+# Ravens::BroadcastDecree emits this with `on: :decline` and no `with:`, so
 # the payload is the error itself: its code, kind, message and data.
 class DecreeUnheardEvent < Servus::Event
   schema payload: {

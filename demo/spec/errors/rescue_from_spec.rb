@@ -29,13 +29,13 @@ RSpec.describe "rescue_from" do
     subject(:result) { Citadel::ConsultRecords::Service.call(house_id: 999_999) }
 
     it "fails with the code, and the kind and message of its entry" do
-      expect(result).to be_service_failure(:record_not_found).with_message("No such record")
-      expect(result.error.kind).to eq(:not_found)
+      expect(result).to be_declined(:record_not_found).with_message("No such record")
+      expect(result.reason.kind).to eq(:not_found)
     end
 
     it "keeps the exception on the error" do
-      expect(result.error.cause).to be_a(ActiveRecord::RecordNotFound)
-      expect(result.error.cause.message).to include("Couldn't find House")
+      expect(result.reason.cause).to be_a(ActiveRecord::RecordNotFound)
+      expect(result.reason.cause.message).to include("Couldn't find House")
     end
   end
 
@@ -48,9 +48,9 @@ RSpec.describe "rescue_from" do
     # is timeout. The exception's own text is on the cause, not in the
     # message.
     it "fails with the code, of its entry's kind" do
-      expect(result).to be_service_failure(:upstream_timeout).with_message("The upstream did not answer in time")
-      expect(result).to be_service_failure(kind: :timeout)
-      expect(result.error.entry).to be_present
+      expect(result).to be_declined(:upstream_timeout).with_message("The upstream did not answer in time")
+      expect(result).to be_declined(kind: :timeout)
+      expect(result.reason.entry).to be_present
     end
 
     # `use:` names a catalog code. A kind in its place raises when the
@@ -63,17 +63,17 @@ RSpec.describe "rescue_from" do
         def call = raise(Timeout::Error)
       end)
 
-      expect { kindly.call }.to raise_error(Servus::Errors::UnknownCodeError, /:timeout is not a code.*It is a kind/)
+      expect { kindly.call }.to raise_error(Servus::Codes::UnknownCodeError, /:timeout is not a code.*It is a kind/)
     end
 
     it "keeps the exception on the error" do
-      expect(result.error.cause).to be_a(Timeout::Error)
-      expect(result.error.cause.message).to eq("no word from the Wall")
+      expect(result.reason.cause).to be_a(Timeout::Error)
+      expect(result.reason.cause.message).to eq("no word from the Wall")
     end
 
     # shared.yml gives `timeout` the status 504 in place of the default 408.
     it "is answered with the status this app gives the kind" do
-      expect(Servus::Failure.for(result).status).to eq(504)
+      expect(Servus::Error.for(result).status).to eq(504)
     end
   end
 
@@ -85,19 +85,19 @@ RSpec.describe "rescue_from" do
     # The block passed `message:`, which wins over the catalog's
     # "The record was invalid".
     it "fails with what the block returned" do
-      expect(result).to be_service_failure(:record_invalid)
-      expect(result.error.message).to eq("Name can't be blank and Standing is not included in the list")
+      expect(result).to be_declined(:record_invalid)
+      expect(result.reason.message).to eq("Name can't be blank and Standing is not included in the list")
     end
 
     # And `data:`, which record_invalid's entry declares as a list of strings.
     it "carries the data the block gave it" do
-      expect(result.error.data.errors).to eq(["Name can't be blank", "Standing is not included in the list"])
+      expect(result.reason.data.errors).to eq(["Name can't be blank", "Standing is not included in the list"])
     end
 
     # `failure` in the block is given the exception as the cause without
     # being asked.
     it "keeps the exception on the error" do
-      expect(result.error.cause).to be_a(ActiveRecord::RecordInvalid)
+      expect(result.reason.cause).to be_a(ActiveRecord::RecordInvalid)
     end
   end
 

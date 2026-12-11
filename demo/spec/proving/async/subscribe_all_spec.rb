@@ -97,7 +97,7 @@ RSpec.describe "Servus::Events::Bus.subscribe_all" do
     after { Rails.error.unsubscribe(error_subscriber) }
 
     it "does not reach the service that emitted" do
-      expect(call_banners).to be_service_success
+      expect(call_banners).to be_completed
     end
 
     it "does not stop the reactions" do

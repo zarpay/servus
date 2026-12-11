@@ -12,7 +12,7 @@
 #     (418) and one it has none for (499)
 #   - A `description` on every entry that must never reach a client. Each one
 #     starts with "SECRET" so a spec can look for it in every response body.
-#   - Groups nested two deep, for on.failure by group
+#   - Groups nested two deep, for on.decline by group
 #   - Data, interpolated into a message
 
 kinds:
@@ -23,7 +23,7 @@ kinds:
   # has no name for, as nginx uses it for a client that closed the request.
   sworn_silence: 499
 
-errors:
+codes:
   proving_http:
     # -------------------------------------------------------------------------
     # One code per kind: proving_http.kinds.<kind> is of kind <kind>. Every

@@ -57,7 +57,7 @@ module Proving
         lazily :crown_vault, finds: Vault
 
         def call
-          failure(:"proving_services.tithe.vault_sealed", data: { house: vault.house.name }) if vault.sealed?
+          decline(:"proving_services.tithe.vault_sealed", data: { house: vault.house.name }) if vault.sealed?
 
           Vault.transaction(requires_new: true) do
             crown_vault.deposit!(tithe)
@@ -70,7 +70,7 @@ module Proving
             crown_vault.ledger_entries.create!(amount: tithe, direction: "credit", memo: memo)
           end
 
-          success(vault_id: vault.id, paid: tithe, balance: vault.gold_dragons)
+          complete(vault_id: vault.id, paid: tithe, balance: vault.gold_dragons)
         end
       end
     end

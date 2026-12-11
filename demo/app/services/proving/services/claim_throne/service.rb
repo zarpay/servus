@@ -55,7 +55,7 @@ module Proving
             then: { required: %w[ruler] },
             else: { required: %w[reason] }
           },
-          failure: {
+          decline: {
             type: "object",
             required: %w[code],
             properties: { code: { "enum" => CODES } },
@@ -71,22 +71,22 @@ module Proving
 
         def call
           if claimant.attainted?
-            failure(:"proving_services.throne.claimant_attainted", data: { house: claimant.name })
+            decline(:"proving_services.throne.claimant_attainted", data: { house: claimant.name })
           end
           contest! if rival
 
-          return success(crowned: false, reason: "House #{claimant.name} keeps to its lands") if claimant.standing == "neutral"
+          return complete(crowned: false, reason: "House #{claimant.name} keeps to its lands") if claimant.standing == "neutral"
 
-          success(crowned: true, ruler: claimant.name)
+          complete(crowned: true, ruler: claimant.name)
         end
 
         private
 
         def contest!
           data = { house: claimant.name, rival: rival.name }
-          failure(:"proving_services.throne.claim_contested", data: data) if rival.standing == "loyal"
+          decline(:"proving_services.throne.claim_contested", data: data) if rival.standing == "loyal"
 
-          failure(
+          decline(
             :"proving_services.throne.claim_contested",
             data: data,
             message: "House #{rival.name} rises in open rebellion against House #{claimant.name}"

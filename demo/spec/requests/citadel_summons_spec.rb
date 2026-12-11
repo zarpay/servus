@@ -8,8 +8,8 @@ require "rails_helper"
 #
 # Features exercised:
 #   - call_service without a block, returning the data of a success
-#   - call_service without a block, raising a failure as Servus::Failure
-#   - A second call_service, with on.success, run only after the first succeeded
+#   - call_service without a block, raising a failure as Servus::Error
+#   - A second call_service, with on.complete, run only after the first succeeded
 #
 # -----------------------------------------------------------------------------
 # One service after another
@@ -17,14 +17,14 @@ require "rails_helper"
 #
 # The action consults a house's records and then summons the maester. The
 # first call_service has no block: it returns the data of a success, and
-# raises Servus::Failure for a failure, so the second call is never reached.
+# raises Servus::Error for a failure, so the second call is never reached.
 RSpec.describe "POST /citadel/houses/:house_id/summons" do
   let(:house) { create(:house) }
 
   describe "when the whole chain succeeds" do
     before { create(:vault, house: house) }
 
-    # SummonMaester returns success(nil), so on.success answers with a status
+    # SummonMaester returns complete(nil), so on.complete answers with a status
     # and no body.
     it "responds 202 with no body" do
       post "/citadel/houses/#{house.id}/summons"
@@ -48,7 +48,7 @@ RSpec.describe "POST /citadel/houses/:house_id/summons" do
       expect { post "/citadel/houses/#{house.id}/summons" }.not_to change(Raven, :count)
     end
 
-    # call_service with no block raises Servus::Failure, and ApiController
+    # call_service with no block raises Servus::Error, and ApiController
     # answers it as it answers any failure an action did not handle.
     it "raises the first service's failure" do
       post "/citadel/houses/#{house.id}/summons"

@@ -10,7 +10,7 @@ require "rails_helper"
 #   - Guard.enforce!, ending the running service from `call` and from a
 #     private method the service calls
 #   - Guard.passes?, answering true or false and ending nothing
-#   - Guard.enforce! outside a service, raising Servus::Failure
+#   - Guard.enforce! outside a service, raising Servus::Error
 #   - The catalog code and kind a failed guard carries out to the caller
 #   - A guard failure being an ordinary failure
 #   - `schema arguments:` on a guard: arguments checked before it is built,
@@ -36,7 +36,7 @@ RSpec.describe "guards" do
       def call
         SufficientGoldGuard.enforce!(vault: vault, amount: amount)
         vault.update!(gold_dragons: vault.gold_dragons - amount)
-        success(moved: amount)
+        complete(moved: amount)
       end
     end)
   end
@@ -53,7 +53,7 @@ RSpec.describe "guards" do
 
       def call
         LoyalHouseGuard.enforce!(house: house)
-        success(acted: true)
+        complete(acted: true)
       end
     end)
   end
@@ -62,14 +62,14 @@ RSpec.describe "guards" do
     let(:vault) { create(:vault, gold_dragons: 100) }
 
     it "lets the service proceed when the vault holds enough" do
-      expect(gold_service.call(vault: vault, amount: 50)).to be_service_success
+      expect(gold_service.call(vault: vault, amount: 50)).to be_completed
       expect(vault.reload.gold_dragons).to eq(50)
     end
 
     it "ends the service when it does not" do
       result = gold_service.call(vault: vault, amount: 500)
 
-      expect(result).to be_service_failure(:"treasury.insufficient_gold")
+      expect(result).to be_declined(:"treasury.insufficient_gold")
       expect(vault.reload.gold_dragons).to eq(100)
     end
 
@@ -77,7 +77,7 @@ RSpec.describe "guards" do
     # gave `failure`, and the kind the catalog gives that code. A controller
     # answers from those without knowing anything about vaults.
     it "carries its catalog code and kind on the error" do
-      error = gold_service.call(vault: vault, amount: 500).error
+      error = gold_service.call(vault: vault, amount: 500).reason
 
       expect(error.code).to eq(:"treasury.insufficient_gold")
       expect(error.kind).to eq(:unprocessable)
@@ -89,7 +89,7 @@ RSpec.describe "guards" do
     it "fills the catalog message with the guard's data" do
       result = gold_service.call(vault: vault, amount: 500)
 
-      expect(result).to be_service_failure(:"treasury.insufficient_gold")
+      expect(result).to be_declined(:"treasury.insufficient_gold")
         .with_message("Vault holds 100 dragons, needs 500")
         .with_data(balance: 100, needed: 500)
     end
@@ -100,10 +100,10 @@ RSpec.describe "guards" do
       plain = stub_const("GuardSpec::PlainFailure", Class.new(Servus::Base) do
         schema arguments: { type: "object" }
 
-        def call = failure(:"treasury.insufficient_gold", data: { balance: 100, needed: 500 })
+        def call = decline(:"treasury.insufficient_gold", data: { balance: 100, needed: 500 })
       end)
 
-      expect(gold_service.call(vault: vault, amount: 500).error.to_h).to eq(plain.call.error.to_h)
+      expect(gold_service.call(vault: vault, amount: 500).reason.to_h).to eq(plain.call.reason.to_h)
     end
   end
 
@@ -122,7 +122,7 @@ RSpec.describe "guards" do
 
         def call
           vouch!
-          success(vouched: true)
+          complete(vouched: true)
         end
 
         private
@@ -134,11 +134,11 @@ RSpec.describe "guards" do
     end
 
     it "ends the service, which goes no further" do
-      expect(service.call(house: create(:house, :rebellious))).to be_service_failure(:disloyal_house)
+      expect(service.call(house: create(:house, :rebellious))).to be_declined(:disloyal_house)
     end
 
     it "lets the service carry on when the guard passes" do
-      expect(service.call(house: create(:house))).to be_service_success
+      expect(service.call(house: create(:house))).to be_completed
     end
   end
 
@@ -162,14 +162,14 @@ RSpec.describe "guards" do
         }
 
         def call
-          success(enough: SufficientGoldGuard.passes?(vault: vault, amount: 1),
+          complete(enough: SufficientGoldGuard.passes?(vault: vault, amount: 1),
                   plenty: SufficientGoldGuard.passes?(vault: vault, amount: 10_000))
         end
       end)
 
       result = checker.call(vault: vault)
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(result.data.to_h).to eq(enough: true, plenty: false)
     end
   end
@@ -179,14 +179,14 @@ RSpec.describe "guards" do
   describe "enforce! outside a service" do
     let(:vault) { create(:vault, gold_dragons: 1) }
 
-    it "raises Servus::Failure with the guard's error" do
+    it "raises Servus::Error with the guard's error" do
       expect { SufficientGoldGuard.enforce!(vault: vault, amount: 999) }
-        .to raise_service_failure(:"treasury.insufficient_gold", kind: :unprocessable)
+        .to raise_service_error(:"treasury.insufficient_gold", kind: :unprocessable)
     end
 
     it "raises the Failure subclass of the error's kind, with its status" do
       expect { SufficientGoldGuard.enforce!(vault: vault, amount: 999) }
-        .to raise_error(Servus::Failure::Unprocessable) { |failure| expect(failure.status).to eq(422) }
+        .to raise_error(Servus::Error::Unprocessable) { |failure| expect(failure.status).to eq(422) }
     end
 
     it "returns nil when the guard passes" do
@@ -196,33 +196,33 @@ RSpec.describe "guards" do
 
   describe "LoyalHouseGuard" do
     it "passes for a loyal house" do
-      expect(house_service.call(house: create(:house))).to be_service_success
+      expect(house_service.call(house: create(:house))).to be_completed
     end
 
     it "fails for a rebellious one" do
       result = house_service.call(house: create(:house, :rebellious))
 
-      expect(result).to be_service_failure(:disloyal_house)
+      expect(result).to be_declined(:disloyal_house)
     end
 
     # disloyal_house has no message in the catalog. The text below lives in
-    # config/locales/en.yml under servus.errors.disloyal_house, not in the
+    # config/locales/en.yml under servus.codes.disloyal_house, not in the
     # guard or the catalog.
     it "resolves its message through I18n with interpolation" do
       house = create(:house, :rebellious, name: "Greyjoy")
       result = house_service.call(house: house)
 
-      expect(result.error.message)
+      expect(result.reason.message)
         .to eq("House Greyjoy is rebellious; only loyal houses may move gold")
     end
 
     # The guard says which code; the catalog says that code is `forbidden`.
     # Nothing in the guard mentions a status.
     it "is forbidden, a kind the catalog gives its code" do
-      error = house_service.call(house: create(:house, :rebellious)).error
+      error = house_service.call(house: create(:house, :rebellious)).reason
 
       expect(error.kind).to eq(:forbidden)
-      expect(Servus::Errors.catalog.kinds.status(error.kind)).to eq(403)
+      expect(Servus::Codes.catalog.kinds.status(error.kind)).to eq(403)
     end
   end
 
@@ -262,8 +262,8 @@ RSpec.describe "guards" do
       guard = SufficientGoldGuard.send(:new, vault: vault, amount: 1)
 
       expect(guard).to respond_to(:verify)
-      expect(guard).not_to respond_to(:failure)
-      expect { guard.failure(:"treasury.insufficient_gold") }.to raise_error(NoMethodError, /private/)
+      expect(guard).not_to respond_to(:decline)
+      expect { guard.decline(:"treasury.insufficient_gold") }.to raise_error(NoMethodError, /private/)
     end
   end
 end

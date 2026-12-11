@@ -53,7 +53,7 @@ RSpec.describe Citadel::ConsultRecords::Service do
   # so whatever the service returns is the result.
   it "has no result schema" do
     expect(described_class.schema_for(:result)).to be_nil
-    expect(described_class.call(house_id: house.id)).to be_service_success
+    expect(described_class.call(house_id: house.id)).to be_completed
   end
 
   describe "the failures" do
@@ -63,14 +63,14 @@ RSpec.describe Citadel::ConsultRecords::Service do
 
       result = described_class.call(house_id: house.id)
 
-      expect(result).to be_service_failure(:"citadel.vault_sealed")
+      expect(result).to be_declined(:"citadel.vault_sealed")
       expect(result.data).to be_nil
     end
 
     # Every failure names a catalog code. The kind and the message come from
     # the entry.
     it "fails with citadel.stacks_forbidden for the forbidden stacks" do
-      error = described_class.call(house_id: house.id, depth: "forbidden").error
+      error = described_class.call(house_id: house.id, depth: "forbidden").reason
 
       expect(error.code).to eq(:"citadel.stacks_forbidden")
       expect(error.kind).to eq(:forbidden)
@@ -78,7 +78,7 @@ RSpec.describe Citadel::ConsultRecords::Service do
     end
 
     it "fails with :record_not_found for a house that does not exist" do
-      expect(described_class.call(house_id: 999_999)).to be_service_failure(:record_not_found)
+      expect(described_class.call(house_id: 999_999)).to be_declined(:record_not_found)
     end
   end
 end

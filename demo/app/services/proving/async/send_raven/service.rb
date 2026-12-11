@@ -51,7 +51,7 @@ module Proving
             dispatched_at: Time.current
           )
 
-          success(raven_id: raven.id, context: Servus.context.to_h)
+          complete(raven_id: raven.id, context: Servus.context.to_h)
         end
       end
     end

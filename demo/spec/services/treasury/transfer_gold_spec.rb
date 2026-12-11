@@ -29,7 +29,7 @@ RSpec.describe Treasury::TransferGold::Service do
     subject(:result) { transfer(250) }
 
     it "returns a successful Response" do
-      expect(result).to be_service_success
+      expect(result).to be_completed
     end
 
     it "moves the gold" do
@@ -79,7 +79,7 @@ RSpec.describe Treasury::TransferGold::Service do
     it "refuses to move gold for a rebellious house" do
       from_house.update!(standing: "rebellious")
 
-      expect(transfer(10)).to be_service_failure(:"treasury.house_rebellious", kind: :forbidden)
+      expect(transfer(10)).to be_declined(:"treasury.house_rebellious", kind: :forbidden)
         .with_data(name: from_house.name)
     end
 
@@ -87,19 +87,19 @@ RSpec.describe Treasury::TransferGold::Service do
     it "moves gold for a neutral house" do
       from_house.update!(standing: "neutral")
 
-      expect(transfer(10)).to be_service_success
+      expect(transfer(10)).to be_completed
     end
 
     it "refuses to move gold out of a sealed vault" do
       from_vault.update!(sealed: true)
 
-      expect(transfer(10)).to be_service_failure(:"treasury.vault_sealed", kind: :conflict)
+      expect(transfer(10)).to be_declined(:"treasury.vault_sealed", kind: :conflict)
         .with_message("A sealed vault moves no gold")
     end
 
     # SufficientGoldGuard.enforce!, a guard other services share.
     it "refuses to move more gold than the vault holds" do
-      expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold")
+      expect(transfer(99_999)).to be_declined(:"treasury.insufficient_gold")
     end
 
     # The matcher takes what `error.matches?` takes: the full code, the
@@ -107,15 +107,15 @@ RSpec.describe Treasury::TransferGold::Service do
     it "matches the failure by full code, group or kind" do
       result = transfer(99_999)
 
-      expect(result).to be_service_failure(:"treasury.insufficient_gold")
-      expect(result).to be_service_failure(:treasury)
-      expect(result).to be_service_failure(kind: :unprocessable)
+      expect(result).to be_declined(:"treasury.insufficient_gold")
+      expect(result).to be_declined(:treasury)
+      expect(result).to be_declined(kind: :unprocessable)
     end
 
     # A guard's message comes from its catalog entry, filled with the data
     # the guard gives `failure`.
     it "carries the catalog message, filled with the guard's data" do
-      expect(transfer(99_999)).to be_service_failure(:"treasury.insufficient_gold")
+      expect(transfer(99_999)).to be_declined(:"treasury.insufficient_gold")
         .with_message("Vault holds 1000 dragons, needs 99999")
     end
 
@@ -133,19 +133,19 @@ RSpec.describe Treasury::TransferGold::Service do
     before { from_house.update!(attainted: true) }
 
     it "fails with the catalog code" do
-      expect(result).to be_service_failure(:"treasury.house_attainted")
+      expect(result).to be_declined(:"treasury.house_attainted")
     end
 
     # The entry's data schema requires `name`, and its message interpolates it.
     it "carries the data its catalog entry declares" do
-      expect(result).to be_service_failure(:"treasury.house_attainted").with_data(name: from_house.name)
-      expect(result.error.message).to eq("House #{from_house.name} is attainted and may not move gold")
+      expect(result).to be_declined(:"treasury.house_attainted").with_data(name: from_house.name)
+      expect(result.reason.message).to eq("House #{from_house.name} is attainted and may not move gold")
     end
 
-    # `attainted` is a kind this app adds in config/servus/errors/shared.yml.
+    # `attainted` is a kind this app adds in config/servus/codes/shared.yml.
     it "has the custom kind, which the catalog answers with a 451" do
-      expect(result.error.kind).to eq(:attainted)
-      expect(Servus::Errors.catalog.kinds.status(:attainted)).to eq(451)
+      expect(result.reason.kind).to eq(:attainted)
+      expect(Servus::Codes.catalog.kinds.status(:attainted)).to eq(451)
     end
 
     it "leaves the gold where it was" do
@@ -159,19 +159,19 @@ RSpec.describe Treasury::TransferGold::Service do
     # Inherited from ApplicationService. Without it, the RecordNotFound raised
     # by `Vault.find` would escape and 500 the request.
     it "turns a missing record into a :record_not_found failure" do
-      expect(result).to be_service_failure(:record_not_found)
+      expect(result).to be_declined(:record_not_found)
     end
 
     # The kind is what a controller turns into a status.
     it "carries the not_found kind through to the caller" do
-      expect(result.error.kind).to eq(:not_found)
+      expect(result.reason.kind).to eq(:not_found)
     end
 
     # The message comes from the catalog, so the exception's text does not
     # leak to a client. The exception itself is kept for logging.
     it "keeps the exception as the error's cause" do
-      expect(result.error.message).to eq("No such record")
-      expect(result.error.cause).to be_a(ActiveRecord::RecordNotFound)
+      expect(result.reason.message).to eq("No such record")
+      expect(result.reason.cause).to be_a(ActiveRecord::RecordNotFound)
     end
   end
 
@@ -194,8 +194,8 @@ RSpec.describe Treasury::TransferGold::Service do
     # The shape of a failure's data is declared per code, in the error
     # catalog, so this service needs no failure schema of its own.
     it "leaves failure data to the catalog" do
-      expect(described_class).not_to have_schema(:failure)
-      expect(Servus::Errors.catalog[:"treasury.house_attainted"].data).to include("required" => ["name"])
+      expect(described_class).not_to have_schema(:decline)
+      expect(Servus::Codes.catalog[:"treasury.house_attainted"].data).to include("required" => ["name"])
     end
 
     # Refs are resolved when the schema is read, so what validation sees is a

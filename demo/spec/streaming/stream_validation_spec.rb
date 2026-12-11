@@ -136,9 +136,9 @@ RSpec.describe "stream validation" do
             out << "a raven over the Neck"
 
             case ending
-            when "code" then failure(:"ravens.unreachable", data: { destination: "the Wall" })
-            when "message" then failure(:upstream_timeout, message: "The rookery fell silent")
-            when "bad_data" then failure(:"ravens.unreachable", data: {})
+            when "code" then decline(:"ravens.unreachable", data: { destination: "the Wall" })
+            when "message" then decline(:upstream_timeout, message: "The rookery fell silent")
+            when "bad_data" then decline(:"ravens.unreachable", data: {})
             end
 
             out << "never written"
@@ -156,7 +156,7 @@ RSpec.describe "stream validation" do
     end
 
     it "fails with a catalog code, its data and its message" do
-      error = read("code").error
+      error = read("code").reason
 
       expect(error.code).to eq(:"ravens.unreachable")
       expect(error.data.destination).to eq("the Wall")
@@ -164,7 +164,7 @@ RSpec.describe "stream validation" do
     end
 
     it "fails with a message of its own in place of the catalog's" do
-      error = read("message").error
+      error = read("message").reason
 
       expect(error.code).to eq(:upstream_timeout)
       expect(error.kind).to eq(:timeout)

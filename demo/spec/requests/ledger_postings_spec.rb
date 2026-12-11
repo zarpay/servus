@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - call_service returning the value of on.success
+#   - call_service returning the value of on.complete
 #   - call_service returning the value of a failure handler that did not render
 #   - A handler that renders ending the action
 #   - after_action running all the same
@@ -37,9 +37,9 @@ RSpec.describe "POST /ledger/vaults/:vault_id/postings" do
       expect(response).to have_http_status(:created)
     end
 
-    # on.success(&:entry) returned one part of the data, and that is what
+    # on.complete(&:entry) returned one part of the data, and that is what
     # call_service handed back to the action.
-    it "renders the value on.success returned" do
+    it "renders the value on.complete returned" do
       expect(response.parsed_body["entry"]).to include("direction" => "debit", "amount" => 50)
     end
 
@@ -49,7 +49,7 @@ RSpec.describe "POST /ledger/vaults/:vault_id/postings" do
   end
 
   describe "when the optional step fails with the failure it allows" do
-    # on.failure(:"citadel.vault_sealed") { nil } does not render. Its value comes back
+    # on.decline(:"citadel.vault_sealed") { nil } does not render. Its value comes back
     # from call_service and the action carries on to its own render.
     before do
       vault.update!(sealed: true)
@@ -79,7 +79,7 @@ RSpec.describe "POST /ledger/vaults/:vault_id/postings" do
 
   describe "when a handler renders" do
     # An amount of zero passes the schema and fails the model, which the
-    # service turns into ledger.invalid_entry. on.failure(:"ledger.invalid_entry")
+    # service turns into ledger.invalid_entry. on.decline(:"ledger.invalid_entry")
     # matches its code and renders.
     it "answers with what the handler rendered" do
       post_entry(amount: 0)

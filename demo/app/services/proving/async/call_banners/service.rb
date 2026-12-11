@@ -12,7 +12,7 @@ module Proving
       # the host, sending ravens) is an event's reaction, run in a job.
       #
       # Features exercised:
-      #   - `emits` on :success, :failure and :error!
+      #   - `emits` on :complete, :decline and :error!
       #   - the default payload (result.data), a block, and `with:` a method
       #   - `if:` and `unless:`, each as a lambda and as a Symbol
       #   - a failure that emits nothing, because its condition is not met
@@ -58,30 +58,30 @@ module Proving
         )
 
         # The default payload: on success it is result.data, as a Hash.
-        emits :proving_async_banners_called, on: :success
+        emits :proving_async_banners_called, on: :complete
 
         # A lambda condition and a block payload. The block runs in the
         # service instance, so it can read the arguments as well as the
         # result. The event's name was inferred from
         # Proving::Async::HostAssembledEvent: the namespace is dropped.
         emits :host_assembled_event,
-              on: :success,
+              on: :complete,
               if: ->(result) { result.data.swords >= 1_000 } do |result|
           { house_id: house_id, message: "A host of #{result.data.swords} swords has assembled" }
         end
 
         # A Symbol condition with `unless:`, and `with:` a method.
-        emits :proving_async_quiet_muster, on: :success, unless: :proclaimed?, with: :quiet_payload
+        emits :proving_async_quiet_muster, on: :complete, unless: :proclaimed?, with: :quiet_payload
 
         # A failure. `if:` keeps it to the one failure the event is about: a
         # missing house is a failure too, but it is not a refused muster.
-        emits :proving_async_muster_refused, on: :failure, if: :short_of_swords?, with: :refusal_payload
+        emits :proving_async_muster_refused, on: :decline, if: :short_of_swords?, with: :refusal_payload
 
         # An `error!`. The event is emitted before the exception leaves the
         # call, so a subscriber hears of it even though the caller gets an
         # exception rather than a response.
         emits :proving_async_muster_forbidden, on: :error! do |result|
-          { house_id: house_id, code: result.error.code.to_s }
+          { house_id: house_id, code: result.reason.code.to_s }
         end
 
         def call
@@ -92,10 +92,10 @@ module Proving
           error!(:"proving_async.banners_forbidden") if house.attainted?
 
           if swords < MINIMUM_SWORDS
-            failure(:"proving_async.too_few_swords", data: { house: house.name, swords: swords })
+            decline(:"proving_async.too_few_swords", data: { house: house.name, swords: swords })
           end
 
-          success(house_id: house.id, swords: swords, banners: swords.fdiv(SWORDS_PER_BANNER).ceil)
+          complete(house_id: house.id, swords: swords, banners: swords.fdiv(SWORDS_PER_BANNER).ceil)
         end
 
         private
@@ -110,11 +110,11 @@ module Proving
         end
 
         def short_of_swords?(result)
-          result.error.matches?(:"proving_async.too_few_swords")
+          result.reason.matches?(:"proving_async.too_few_swords")
         end
 
         def refusal_payload(result)
-          { house_id: house_id, swords: swords, message: result.error.message }
+          { house_id: house_id, swords: swords, message: result.reason.message }
         end
       end
     end

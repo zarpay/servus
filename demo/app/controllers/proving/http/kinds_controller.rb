@@ -7,8 +7,8 @@ module Proving
     # =========================================================================
     #
     # Features exercised:
-    #   - call_service with no block: a failure raises Servus::Failure
-    #   - ApiController's rescue_from Servus::Failure answering with the
+    #   - call_service with no block: a failure raises Servus::Error
+    #   - ApiController's rescue_from Servus::Error answering with the
     #     status of the kind, for every kind the catalog has
     #   - error! in a service, raised through call_service
     #

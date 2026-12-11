@@ -9,7 +9,7 @@ require "rails_helper"
 # Features exercised:
 #   - lazily with `by:` a column other than the primary key
 #   - lazily with an Array, resolving to a relation rather than an Array
-#   - success(nil)
+#   - complete(nil)
 RSpec.describe Citadel::SummonMaester::Service do
   let!(:house) { create(:house, name: "House Tarly") }
 
@@ -17,14 +17,14 @@ RSpec.describe Citadel::SummonMaester::Service do
     # `by: :name` resolves through find_by! rather than find. Useful when the
     # caller knows a name — a webhook, a CLI — rather than a database id.
     it "finds the record by the named column" do
-      expect(described_class.call(house: "House Tarly")).to be_service_success
+      expect(described_class.call(house: "House Tarly")).to be_completed
       expect(Raven.last.house).to eq(house)
     end
 
     it "reports an unknown key as a :record_not_found failure" do
       result = described_class.call(house: "House Nobody")
 
-      expect(result).to be_service_failure(:record_not_found)
+      expect(result).to be_declined(:record_not_found)
     end
   end
 
@@ -44,18 +44,18 @@ RSpec.describe Citadel::SummonMaester::Service do
     it "silently omits ids that do not exist, rather than raising" do
       result = described_class.call(house: house.name, witnesses: [witnesses.first.id, 999_999])
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(Raven.last.message).to include("before 1 witness(es)")
     end
   end
 
-  describe "success(nil)" do
+  describe "complete(nil)" do
     subject(:result) { described_class.call(house: house.name) }
 
     # A service that acts but has nothing to return. Still a success; `data` is
     # just nil.
     it "is still a success" do
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(result).to be_success
     end
 

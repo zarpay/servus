@@ -44,7 +44,7 @@ module Proving
         def call
           self.class.call_async(house: house, onward: onward - 1) if onward.to_i.positive?
 
-          success(house_name: house.name, context: Servus.context.to_h)
+          complete(house_name: house.name, context: Servus.context.to_h)
         end
       end
     end

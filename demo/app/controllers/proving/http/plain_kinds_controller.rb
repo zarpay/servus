@@ -8,7 +8,7 @@ module Proving
     #
     # Features exercised:
     #   - call_service in a regular ActionController::Base controller
-    #   - No rescue_from at all: Rails answers an unhandled Servus::Failure
+    #   - No rescue_from at all: Rails answers an unhandled Servus::Error
     #     with the status of its kind, because the railtie registered every
     #     kind's subclass in ActionDispatch::ExceptionWrapper.rescue_responses
     #   - Servus::InvalidArgumentsError answered by Rails with a 422

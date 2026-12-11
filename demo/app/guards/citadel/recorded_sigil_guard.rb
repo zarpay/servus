@@ -18,7 +18,7 @@ module Citadel
     }
 
     def verify
-      failure(:"citadel.sigil_unrecorded") if house.sigil.blank?
+      decline(:"citadel.sigil_unrecorded") if house.sigil.blank?
     end
   end
 end

@@ -9,9 +9,9 @@ require "rails_helper"
 # Features exercised:
 #   - CollectTithes (which calls PayTithe once per vault) from a real route
 #   - A failure passed through by the composing service, handled by
-#     `on.failure` with a group (`proving_services.tithe`)
+#     `on.decline` with a group (`proving_services.tithe`)
 #   - A failure the action does not handle, answered by ApiController's
-#     `rescue_from Servus::Failure` with the status of its kind
+#     `rescue_from Servus::Error` with the status of its kind
 #   - `error!` in the called service, answered the same way, every write
 #     rolled back
 #   - Arguments that break the schema: a 422
@@ -39,7 +39,7 @@ RSpec.describe "Proving::Services tithes" do
   describe "a sealed vault" do
     before { tully.update!(sealed: true) }
 
-    it "is handled by the action's on.failure for the group" do
+    it "is handled by the action's on.decline for the group" do
       collect
 
       expect(response).to have_http_status(:unprocessable_content)

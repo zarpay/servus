@@ -7,7 +7,7 @@ require "rails_helper"
 # =============================================================================
 #
 # Features exercised:
-#   - on.success and on.failure answering per format
+#   - on.complete and on.decline answering per format
 #   - A failure handler with no branch for the request's format
 #   - A custom kind's status, answered by Rails
 #

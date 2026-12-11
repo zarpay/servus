@@ -19,7 +19,7 @@
 # what it infers: `GoldTransferredEvent` becomes `:gold_transferred_event` — the
 # `Event` suffix is NOT stripped. That is why the emitting service writes
 #
-#     emits :gold_transferred_event, on: :success
+#     emits :gold_transferred_event, on: :complete
 #
 # and not `:gold_transferred`. Getting this wrong is quiet: with
 # `require_event_payload_schema` off, an emission naming an unregistered event

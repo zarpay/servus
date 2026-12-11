@@ -43,7 +43,7 @@ RSpec.describe "Proving::Services: streams" do
     subject(:result) { roll_call.call }
 
     it "is a success whose data is a Servus::Stream" do
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(result.data).to be_a(Servus::Stream)
     end
 
@@ -58,7 +58,7 @@ RSpec.describe "Proving::Services: streams" do
     it "has no error" do
       result.data.to_a
 
-      expect(result.data.error).to be_nil
+      expect(result.data.reason).to be_nil
     end
 
     it "is Enumerable" do
@@ -95,20 +95,20 @@ RSpec.describe "Proving::Services: streams" do
     let(:stream) { roll_call.call.data }
 
     it "is still a success when called: nothing has run yet" do
-      expect(roll_call.call).to be_service_success
+      expect(roll_call.call).to be_completed
     end
 
     it "yields the values written before it, and stops" do
       expect(stream.to_a.map { |value| value[:house] }).to eq(%w[Greyjoy])
     end
 
-    it "puts the failure on stream.error" do
+    it "puts the failure on stream.reason" do
       stream.to_a
 
-      expect(stream.error).to be_a(Servus::Error)
-      expect(stream.error.code).to eq(:"proving_services.roll_call.deserter")
-      expect(stream.error.message).to eq("House Reyne did not answer the roll")
-      expect(stream.error.data.house).to eq("Reyne")
+      expect(stream.reason).to be_a(Servus::Reason)
+      expect(stream.reason.code).to eq(:"proving_services.roll_call.deserter")
+      expect(stream.reason.message).to eq("House Reyne did not answer the roll")
+      expect(stream.reason.data.house).to eq("Reyne")
     end
 
     it "raises nothing to the reader" do
@@ -121,22 +121,22 @@ RSpec.describe "Proving::Services: streams" do
 
       stream.to_a
 
-      expect(stream.error).to be_nil
+      expect(stream.reason).to be_nil
     end
 
     it "checks the failure's data against the catalog, raising to the reader" do
-      klass = service { def call = stream { |out| out << 1; failure(:"proving_services.roll_call.deserter", data: { house: 1 }) } }
+      klass = service { def call = stream { |out| out << 1; decline(:"proving_services.roll_call.deserter", data: { house: 1 }) } }
 
       expect { klass.call.data.to_a }.to raise_error(Servus::InvalidResultError, /proving_services.roll_call.deserter/)
     end
   end
 
   describe "exceptions in a stream" do
-    it "error! raises Servus::Failure to the reader, after the values before it" do
+    it "error! raises Servus::Error to the reader, after the values before it" do
       klass = service { def call = stream { |out| out << 1; error!(:"proving_services.tithe.crown_vault_sealed") } }
       read = []
 
-      expect { klass.call.data.each { |value| read << value } }.to raise_error(Servus::Failure::Internal)
+      expect { klass.call.data.each { |value| read << value } }.to raise_error(Servus::Error::Internal)
       expect(read).to eq([1])
     end
 
@@ -145,13 +145,13 @@ RSpec.describe "Proving::Services: streams" do
       stream = klass.call.data
 
       expect(stream.to_a).to eq([1])
-      expect(stream.error.code).to eq(:record_not_found)
-      expect(stream.error.cause).to be_a(ActiveRecord::RecordNotFound)
+      expect(stream.reason.code).to eq(:record_not_found)
+      expect(stream.reason.cause).to be_a(ActiveRecord::RecordNotFound)
     end
 
     it "one a rescue_from block answers with a success is raised, as a stream cannot succeed early" do
       klass = service do
-        rescue_from(KeyError) { |_exception| success(recovered: true) }
+        rescue_from(KeyError) { |_exception| complete(recovered: true) }
         def call = stream { |out| out << 1; {}.fetch(:raven) }
       end
 
@@ -172,7 +172,7 @@ RSpec.describe "Proving::Services: streams" do
       stream = klass.call.data
 
       expect { stream.each { |_value| raise KeyError, "the reader's own" } }.to raise_error(KeyError, "the reader's own")
-      expect(stream.error).to be_nil
+      expect(stream.reason).to be_nil
     end
   end
 

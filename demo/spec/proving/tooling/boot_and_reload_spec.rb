@@ -60,9 +60,9 @@ RSpec.describe "Proving::Tooling boot and reload" do
             .all? { |s| s.module_parent.const_defined?("\#{s.name.demodulize}Job", false) },
           event: Servus::Events::Bus.event_for(:proclamation_read_event)&.name,
           events: Servus::Events::Bus.registered_events.size,
-          catalog_files: Servus::Errors.files.map { |file| File.basename(file) }.sort,
-          seal_broken: Servus::Errors.catalog[:"proving.tooling.seal_broken"]&.kind,
-          conflict_status: ActionDispatch::ExceptionWrapper.rescue_responses["Servus::Failure::Conflict"],
+          catalog_files: Servus::Codes.files.map { |file| File.basename(file) }.sort,
+          seal_broken: Servus::Codes.catalog[:"proving.tooling.seal_broken"]&.kind,
+          conflict_status: ActionDispatch::ExceptionWrapper.rescue_responses["Servus::Error::Conflict"],
           invalid_arguments_status: ActionDispatch::ExceptionWrapper.rescue_responses["Servus::InvalidArgumentsError"],
           controller_has_call_service: Proving::Tooling::VaultsController.private_method_defined?(:call_service) ||
             Proving::Tooling::VaultsController.method_defined?(:call_service),
@@ -173,12 +173,12 @@ RSpec.describe "Proving::Tooling boot and reload" do
 
         event_class = Servus::Events::Bus.event_for(:proclamation_read_event)
         probe = Class.new(ApplicationService) do
-          emits :proclamation_read_event, on: :success
-          def call = success(vault_id: 1, proclamation: "Again")
+          emits :proclamation_read_event, on: :complete
+          def call = complete(vault_id: 1, proclamation: "Again")
         end
         Proving::Tooling.const_set(:Probe, probe)
         emitted = begin
-          Proving::Tooling::Probe.call.success? && "emitted"
+          Proving::Tooling::Probe.call.completed? && "emitted"
         rescue => e
           e.class.name
         end
@@ -264,7 +264,7 @@ RSpec.describe "Proving::Tooling boot and reload" do
               module Scribe
                 class Service < ApplicationService
                   schema arguments: { type: "object", required: %w[words], properties: { words: { "type" => "string", "minLength" => #{min_length} } } }
-                  def call = success(words: words)
+                  def call = complete(words: words)
                 end
               end
             end
@@ -281,20 +281,20 @@ RSpec.describe "Proving::Tooling boot and reload" do
         app.write(scribe, scribe_source(10))
 
         result = app.runner(<<~RUBY, env: development)
-          attempt = -> { Proving::Tooling::Scribe::Service.call(words: "ink").success? rescue $!.class.name }
+          attempt = -> { Proving::Tooling::Scribe::Service.call(words: "ink").completed? rescue $!.class.name }
           guard = -> { Proving::Tooling::PurseWeightGuard.passes?(held: 1, needed: 2) }
-          before = { scribe: attempt.(), guard: guard.(), code: Servus::Errors.catalog[:"proving.tooling.ink_spilled"].nil? }
+          before = { scribe: attempt.(), guard: guard.(), code: Servus::Codes.catalog[:"proving.tooling.ink_spilled"].nil? }
 
           root = Rails.root
           File.write(root.join(#{scribe.inspect}), #{scribe_source(1).inspect})
           guard_file = root.join("app/guards/proving/tooling/purse_weight_guard.rb")
           File.write(guard_file, File.read(guard_file).sub("return if held >= needed", "return if held * 2 >= needed"))
-          catalog = root.join("config/servus/errors/proving_tooling.yml")
+          catalog = root.join("config/servus/codes/proving_tooling.yml")
           File.write(catalog, File.read(catalog) + "\\n      ink_spilled:\\n        kind: conflict\\n")
 
           Rails.application.reloader.reload!
 
-          after = { scribe: attempt.(), guard: guard.(), code: Servus::Errors.catalog[:"proving.tooling.ink_spilled"]&.kind }
+          after = { scribe: attempt.(), guard: guard.(), code: Servus::Codes.catalog[:"proving.tooling.ink_spilled"]&.kind }
           puts "RESULT:" + { before: before, after: after }.to_json
         RUBY
 
@@ -302,7 +302,7 @@ RSpec.describe "Proving::Tooling boot and reload" do
         expect(result["after"]).to eq("scribe" => true, "guard" => true, "code" => "conflict")
       ensure
         FileUtils.cp(Rails.root.join("app/guards/proving/tooling/purse_weight_guard.rb"), app.path("app/guards/proving/tooling/purse_weight_guard.rb"))
-        FileUtils.cp(Rails.root.join("config/servus/errors/proving_tooling.yml"), app.path("config/servus/errors/proving_tooling.yml"))
+        FileUtils.cp(Rails.root.join("config/servus/codes/proving_tooling.yml"), app.path("config/servus/codes/proving_tooling.yml"))
       end
     end
   end

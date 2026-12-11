@@ -19,7 +19,7 @@ module Proving
       # GET /proving/http/watch?nights=3&breach_at=2
       def show
         call_service(Proving::Http::WatchTheWall::Service, watch_params) do |on|
-          on.success { |nights| stream_sse(nights, event: "night") }
+          on.complete { |nights| stream_sse(nights, event: "night") }
         end
       end
 

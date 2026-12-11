@@ -13,7 +13,7 @@ module Proving
       #   - A `stream` schema with a `$ref` into a shared fragment, and
       #     `stream_validation :all`, so every value is checked
       #   - `failure` in the middle of a stream: the values before it were read,
-      #     and the error is on `stream.error`
+      #     and the error is on `stream.reason`
       #   - `lazily` with `by:` and `optional: true` over an Array of names
       #
       # ---------------------------------------------------------------------------
@@ -51,7 +51,7 @@ module Proving
         def call
           stream do |out|
             (houses || House.all).order(:name).each do |house|
-              failure(:"proving_services.roll_call.deserter", data: { house: house.name }) if house.attainted?
+              decline(:"proving_services.roll_call.deserter", data: { house: house.name }) if house.attainted?
 
               out << { house: house.name, standing: house.standing, swords: SWORDS.fetch(house.standing) }
             end

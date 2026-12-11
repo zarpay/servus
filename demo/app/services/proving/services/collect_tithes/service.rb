@@ -14,7 +14,7 @@ module Proving
       #   - Every call in one transaction, rolled back with
       #     ActiveRecord::Rollback when any of them fails, so the crown takes
       #     all the tithes or none
-      #   - `error!` in a called service: Servus::Failure passes through this
+      #   - `error!` in a called service: Servus::Error passes through this
       #     service untouched (no rescue_from here covers it) and rolls the
       #     transaction back on its way out
       #   - `lazily` over an Array of ids
@@ -47,7 +47,7 @@ module Proving
           Vault.transaction do
             vaults.order(:id).each do |vault|
               paid = PayTithe::Service.call(vault: vault, crown_vault: crown_vault, tithe: tithe)
-              next if paid.success?
+              next if paid.completed?
 
               failed = paid
               raise ActiveRecord::Rollback
@@ -55,7 +55,7 @@ module Proving
           end
           return failed if failed
 
-          success(paid: vaults.size, total: vaults.size * tithe, crown_balance: crown_vault.reload.gold_dragons)
+          complete(paid: vaults.size, total: vaults.size * tithe, crown_balance: crown_vault.reload.gold_dragons)
         end
       end
     end

@@ -36,7 +36,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     it "takes every required argument and runs" do
       result = Proving::Services::MusterHost::Service.call(house: stark, banners: %w[Karstark Umber])
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(result.data.host).to eq(%w[Stark Karstark Umber])
     end
 
@@ -77,13 +77,13 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     it "fails on the default [] for banners, as for an empty one" do
       result = Proving::Services::MusterHost::Service.call(house: stark)
 
-      expect(result).to be_service_failure(:"proving_services.host.no_banners")
+      expect(result).to be_declined(:"proving_services.host.no_banners")
     end
 
     it "is nil for an argument with no default that was left out" do
       klass = service do
         schema arguments: { type: "object", properties: { sigil: { "type" => "string" } } }
-        def call = success(sigil: sigil)
+        def call = complete(sigil: sigil)
       end
 
       expect(klass.call.data.sigil).to be_nil
@@ -94,7 +94,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     it "is not used for an argument passed as nil" do
       klass = service do
         schema arguments: { type: "object", properties: { sigil: { "type" => %w[string null], "default" => "direwolf" } } }
-        def call = success(sigil: sigil)
+        def call = complete(sigil: sigil)
       end
 
       expect(klass.call.data.sigil).to eq("direwolf")
@@ -117,7 +117,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
           def call
             banners << "Umber"
             orders["march_to"] = "the Twins"
-            success(banners: banners, orders: orders.to_h, ids: [banners.object_id, orders.object_id])
+            complete(banners: banners, orders: orders.to_h, ids: [banners.object_id, orders.object_id])
           end
         end
       end
@@ -149,7 +149,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     it "keeps the keys of a Hash default as the caller would write them" do
       klass = service do
         schema arguments: { type: "object", properties: { orders: { "type" => "object", "default" => { march_to: "the Wall" } } } }
-        def call = success(same: orders == { march_to: "the Wall" }, klass: orders.class.name)
+        def call = complete(same: orders == { march_to: "the Wall" }, klass: orders.class.name)
       end
 
       expect(klass.call.data.to_h).to eq(same: true, klass: "Hash")
@@ -158,7 +158,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     it "is read by key whatever the Hash's class" do
       klass = service do
         schema arguments: { type: "object", properties: { orders: { "type" => "object", "default" => { march_to: "the Wall" } } } }
-        def call = success(march_to: orders[:march_to])
+        def call = complete(march_to: orders[:march_to])
       end
 
       expect(klass.call.data.march_to).to eq("the Wall")
@@ -191,12 +191,12 @@ RSpec.describe "Proving::Services: arguments from the schema" do
   describe "a service with no arguments schema" do
     let(:klass) do
       service do
-        def call = success(houses: House.count)
+        def call = complete(houses: House.count)
       end
     end
 
     it "runs with no arguments" do
-      expect(klass.call).to be_service_success
+      expect(klass.call).to be_completed
     end
 
     it "refuses any argument with ArgumentError" do
@@ -211,7 +211,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
         def call = success
       end
 
-      expect(klass.call).to be_service_success
+      expect(klass.call).to be_completed
       expect { klass.call(house: 1) }.to raise_error(ArgumentError, "unknown keyword: :house")
     end
   end
@@ -232,7 +232,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       it "takes what its own schema lists" do
         result = siege.call(house: stark, castle: "Riverrun", gold_dragons: 0)
 
-        expect(result).to be_service_success
+        expect(result).to be_completed
         expect(result.data.castle).to eq("Riverrun")
       end
 
@@ -256,11 +256,11 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     it "defines a reader the subclass's own schema adds, on the subclass only" do
       parent = service do
         schema arguments: { type: "object", properties: { house: {} } }
-        def call = success(house: house)
+        def call = complete(house: house)
       end
       child = service(parent) do
         schema arguments: { type: "object", properties: { house: {}, castle: {} } }
-        def call = success(house: house, castle: castle)
+        def call = complete(house: house, castle: castle)
       end
 
       expect(child.call(house: "Stark", castle: "Winterfell").data.to_h).to eq(house: "Stark", castle: "Winterfell")
@@ -277,7 +277,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       it "takes the fragment's properties as its arguments" do
         result = herald.call(id: stark.id, name: "Stark", standing: "loyal")
 
-        expect(result).to be_service_success
+        expect(result).to be_completed
         expect(result.data.announcement).to eq("House Stark, of standing loyal")
       end
 
@@ -320,7 +320,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       Servus::Schema.register("proving_levies", { "levy" => { "type" => "integer", "default" => 300 } })
       klass = service do
         schema arguments: { type: "object", properties: { levy: { "$ref" => "#/proving_levies/levy" } } }
-        def call = success(levy: levy)
+        def call = complete(levy: levy)
       end
 
       expect(klass.call.data.levy).to eq(300)
@@ -348,7 +348,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     let(:klass) do
       service do
         schema arguments: { type: "object", properties: { house: {}, castle: { "default" => "Winterfell" } } }
-        def call = success(reader: castle, variable: @castle, house: house)
+        def call = complete(reader: castle, variable: @castle, house: house)
       end
     end
 
@@ -375,7 +375,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       properties = (1..30).to_h { |i| ["levy_#{i}", { "type" => "integer", "default" => i }] }
       klass = service do
         schema arguments: { type: "object", properties: properties }
-        define_method(:call) { success(total: (1..30).sum { |i| send(:"levy_#{i}") }) }
+        define_method(:call) { complete(total: (1..30).sum { |i| send(:"levy_#{i}") }) }
       end
 
       totals = Array.new(8) { Thread.new { klass.call.data.total } }.map(&:value)
@@ -437,7 +437,7 @@ RSpec.describe "Proving::Services: arguments from the schema" do
     it "lets a property take the name of a private Kernel method, which the reader replaces" do
       klass = service do
         schema arguments: { type: "object", properties: { format: { "type" => "string" } } }
-        def call = success(format: format)
+        def call = complete(format: format)
       end
 
       expect(klass.call(format: "scroll").data.format).to eq("scroll")

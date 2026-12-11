@@ -10,12 +10,12 @@
 # Notable wiring:
 #
 #   - `require "servus/testing"` brings in every matcher Servus ships
-#     (emit_event, call_service, have_schema, be_service_success,
-#     be_service_failure, raise_service_failure). They self-register on
+#     (emit_event, call_service, have_schema, be_completed,
+#     be_declined, raise_service_error). They self-register on
 #     RSpec::Matchers, so no `config.include` is needed for them.
 #
 #   - `Servus::Testing::ResponseBuilders` DOES need including — it provides
-#     `servus_success_response` and `servus_failure_response`, which build the
+#     `servus_completed_response` and `servus_declined_response`, which build the
 #     responses a spec that stubs a service returns.
 #
 #   - `spec/support/**` carries the isolation helpers: schema registry

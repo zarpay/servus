@@ -9,7 +9,7 @@ require "rails_helper"
 # Features exercised:
 #   - .call_async from inside a service, with each scheduling option
 #   - emits ..., if: and unless: as a Symbol; unless: as a lambda
-#   - emits ..., on: :failure with the default payload
+#   - emits ..., on: :decline with the default payload
 #   - Event metadata: the emitting service, actor and correlation id
 #   - A result schema and async settings inherited from a base service
 #
@@ -28,7 +28,7 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     it "counts the ravens and lists who they went to" do
       result = broadcast
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(result.data[:ravens_sent]).to eq(2)
       expect(result.data[:issued_by]).to eq(issuer.id)
       expect(result.data[:recipients].pluck(:name)).to contain_exactly("Tully", "Arryn")
@@ -43,7 +43,7 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     it "fails when no house is left to hear it" do
       House.where.not(id: issuer.id).destroy_all
 
-      expect(broadcast).to be_service_failure(:"ravens.no_recipients").with_message("No house is left to hear the decree")
+      expect(broadcast).to be_declined(:"ravens.no_recipients").with_message("No house is left to hear the decree")
     end
   end
 

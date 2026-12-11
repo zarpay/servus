@@ -15,7 +15,7 @@ module Citadel
   #
   # The maester is not summoned to a house whose records could not be
   # consulted. Without a block, `call_service` returns the data of a success
-  # and raises Servus::Failure for a failure, which ApiController answers; so
+  # and raises Servus::Error for a failure, which ApiController answers; so
   # the second call only happens after the first succeeded.
   class SummonsController < ApiController
     # POST /citadel/houses/:house_id/summons
@@ -24,7 +24,7 @@ module Citadel
 
       call_service(Citadel::SummonMaester::Service, house: records.house.name) do |on|
         # SummonMaester succeeds with no data, so there is nothing to render.
-        on.success { head :accepted }
+        on.complete { head :accepted }
       end
     end
   end

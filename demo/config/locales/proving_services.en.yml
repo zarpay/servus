@@ -1,5 +1,5 @@
-# Messages for the codes in config/servus/errors/proving_services.yml whose
-# catalog entry has none. Servus reads servus.errors.<code> ahead of the
+# Messages for the codes in config/servus/codes/proving_services.yml whose
+# catalog entry has none. Servus reads servus.codes.<code> ahead of the
 # catalog's message, and fills it from the failure's data.
 en:
   servus:

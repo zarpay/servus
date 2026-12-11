@@ -114,7 +114,7 @@ RSpec.describe Proving::Async::CrossNarrowSea::Service do
     it "finishes on the first attempt with the failure" do
       calls = record_calls { perform_enqueued_jobs { cross(storms: 3, becalmed: true) } }
 
-      expect(calls.sole.response).to be_service_failure(:"proving_async.crossing_refused")
+      expect(calls.sole.response).to be_declined(:"proving_async.crossing_refused")
       expect(ravens_to("the_narrow_sea")).to eq(0)
     end
   end

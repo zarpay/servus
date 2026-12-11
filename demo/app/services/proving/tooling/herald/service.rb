@@ -29,13 +29,13 @@ module Proving
           }
         }
 
-        emits :proclamation_read_event, on: :success
+        emits :proclamation_read_event, on: :complete
 
         def call
           inspection = Proving::Tooling::InspectVault::Service.call(vault: vault_id)
-          return inspection if inspection.failure?
+          return inspection if inspection.declined?
 
-          success(vault_id: vault_id, proclamation: proclamation)
+          complete(vault_id: vault_id, proclamation: proclamation)
         end
       end
     end

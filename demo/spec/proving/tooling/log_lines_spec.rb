@@ -81,7 +81,7 @@ RSpec.describe "Proving::Tooling log lines" do
     it "says how many, plural" do
       service = Class.new(ApplicationService) do
         def call
-          success(count: Vault.count + House.count)
+          complete(count: Vault.count + House.count)
         end
       end
       stub_const("Proving::Tooling::Census", service)
@@ -151,7 +151,7 @@ RSpec.describe "Proving::Tooling log lines" do
 
     it "writes one for a guard's failure data that breaks the catalog's data schema" do
       stub_const("Proving::Tooling::RumourGuard", Class.new(Servus::Guard) {
-        def verify = failure(:"proving.tooling.seal_broken", data: { vault_id: 1, rumour: "yes" })
+        def verify = decline(:"proving.tooling.seal_broken", data: { vault_id: 1, rumour: "yes" })
       })
       stub_const("Proving::Tooling::RumourService", Class.new(ApplicationService) { def call = Proving::Tooling::RumourGuard.enforce! })
 
@@ -163,8 +163,8 @@ RSpec.describe "Proving::Tooling log lines" do
 
     it "writes one for an emitted event's payload" do
       service = Class.new(ApplicationService) do
-        emits :proclamation_read_event, on: :success
-        def call = success(vault_id: 1, proclamation: 7)
+        emits :proclamation_read_event, on: :complete
+        def call = complete(vault_id: 1, proclamation: 7)
       end
       stub_const("Proving::Tooling::BadHerald", service)
 

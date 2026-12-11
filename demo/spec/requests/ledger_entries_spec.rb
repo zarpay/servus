@@ -129,7 +129,7 @@ RSpec.describe "GET /ledger/vaults/:vault_id/entries" do
 
     # A plain body has no such channel. stream_body sends what was written
     # and stops; a format that needs to mark the failure does it in the
-    # action, from `stream.error`.
+    # action, from `stream.reason`.
     describe "as a response body" do
       before { get "/ledger/vaults/#{vault.id}/entries" }
 

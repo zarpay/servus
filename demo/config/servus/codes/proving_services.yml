@@ -16,7 +16,7 @@
 #   - `data` schemas a failure's data is checked against
 #   - Entries meant for `error!`, whose messages need no data
 
-errors:
+codes:
   proving_services:
     host:
       # No data, so `failure` gives the message as written.

@@ -3,7 +3,7 @@
 # =============================================================================
 #
 # Every way a service in this app can fail is written down under
-# config/servus/errors/, one file per domain. A service names a code; the
+# config/servus/codes/, one file per domain. A service names a code; the
 # kind, the message and the shape of the data come from here.
 #
 # Features exercised in this file:
@@ -16,8 +16,8 @@
 # One catalog, several files
 # -----------------------------------------------------------------------------
 #
-# config/initializers/servus.rb points `config.errors_path` at
-# "config/servus/errors/*.yml". Servus reads every match into one catalog, at
+# config/initializers/servus.rb points `config.codes_path` at
+# "config/servus/codes/*.yml". Servus reads every match into one catalog, at
 # boot and again in development when a file changes. The files are one
 # namespace: a code declared in two of them stops the app from booting, and so
 # does an entry whose kind is not defined. A file may hold `kinds:`, `errors:`
@@ -36,7 +36,7 @@ kinds:
   # answered, so this app says 504.
   timeout: 504
 
-errors:
+codes:
   # ApplicationService maps infrastructure exceptions to these three, so every
   # service shares them.
   record_not_found:
@@ -60,7 +60,7 @@ errors:
           items: { type: string }
 
   # No message here: it lives in config/locales/en.yml under
-  # servus.errors.disloyal_house, and LoyalHouseGuard's data fills it.
+  # servus.codes.disloyal_house, and LoyalHouseGuard's data fills it.
   disloyal_house:
     kind: forbidden
     data:

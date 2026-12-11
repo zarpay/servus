@@ -48,12 +48,12 @@ module Proving
           queue_with_priority 8
         end
 
-        emits :proving_async_host_provisioned, on: :success
+        emits :proving_async_host_provisioned, on: :complete
 
         def call
           raven = Raven.create!(house: house, message: "#{rations} rations for the host", destination: "the_muster")
 
-          success(house_id: house.id, rations: rations, raven_id: raven.id)
+          complete(house_id: house.id, rations: rations, raven_id: raven.id)
         end
       end
     end

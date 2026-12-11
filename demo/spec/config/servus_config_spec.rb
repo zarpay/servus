@@ -94,7 +94,7 @@ RSpec.describe Servus.config do
           .to raise_error(Servus::SchemaRequiredError, /require_service_result_schema/)
       end
 
-      expect(Citadel::ConsultRecords::Service.call(house_id: house.id)).to be_service_success
+      expect(Citadel::ConsultRecords::Service.call(house_id: house.id)).to be_completed
     end
   end
 
@@ -102,7 +102,7 @@ RSpec.describe Servus.config do
     let(:herald) do
       stub_const("HeraldService", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
-        emits :nobody_registered_this_event, on: :success
+        emits :nobody_registered_this_event, on: :complete
 
         def call = success
       end)
@@ -115,7 +115,7 @@ RSpec.describe Servus.config do
 
     it "lets the same event through when turned off" do
       with_config(:require_event_payload_schema, false) do
-        expect(herald.call).to be_service_success
+        expect(herald.call).to be_completed
       end
     end
   end
@@ -247,20 +247,20 @@ RSpec.describe Servus.config do
   end
 
   describe "the error catalog" do
-    # The default is one file, config/servus/errors.yml. The initializer sets
+    # The default is one file, config/servus/codes.yml. The initializer sets
     # a glob, relative to the application root, and every match is read into
     # one catalog. spec/errors/catalog_spec.rb covers the catalog itself.
-    it "is read from every file under config/servus/errors" do
-      expect(Servus::Config::DEFAULT_ERRORS_PATH).to eq("config/servus/errors.yml")
-      expect(described_class.errors_path).to eq("config/servus/errors/*.yml")
-      expect(Servus::Errors.files).to include(Rails.root.join("config/servus/errors/treasury.yml").to_s)
+    it "is read from every file under config/servus/codes" do
+      expect(Servus::Config::DEFAULT_CODES_PATH).to eq("config/servus/codes.yml")
+      expect(described_class.codes_path).to eq("config/servus/codes/*.yml")
+      expect(Servus::Codes.files).to include(Rails.root.join("config/servus/codes/treasury.yml").to_s)
     end
 
     # Proof it was loaded at boot: a code and a kind that exist only in this
     # app's catalog.
     it "loaded this app's codes and kinds at boot" do
-      expect(Servus::Errors.catalog[:"treasury.insufficient_gold"].kind).to eq(:unprocessable)
-      expect(Servus::Errors.catalog.kinds.status(:attainted)).to eq(451)
+      expect(Servus::Codes.catalog[:"treasury.insufficient_gold"].kind).to eq(:unprocessable)
+      expect(Servus::Codes.catalog.kinds.status(:attainted)).to eq(451)
     end
 
     # There is no open or strict mode: every failure names a catalog code.
@@ -271,7 +271,7 @@ RSpec.describe Servus.config do
 
       expect(described_class).not_to respond_to(:error_catalog)
       expect(Citadel::ConsultRecords::Service.call(house_id: house.id, depth: "forbidden"))
-        .to be_service_failure(:"citadel.stacks_forbidden").with_message("The forbidden stacks are closed")
+        .to be_declined(:"citadel.stacks_forbidden").with_message("The forbidden stacks are closed")
     end
 
     # A failure that names something other than a catalog code raises rather
@@ -281,10 +281,10 @@ RSpec.describe Servus.config do
       kindly = stub_const("Citadel::Kindly::Service", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
 
-        def call = failure(:forbidden, message: "The forbidden stacks are closed")
+        def call = decline(:forbidden, message: "The forbidden stacks are closed")
       end)
 
-      expect { kindly.call }.to raise_error(Servus::Errors::UnknownCodeError, /It is a kind/)
+      expect { kindly.call }.to raise_error(Servus::Codes::UnknownCodeError, /It is a kind/)
     end
   end
 

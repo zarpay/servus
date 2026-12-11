@@ -79,7 +79,7 @@ module Ledger
           memo: memo
         )
 
-        success(
+        complete(
           entry: { id: entry.id, direction: entry.direction, amount: entry.amount },
           vault: { id: vault.id, name: vault.house.name, standing: vault.house.standing }
         )
@@ -89,7 +89,7 @@ module Ledger
         # declares that data: leave out `detail` and the service raises
         # InvalidResultError rather than returning a bad failure. The same
         # value fills %{detail} in the entry's message.
-        failure(:"ledger.invalid_entry", data: { detail: e.record.errors.full_messages.to_sentence })
+        decline(:"ledger.invalid_entry", data: { detail: e.record.errors.full_messages.to_sentence })
       end
     end
   end

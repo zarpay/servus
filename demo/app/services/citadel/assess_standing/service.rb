@@ -46,7 +46,7 @@ module Citadel
         # has one and Servus's otherwise.
         logger.info("Assessing House #{house.name}")
 
-        success(
+        complete(
           house: house.name,
           loyal: LoyalHouseGuard.passes?(house: house),
           neutral: house.standing == "neutral",

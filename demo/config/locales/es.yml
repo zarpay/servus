@@ -1,6 +1,6 @@
 # A second locale, so a message can be shown resolving in the reader's
 # language. A catalog message is written in the default language; its
-# translations live here, under servus.errors.<code>.
+# translations live here, under servus.codes.<code>.
 es:
   servus:
     errors:

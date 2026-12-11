@@ -45,7 +45,7 @@ RSpec.describe Citadel::ArchiveService do
     it "inherits a declaration that covers several exceptions" do
       allow(House).to receive(:find).and_raise(ActiveRecord::LockWaitTimeout)
 
-      expect(Citadel::CountRavens::Service.call(house: house.id)).to be_service_failure(:upstream_timeout)
+      expect(Citadel::CountRavens::Service.call(house: house.id)).to be_declined(:upstream_timeout)
     end
   end
 

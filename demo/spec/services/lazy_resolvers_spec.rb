@@ -42,8 +42,8 @@ RSpec.describe "lazily" do
     it "fails as :record_not_found for an id that does not exist" do
       result = Citadel::CountRavens::Service.call(house: 0)
 
-      expect(result).to be_service_failure(:record_not_found)
-      expect(result.error.cause).to be_a(ActiveRecord::RecordNotFound)
+      expect(result).to be_declined(:record_not_found)
+      expect(result.reason.cause).to be_a(ActiveRecord::RecordNotFound)
     end
 
     # There is no id to look up, so `lazily` raises its own error.
@@ -51,9 +51,9 @@ RSpec.describe "lazily" do
     it "fails as :record_not_found for nil" do
       result = Citadel::CountRavens::Service.call(house: nil)
 
-      expect(result).to be_service_failure(:record_not_found)
-      expect(result.error.cause).to be_a(Servus::Extensions::Lazily::Errors::NotFoundError)
-      expect(result.error.cause.message).to eq("Couldn't find House (house was nil)")
+      expect(result).to be_declined(:record_not_found)
+      expect(result.reason.cause).to be_a(Servus::Extensions::Lazily::Errors::NotFoundError)
+      expect(result.reason.cause.message).to eq("Couldn't find House (house was nil)")
     end
   end
 
@@ -83,7 +83,7 @@ RSpec.describe "lazily" do
     it "resolves a value that matches nothing to nil" do
       result = Treasury::OpenVault::Service.call(house: house, sponsor: "Reyne")
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(result.data.sponsored_by).to be_nil
     end
   end
@@ -97,13 +97,13 @@ RSpec.describe "lazily" do
     it "resolves to the records that match" do
       result = Ledger::SealVault::Service.call(vault: vault, witnesses: %w[Tyrell Martell Nobody])
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
     end
 
     it "is empty when none match" do
       result = Ledger::SealVault::Service.call(vault: vault, witnesses: %w[Nobody])
 
-      expect(result.error.message).to eq("Needs 2 witnesses, has 0")
+      expect(result.reason.message).to eq("Needs 2 witnesses, has 0")
     end
   end
 

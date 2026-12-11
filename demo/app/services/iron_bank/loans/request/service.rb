@@ -29,7 +29,7 @@ module IronBank
       #
       # The catalog entry for iron_bank.loans.declined says its data has an
       # `amount`. That holds wherever the code is used. This service adds a
-      # contract of its own with `schema failure:`, which describes the whole
+      # contract of its own with `schema decline:`, which describes the whole
       # error as a client receives it: its `code`, `kind` and `data`.
       #
       # - The `code` enum lists every code the service may fail with,
@@ -62,7 +62,7 @@ module IronBank
               lent: { "$ref" => "#/core/$defs/gold_dragons" }
             }
           },
-          failure: {
+          decline: {
             type: "object",
             properties: {
               code: { "enum" => %w[iron_bank.frozen iron_bank.loans.declined record_not_found upstream_timeout record_invalid] }
@@ -83,10 +83,10 @@ module IronBank
         lazily :house, finds: House
 
         def call
-          failure(:"iron_bank.frozen", data: { house: house.name }) if house.attainted?
+          decline(:"iron_bank.frozen", data: { house: house.name }) if house.attainted?
           decline if amount > LIMIT
 
-          success(house: house.name, lent: amount)
+          complete(house: house.name, lent: amount)
         end
 
         private
@@ -96,9 +96,9 @@ module IronBank
         # anyway. A plea gets an answer written here, and `message:` wins over
         # both.
         def decline
-          failure(:"iron_bank.loans.declined", data: refusal) unless plea
+          decline(:"iron_bank.loans.declined", data: refusal) unless plea
 
-          failure(:"iron_bank.loans.declined", data: refusal, message: "The Iron Bank is unmoved by '#{plea}'")
+          decline(:"iron_bank.loans.declined", data: refusal, message: "The Iron Bank is unmoved by '#{plea}'")
         end
 
         def refusal

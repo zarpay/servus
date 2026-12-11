@@ -25,7 +25,7 @@ RSpec.describe Ledger::SealVault::Service do
     subject(:result) { described_class.call(vault: vault.id, witnesses: witnesses) }
 
     it "seals the vault" do
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(vault.reload).to be_sealed
     end
 
@@ -38,16 +38,16 @@ RSpec.describe Ledger::SealVault::Service do
   describe "Ledger::UnsealedVaultGuard" do
     subject(:result) { described_class.call(vault: create(:vault, :sealed, house: house), witnesses: witnesses) }
 
-    # `failure(:"ledger.vault_sealed")` names the full code. Being under
+    # `decline(:"ledger.vault_sealed")` names the full code. Being under
     # Ledger:: has no bearing on it.
     it "fails with the full code it gives failure" do
-      expect(result).to be_service_failure(:"ledger.vault_sealed")
-      expect(result.error.kind).to eq(:conflict)
+      expect(result).to be_declined(:"ledger.vault_sealed")
+      expect(result.reason.kind).to eq(:conflict)
     end
 
     # A guard has no message of its own: the catalog's is used.
     it "takes its message from the catalog" do
-      expect(result.error.message).to eq("The ledger of a sealed vault cannot be read")
+      expect(result.reason.message).to eq("The ledger of a sealed vault cannot be read")
     end
   end
 
@@ -58,9 +58,9 @@ RSpec.describe Ledger::SealVault::Service do
       house = create(:house, :neutral, name: "Frey")
       result = described_class.call(vault: create(:vault, house: house), witnesses: witnesses)
 
-      expect(result).to be_service_failure(:disloyal_house, kind: :forbidden)
+      expect(result).to be_declined(:disloyal_house, kind: :forbidden)
         .with_data(name: "Frey", standing: "neutral")
-      expect(result.error.message).to eq("House Frey is neutral; only loyal houses may move gold")
+      expect(result.reason.message).to eq("House Frey is neutral; only loyal houses may move gold")
     end
   end
 
@@ -69,17 +69,17 @@ RSpec.describe Ledger::SealVault::Service do
       described_class.call(vault: create(:vault, house: create(:house, :unmarked)), witnesses: witnesses)
     end
 
-    # `failure(:"citadel.sigil_unrecorded")`, with no data: the failure
+    # `decline(:"citadel.sigil_unrecorded")`, with no data: the failure
     # carries none, and the entry gives its kind.
     it "fails with citadel.sigil_unrecorded, of the unprocessable kind" do
-      expect(result).to be_service_failure(:"citadel.sigil_unrecorded")
-      expect(result.error.kind).to eq(:unprocessable)
-      expect(result.error.data).to be_nil
+      expect(result).to be_declined(:"citadel.sigil_unrecorded")
+      expect(result.reason.kind).to eq(:unprocessable)
+      expect(result.reason.data).to be_nil
     end
 
     # The catalog message has nothing to fill in, so it is used as written.
     it "says what the catalog entry says" do
-      expect(result.error.message).to eq("The Citadel has no sigil on record for this house")
+      expect(result.reason.message).to eq("The Citadel has no sigil on record for this house")
     end
   end
 
@@ -89,14 +89,14 @@ RSpec.describe Ledger::SealVault::Service do
     subject(:result) { described_class.call(vault: vault, witnesses: %w[Tyrell Nobody]) }
 
     it "ends the service short of two witnesses" do
-      expect(result).to be_service_failure(:quorum_not_met)
+      expect(result).to be_declined(:quorum_not_met)
       expect(vault.reload).not_to be_sealed
     end
 
     # `verify` counts the witnesses it was given, and passes the count to
     # `failure` as data, which fills the catalog message.
     it "fills the catalog message with the data the guard computes" do
-      expect(result.error.message).to eq("Needs 2 witnesses, has 1")
+      expect(result.reason.message).to eq("Needs 2 witnesses, has 1")
     end
   end
 
@@ -104,7 +104,7 @@ RSpec.describe Ledger::SealVault::Service do
     it "is the :record_not_found failure every service shares" do
       result = described_class.call(vault: 0, witnesses: witnesses)
 
-      expect(result).to be_service_failure(:record_not_found)
+      expect(result).to be_declined(:record_not_found)
     end
   end
 end

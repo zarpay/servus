@@ -7,7 +7,7 @@ module Proving
     # =========================================================================
     #
     # Features exercised:
-    #   - Servus::Failure reaching Rails unhandled: the railtie told Rails the
+    #   - Servus::Error reaching Rails unhandled: the railtie told Rails the
     #     status of each Failure subclass, so the error page has the kind's
     #     status (409 for :conflict) rather than a 500
     #

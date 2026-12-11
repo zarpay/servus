@@ -11,7 +11,7 @@ require "rails_helper"
 #     included, sent before Rails's process_action.action_controller ends
 #   - The call tree of a request: the request id as the correlation id, the
 #     action's call with no cause, a nested call caused by it
-#   - Outcomes in a request: :success, :failure with its code and kind, and
+#   - Outcomes in a request: :complete, :decline with its code and kind, and
 #     :exception for error! and for invalid arguments
 #   - The arguments as call_service passed them, from strong params
 #   - Calls made in callbacks, outside the default context
@@ -53,35 +53,35 @@ RSpec.describe "Proving::Http: notifications per request", type: :request do
     end
 
     it "reports success, with the response, timings and database work" do
-      expect(calls).to all(include(outcome: :success, code: nil, kind: nil))
+      expect(calls).to all(include(outcome: :complete, code: nil, kind: nil))
       expect(calls).to all(include(:response, :duration_ms, :db_queries, :db_runtime_ms))
     end
   end
 
-  it "sends call.servus with :failure, the code and the kind, for a failure a handler answered" do
+  it "sends call.servus with :decline, the code and the kind, for a failure a handler answered" do
     calls = notifications("call.servus") { petition("proving_http.petition.denied") }
 
     expect(calls.size).to eq(1)
-    expect(calls.first).to include(outcome: :failure, code: :"proving_http.petition.denied", kind: :forbidden,
+    expect(calls.first).to include(outcome: :decline, code: :"proving_http.petition.denied", kind: :forbidden,
                                    correlation_id: "req-onion")
   end
 
   it "sends the same for a failure rescue_from answered" do
     calls = notifications("call.servus") { petition("proving_http.kinds.unavailable") }
 
-    expect(calls.first).to include(outcome: :failure, code: :"proving_http.kinds.unavailable", kind: :unavailable)
+    expect(calls.first).to include(outcome: :decline, code: :"proving_http.kinds.unavailable", kind: :unavailable)
   end
 
   # error! raises out of the call, so to the notification it is an exception
   # like any other, without the code and kind a returned failure has. The
   # code is on the exception.
-  it "sends :exception for error!, with the Servus::Failure as the exception" do
+  it "sends :exception for error!, with the Servus::Error as the exception" do
     calls = notifications("call.servus") { get "/proving/http/summons/Unknown" }
 
     expect(calls.first[:outcome]).to eq(:exception)
     expect(calls.first).not_to have_key(:code)
-    expect(calls.first[:exception_object]).to be_a(Servus::Failure::NotFound)
-    expect(calls.first[:exception_object].error.code).to eq(:"proving_http.raven.lost")
+    expect(calls.first[:exception_object]).to be_a(Servus::Error::NotFound)
+    expect(calls.first[:exception_object].reason.code).to eq(:"proving_http.raven.lost")
   end
 
   # The log line is the one for any exception: at error level, and named
@@ -94,7 +94,7 @@ RSpec.describe "Proving::Http: notifications per request", type: :request do
     get "/proving/http/summons/Unknown"
 
     expect(io.string).to include("Proving::Http::SummonByRaven::Service uncaught exception: " \
-                                 "Servus::Failure::NotFound - proving_http.raven.lost: The raven was lost over the Neck")
+                                 "Servus::Error::NotFound - proving_http.raven.lost: The raven was lost over the Neck")
   ensure
     Servus.config.logger = original
   end

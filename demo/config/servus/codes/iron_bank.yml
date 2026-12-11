@@ -11,7 +11,7 @@
 #       frozen     has no message anywhere, so it reads as its kind in words
 #   - A data schema checked alongside a service's own `failure:` schema
 
-errors:
+codes:
   iron_bank:
     loans:
       declined:

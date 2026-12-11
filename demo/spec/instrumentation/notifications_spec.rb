@@ -62,36 +62,36 @@ RSpec.describe "notifications" do
 
       expect(payload[:service]).to eq(Treasury::TransferGold::Service)
       expect(payload[:args]).to include(gold_dragons: 10)
-      expect(payload[:response]).to be_service_success
+      expect(payload[:response]).to be_completed
     end
 
     # The outcome says how the call ended without the subscriber having to
     # work it out from the response.
     describe "its outcome" do
-      it "is :success for a success" do
-        expect(payloads_of("call.servus") { transfer(10) }.first[:outcome]).to eq(:success)
+      it "is :complete for a success" do
+        expect(payloads_of("call.servus") { transfer(10) }.first[:outcome]).to eq(:complete)
       end
 
       # An attainted house is refused with failure, not by a guard.
-      it "is :failure for a failure" do
+      it "is :decline for a failure" do
         house.update!(attainted: true)
 
-        expect(payloads_of("call.servus") { transfer(10) }.first[:outcome]).to eq(:failure)
+        expect(payloads_of("call.servus") { transfer(10) }.first[:outcome]).to eq(:decline)
       end
 
       # A guard's failure is an ordinary failure, and reported as one.
-      it "is :failure when a guard refused" do
-        expect(payloads_of("call.servus") { transfer(99_999) }.first[:outcome]).to eq(:failure)
+      it "is :decline when a guard refused" do
+        expect(payloads_of("call.servus") { transfer(99_999) }.first[:outcome]).to eq(:decline)
       end
 
       # A rescue_from failure is a failure like any other.
-      it "is :failure for an exception rescue_from turned into one" do
+      it "is :decline for an exception rescue_from turned into one" do
         payload = payloads_of("call.servus") do
           Treasury::TransferGold::Service.call(from_vault_id: 999_999, to_vault_id: to_vault.id, gold_dragons: 1)
         end.first
 
-        expect(payload[:outcome]).to eq(:failure)
-        expect(payload[:response].error.code).to eq(:record_not_found)
+        expect(payload[:outcome]).to eq(:decline)
+        expect(payload[:response].reason.code).to eq(:record_not_found)
       end
 
       # The call did not return, so there is no response to report.
@@ -137,7 +137,7 @@ RSpec.describe "notifications" do
       secretive = stub_const("NotificationSpec::Secretive", Class.new(ApplicationService) do
         schema arguments: { type: "object", required: %w[token], properties: { token: { "type" => "string" } } }
 
-        def call = success(nil)
+        def call = complete(nil)
       end)
 
       payload = payloads_of("call.servus") { secretive.call(token: "hunter2") }.first

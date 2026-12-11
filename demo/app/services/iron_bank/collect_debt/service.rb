@@ -45,15 +45,15 @@ module IronBank
       lazily :debtor_vault, finds: Vault
 
       def call
-        failure(:"iron_bank.loans.defaulted", data: { house: debtor_vault.house.name }) if debtor_vault.gold_dragons.zero?
+        decline(:"iron_bank.loans.defaulted", data: { house: debtor_vault.house.name }) if debtor_vault.gold_dragons.zero?
 
         transfer = take_the_gold
-        return transfer unless transfer.success?
+        return transfer unless transfer.completed?
 
         recorded = record(transfer.data)
-        return recorded unless recorded.success?
+        return recorded unless recorded.completed?
 
-        success(collected: amount, entry_id: recorded.data.entry.id)
+        complete(collected: amount, entry_id: recorded.data.entry.id)
       end
 
       private

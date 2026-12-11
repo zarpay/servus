@@ -8,19 +8,19 @@ require "tmpdir"
 # =============================================================================
 #
 # Features exercised:
-#   - `config.errors_path` as a glob, `config.root`, Servus::Errors.files
-#   - Servus::Errors.catalog: codes, entries, kinds
+#   - `config.codes_path` as a glob, `config.root`, Servus::Codes.files
+#   - Servus::Codes.catalog: codes, entries, kinds
 #   - Kinds: a custom one, a default with its status changed, the defaults,
 #     listing them
 #   - The catalog files being watched by Rails in development
 #   - A code is always written in full: a short code is not looked up
-#   - Servus::Errors::UnknownCodeError and its suggestion
+#   - Servus::Codes::UnknownCodeError and its suggestion
 #   - A String, or a kind, where a code belongs
-#   - Servus::Errors.reload!
+#   - Servus::Codes.reload!
 #   - A catalog that will not load: DuplicateCodeError, UnknownKindError
 #   - The catalog's own codes for guards that declare none, and the codes
 #     ApplicationService's rescue_from names
-RSpec.describe Servus::Errors do
+RSpec.describe Servus::Codes do
   let(:catalog) { described_class.catalog }
 
   # ---------------------------------------------------------------------------
@@ -33,10 +33,10 @@ RSpec.describe Servus::Errors do
       expect(Servus.config.root).to eq(Rails.root.to_s)
     end
 
-    it "are every match of the glob in config.errors_path" do
+    it "are every match of the glob in config.codes_path" do
       # Compared with the directory, not a fixed list: each area of the app
       # adds its own catalog file there.
-      on_disk = Dir[Rails.root.join("config/servus/errors/*.yml")].map { |file| File.basename(file) }.sort
+      on_disk = Dir[Rails.root.join("config/servus/codes/*.yml")].map { |file| File.basename(file) }.sort
       read    = described_class.files.map { |file| File.basename(file) }
 
       expect(read).to eq(on_disk).and include(*%w[citadel.yml iron_bank.yml ledger.yml ravens.yml shared.yml treasury.yml])
@@ -48,7 +48,7 @@ RSpec.describe Servus::Errors do
     end
 
     it "remember which file each entry came from" do
-      expect(catalog[:"ravens.unreachable"].source).to end_with("config/servus/errors/ravens.yml")
+      expect(catalog[:"ravens.unreachable"].source).to end_with("config/servus/codes/ravens.yml")
     end
 
     # The railtie adds them to the files Rails watches, so in development an
@@ -69,7 +69,7 @@ RSpec.describe Servus::Errors do
       expect(catalog.kinds.status(:unavailable)).to eq(503)
     end
 
-    # Declared under `kinds:` in config/servus/errors/shared.yml.
+    # Declared under `kinds:` in config/servus/codes/shared.yml.
     it "include the one this app adds" do
       expect(catalog.kinds).to be_known(:attainted)
       expect(catalog.kinds.status(:attainted)).to eq(451)
@@ -78,7 +78,7 @@ RSpec.describe Servus::Errors do
     # Every kind by name, and every kind with its status: what a docs page
     # or an API reference would list.
     it "can be listed" do
-      expect(catalog.kinds.names).to include(*Servus::Errors::Kinds::DEFAULTS.keys, :attainted)
+      expect(catalog.kinds.names).to include(*Servus::Codes::Kinds::DEFAULTS.keys, :attainted)
       expect(catalog.kinds.to_h).to include(not_found: 404, attainted: 451)
     end
 
@@ -88,18 +88,18 @@ RSpec.describe Servus::Errors do
 
     # The default is 408. shared.yml says 504.
     it "take a new status for a default" do
-      expect(Servus::Errors::Kinds::DEFAULTS[:timeout]).to eq(408)
+      expect(Servus::Codes::Kinds::DEFAULTS[:timeout]).to eq(408)
       expect(catalog.kinds.status(:timeout)).to eq(504)
     end
 
-    # Rails is told the status of each kind, through the Servus::Failure
+    # Rails is told the status of each kind, through the Servus::Error
     # subclass for it. This is why an unhandled failure gets the right status.
-    it "are what Servus::Failure answers with" do
-      failure = Servus::Failure.for(Servus::Response.new(error: described_class.build(:upstream_timeout)))
+    it "are what Servus::Error answers with" do
+      failure = Servus::Error.for(Servus::Response.new(reason: described_class.build(:upstream_timeout)))
 
-      expect(failure).to be_a(Servus::Failure::Timeout)
+      expect(failure).to be_a(Servus::Error::Timeout)
       expect(failure.status).to eq(504)
-      expect(ActionDispatch::ExceptionWrapper.rescue_responses["Servus::Failure::Attainted"]).to eq(451)
+      expect(ActionDispatch::ExceptionWrapper.rescue_responses["Servus::Error::Attainted"]).to eq(451)
     end
   end
 
@@ -128,17 +128,17 @@ RSpec.describe Servus::Errors do
       short = stub_const("Treasury::Short::Service", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
 
-        def call = failure(:insufficient_gold, data: { balance: 1, needed: 2 })
+        def call = decline(:insufficient_gold, data: { balance: 1, needed: 2 })
       end)
 
       expect { short.call }
-        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"treasury.insufficient_gold"/)
+        .to raise_error(Servus::Codes::UnknownCodeError, /Did you mean :"treasury.insufficient_gold"/)
     end
 
     # Nor is a dotted code relative to the namespace.
     it "does not find a dotted code relative to the namespace" do
       expect { described_class.build(:"loans.defaulted") }
-        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"iron_bank.loans.defaulted"/)
+        .to raise_error(Servus::Codes::UnknownCodeError, /Did you mean :"iron_bank.loans.defaulted"/)
     end
   end
 
@@ -151,7 +151,7 @@ RSpec.describe Servus::Errors do
   describe "an unknown code" do
     it "raises, and suggests the code it was probably meant to be" do
       expect { described_class.build(:insuficient_gold) }
-        .to raise_error(Servus::Errors::UnknownCodeError,
+        .to raise_error(Servus::Codes::UnknownCodeError,
                         ':insuficient_gold is not a code in the error catalog. ' \
                         'Did you mean :"treasury.insufficient_gold"?')
     end
@@ -159,31 +159,31 @@ RSpec.describe Servus::Errors do
     # Both codes that end in vault_sealed are offered.
     it "suggests every code with that short name" do
       expect { described_class.build(:vault_sealed) }
-        .to raise_error(Servus::Errors::UnknownCodeError, /"citadel.vault_sealed", :"ledger.vault_sealed"/)
+        .to raise_error(Servus::Codes::UnknownCodeError, /"citadel.vault_sealed", :"ledger.vault_sealed"/)
     end
 
     # A 1.x habit: text where the code goes. Text belongs in `message:`.
     it "raises for a String in the code's place" do
       expect { described_class.build("The vault is sealed") }
-        .to raise_error(Servus::Errors::UnknownCodeError, /"The vault is sealed" is not a code/)
+        .to raise_error(Servus::Codes::UnknownCodeError, /"The vault is sealed" is not a code/)
     end
 
     it "raises from inside a service the same way" do
       careless = stub_const("Treasury::Careless::Service", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
 
-        def call = failure(:house_atainted)
+        def call = decline(:house_atainted)
       end)
 
       expect { careless.call }
-        .to raise_error(Servus::Errors::UnknownCodeError, /Did you mean :"treasury.house_attainted"/)
+        .to raise_error(Servus::Codes::UnknownCodeError, /Did you mean :"treasury.house_attainted"/)
     end
 
     # A kind is not a code. The error says so, and points at `kind:`, which
     # is where a kind goes when matching.
     it "raises for a kind in the code's place, and says it is a kind" do
       expect { described_class.build(:not_found) }
-        .to raise_error(Servus::Errors::UnknownCodeError, /:not_found is not a code .* It is a kind/)
+        .to raise_error(Servus::Codes::UnknownCodeError, /:not_found is not a code .* It is a kind/)
     end
   end
 
@@ -197,23 +197,24 @@ RSpec.describe Servus::Errors do
     let(:directory) { Dir.mktmpdir("servus-catalog") }
 
     around do |example|
-      path, loaded = Servus.config.errors_path, described_class.catalog
+      path, loaded = Servus.config.codes_path, described_class.catalog
       example.run
     ensure
-      Servus.config.errors_path = path
+      Servus.config.codes_path = path
       described_class.catalog = loaded
       FileUtils.rm_rf(directory)
     end
 
     def write(name, yaml)
       File.write(File.join(directory, name), yaml)
-      Servus.config.errors_path = File.join(directory, "*.yml")
+      Servus.config.codes_path = File.join(directory, "*.yml")
     end
 
     # In Rails this happens at boot, and in development whenever a catalog
     # file changes. Anywhere else, reload! is how.
     it "picks up what the files say now" do
-      write("wall.yml", "errors:\n  wall:\n    breached:\n      kind: internal\n")
+      write("wall.yml", "codes:
+  wall:\n    breached:\n      kind: internal\n")
 
       expect(described_class.reload!.codes).to include(:"wall.breached")
       expect(described_class.catalog.codes).not_to include(:"treasury.insufficient_gold")
@@ -222,7 +223,7 @@ RSpec.describe Servus::Errors do
     # A path that matches nothing is not a mistake: the app has no catalog.
     # Servus ships no codes of its own, so the catalog is empty.
     it "is empty when no file matches" do
-      Servus.config.errors_path = File.join(directory, "*.yml")
+      Servus.config.codes_path = File.join(directory, "*.yml")
 
       expect(described_class.reload!.codes).to be_empty
     end
@@ -237,33 +238,37 @@ RSpec.describe Servus::Errors do
     end
 
     it "refuses a code declared twice, and names both files" do
-      write("a.yml", "errors:\n  wall:\n    breached:\n      kind: internal\n")
-      write("b.yml", "errors:\n  wall:\n    breached:\n      kind: conflict\n")
+      write("a.yml", "codes:
+  wall:\n    breached:\n      kind: internal\n")
+      write("b.yml", "codes:
+  wall:\n    breached:\n      kind: conflict\n")
 
       expect { described_class.reload! }
-        .to raise_error(Servus::Errors::DuplicateCodeError, %r{wall\.breached is declared in both .*/a\.yml and .*/b\.yml})
+        .to raise_error(Servus::Codes::DuplicateCodeError, %r{wall\.breached is declared in both .*/a\.yml and .*/b\.yml})
     end
 
     it "refuses an entry whose kind is not defined, and lists the kinds that are" do
-      write("a.yml", "errors:\n  wall:\n    breached:\n      kind: catastrophic\n")
+      write("a.yml", "codes:
+  wall:\n    breached:\n      kind: catastrophic\n")
 
       expect { described_class.reload! }
-        .to raise_error(Servus::Errors::UnknownKindError, /wall\.breached has unknown kind catastrophic\. Known: .*not_found/)
+        .to raise_error(Servus::Codes::UnknownKindError, /wall\.breached has unknown kind catastrophic\. Known: .*not_found/)
     end
 
     # One rescue covers both. In Rails neither is rescued: the app does not
     # boot with a broken catalog.
     it "raises both as InvalidCatalogError" do
-      expect(Servus::Errors::DuplicateCodeError).to be < Servus::Errors::InvalidCatalogError
-      expect(Servus::Errors::UnknownKindError).to be < Servus::Errors::InvalidCatalogError
+      expect(Servus::Codes::DuplicateCodeError).to be < Servus::Codes::InvalidCatalogError
+      expect(Servus::Codes::UnknownKindError).to be < Servus::Codes::InvalidCatalogError
     end
 
     # A reload that fails leaves the catalog that was loaded in place.
     it "keeps the last good catalog when a reload fails" do
       before = described_class.catalog
-      write("a.yml", "errors:\n  wall:\n    breached:\n      kind: catastrophic\n")
+      write("a.yml", "codes:
+  wall:\n    breached:\n      kind: catastrophic\n")
 
-      expect { described_class.reload! }.to raise_error(Servus::Errors::InvalidCatalogError)
+      expect { described_class.reload! }.to raise_error(Servus::Codes::InvalidCatalogError)
       expect(described_class.catalog).to equal(before)
     end
   end
@@ -284,8 +289,8 @@ RSpec.describe Servus::Errors do
         def call = raise(Timeout::Error)
       end)
 
-      expect(slow.call).to be_service_failure(:upstream_timeout)
-      expect(slow.call.error.kind).to eq(:timeout)
+      expect(slow.call).to be_declined(:upstream_timeout)
+      expect(slow.call.reason.kind).to eq(:timeout)
     end
 
     it "is refused for a rescue_from that names a kind" do
@@ -296,7 +301,7 @@ RSpec.describe Servus::Errors do
         def call = raise(ArgumentError)
       end)
 
-      expect { kindly.call }.to raise_error(Servus::Errors::UnknownCodeError, /It is a kind/)
+      expect { kindly.call }.to raise_error(Servus::Codes::UnknownCodeError, /It is a kind/)
     end
   end
 end

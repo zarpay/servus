@@ -40,7 +40,7 @@ RSpec.describe "schema declarations" do
     end
 
     it "returns nil for a kind the service does not declare" do
-      expect(Ravens::BroadcastDecree::Service.schema_for(:failure)).to be_nil
+      expect(Ravens::BroadcastDecree::Service.schema_for(:decline)).to be_nil
     end
 
     it "raises for a kind that does not exist" do

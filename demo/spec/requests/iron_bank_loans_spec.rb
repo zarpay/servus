@@ -9,7 +9,7 @@ require "rails_helper"
 # Features exercised:
 #   - call_service with no params
 #   - call_service given ActionController::Parameters, String keys and all
-#   - on.failure with several names
+#   - on.decline with several names
 #   - The arguments schema answering for parameters nobody checked by hand
 RSpec.describe "The Iron Bank" do
   describe "GET /iron_bank/terms" do
@@ -44,7 +44,7 @@ RSpec.describe "The Iron Bank" do
       expect(response).to have_http_status(:created)
     end
 
-    # on.failure(:"iron_bank.loans.declined", :"iron_bank.frozen"): one handler, two codes.
+    # on.decline(:"iron_bank.loans.declined", :"iron_bank.frozen"): one handler, two codes.
     describe "one handler for several failures" do
       it "runs for the first name" do
         request_loan(amount: 50_000)

@@ -8,7 +8,7 @@ require "rails_helper"
 #
 # Features exercised:
 #   - `error!`, which raises where `failure` returns
-#   - Servus::Failure carrying the failed response and its error
+#   - Servus::Error carrying the failed response and its error
 #   - A `default` in the arguments schema, used when the argument is left out
 #   - An argument the schema does not list, refused with ArgumentError
 #   - The private reader Servus defines for each argument
@@ -21,7 +21,7 @@ RSpec.describe Ravens::DispatchMessage::Service do
     it "sends a raven to the default destination" do
       result = described_class.call(house_id: house.id, message: "Winter is coming")
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(Raven.find(result.data.raven_id).destination).to eq("kings_landing")
     end
 
@@ -47,20 +47,20 @@ RSpec.describe Ravens::DispatchMessage::Service do
       described_class.call(house_id: house.id, message: "Help", destination: "beyond_the_wall")
     end
 
-    it "raises Servus::Failure" do
-      expect { dispatch }.to raise_error(Servus::Failure)
+    it "raises Servus::Error" do
+      expect { dispatch }.to raise_error(Servus::Error)
     end
 
     # The exception carries a failed response: a code and a message, no data.
     it "carries the failed response and its error, without data" do
-      expect { dispatch }.to raise_error(Servus::Failure, "ravens.beyond_the_wall: No raven flies beyond the Wall") do |failure|
-        expect(failure.response).to be_service_failure(:"ravens.beyond_the_wall")
-        expect(failure.error.data).to be_nil
+      expect { dispatch }.to raise_error(Servus::Error, "ravens.beyond_the_wall: No raven flies beyond the Wall") do |failure|
+        expect(failure.response).to be_declined(:"ravens.beyond_the_wall")
+        expect(failure.reason.data).to be_nil
       end
     end
 
     it "sends no raven" do
-      expect { dispatch }.to raise_error(Servus::Failure)
+      expect { dispatch }.to raise_error(Servus::Error)
       expect(Raven.count).to eq(0)
     end
   end

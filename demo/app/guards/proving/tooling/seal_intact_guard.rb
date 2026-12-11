@@ -37,7 +37,7 @@ module Proving
       def verify
         return unless vault.sealed?
 
-        failure(:"proving.tooling.seal_broken", data: { vault_id: vault.id })
+        decline(:"proving.tooling.seal_broken", data: { vault_id: vault.id })
       end
 
       private

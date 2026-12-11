@@ -21,6 +21,6 @@ class QuorumGuard < Servus::Guard
     present = witnesses.count
     return if present >= needed
 
-    failure(:quorum_not_met, data: { needed: needed, present: present })
+    decline(:quorum_not_met, data: { needed: needed, present: present })
   end
 end

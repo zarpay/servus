@@ -46,8 +46,8 @@ RSpec.describe "Proving::Tooling manifest" do
     end
 
     it "lists every schema it declares, as written" do
-      expect(entry[:schemas].keys).to contain_exactly(:arguments, :result, :failure)
-      expect(entry[:schemas][:failure]).to eq(Proving::Tooling::InspectVault::Service.schema_for(:failure))
+      expect(entry[:schemas].keys).to contain_exactly(:arguments, :result, :decline)
+      expect(entry[:schemas][:decline]).to eq(Proving::Tooling::InspectVault::Service.schema_for(:decline))
     end
 
     it "lists the rescue_from it inherits from ApplicationService, then its own" do
@@ -80,7 +80,7 @@ RSpec.describe "Proving::Tooling manifest" do
 
     it "lists what a service emits" do
       expect(service_entry("Proving::Tooling::Herald::Service")[:emits])
-        .to eq([{ event: :proclamation_read_event, on: :success, conditional: false }])
+        .to eq([{ event: :proclamation_read_event, on: :complete, conditional: false }])
       expect(entry[:emits]).to eq([])
     end
 
@@ -149,7 +149,7 @@ RSpec.describe "Proving::Tooling manifest" do
         status: 409,
         description: "A vault was opened that should have stayed sealed.",
         message: "The seal on vault %{vault_id} is broken",
-        data: Servus::Errors.catalog[:"proving.tooling.seal_broken"].data_schema
+        data: Servus::Codes.catalog[:"proving.tooling.seal_broken"].data_schema
       )
     end
 
@@ -163,7 +163,7 @@ RSpec.describe "Proving::Tooling manifest" do
     end
 
     it "lists every code in the catalog" do
-      expect(manifest[:errors][:codes].size).to eq(Servus::Errors.catalog.codes.size)
+      expect(manifest[:errors][:codes].size).to eq(Servus::Codes.catalog.codes.size)
     end
   end
 

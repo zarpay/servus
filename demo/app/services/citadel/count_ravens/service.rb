@@ -16,7 +16,7 @@ module Citadel
     # Schema allows what it does not forbid, so the extra key passes.
     class Service < ArchiveService
       def call
-        success(house: house.name, ravens: house.ravens.count)
+        complete(house: house.name, ravens: house.ravens.count)
       end
     end
   end

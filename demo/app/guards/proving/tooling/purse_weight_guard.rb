@@ -27,7 +27,7 @@ module Proving
       def verify
         return if held >= needed
 
-        failure(:"proving.tooling.purse_too_light", data: { held: held, needed: needed })
+        decline(:"proving.tooling.purse_too_light", data: { held: held, needed: needed })
       end
     end
   end

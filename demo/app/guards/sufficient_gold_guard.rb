@@ -25,7 +25,7 @@
 # `enforce!` ends the running service with the guard's failure, from `call`
 # or from any method `call` reaches. `passes?` answers true or false and ends
 # nothing. A check that only one service makes is clearer as a plain
-# `failure(...) unless ...` in that service.
+# `decline(...) unless ...` in that service.
 #
 # ---------------------------------------------------------------------------
 # Loading
@@ -57,11 +57,11 @@ class SufficientGoldGuard < Servus::Guard
   }
 
   # A failure always names the full code of a catalog entry. The data fills
-  # the entry's message in config/servus/errors/treasury.yml and is checked
+  # the entry's message in config/servus/codes/treasury.yml and is checked
   # against its data schema.
   def verify
     return if vault.gold_dragons >= amount
 
-    failure(:"treasury.insufficient_gold", data: { balance: vault.gold_dragons, needed: amount })
+    decline(:"treasury.insufficient_gold", data: { balance: vault.gold_dragons, needed: amount })
   end
 end

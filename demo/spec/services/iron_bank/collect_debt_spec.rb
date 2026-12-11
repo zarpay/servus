@@ -23,7 +23,7 @@ RSpec.describe IronBank::CollectDebt::Service do
     it "moves the gold and records it" do
       result = collect(400)
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(result.data.collected).to eq(400)
       expect(bank.reload.gold_dragons).to eq(400)
     end
@@ -44,7 +44,7 @@ RSpec.describe IronBank::CollectDebt::Service do
     it "returns that step's failure as its own" do
       result = collect(5_000)
 
-      expect(result).to be_service_failure(:"treasury.insufficient_gold")
+      expect(result).to be_declined(:"treasury.insufficient_gold")
     end
 
     it "runs none of the steps after it" do
@@ -58,7 +58,7 @@ RSpec.describe IronBank::CollectDebt::Service do
     it "is named in full by the service" do
       debtor.update!(gold_dragons: 0)
 
-      expect(collect(10)).to be_service_failure(:"iron_bank.loans.defaulted")
+      expect(collect(10)).to be_declined(:"iron_bank.loans.defaulted")
         .with_data(house: debtor.house.name)
     end
   end
@@ -69,20 +69,20 @@ RSpec.describe IronBank::CollectDebt::Service do
   #
   # A Response is a success with data or a failure with an error. `success`
   # and `failure` build them inside a service; outside one, `Response.new`
-  # does. A caller asks `success?` and reads `data` or `error`.
+  # does. A caller asks `completed?` and reads `data` or `error`.
   describe Servus::Response do
-    let(:success) { described_class.new(data: { transferred: 5 }) }
-    let(:failure) { described_class.new(error: Servus::Errors.build(:record_not_found)) }
+    let(:complete) { described_class.new(data: { transferred: 5 }) }
+    let(:decline) { described_class.new(error: Servus::Codes.build(:record_not_found)) }
 
     it "is a success when built with data" do
       expect(success).to be_success
       expect(success.data.transferred).to eq(5)
-      expect(success.error).to be_nil
+      expect(success.reason).to be_nil
     end
 
     it "is a failure when built with an error" do
       expect(failure).to be_failure
-      expect(failure.error.code).to eq(:record_not_found)
+      expect(failure.reason.code).to eq(:record_not_found)
       expect(failure.data).to be_nil
     end
   end

@@ -54,18 +54,18 @@ Servus.configure do |config|
   # The error catalog
   # ---------------------------------------------------------------------------
   #
-  # `errors_path` is where the catalog is read from: a path or a glob,
+  # `codes_path` is where the catalog is read from: a path or a glob,
   # relative to `config.root`, which the railtie sets to Rails.root. The
-  # default is one file, config/servus/errors.yml. This app splits its catalog
+  # default is one file, config/servus/codes.yml. This app splits its catalog
   # by domain, so it uses a glob and every match is read into one catalog.
-  # Servus::Errors.files lists what was read, and Servus::Errors.reload! reads
+  # Servus::Codes.files lists what was read, and Servus::Codes.reload! reads
   # it again.
   #
   # Every failure names the full code of an entry in the catalog, so every
   # failure a service can produce is written down here.
   #
   # `rails g servus:install` writes a starter catalog and this initializer.
-  config.errors_path = "config/servus/errors/*.yml"
+  config.codes_path = "config/servus/codes/*.yml"
 
   # ---------------------------------------------------------------------------
   # Streams

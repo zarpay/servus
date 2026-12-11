@@ -20,7 +20,7 @@ RSpec.describe Ledger::RecordEntry::Service do
     it "resolves an id into the record" do
       result = described_class.call(vault: vault.id, direction: "debit", amount: 10)
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
       expect(LedgerEntry.last.vault_id).to eq(vault.id)
     end
 
@@ -31,7 +31,7 @@ RSpec.describe Ledger::RecordEntry::Service do
 
       result = described_class.call(vault: vault, direction: "credit", amount: 10)
 
-      expect(result).to be_service_success
+      expect(result).to be_completed
     end
 
     # Resolution happens inside `call`, i.e. after argument validation. That is
@@ -40,7 +40,7 @@ RSpec.describe Ledger::RecordEntry::Service do
     it "reports a missing record as a :record_not_found failure" do
       result = described_class.call(vault: 999_999, direction: "debit", amount: 10)
 
-      expect(result).to be_service_failure(:record_not_found)
+      expect(result).to be_declined(:record_not_found)
     end
   end
 
@@ -81,24 +81,24 @@ RSpec.describe Ledger::RecordEntry::Service do
     subject(:result) { described_class.call(vault: vault, direction: "debit", amount: 0) }
 
     it "returns a failure rather than raising" do
-      expect(result).to be_service_failure
+      expect(result).to be_declined
     end
 
     # The service names ledger.invalid_entry in full. Its kind is the 422.
     it "fails with the full code of its catalog entry" do
-      expect(result.error.code).to eq(:"ledger.invalid_entry")
-      expect(result.error.kind).to eq(:unprocessable)
+      expect(result.reason.code).to eq(:"ledger.invalid_entry")
+      expect(result.reason.kind).to eq(:unprocessable)
     end
 
     # Failure data lives on the error. `result.data` is nil for a failure.
     it "carries its data on the error" do
       expect(result.data).to be_nil
-      expect(result.error.data.detail).to be_present
+      expect(result.reason.data.detail).to be_present
     end
 
     # The catalog message is "Could not record the entry: %{detail}".
     it "interpolates the data into the catalog message" do
-      expect(result.error.message).to eq("Could not record the entry: #{result.error.data.detail}")
+      expect(result.reason.message).to eq("Could not record the entry: #{result.reason.data.detail}")
     end
 
     # Proof the catalog entry's data schema is enforced: this failure omits
@@ -106,7 +106,7 @@ RSpec.describe Ledger::RecordEntry::Service do
     # malformed failure.
     it "rejects failure data that does not match the catalog entry" do
       broken = stub_const("Ledger::BrokenFailure", Class.new(described_class) do
-        def call = failure(:"ledger.invalid_entry", data: { unexpected: true })
+        def call = decline(:"ledger.invalid_entry", data: { unexpected: true })
       end)
 
       expect { broken.call(vault: vault, direction: "debit", amount: 1) }

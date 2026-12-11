@@ -28,7 +28,7 @@ class ApplicationService < Servus::Base
   # ---------------------------------------------------------------------------
   #
   # The failure's kind and message come from the catalog entry. The exception
-  # itself is kept on `result.error.cause`, so nothing is lost for logging.
+  # itself is kept on `result.reason.cause`, so nothing is lost for logging.
   rescue_from ActiveRecord::RecordNotFound, use: :record_not_found
 
   # ---------------------------------------------------------------------------
@@ -56,6 +56,6 @@ class ApplicationService < Servus::Base
   rescue_from ActiveRecord::RecordInvalid do |exception|
     messages = exception.record.errors.full_messages
 
-    failure(:record_invalid, message: messages.to_sentence, data: { errors: messages })
+    decline(:record_invalid, message: messages.to_sentence, data: { errors: messages })
   end
 end

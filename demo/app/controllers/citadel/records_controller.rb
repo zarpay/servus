@@ -6,8 +6,8 @@ module Citadel
   # ===========================================================================
   #
   # Features exercised:
-  #   - on.failure matching a kind
-  #   - on.failure with no name, matching every failure
+  #   - on.decline matching a kind
+  #   - on.decline with no name, matching every failure
   #   - Reading the status of a kind from the catalog
   #
   # ---------------------------------------------------------------------------
@@ -26,12 +26,12 @@ module Citadel
     # GET /citadel/records/:house_id
     def show
       call_service(Citadel::ConsultRecords::Service, record_params) do |on|
-        on.success { |data| render json: { records: data.as_json } }
+        on.complete { |data| render json: { records: data.as_json } }
 
         # A kind, not a code: any `not_found` failure, whatever its code.
-        on.failure(kind: :not_found) { head :not_found }
+        on.decline(kind: :not_found) { head :not_found }
 
-        on.failure { |error| render json: { errors: [json_api_error(error)] }, status: status_of(error) }
+        on.decline { |error| render json: { errors: [json_api_error(error)] }, status: status_of(error) }
       end
     end
 
@@ -47,7 +47,7 @@ module Citadel
 
     # The status belongs to the kind, and the catalog holds the kinds.
     def status_of(error)
-      Servus::Errors.catalog.kinds.status(error.kind)
+      Servus::Codes.catalog.kinds.status(error.kind)
     end
   end
 end

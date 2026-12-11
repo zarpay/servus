@@ -27,7 +27,7 @@ module Proving
 
       def call
         raven = House.find(house_id).ravens.create!(message: "The watch is relieved", destination: "castle_black")
-        success(raven_id: raven.id)
+        complete(raven_id: raven.id)
       end
     end
   end

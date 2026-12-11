@@ -8,25 +8,25 @@ module Proving
     #
     # Features exercised:
     #   - call_service in an ActionController::Base controller
-    #   - rescue_from Servus::Failure, and rescue_from a kind's subclass
+    #   - rescue_from Servus::Error, and rescue_from a kind's subclass
     #     declared after it, which Rails tries first
     #   - rescue_from the subclass of a kind this app's catalog adds
     #   - rescue_from Servus::InvalidArgumentsError, giving the client a body
     #     of this app's own in place of Rails's 422 page
-    #   - error! raised by a service: on.failure never sees it
+    #   - error! raised by a service: on.decline never sees it
     class RescuingController < ApplicationController
-      rescue_from Servus::Failure do |failure|
-        render json: { error: failure.error.to_h, rescued_as: "failure" }, status: failure.status
+      rescue_from Servus::Error do |failure|
+        render json: { error: failure.reason.to_h, rescued_as: "failure" }, status: failure.status
       end
 
       # Declared later, so Rails tries it before the general one above.
-      rescue_from Servus::Failure::NotFound do |failure|
+      rescue_from Servus::Error::NotFound do |failure|
         render plain: "Not found: #{failure.message}", status: failure.status
       end
 
-      # A kind this app adds in config/servus/errors/proving_http.yml.
-      rescue_from Servus::Failure::OathBroken do |failure|
-        render json: { error: failure.error.to_h, rescued_as: "oath_broken" }, status: failure.status
+      # A kind this app adds in config/servus/codes/proving_http.yml.
+      rescue_from Servus::Error::OathBroken do |failure|
+        render json: { error: failure.reason.to_h, rescued_as: "oath_broken" }, status: failure.status
       end
 
       # The message lists what the schema refused. It is the client's input, so
@@ -39,7 +39,7 @@ module Proving
       # POST /proving/http/rescuing/petitions
       def petition
         call_service(Proving::Http::Petition::Service, params.permit(:petitioner, :verdict, :gold)) do |on|
-          on.success { |data| render json: { granted: data.as_json }, status: :created }
+          on.complete { |data| render json: { granted: data.as_json }, status: :created }
         end
       end
 
@@ -50,8 +50,8 @@ module Proving
       # straight to rescue_from.
       def summon
         call_service(Proving::Http::SummonByRaven::Service, house: params[:house]) do |on|
-          on.success { |data| render json: { summons: data.as_json } }
-          on.failure(:"proving_http.raven.lost") { render json: { handled_by: "handler" } }
+          on.complete { |data| render json: { summons: data.as_json } }
+          on.decline(:"proving_http.raven.lost") { render json: { handled_by: "handler" } }
         end
       end
     end

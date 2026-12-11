@@ -22,7 +22,7 @@ module Proving
     class MustersController < ApiController
       def create
         call_service(CallBanners::Service, muster_params) do |on|
-          on.success { |data| render json: { muster: data.as_json }, status: :accepted }
+          on.complete { |data| render json: { muster: data.as_json }, status: :accepted }
         end
       end
 

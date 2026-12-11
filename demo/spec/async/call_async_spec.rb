@@ -118,7 +118,7 @@ RSpec.describe "asynchronous execution" do
       collider = stub_const("QueueColliderService", Class.new(ApplicationService) do
         schema arguments: { type: "object", required: %w[queue], properties: { queue: { "type" => "string" } } }
 
-        def call = success(queue: queue)
+        def call = complete(queue: queue)
       end)
 
       # Force the job class into existence before naming it in the matcher.
@@ -135,7 +135,7 @@ RSpec.describe "asynchronous execution" do
       collider = stub_const("InlineColliderService", Class.new(ApplicationService) do
         schema arguments: { type: "object", required: %w[queue], properties: { queue: { "type" => "string" } } }
 
-        def call = success(queue: queue)
+        def call = complete(queue: queue)
       end)
 
       expect { collider.call_async(queue: "ravens") }.not_to raise_error

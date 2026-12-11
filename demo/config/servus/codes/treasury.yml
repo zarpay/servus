@@ -9,7 +9,7 @@
 #   - A data schema, which the failure's data is validated against
 #   - An entry of a custom kind
 
-errors:
+codes:
   treasury:
     insufficient_gold:
       kind: unprocessable

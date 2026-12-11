@@ -54,13 +54,13 @@ RSpec.describe "Servus generators" do
     before { generate(Servus::Generators::InstallGenerator) }
 
     it "writes the error catalog where Servus reads it by default" do
-      expect(File).to exist(File.join(root, Servus::Config::DEFAULT_ERRORS_PATH))
+      expect(File).to exist(File.join(root, Servus::Config::DEFAULT_CODES_PATH))
     end
 
     # The starter catalog has a commented example and no entries. It is a
     # valid catalog as written, so a freshly installed app boots.
     it "writes a catalog that loads" do
-      catalog = YAML.safe_load(generated("config/servus/errors.yml"))
+      catalog = YAML.safe_load(generated("config/servus/codes.yml"))
 
       expect(catalog).to eq("errors" => {})
     end
@@ -72,7 +72,7 @@ RSpec.describe "Servus generators" do
 
       expect { RubyVM::InstructionSequence.compile(initializer) }.not_to raise_error
       expect(initializer.lines.grep(/^\s*config\./)).to be_empty
-      expect(initializer).to include("config.errors_path", "config.log_filter_parameters")
+      expect(initializer).to include("config.codes_path", "config.log_filter_parameters")
       expect(initializer).not_to include("config.error_catalog", "config.lockdown_enabled")
     end
   end
@@ -106,7 +106,7 @@ RSpec.describe "Servus generators" do
     it "generates a service that works" do
       load File.join(root, "app/services/generated/settle_ledger/service.rb")
 
-      expect(Generated::SettleLedger::Service.call(vault_id: 1, memo: "x")).to be_service_success
+      expect(Generated::SettleLedger::Service.call(vault_id: 1, memo: "x")).to be_completed
       expect { Generated::SettleLedger::Service.call(vault_id: "one", memo: "x") }
         .to raise_error(Servus::InvalidArgumentsError)
     end

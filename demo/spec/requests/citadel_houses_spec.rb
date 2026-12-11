@@ -10,15 +10,15 @@ require "rails_helper"
 #   - call_service with no handlers
 #   - @result in a view
 #   - Unhandled failures answered by Rails with the status of their kind
-#   - Servus::Failure's subclasses, and its status, error and response
-#   - The raise_service_failure matcher
+#   - Servus::Error's subclasses, and its status, error and response
+#   - The raise_service_error matcher
 #
 # -----------------------------------------------------------------------------
 # Who answers a failure nobody handled
 # -----------------------------------------------------------------------------
 #
 # This controller has no handlers and no rescue_from. An unhandled failure is
-# raised out of the action as a Servus::Failure, and Rails deals with it like
+# raised out of the action as a Servus::Error, and Rails deals with it like
 # any exception it knows a status for.
 #
 # Rails only does that when it is showing exceptions, which this app's test
@@ -33,7 +33,7 @@ RSpec.describe "GET /citadel/houses/:house_id" do
       get "/citadel/houses/#{house.id}"
     end
 
-    # No on.success, so Rails rendered show.html.erb as it would for any
+    # No on.complete, so Rails rendered show.html.erb as it would for any
     # action.
     it "renders the action's template" do
       expect(response).to have_http_status(:ok)
@@ -78,39 +78,39 @@ RSpec.describe "GET /citadel/houses/:house_id" do
 
     before { create(:vault, house: house, sealed: true) }
 
-    # raise_service_failure takes what be_service_failure takes: a full code,
+    # raise_service_error takes what be_declined takes: a full code,
     # a group, or a kind as a keyword.
     it "raises a failure that matches its code" do
-      expect { get "/citadel/houses/#{house.id}" }.to raise_service_failure(:"citadel.vault_sealed")
+      expect { get "/citadel/houses/#{house.id}" }.to raise_service_error(:"citadel.vault_sealed")
     end
 
     it "raises a failure that matches its group and its kind" do
-      expect { get "/citadel/houses/#{house.id}" }.to raise_service_failure(:citadel)
-      expect { get "/citadel/houses/#{house.id}" }.to raise_service_failure(kind: :conflict)
+      expect { get "/citadel/houses/#{house.id}" }.to raise_service_error(:citadel)
+      expect { get "/citadel/houses/#{house.id}" }.to raise_service_error(kind: :conflict)
     end
 
     # With no argument it asks only that a service failure was raised.
     it "raises a failure, whatever it is" do
-      expect { get "/citadel/houses/999999" }.to raise_service_failure
+      expect { get "/citadel/houses/999999" }.to raise_service_error
     end
 
     it "does not match a failure of another kind" do
-      expect { get "/citadel/houses/999999" }.not_to raise_service_failure(kind: :conflict)
+      expect { get "/citadel/houses/999999" }.not_to raise_service_error(kind: :conflict)
     end
 
     # Each kind has its own subclass, so `rescue` and rescue_from can name one
     # kind. The exception carries the failed response it was raised for.
     it "raises the subclass of the error's kind, carrying the response" do
-      expect { get "/citadel/houses/#{house.id}" }.to raise_error(Servus::Failure::Conflict) do |failure|
-        expect(failure).to be_a(Servus::Failure)
+      expect { get "/citadel/houses/#{house.id}" }.to raise_error(Servus::Error::Conflict) do |failure|
+        expect(failure).to be_a(Servus::Error)
         expect(failure.status).to eq(409)
-        expect(failure.error.code).to eq(:"citadel.vault_sealed")
-        expect(failure.response).to be_service_failure(:"citadel.vault_sealed")
+        expect(failure.reason.code).to eq(:"citadel.vault_sealed")
+        expect(failure.response).to be_declined(:"citadel.vault_sealed")
       end
     end
 
     it "raises a different subclass for a different kind" do
-      expect { get "/citadel/houses/999999" }.to raise_error(Servus::Failure::NotFound)
+      expect { get "/citadel/houses/999999" }.to raise_error(Servus::Error::NotFound)
     end
   end
 end
