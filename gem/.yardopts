@@ -1,6 +1,3 @@
---output-dir ./docs/yard
---readme READme.md
---files docs/**/*.md
---markup markdown
---markup-provider redcarpet
---title "Servus | Service Object Framework"
+--output-dir doc
+--readme ../README.md
+--title "Servus"

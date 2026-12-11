@@ -2,23 +2,12 @@
 
 module Servus
   module Schema
-    # The +schema+ DSL. A class extends this and calls {#declare_schemas} with
+    # The +schema+ DSL. A class extends this and calls +declare_schemas+ with
     # the kinds it supports; each kind becomes a keyword of +schema+.
     #
     # {#schema_for} reads a schema: compiled, memoized against
     # {Servus::Schema.generation}, and falling back to the nearest ancestor's.
     module Declaration
-      # @param types [Array<Symbol>] the schema kinds this class supports
-      #
-      # @example
-      #   class Servus::Event
-      #     extend Servus::Schema::Declaration
-      #     declare_schemas :payload
-      #   end
-      def declare_schemas(*types)
-        @schema_types = types.freeze
-      end
-
       # @return [Array<Symbol>] the schema kinds this class supports
       def schema_types
         @schema_types || superclass.schema_types
@@ -56,6 +45,19 @@ module Servus
       end
 
       private
+
+      # Names the schema kinds a base class supports, in its class body.
+      #
+      # @param types [Array<Symbol>]
+      #
+      # @example
+      #   class Servus::Event
+      #     extend Servus::Schema::Declaration
+      #     declare_schemas :payload
+      #   end
+      def declare_schemas(*types)
+        @schema_types = types.freeze
+      end
 
       def validate_schema_kinds!(types)
         unknown = types - schema_types

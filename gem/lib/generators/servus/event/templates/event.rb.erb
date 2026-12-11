@@ -29,6 +29,7 @@
 # Available options for `enqueue`:
 # - queue: :queue_name     - Route the job to a queue
 # - wait: 5.minutes        - Delay before the job runs
+# - wait_until: time       - Time to run the job at
 # - priority: 10           - Job priority (adapter-dependent)
 # - if: ->(payload) {}     - Condition that must be true to enqueue
 # - unless: ->(payload) {} - Condition that must be false to enqueue

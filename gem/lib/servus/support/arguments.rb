@@ -95,6 +95,8 @@ module Servus
           with_symbol_keys(property['default'])
         end
 
+        private
+
         # A copy of a schema default, with every Hash in it keyed by Symbols,
         # as a caller would write it. The schema itself keeps String keys.
         def with_symbol_keys(value)
@@ -104,8 +106,6 @@ module Servus
           else value.deep_dup
           end
         end
-
-        private
 
         def refuse_own_initialize!(klass)
           owner = klass.instance_method(:initialize).owner

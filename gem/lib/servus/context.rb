@@ -2,7 +2,6 @@
 
 require 'securerandom'
 
-# Servus namespace
 module Servus
   # What a chain of calls shares: one correlation id, who is acting, and the
   # application's own attributes. +causation_id+ is the id of what is running

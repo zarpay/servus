@@ -1,13 +1,12 @@
-/.bundle/
-/.yardoc
-/_yardoc/
+.bundle/
 coverage/
-/doc/
-/pkg/
-/builds/
-/spec/reports/
-/tmp/
 
 # rspec failure tracking
 .rspec_status
-gemfiles/*.lock
+
+# The gem: generated YARD docs and built gems
+/gem/.yardoc/
+/gem/doc/
+/gem/pkg/
+/gem/builds/
+/gem/*.gem

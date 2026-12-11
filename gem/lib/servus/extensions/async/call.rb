@@ -45,7 +45,7 @@ module Servus
         #
         # @yield evaluated in the job class
         # @return [Class<Servus::Extensions::Async::Job>] the job class
-        # @raise [ArgumentError] without a block, or given options (the 1.x form)
+        # @raise [ArgumentError] without a block, or given anything but a block
         #
         # @example
         #   async do

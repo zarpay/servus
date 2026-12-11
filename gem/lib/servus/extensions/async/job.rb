@@ -43,7 +43,7 @@ module Servus
         end
 
         # @param args [Hash] keyword arguments for the service
-        # @return [Servus::Response] the service's result
+        # @return [Servus::Response] the service's response
         def perform(**args)
           run_in_context { self.class.servus_service.call(**args) }
         end

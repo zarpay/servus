@@ -55,16 +55,6 @@ module Servus
         Reason.new(code: entry.code, kind: entry.kind, entry: entry, **attributes)
       end
 
-      # @param code [Symbol, String]
-      # @return [Entry] the catalog entry for a full code
-      # @raise [UnknownCodeError] when the catalog has no such code
-      def verify_code!(code)
-        entry = catalog[code]
-        raise UnknownCodeError.for(code, catalog) if entry.nil?
-
-        entry
-      end
-
       # A name +on.decline+ and {Servus::Reason#matches?} accept: a full code,
       # or a group of codes.
       #
@@ -86,6 +76,17 @@ module Servus
         end
 
         kind.to_sym
+      end
+
+      private
+
+      # @return [Entry] the catalog entry for a full code
+      # @raise [UnknownCodeError] when the catalog has no such code
+      def verify_code!(code)
+        entry = catalog[code]
+        raise UnknownCodeError.for(code, catalog) if entry.nil?
+
+        entry
       end
     end
   end
