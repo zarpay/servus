@@ -20,6 +20,9 @@ Gem::Specification.new do |spec|
   spec.metadata['changelog_uri']     = 'https://github.com/zarpay/servus/blob/main/CHANGELOG.md'
   spec.metadata['rubygems_mfa_required'] = 'true'
 
+  # The RuboCop plugin in lib/rubocop/servus.rb. RuboCop loads it; the runtime never does.
+  spec.metadata['default_lint_roller_plugin'] = 'RuboCop::Servus::Plugin'
+
   spec.files = Dir.glob("lib/**/*").reject { |path| File.directory?(path) }
 
   spec.bindir = 'exe'

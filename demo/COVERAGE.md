@@ -750,3 +750,9 @@ Generators write into a new app, so the demo has no app-side "use" by nature; th
 | Workers must eager-load | `ActiveJob::UnknownJobClassError` without it | `app/services/proving/tooling/herald/service.rb` | `spec/proving/tooling/boot_and_reload_spec.rb` — "a worker that runs a job another process enqueued" |
 | Reload | a file changes before a request; the console's `reload!`; an environment other than development | `config/environments/development.rb` | `spec/proving/tooling/boot_and_reload_spec.rb` — "when a file changes before a request", "with reload! in the console", "keeps every Event class registered once" |
 | Reload | the new schema, the guard's new rule and the new catalog entry | `config/environments/development.rb` | `spec/proving/tooling/boot_and_reload_spec.rb` — "enforces the new schema, the guard's new rule and the new catalog entry" |
+
+### RuboCop plugin
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `plugins: - servus` | `Servus/KnownCode` reading the app's catalog, `Servus/NoInitialize` | `app/controllers/proving/http/handlers_controller.rb` (its misspelt handler code) | `spec/proving/tooling/rubocop_plugin_spec.rb` — "finds only the misspelt handler code in the app" |

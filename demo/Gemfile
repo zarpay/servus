@@ -30,6 +30,9 @@ end
 
 group :test do
   gem "simplecov", require: false
+
+  # Runs the Servus RuboCop plugin over the app, in spec/proving/tooling/rubocop_plugin_spec.rb.
+  gem "rubocop", require: false
 end
 
 group :development do

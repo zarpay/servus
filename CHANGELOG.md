@@ -429,6 +429,10 @@ Fixed:
 - `expect { ... }.not_to call_service(...)` passes when the service is not
   called, and the matcher's failure messages name the calls it saw. In 1.x the
   negated matcher always failed.
+- An expectation that fails inside the block of `emit_event` or
+  `call_service` fails the example, also under `not_to`. 1.x swallowed it, so
+  `expect { expect(x).to eq(y) }.not_to emit_event(:e)` passed whatever `x`
+  was.
 
 ### Generators
 
@@ -493,6 +497,27 @@ Added:
   controller action, after the `before_action` callbacks, with the request id
   as the correlation id, and around a Servus job enqueued outside any context,
   with the job id. Unset by default.
+
+### RuboCop plugin
+
+Added:
+
+- A RuboCop plugin, shipped in the gem and loaded by RuboCop only:
+
+  ```yaml
+  plugins:
+    - servus:
+        require_path: rubocop/servus
+  ```
+
+  - `Servus/KnownCode`: every code named in `decline`, `error!`,
+    `rescue_from ... use:`, a controller's `on.decline` and the
+    `be_declined`, `raise_service_error` and `servus_declined_response`
+    helpers is in the catalog files at `CatalogPaths`, with a suggestion for a
+    misspelling.
+  - `Servus/NoInitialize`: a service or guard has no `initialize` of its own.
+  - `Servus/UncheckedResponse` (off by default): `Service.call(...).data`
+    read without checking `completed?`.
 
 ### Manifest
 
