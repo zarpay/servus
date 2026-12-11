@@ -118,12 +118,17 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
       expect(events.map(&:name)).to eq(%w[servus.events.noted_event emit.servus])
     end
 
-    it 'gives both notifications a payload and a metadata key' do
-      expect(events.map { |event| event.payload.keys }).to all(eq(%i[payload metadata]))
+    it "gives both notifications the payload's keys and a metadata key" do
+      expect(events.map { |event| event.payload.keys }).to all(eq(%i[id metadata]))
     end
 
-    it 'carries the event payload' do
-      expect(events.first.payload[:payload]).to eq({ id: 1 })
+    it 'carries the event payload at the top level' do
+      expect(events.first.payload.except(:metadata)).to eq({ id: 1 })
+    end
+
+    it 'refuses a payload with its own metadata key' do
+      expect { described_class.send(:emit, :noted, { metadata: 1 }) }
+        .to raise_error(ArgumentError, /:noted has a metadata key/)
     end
 
     it 'carries the event metadata' do

@@ -424,9 +424,9 @@ RSpec.describe Servus::Support::Instrumentation do
       event = notifications('emit.servus') { Servus::Events::Bus.send(:emit, :direct, { id: 1 }) }.sole
 
       expect(event.payload).to match(
-        payload: { id: 1 },
+        id: 1,
         metadata: a_kind_of(Servus::Events::Metadata).and(an_object_having_attributes(name: :direct))
-      ).and(have_attributes(keys: %i[payload metadata]))
+      )
     end
 
     it 'is sent inside the call.servus of the emitting service' do

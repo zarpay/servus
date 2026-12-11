@@ -365,8 +365,9 @@ Breaking:
 - `Bus.subscribe_all` yields `|event_name, payload, metadata|`. The
   `started_at:`, `finished_at:` and `id:` keywords are removed; read
   `metadata.occurred_at` and `metadata.id`.
-- The `servus.events.<name>` notification carries `{ payload:, metadata: }`,
-  where it carried the payload alone.
+- The `servus.events.<name>` notification adds a `metadata` key beside the
+  payload's own keys, so a payload may not use the key `metadata`; emitting
+  one raises `ArgumentError`.
 - The default `on: :decline` and `on: :error!` payload is `result.reason`, a
   `Servus::Reason` in place of an exception.
 - `enqueue` raises `ArgumentError`, when the Event class loads, for any option

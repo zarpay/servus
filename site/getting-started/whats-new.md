@@ -688,7 +688,7 @@ event.payload[:transferred]               # in a servus.events.<name> subscriber
 
 # 2.0
 GoldTransferredEvent.emit({ transferred: 50 })   # Bus.emit is private; this validates the payload
-event.payload[:payload][:transferred]     # the notification carries { payload:, metadata: }
+event.payload[:transferred]               # unchanged; the notification adds event.payload[:metadata]
 ```
 
 - `enqueue` raises `ArgumentError` when the Event class loads for an option other than `queue:`, `wait:`, `wait_until:`, `priority:`, `if:`, `unless:`. A router's `Invocation` refuses unknown options too (1.x dropped them).

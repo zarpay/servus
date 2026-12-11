@@ -75,10 +75,10 @@ Sent when a stream is read, which is after the `call.servus` of the call that re
 
 | Key | Value |
 | --- | --- |
-| `payload` | The event payload |
+| The payload's keys | The event payload, one key each (a `Servus::Reason` as its `to_h`) |
 | `metadata` | The event's [`Servus::Events::Metadata`](/features/event-bus#metadata): its `id`, `name`, `correlation_id`, `causation_id`, `actor` and the rest |
 
-Inside `emit.servus`, each event is also sent as `servus.events.<event name>`, with the same `{ payload:, metadata: }`. That is what [`Bus.subscribe_all`](/features/event-bus#subscribing) listens to.
+Inside `emit.servus`, each event is also sent as `servus.events.<event name>`, with the same keys. That is what [`Bus.subscribe_all`](/features/event-bus#subscribing) listens to.
 
 Both are sent when the event is emitted, so an event a service emits is sent inside that service's `call.servus`, and a tracer nests the emit span under the call span.
 

@@ -69,7 +69,7 @@ RSpec.describe Servus::Events::Emitter do
         end
       )
 
-      expect(payload_of(klass)).to have_attributes(code: :'records.invalid', message: 'refused')
+      expect(payload_of(klass)).to include(code: :'records.invalid', message: 'refused')
     end
 
     it 'names the emitting service in the metadata' do

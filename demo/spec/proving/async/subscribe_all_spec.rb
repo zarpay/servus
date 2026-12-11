@@ -116,7 +116,7 @@ RSpec.describe "Servus::Events::Bus.subscribe_all" do
     it "does not stop a plain ActiveSupport::Notifications subscriber to the event" do
       heard = []
       subscriptions << ActiveSupport::Notifications.subscribe("servus.events.proving_async_banners_called") do |event|
-        heard << event.payload[:payload]
+        heard << event.payload.except(:metadata)
       end
 
       call_banners

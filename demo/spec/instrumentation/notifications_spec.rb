@@ -195,7 +195,7 @@ RSpec.describe "notifications" do
       end.first
 
       expect(payload[:metadata].name).to eq(:raven_requested_event)
-      expect(payload[:payload]).to include(message: "Dark wings, dark words")
+      expect(payload).to include(message: "Dark wings, dark words")
     end
 
     # One transfer emits several events, and a subscriber sees each.

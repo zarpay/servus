@@ -770,22 +770,9 @@ end
 
 ### Notification payloads
 
-The `servus.events.<event name>` notification carries `{ payload:, metadata: }`, where 1.x sent the payload alone. A subscriber of your own reads the payload one level down:
+The `servus.events.<event name>` notification still carries the payload's keys at the top level, as in 1.x, so a subscriber of your own keeps reading `event.payload[:transferred]`. 2.0 adds one key, `metadata`, so an event payload may no longer have a `metadata` key of its own: emitting one raises `ArgumentError`. Rename it in the payload and the event's schema.
 
-```ruby
-# 1.x
-ActiveSupport::Notifications.subscribe("servus.events.gold_transferred_event") do |*args|
-  event = ActiveSupport::Notifications::Event.new(*args)
-  StatsD.measure("transfers.amount", event.payload[:transferred])
-end
-
-# 2.0
-ActiveSupport::Notifications.subscribe("servus.events.gold_transferred_event") do |event|
-  StatsD.measure("transfers.amount", event.payload[:payload][:transferred])
-end
-```
-
-The new `emit.servus` notification carries the same `{ payload:, metadata: }`.
+The new `emit.servus` notification carries the same keys.
 
 See [Events](/features/event-bus).
 

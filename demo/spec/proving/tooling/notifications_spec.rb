@@ -140,7 +140,7 @@ RSpec.describe "Proving::Tooling notifications" do
         expect(metadata.causation_id).to eq(outer[:id])
         expect(metadata.correlation_id).to eq(outer[:correlation_id])
         expect(metadata.name).to eq(:proclamation_read_event)
-        expect(emit[:payload]).to eq(vault_id: vault.id, proclamation: "The King is dead")
+        expect(emit.except(:metadata)).to eq(vault_id: vault.id, proclamation: "The King is dead")
       end
 
       # A nested call ends before the call around it.

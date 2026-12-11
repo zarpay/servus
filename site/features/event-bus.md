@@ -374,7 +374,7 @@ end
 
 ## Subscribing
 
-Every event is published through `ActiveSupport::Notifications` as `servus.events.<event name>`, inside an `emit.servus` notification (see [Instrumentation](/features/instrumentation#emit-servus)). Both carry `{ payload:, metadata: }`.
+Every event is published through `ActiveSupport::Notifications` as `servus.events.<event name>`, inside an `emit.servus` notification (see [Instrumentation](/features/instrumentation#emit-servus)). Both carry the event payload's own keys, plus a `metadata` key, so a payload may not have a `metadata` key of its own (emitting one raises `ArgumentError`). A decline's default payload, a `Servus::Reason`, is published as its `to_h`.
 
 ### Subscribe to all Servus events
 
@@ -406,7 +406,8 @@ For one event, subscribe to its notification directly:
 ```ruby
 ActiveSupport::Notifications.subscribe("servus.events.gold_transferred_event") do |event|
   StatsD.increment("transfers.completed")
-  StatsD.measure("transfers.amount", event.payload[:payload][:transferred])
+  StatsD.measure("transfers.amount", event.payload[:transferred])
+  Rails.logger.info("transfer #{event.payload[:metadata].correlation_id}")
 end
 ```
 

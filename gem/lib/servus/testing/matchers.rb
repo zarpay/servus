@@ -41,7 +41,7 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
       metadata = data[:metadata]
       @captured_events << {
         name: metadata.name,
-        payload: data[:payload],
+        payload: data.except(:metadata),
         metadata: metadata
       }
     end

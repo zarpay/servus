@@ -136,14 +136,15 @@ RSpec.describe Ravens::BroadcastDecree::Service do
     end
   end
 
-  # With no `with:` and no block, a decline's payload is its reason.
+  # With no `with:` and no block, a decline's payload is its reason. The
+  # event's notification, which emit_event reads, publishes it as its to_h.
   describe "the default decline payload" do
     it "is the reason" do
       House.where.not(id: issuer.id).destroy_all
 
       expect { broadcast }
         .to emit_event(DecreeUnheardEvent)
-        .with(have_attributes(code: :"ravens.no_recipients", kind: :not_found,
+        .with(include(code: :"ravens.no_recipients", kind: :not_found,
                                message: "No house is left to hear the decree"))
     end
   end

@@ -186,7 +186,7 @@ RSpec.describe "Proving::Tooling Servus.config settings" do
       it "does not mask the event's payload" do
         event = servus_notifications("emit.servus") { herald.call(**args) }.sole
 
-        expect(event.payload[:payload]).to eq(vault_id: vault.id, proclamation: "Winter")
+        expect(event.payload.except(:metadata)).to eq(vault_id: vault.id, proclamation: "Winter")
       end
     end
 

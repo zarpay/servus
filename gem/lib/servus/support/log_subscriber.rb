@@ -99,7 +99,7 @@ module Servus
 
         metadata      = payload[:metadata]
         took          = "#{duration_ms.round(1)}ms"
-        event_payload = payload[:payload].inspect
+        event_payload = payload.except(:metadata).inspect
 
         Logger.logger.info("[#{metadata.id}] Event :#{metadata.name} (#{took}) #{event_payload}")
       end
