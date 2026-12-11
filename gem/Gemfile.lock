@@ -211,6 +211,7 @@ DEPENDENCIES
   activejob
   activerecord
   activesupport
+  minitest
   railties
   rake (~> 13.0)
   redcarpet

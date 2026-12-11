@@ -3,6 +3,7 @@
 require 'fileutils'
 require 'bundler/gem_tasks'
 require 'rspec/core/rake_task'
+require 'rake/testtask'
 
 # Constants
 GEM_NAME   = 'servus'
@@ -19,6 +20,12 @@ namespace :spec do
       sh env, 'bundle exec rspec --options spec/standalone/.rspec spec/standalone/core_without_rails.rb'
     end
   end
+end
+
+# The Minitest assertions are tested with Minitest itself.
+Rake::TestTask.new(:test) do |task|
+  task.libs    = %w[lib test]
+  task.pattern = 'test/**/*_test.rb'
 end
 
 require 'rubocop/rake_task'
@@ -53,4 +60,4 @@ task publish: :build do
   sh "gem push #{gem_file}"
 end
 
-task default: %i[spec spec:standalone rubocop]
+task default: %i[spec spec:standalone test rubocop]

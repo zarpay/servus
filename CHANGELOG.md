@@ -415,6 +415,16 @@ Breaking:
 
 Added:
 
+- `Servus::Testing::Minitest`, loaded with `require "servus/testing/minitest"`:
+  `assert_completed`, `assert_declined`, `assert_emits_event`,
+  `refute_emits_event`, `assert_service_called`, `refute_service_called`,
+  `assert_service_error` and `assert_schema`, plus the response builders and
+  stream helpers. They run the same checks as the RSpec matchers. Expected
+  data, payloads and arguments compare with `==`; the block assertions return
+  the event, call arguments or error to assert on further.
+- `require "servus/testing/rspec"` loads the RSpec helpers alone.
+  `require "servus/testing"` still loads them, as in 1.x.
+- `call_service` no longer needs rspec-mocks.
 - `be_declined(...).with_data(...)`.
 - `emit_event(...).with_metadata(...)` matches the event's metadata as a hash.
   With `.with`, one emitted event must match both.

@@ -13,7 +13,7 @@ RSpec.configure do |config|
 end
 ```
 
-This gives you the response builders and the RSpec matchers.
+This gives you the response builders and the RSpec matchers. For Minitest, see [Testing with Minitest](/testing/minitest).
 
 ## Testing a service
 
