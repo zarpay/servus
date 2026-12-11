@@ -145,13 +145,8 @@ RSpec.describe "Proving::Services: arguments from the schema" do
       end
     end
 
-    # A Hash default declared with Symbol keys arrives as the schema stores
-    # it: a HashWithIndifferentAccess with String keys. A Hash the caller
-    # passes arrives as it was passed. Reading by key works either way;
-    # comparing to a Symbol-keyed Hash does not.
+    # A Hash default arrives with Symbol keys, as a caller would pass it.
     it "keeps the keys of a Hash default as the caller would write them" do
-      pending "gem bug: a Hash default arrives as a HashWithIndifferentAccess with String keys, unlike a passed Hash"
-
       klass = service do
         schema arguments: { type: "object", properties: { orders: { "type" => "object", "default" => { march_to: "the Wall" } } } }
         def call = success(same: orders == { march_to: "the Wall" }, klass: orders.class.name)

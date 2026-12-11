@@ -272,12 +272,9 @@ RSpec.describe "Proving::Tooling with Servus's test helpers" do
       expect { Proving::Tooling::Careless.call }.to call_service(inspect_vault).with(vault: 1)
     end
 
-    # The sync matcher stubs .call to return nil, so the Herald, which reads
-    # the inspection's result, raises NoMethodError inside the block and
-    # the example errors rather than passing or failing.
+    # The sync matcher lets InspectVault run, so the Herald, which reads the
+    # inspection's result, gets it.
     it "sees the Herald call InspectVault" do
-      pending "gem bug: call_service (sync) stubs .call to return nil, so a caller that reads the result raises NoMethodError"
-
       expect { herald.call(vault_id: vault.id, proclamation: "Hear me") }
         .to call_service(inspect_vault).with(vault: vault.id)
     end

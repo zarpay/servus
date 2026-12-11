@@ -82,6 +82,24 @@ RSpec.describe Servus::Support::Arguments do
 
       expect(tagger.call.data.tags).to eq(['seen'])
     end
+
+    it 'gives a Hash default Symbol keys, as a caller would pass it' do
+      options = stub_const(
+        'ArgumentsTest::Options',
+        Class.new(Servus::Base) do
+          schema arguments: {
+            type: 'object',
+            properties: {
+              options: { type: 'object', default: { 'march_to' => 'the Wall', 'stops' => [{ 'at' => 'Winterfell' }] } }
+            }
+          }
+
+          def call = success(same: options == { march_to: 'the Wall', stops: [{ at: 'Winterfell' }] })
+        end
+      )
+
+      expect(options.call.data.same).to be(true)
+    end
   end
 
   describe 'the readers' do

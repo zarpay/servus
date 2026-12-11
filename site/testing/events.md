@@ -65,7 +65,7 @@ With both, the matcher passes when one emitted event of that name matches `with`
 
 ## Testing Event classes
 
-Event classes are tested by calling their `handle` class method with a payload. `handle` runs the class's own `enqueue` declarations directly: it does not validate the payload or ask the other routers. Services declared with `enqueue` are always enqueued, so assert with the `.async` chain — `call_service` without it stubs and asserts a synchronous `.call`, which an Event class never makes. That stubbed `.call` returns `nil`:
+Event classes are tested by calling their `handle` class method with a payload. `handle` runs the class's own `enqueue` declarations directly: it does not validate the payload or ask the other routers. Services declared with `enqueue` are always enqueued, so assert with the `.async` chain — `call_service` without it looks for a synchronous `.call`, which an Event class never makes:
 
 ```ruby
 RSpec.describe GoldTransferredEvent do

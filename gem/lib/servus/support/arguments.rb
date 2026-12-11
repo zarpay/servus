@@ -92,7 +92,17 @@ module Servus
           key = name.to_sym
           return args[key] if args.key?(key)
 
-          property['default'].deep_dup
+          with_symbol_keys(property['default'])
+        end
+
+        # A copy of a schema default, with every Hash in it keyed by Symbols,
+        # as a caller would write it. The schema itself keeps String keys.
+        def with_symbol_keys(value)
+          case value
+          when Hash  then value.to_h { |key, item| [key.to_sym, with_symbol_keys(item)] }
+          when Array then value.map { |item| with_symbol_keys(item) }
+          else value.deep_dup
+          end
         end
 
         private

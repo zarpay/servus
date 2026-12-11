@@ -463,7 +463,7 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | Support | `run_task` | spec/support/rake_tasks.rb | spec/async/scheduling_and_errors_spec.rb — "enqueues the service's job with the task's arguments" |
 | `emit_event` | `.with_metadata`, with `.with`, attributes nested, failure message | none by nature (matcher) | spec/proving/async/emits_spec.rb — "emit_event(...).with_metadata" (five examples) |
 | Test matchers | failure messages, `.async.with`, negated, builders, used as an app spec would | none by nature (matcher) | spec/proving/tooling/testing_helpers_spec.rb (all) |
-| `call_service` | without `.async`: `.call` stubbed to return nil, seen when the caller does not read the result | none by nature (matcher) | spec/proving/tooling/testing_helpers_spec.rb — "sees a synchronous nested call when the caller does not read the result"; "sees the Herald call InspectVault" (pending: a caller that reads the result raises) |
+| `call_service` | without `.async`: the service runs and the caller gets its response | none by nature (matcher) | spec/proving/tooling/testing_helpers_spec.rb — "sees a synchronous nested call when the caller does not read the result"; "sees the Herald call InspectVault" |
 | `raise_service_failure` | refuses `.and`, as `raise_error` does | none by nature (matcher) | spec/proving/tooling/testing_helpers_spec.rb — "refuses a compound expectation, as raise_error does" |
 | `sse_events` | String events and multi-line `data:` | none by nature (helper) | spec/requests/proving_http/streaming_spec.rb — "can be read back with sse_events" |
 

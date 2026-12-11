@@ -167,9 +167,9 @@ expect { described_class.call(ledger_id: ledger.id) }
   .to call_service(Audit::Record::Service).with(hash_including(ledger_id: ledger.id))
 ```
 
-Without `.async`, it stubs `.call`: the service does not run, and the caller gets `nil` back. A caller that reads the result, as `result.success?`, raises `NoMethodError` inside the expectation. For such a caller, stub `.call` with a response as above.
+Without `.async`, the service runs as usual and the caller gets its real response; the matcher only records the call. To keep a service from running, stub `.call` with a response as above.
 
-With `.async`, it stubs `call_async` and `set(...).call_async`. See [Testing Events](/testing/events#testing-event-classes).
+With `.async`, it stubs `call_async` and `set(...).call_async`, so no job is enqueued. See [Testing Events](/testing/events#testing-event-classes).
 
 ## Response builders
 

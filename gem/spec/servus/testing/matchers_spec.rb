@@ -115,6 +115,21 @@ RSpec.describe Servus::Testing::Matchers do
       expect { service_class.call(user_id: 123) }.to call_service(service_class).with(user_id: 123)
     end
 
+    it 'runs the service, so the caller gets its response' do
+      service_class = Class.new(Servus::Base) do
+        class << self
+          def call(**args)
+            Servus::Response.new(data: args)
+          end
+        end
+      end
+      responses = []
+
+      expect { responses << service_class.call(user_id: 123) }
+        .to call_service(service_class)
+        .and change { responses.map(&:data) }.from([]).to([{ user_id: 123 }])
+    end
+
     it 'passes when async service is called' do
       expect { AsyncEmailService.call_async(user_id: 456) }
         .to call_service(AsyncEmailService).with(user_id: 456).async

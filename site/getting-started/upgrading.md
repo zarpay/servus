@@ -755,6 +755,8 @@ Lockdown is always on and `config.lockdown_enabled` is removed. It was on by def
 
 `be_service_failure` and `raise_service_failure` take a full code or a group, or `kind:`, as `matches?` does. Request specs get `raise_service_failure`. See [Testing Services](/testing/services).
 
+`call_service(...)` without `.async` now runs the service and records the call: the caller gets the real response. 1.x stubbed `.call` to return `nil`. A spec that relied on the service not running should stub `.call` with `servus_success_response(...)`.
+
 The `call_service(...).async` matcher sees `call_async` and `set(...).call_async` alike, and its `.with` names the service's arguments only. A spec that stubs `call_async` on the service itself, as in `expect(Payments::Charge::Service).to receive(:call_async)`, does not see a call made through `set`: use the matcher.
 
 The schema example fixtures are removed: `servus_arguments_example`, `servus_result_example`, `servus_failure_example`, and `Servus::Testing::ExampleExtractor`. Build arguments in the spec, and stub a service with `servus_success_response(data)` or `servus_failure_response(code, message:, data:)`. An `example` or `examples` keyword in a schema is plain JSON Schema now: no Servus feature reads it.

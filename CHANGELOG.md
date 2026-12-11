@@ -46,7 +46,8 @@ Breaking:
 - A service's arguments come from its `arguments` schema, and nowhere else.
   Servus gives every service one `initialize`, which sets an instance variable
   for each property of the schema: the value passed, else the property's
-  `default`, else `nil`. A computed default, such as `Time.current`, goes in
+  `default`, else `nil`. A Hash default arrives with Symbol keys, as a caller
+  would pass it. A computed default, such as `Time.current`, goes in
   `call`. A service without an `arguments` schema takes no arguments.
 - A service that writes its own `initialize`, or gets one from a module such
   as `Dry::Initializer`, raises `Servus::InitializerDefinedError` the first
@@ -371,6 +372,9 @@ Breaking:
 - `Servus::Testing::ExampleBuilders` is now `Servus::Testing::ResponseBuilders`,
   with `servus_success_response(data)` and
   `servus_failure_response(code, message:, data:)`.
+- `call_service(...)` without `.async` runs the service and records the
+  call, so the caller gets the real response. 1.x stubbed `.call` to return
+  `nil`.
 - The `call_service(...).async` matcher's `.with` names the service's
   arguments only. The matcher sees `call_async` and `set(...).call_async`
   alike.

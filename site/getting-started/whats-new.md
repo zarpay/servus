@@ -781,7 +781,7 @@ sse_events(response).first.data     # => { "id" => 1, "amount" => 50 }; a String
 
 ```ruby
 expect { Treasury::SettleLedger::Service.call(ledger_id: 1) }
-  .to call_service(Audit::Record::Service)   # stubs .call: the caller gets nil back
+  .to call_service(Audit::Record::Service)   # Audit::Record runs; the caller gets its response (1.x: nil)
 ```
 
 - `raise_service_failure` cannot be combined with `.and`, like `raise_error`.
