@@ -59,15 +59,7 @@ INFO  Reports::LedgerExport::Service streamed 2 values
 WARN  Reports::LedgerExport::Service stream failed after 1 values with error: treasury.ledger_unavailable: The ledger is unavailable. Try again shortly
 ```
 
-### Records in arguments
-
-A record in the arguments is logged as its class and id, never every column it holds:
-
-```
-INFO  Calling Treasury::TransferGold::Service with args: {:from_account=>"Account#1", :to_account=>"Account#2", :gold_dragons=>50}
-```
-
-A record not yet saved shows as `"Account#new"`, and a relation as `"Account(relation)"`. The [`call.servus`](/features/instrumentation#records-in-arguments) arguments are shown the same way.
+A read stopped by an exception from the reader's own code writes no stream line. That exception is the reader's to report.
 
 ### Uncaught exception
 
@@ -76,6 +68,10 @@ ERROR Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNo
 ```
 
 An exception that `rescue_from` turns into a response is not logged here: its response is logged like any other, as a `succeeded` or `failed` line.
+
+`error!` is logged here too, as `uncaught exception: Servus::Failure::<Kind> - <code>: <message>`, since it raises.
+
+A call left by a `throw` from outside Servus, such as Warden's, writes no finishing line: it has no outcome to report.
 
 ## Log levels
 
@@ -186,9 +182,9 @@ Rails users can simply reuse their app's request-log filtering as the value, so 
 config.log_filter_parameters = Rails.application.config.filter_parameters
 ```
 
-Rails loads initializers alphabetically, so `config/initializers/filter_parameter_logging.rb` runs before `servus.rb` — any `filter_parameters += [...]` additions are included.
+The list is copied when it is assigned. Rails loads initializers alphabetically, so the `filter_parameters += [...]` additions in `config/initializers/filter_parameter_logging.rb` run before `servus.rb` and are included. Entries Rails or a gem adds after `servus.rb` runs, such as ActionText's `encrypted_rich_text` entries, are not.
 
 Other options for production:
 
 1. Set the log level to `:warn` to suppress argument logging entirely
-2. Pass IDs instead of full objects: `Service.call(user_id: 1)` not `Service.call(user: user_object)`. A record is logged as its class and id, but any other object is logged with `inspect`.
+2. Pass IDs instead of full objects: `Service.call(user_id: 1)` not `Service.call(user: user_object)`. Arguments are logged with `inspect`, so a full record logs every column it holds.

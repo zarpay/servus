@@ -114,13 +114,10 @@ module Servus
     def emissions_of(service)
       service.event_emissions.flat_map do |trigger, emissions|
         emissions.map do |emission|
-          has_if     = !emission[:if_condition].nil?
-          has_unless = !emission[:unless_condition].nil?
-
           {
             event: emission[:event_name],
             on: trigger,
-            conditional: has_if || has_unless
+            conditional: emission.values_at(:if_condition, :unless_condition).any?
           }
         end
       end
@@ -137,13 +134,15 @@ module Servus
     end
 
     # Services only answer +servus_job_class+ once the async extension is
-    # installed, which needs ActiveJob. A queue chosen by a block at enqueue
-    # time has no fixed name, so it shows as nil.
+    # installed, which needs ActiveJob. ActiveJob keeps its default queue as
+    # a block, which is resolved to its name. A queue chosen by the app's own
+    # block at enqueue time has no fixed name, so it shows as nil.
     def async_of(service)
       return nil unless service.respond_to?(:servus_job_class)
 
       job   = service.servus_job_class
       queue = job.queue_name
+      queue = job.new.queue_name if queue.equal?(ActiveJob::Base.queue_name)
       queue = nil if queue.respond_to?(:call)
 
       {

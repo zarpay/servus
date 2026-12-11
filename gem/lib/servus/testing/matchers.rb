@@ -19,7 +19,7 @@ end
 # @example Checking the event's metadata
 #   expect { service.call }
 #     .to emit_event(:gold_transferred)
-#     .with_metadata(hash_including(actor: "gid://app/User/1", subject: 42))
+#     .with_metadata(hash_including(actor: "gid://app/User/1"))
 RSpec::Matchers.define :emit_event do |event_class_or_symbol|
   supports_block_expectations
 
@@ -28,7 +28,7 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
   end
 
   # Matches the event's metadata (Servus::Events::Metadata#to_h): actor,
-  # attributes, subject, service, correlation_id and the rest.
+  # attributes, service, correlation_id and the rest.
   chain :with_metadata do |metadata|
     @expected_metadata = metadata
   end
@@ -98,7 +98,9 @@ RSpec::Matchers.define :emit_event do |event_class_or_symbol|
   end
 end
 
-# Passes when the block calls the service.
+# Passes when the block calls the service. Without +.async+ the service
+# runs as usual and the caller gets its response; with +.async+ no job is
+# enqueued.
 #
 # @example
 #   expect { action }.to call_service(SendEmail::Service).with(user_id: 1).async
@@ -127,23 +129,34 @@ RSpec::Matchers.define :call_service do |service_class|
     "expected #{service_class} not to receive #{call_description}, but it #{received_description}"
   end
 
-  # Stubs the call, so the service does not run, and records its arguments.
-  # Both call_async and set(...).call_async enqueue through enqueue_async.
+  # Records the arguments of each call, in the array it returns.
   def record_calls(service_class)
     calls = []
+
     if @expect_async
-      allow(service_class).to receive(:enqueue_async) { |args, _options| record_call(calls, args) }
+      record_async_calls(service_class, calls)
     else
-      allow(service_class).to receive(:call) { |**args| record_call(calls, args) }
+      record_sync_calls(service_class, calls)
     end
 
     calls
   end
 
-  # Adds the arguments to +calls+. Returns nil, which the stubbed call returns.
-  def record_call(calls, args)
-    calls << args
-    nil
+  # A call runs the service as usual, so the caller gets its real response.
+  def record_sync_calls(service_class, calls)
+    allow(service_class).to receive(:call).and_wrap_original do |original, **args|
+      calls << args
+      original.call(**args)
+    end
+  end
+
+  # An async call is stubbed, so no job is enqueued. Both call_async and
+  # set(...).call_async enqueue through enqueue_async.
+  def record_async_calls(service_class, calls)
+    allow(service_class).to receive(:enqueue_async) do |args, _options|
+      calls << args
+      nil
+    end
   end
 
   # "call_async with {user_id: 1}", for the failure message.
@@ -255,6 +268,13 @@ end
 #   expect { post transfers_path, params: }.to raise_service_failure(kind: :not_found)
 RSpec::Matchers.define :raise_service_failure do |expected_name = nil, kind: nil|
   supports_block_expectations
+
+  # Like raise_error: the block stops at the raise, so RSpec refuses to
+  # combine this matcher with .and, where every later matcher would see
+  # nothing happen.
+  def expects_call_stack_jump?
+    true
+  end
 
   match do |block|
     block.call

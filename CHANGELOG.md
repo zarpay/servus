@@ -46,7 +46,8 @@ Breaking:
 - A service's arguments come from its `arguments` schema, and nowhere else.
   Servus gives every service one `initialize`, which sets an instance variable
   for each property of the schema: the value passed, else the property's
-  `default`, else `nil`. A computed default, such as `Time.current`, goes in
+  `default`, else `nil`. A Hash default arrives with Symbol keys, as a caller
+  would pass it. A computed default, such as `Time.current`, goes in
   `call`. A service without an `arguments` schema takes no arguments.
 - A service that writes its own `initialize`, or gets one from a module such
   as `Dry::Initializer`, raises `Servus::InitializerDefinedError` the first
@@ -121,6 +122,13 @@ Breaking:
   Invalid arguments, an exception from `initialize` and a response that breaks
   its schema raise to the caller, where 1.x let a `rescue_from` for
   `ValidationError` or `StandardError` turn them into a failure.
+- `rescue_from` never rescues Servus's own exceptions, even
+  `rescue_from StandardError`: `Servus::Failure`, from `error!`, and
+  `Servus::ValidationError`, from invalid arguments, results and stream
+  values. A called service's are not rescued either. 1.x turned them into
+  failures. The list is `Servus::Support::Rescuer::NEVER_RESCUED`.
+- The last declaration that covers an exception wins, as in Rails, so a
+  subclass's declaration wins over its parent's. 1.x used the first.
 
 Changed:
 
@@ -170,7 +178,9 @@ Added:
 - `SomeGuard.passes?(...)` runs the same `verify` and returns `true` or
   `false`, anywhere.
 - A guard's failure data is validated against its catalog entry's `data`
-  schema, as a service's is.
+  schema when a service, or its stream, ends with the guard's failure, as a
+  service's own is. `enforce!` outside a service raises with the data
+  unchecked.
 - A guard enforced in a `rescue_from` block keeps the rescued exception as
   its failure's `cause`, as `failure` there does.
 - `rails g servus:guard` suggests a placeholder code grouped by the guard's
@@ -237,8 +247,8 @@ Added:
   failure.
 - `on.failure` takes full codes, groups or `kind:`, tried in the order the
   handlers are written. With no name it matches every failure. A name that is
-  neither a code nor a group raises when the handler is declared. A handler
-  that does not render makes the step optional.
+  neither a code nor a group raises when the handler is declared, before the
+  service runs. A handler that does not render makes the step optional.
 - A failure handler whose `respond_to` has no branch for the request's format
   raises the failure.
 - Rails is told the status of each `Servus::Failure` subclass, so an unhandled
@@ -252,16 +262,29 @@ Added:
 - `stream { |out| out << value }` in a service returns a success whose data
   is a `Servus::Stream`. The block runs when the stream is read.
 - `failure`, a guard's `enforce!`, or an exception the service declares with
-  `rescue_from` ends a stream with a failure, found afterwards on `stream.error`. An
-  exception raised by the code reading the stream reaches the reader.
+  `rescue_from` ends a stream with a failure, found afterwards on `stream.error`. A
+  `rescue_from` block that returns a `success` cannot end a stream, so the
+  exception is raised to the reader.
+- An exception raised by the code reading the stream reaches the reader as
+  itself. It leaves the service's block as an exception, so a transaction
+  around the writes rolls back.
+- The block runs in the context of the call that returned the stream, however
+  late it is read: a `stream_body` read after the action has returned keeps
+  the request's actor, attributes and correlation id, with that call as its
+  cause.
 - A `stream` schema for the values of a stream, raising
   `Servus::InvalidStreamError`. The first value is checked by default;
   `stream_validation :all`, `:first` or `:off` on a service changes that, and
-  `config.stream_validation` sets the default.
+  `config.stream_validation` sets the default. Both raise `ArgumentError` for
+  any other value.
 - `stream_body` in controllers sends a stream as the response body, written by
-  a block. `stream_sse` sends it as server-sent events, ending a failed stream
-  with an `error` event.
-- A log line and a `stream.servus` notification when a read ends.
+  a block. `stream_sse` sends it as server-sent events: a String as it is, any
+  other value as JSON. It ends a stream that failed with a catalog failure
+  with an `error` event. An exception the service does not declare ends the
+  events with no `error` event.
+- A log line and a `stream.servus` notification when a read ends. A read
+  stopped by the reader's own exception writes no log line, and
+  `stream.servus` carries that exception as its `exception_object`.
 
 ### Async jobs
 
@@ -279,6 +302,10 @@ Breaking:
   defaults: `async do queue_as :critical; queue_with_priority 5 end`. The
   `queue:` and `priority:` keywords are removed, and `async` without a block
   raises `ArgumentError`.
+- `call_async` raises `JobEnqueueError` only for `ActiveJob::EnqueueError` and
+  `ActiveJob::SerializationError`. Under the `:inline` adapter an exception
+  the service raises reaches the caller as itself, where 1.x wrapped it as
+  `JobEnqueueError`.
 
 Fixed:
 
@@ -299,7 +326,6 @@ Breaking:
   `emission_condition_met?`, `evaluate_emission_condition`,
   `build_event_payload`, `validate_event_payload!`) are private. They were
   marked `@api private` in 1.x; Servus calls them itself.
-- `Bus.registered_events` lists every registered Event class.
 - `config.event_payload_enricher` is removed. What it added to every payload
   is the event's metadata, kept beside the payload; set the actor and your own
   attributes with `Servus.with_context`.
@@ -325,6 +351,7 @@ Added:
   `name`, `occurred_at`, `correlation_id`, `causation_id`, `actor`,
   `attributes` and `service`. Subscribers get it; the payload schema and
   `enqueue` blocks do not.
+- `Bus.registered_events` lists every registered Event class.
 
 Changed:
 
@@ -345,6 +372,9 @@ Breaking:
 - `Servus::Testing::ExampleBuilders` is now `Servus::Testing::ResponseBuilders`,
   with `servus_success_response(data)` and
   `servus_failure_response(code, message:, data:)`.
+- `call_service(...)` without `.async` runs the service and records the
+  call, so the caller gets the real response. 1.x stubbed `.call` to return
+  `nil`.
 - The `call_service(...).async` matcher's `.with` names the service's
   arguments only. The matcher sees `call_async` and `set(...).call_async`
   alike.
@@ -354,8 +384,11 @@ Added:
 - `be_service_failure(...).with_data(...)`.
 - `emit_event(...).with_metadata(...)` matches the event's metadata as a hash.
   With `.with`, one emitted event must match both.
-- The `raise_service_failure` matcher, for request specs.
-- `Servus::Testing::StreamHelpers`: `sse_events`.
+- The `raise_service_failure` matcher, for request specs. Like `raise_error`,
+  it cannot be combined with `.and`.
+- `Servus::Testing::StreamHelpers`: `sse_events`. Each event's data is parsed
+  from JSON when it is JSON, else kept as the text sent, its `data:` lines
+  joined by newlines.
 
 Fixed:
 
@@ -415,7 +448,11 @@ Added:
   job. A call made outside any context starts a new correlation.
 - A job enqueued with `call_async` or by an event carries the context, and
   runs its service in it again, with the call or event that enqueued it as its
-  `causation_id`.
+  call's `causation_id`. The context is serialized as ActiveJob serializes
+  arguments, so a Symbol, a Time or a record in it arrives as itself on a
+  real queue.
+- An event emitted outside any context has its own correlation id, and the
+  jobs it enqueues carry it, with the event as their calls' `causation_id`.
 - `config.default_context`, a lambda that returns the Hash for
   `Servus.with_context` (`actor`, an optional `correlation_id`, and any other
   keys as attributes) for work that carried no context. It runs around each
@@ -430,7 +467,8 @@ Added:
 - `Servus.manifest` describes the loaded services, events, guards and error
   catalog as plain data: a service's schemas, `rescue_from`, `emits`, lazy
   resolvers and job; an event's schema, `enqueue` declarations and
-  the services that emit it; every catalog code with its kind and status.
+  the services that emit it; every catalog code with its kind and status. A
+  job on ActiveJob's default queue shows that queue's name, `"default"`.
 - `rails servus:manifest` prints it as JSON, and
   `rails "servus:describe[Name]"` prints one service, event, guard or code as
   YAML. Both eager load the application first.
@@ -454,7 +492,8 @@ Added:
     it was made in, or the call or event that enqueued its job),
     `correlation_id`, an `outcome` (`:success`, `:failure`
     or `:exception`), the `response`, the failure's `code` and `kind`, and
-    `duration_ms`. With ActiveRecord, it also carries `db_queries`,
+    `duration_ms`. For an `:exception` outcome, `response`, `code` and `kind`
+    are not set. With ActiveRecord, it also carries `db_queries`,
     `db_cached_queries` and `db_runtime_ms`, nested calls included.
   - `enqueue.servus` around every `call_async`, with the `service`, the
     filtered `args` and the `job`.
@@ -475,11 +514,8 @@ Added:
 Changed:
 
 - Servus's log lines are written by a subscriber to `call.servus`,
-  `stream.servus` and `emit.servus`.
-- A record in a service's arguments is shown as its class and id
-  (`"Account#1"`), in log lines and in notifications, where 1.x logged its
-  `inspect`. A relation is shown as `"Account(relation)"`, and a `Data` or
-  `Struct` as its hash.
+  `stream.servus` and `emit.servus`. A call left by a `throw` from outside
+  Servus, such as Warden's, writes no finishing line.
 - The failure log line reads `<code>: <message>`.
 - A call's duration is logged in milliseconds (`succeeded in 12.4ms`), where
   1.x logged seconds (`succeeded in 0.012s`), which showed fast calls as
@@ -496,6 +532,13 @@ Changed:
   them.
 - In Rails the error catalog is loaded at boot and reloaded in development
   when a catalog file changes.
+
+Fixed:
+
+- Event classes register again on every reload, in any environment that
+  reloads, and registering is safe to repeat. In 1.x the console's `reload!`
+  left the event bus empty, and an environment other than development that
+  reloads raised "Event ... is already registered".
 
 ## [1.4.1] - 2026-11-21
 

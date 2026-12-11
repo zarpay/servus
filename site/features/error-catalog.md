@@ -186,6 +186,8 @@ end
 
 With a glob, every matching file is read into one catalog. Each file may hold `kinds:` and `errors:`. Two files that declare the same code stop the catalog from loading. When two files give one kind a status, the later file wins.
 
+A path or glob that matches no file is not an error. The catalog has no codes, and every `failure` then raises `Servus::Errors::UnknownCodeError`.
+
 Outside Rails, relative paths are taken from `config.root`, which defaults to the working directory.
 
 ## Validation

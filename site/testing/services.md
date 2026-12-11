@@ -158,6 +158,19 @@ RSpec.describe Treasury::SettleLedger::Service do
 end
 ```
 
+### The `call_service` matcher
+
+`call_service` asserts that a block calls a service:
+
+```ruby
+expect { described_class.call(ledger_id: ledger.id) }
+  .to call_service(Audit::Record::Service).with(hash_including(ledger_id: ledger.id))
+```
+
+Without `.async`, the service runs as usual and the caller gets its real response; the matcher only records the call. To keep a service from running, stub `.call` with a response as above.
+
+With `.async`, it stubs `call_async` and `set(...).call_async`, so no job is enqueued. See [Testing Events](/testing/events#testing-event-classes).
+
 ## Response builders
 
 `Servus::Testing::ResponseBuilders` builds `Response` objects for stubbing a service, without calling the constructor directly.
@@ -197,7 +210,7 @@ RSpec.configure do |config|
 end
 ```
 
-`sse_events` parses the events of the response. Each has an `event` name and its `data`, parsed from JSON:
+`sse_events` parses the events of the response. Each has an `event` name and its `data`: parsed from JSON when it is JSON, else the text as sent, its `data:` lines joined by newlines:
 
 ```ruby
 get reply_path, params: { prompt: "Winter is" }
@@ -255,6 +268,8 @@ expect { post transfers_path, params: }.to raise_service_failure(:"treasury.insu
 expect { post transfers_path, params: }.to raise_service_failure(:treasury)
 expect { post transfers_path, params: }.to raise_service_failure(kind: :unprocessable)
 ```
+
+Like `raise_error`, it cannot be combined with `.and`.
 
 Rails' default test environment answers an exception that has a status with an error page instead of raising it, so a request spec sees the exception only with `show_exceptions` set to `:none`. See [Controllers](/rails/controllers#testing).
 

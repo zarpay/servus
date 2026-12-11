@@ -40,7 +40,10 @@ RSpec.describe Servus::Extensions::Async::Job, 'carrying the context', type: :jo
     let(:enqueuer_context) { AsyncContext::Enqueuer.seen.sole }
 
     it 'serializes the context with the enqueuing call as its cause' do
-      expect(adapter.enqueued_jobs.sole['servus_context'])
+      saved = adapter.enqueued_jobs.sole['servus_context']
+
+      # Serialized as ActiveJob serializes arguments, so read it back the same way.
+      expect(ActiveJob::Arguments.deserialize([saved]).first)
         .to eq(
           'correlation_id' => enqueuer_context.correlation_id,
           'causation_id' => enqueuer_context.causation_id,

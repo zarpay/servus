@@ -33,7 +33,7 @@ end
 | `:failure` | `result.error` — the [`Servus::Error`](/features/error-handling) |
 | `:error!` | `result.error` — emitted before the exception is raised |
 
-A payload is handed to jobs as well as subscribers, so keep it to ids and values ActiveJob can serialize, not records.
+A payload is handed to jobs as well as subscribers, so keep it to values ActiveJob can serialize. Prefer ids to records: a record may be deleted before the job runs.
 
 ### Custom payloads
 
@@ -235,7 +235,7 @@ class GoldTransferredEvent < Servus::Event
   # event name inferred as :gold_transferred_event from class name
 
   enqueue Ledger::RecordEntry::Service do |payload|
-    { transfer_id: payload[:transfer_id] }
+    { amount: payload[:transferred] }
   end
 
   enqueue Ravens::SendReceipt::Service do |payload|

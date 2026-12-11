@@ -198,6 +198,24 @@ RSpec.describe Servus::Stream do
     ensure
       Servus.config.stream_validation = :first
     end
+
+    it 'refuses a mode it does not know on a service' do
+      expect { service(stream_validation: :everything) }
+        .to raise_error(ArgumentError, /stream validation must be one of \[:first, :all, :off\]/)
+    end
+
+    it 'refuses a mode it does not know in config' do
+      expect { Servus.config.stream_validation = :everything }.to raise_error(ArgumentError)
+    end
+
+    it 'raises an invalid value past a rescue_from StandardError' do
+      klass = Class.new(Reports::LedgerExport) do
+        stream_validation :all
+        rescue_from StandardError, use: :account_frozen
+      end
+
+      expect { klass.call(rows: rows).data.to_a }.to raise_error(Servus::InvalidStreamError)
+    end
   end
 
   describe 'what is reported when a read ends' do

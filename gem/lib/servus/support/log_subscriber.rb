@@ -58,9 +58,12 @@ module Servus
 
         if payload[:exception_object]
           log_exception(payload[:service], payload[:exception_object])
-        else
+        elsif payload[:response]
           log_outcome(payload)
         end
+
+        # With neither, the call was left by a +throw+ from outside Servus
+        # (as Warden's is): there is no outcome to report.
       end
 
       # Logs how many values a stream sent, and its error if it failed.
@@ -70,8 +73,9 @@ module Servus
       def stream(payload)
         return unless logging?
 
-        # The stream adds +written+ as it ends. Without it, the reader raised
-        # and the call's own log line reports the exception.
+        # The stream adds +written+ as it ends. Without it, the reader's own
+        # block raised: that exception is the reader's to report, and it is
+        # the notification's +exception_object+.
         return unless payload.key?(:written)
 
         service = payload[:service]

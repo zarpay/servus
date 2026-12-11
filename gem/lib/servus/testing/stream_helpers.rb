@@ -13,7 +13,9 @@ module Servus
       # Parses the server-sent events of a response body.
       #
       # @param response [ActionDispatch::TestResponse]
-      # @return [Array<SseEvent>] each with its +event+ name, and its +data+ parsed from JSON
+      # @return [Array<SseEvent>] each with its +event+ name and its +data+:
+      #   parsed from JSON when it is JSON, else the text as sent, its
+      #   +data:+ lines joined by newlines
       #
       # @example
       #   get reply_path
@@ -25,9 +27,23 @@ module Servus
       private
 
       def sse_event(frame)
-        fields = frame.lines(chomp: true).to_h { |line| line.split(': ', 2) }
+        event      = nil
+        data_lines = []
 
-        SseEvent.new(event: fields['event'], data: JSON.parse(fields['data']))
+        frame.lines(chomp: true).each do |line|
+          field, value = line.split(': ', 2)
+          event        = value if field == 'event'
+          data_lines << value if field == 'data'
+        end
+
+        SseEvent.new(event: event, data: sse_data(data_lines.join("\n")))
+      end
+
+      # Rails sends a String as it is and anything else as JSON.
+      def sse_data(text)
+        JSON.parse(text)
+      rescue JSON::ParserError
+        text
       end
     end
   end

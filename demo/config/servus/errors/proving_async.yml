@@ -1,0 +1,36 @@
+# =============================================================================
+# The error catalog — Proving::Async (events, jobs and context)
+# =============================================================================
+#
+# The codes the Proving::Async services fail with. They live in their own file
+# so the proving work never touches another domain's catalog: the app reads
+# config/servus/errors/*.yml into one catalog.
+#
+# Features exercised:
+#   - A failure whose data the entry's schema checks (too_few_swords), and
+#     which an `emits ..., on: :failure` reports
+#   - A code raised with `error!` (banners_forbidden), which an
+#     `emits ..., on: :error!` reports before the exception leaves the call
+#   - A code a job's service fails with, so a job can finish on a failure
+#     without ActiveJob retrying it (crossing_refused)
+
+errors:
+  proving_async:
+    too_few_swords:
+      kind: unprocessable
+      description: A house tried to call its banners with fewer swords than a host needs.
+      message: "House %{house} can raise only %{swords} swords"
+      data:
+        type: object
+        required: [house, swords]
+        properties:
+          house: { type: string }
+          swords: { type: integer }
+
+    banners_forbidden:
+      kind: forbidden
+      message: "An attainted house may not call its banners"
+
+    crossing_refused:
+      kind: unavailable
+      message: "No ship will carry a raven across the Narrow Sea today"

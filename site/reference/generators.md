@@ -230,10 +230,10 @@ rails d servus:event gold_transferred
 
 ## `servus:guard`
 
-Generates a guard class and spec.
+Generates a guard class and spec. Arguments are written into the guard's `schema arguments:`, as `servus:service` does.
 
 ```bash
-rails g servus:guard sufficient_balance
+rails g servus:guard sufficient_balance account amount:integer
 
 => create  app/guards/sufficient_balance_guard.rb
 => create  spec/guards/sufficient_balance_guard_spec.rb
@@ -242,10 +242,11 @@ rails g servus:guard sufficient_balance
 | Argument | Required | Description |
 | --- | --- | --- |
 | `name` | Yes | Guard name in snake_case, optionally namespaced (e.g., `sufficient_balance`, `treasury/sufficient_balance`). A trailing `_guard` is optional: `sufficient_balance_guard` generates the same class. |
+| `parameters` | No | The guard's arguments, as `name` or `name:type`. The type is a JSON Schema type and goes into the property; without one the property accepts any value. |
 
 | Option | Description |
 | --- | --- |
-| `--no-docs` | Leave out the YARD documentation comments and the commented examples. The empty `verify` is still generated. |
+| `--no-docs` | Leave out the YARD documentation comments and the commented examples. The schema and the empty `verify` are still generated. |
 
 ### Generated guard
 
@@ -258,24 +259,24 @@ Without `--no-docs`:
 # A reusable precondition: passes, or fails with a code from the error catalog.
 #
 # @example In a service: ends the service with the guard's failure
-#   SufficientBalanceGuard.enforce!(account: account, amount: amount)
+#   SufficientBalanceGuard.enforce!(account: value, amount: value)
 #
 # @example Anywhere: true or false
-#   SufficientBalanceGuard.passes?(account: account, amount: amount)
+#   SufficientBalanceGuard.passes?(account: value, amount: value)
 #
 # @see Servus::Guard
 class SufficientBalanceGuard < Servus::Guard
-  # Declare the guard's arguments, as `enforce!` and `passes?` are given
-  # them. Each property gets a private reader:
-  #
-  #   schema arguments: {
-  #     type: 'object',
-  #     required: %w[account amount],
-  #     properties: {
-  #       account: { type: 'object' },
-  #       amount: { type: 'integer' }
-  #     }
-  #   }
+  schema arguments: {
+    type: 'object',
+    required: %w[account amount],
+    properties: {
+      account: {},
+      amount: { type: 'integer' }
+    }
+  }
+
+  # Servus builds the guard from its arguments schema: each property has a
+  # private reader of its name.
   #
   # Returns when the guard passes. When it does not, call `failure` with the
   # full code of an entry in your error catalog (config/servus/errors.yml),
@@ -290,13 +291,11 @@ class SufficientBalanceGuard < Servus::Guard
 end
 ```
 
-With `--no-docs`, the class holds only the empty `verify`. A namespaced name nests the class in a module for each part of the namespace: `treasury/sufficient_balance` generates `Treasury::SufficientBalanceGuard` in `app/guards/treasury/sufficient_balance_guard.rb`.
+With no parameters, the schema is `required: []` and `properties: {}`, so the guard takes no arguments. With `--no-docs`, the class holds only the schema and the empty `verify`. A namespaced name nests the class in a module for each part of the namespace: `treasury/sufficient_balance` generates `Treasury::SufficientBalanceGuard` in `app/guards/treasury/sufficient_balance_guard.rb`.
 
 The code in the commented example, `sufficient_balance`, is a placeholder made from the guard's name, grouped by its namespace (`treasury/sufficient_balance` suggests `treasury.sufficient_balance`): use a code from your catalog, such as `treasury.insufficient_funds`, and add the entry if it is new. See [Guards](/features/guards).
 
 ### Generated spec
-
-With `--no-docs`. Without it, the spec also has a commented example of testing a failure with `enforce!` and [`raise_service_failure`](/testing/services#raise-service-failure).
 
 ```ruby
 # spec/guards/sufficient_balance_guard_spec.rb
@@ -308,18 +307,21 @@ RSpec.describe SufficientBalanceGuard do
   # TODO: Test both outcomes. A failing guard, outside a service, raises
   # Servus::Failure from enforce!:
   #
-  #   it 'fails when the balance is too low' do
-  #     expect { described_class.enforce!(account: account, amount: 1_000) }
+  #   it 'fails when its condition does not hold' do
+  #     expect { described_class.enforce!(account: account, amount: amount) }
   #       .to raise_service_failure(:"sufficient_balance")
   #   end
 
+  let(:account) { nil } # TODO: Set valid test value
+  let(:amount) { nil } # TODO: Set valid test value
+
   it 'passes' do
-    expect(described_class.passes?).to be true
+    expect(described_class.passes?(account: account, amount: amount)).to be true
   end
 end
 ```
 
-The generated spec passes as it stands: the guard has no arguments schema, so it takes no arguments, and the empty `verify` never fails. Once the guard declares arguments, the spec has to pass them, and it should test both outcomes. See [Testing Guards](/testing/guards).
+Fill in the `let`s before running it: `nil` breaks a typed property (here `amount: integer`), so `passes?` raises `Servus::InvalidArgumentsError` until it gets a real value. With `--no-docs` the commented failure example is left out. See [Testing Guards](/testing/guards).
 
 ### Destroy
 

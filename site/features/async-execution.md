@@ -37,23 +37,20 @@ These are the options of ActiveJob's own `set(...).perform_later`. `set` raises 
 
 ## Arguments must be serializable
 
-ActiveJob serializes arguments, so service arguments must be primitives (strings, integers, booleans), hashes, and arrays. Pass IDs instead of ActiveRecord instances:
+ActiveJob serializes the arguments. Strings, numbers, booleans, `nil`, Symbols, Times, Hashes and Arrays of them arrive as themselves. A saved record goes as its GlobalID and is loaded again when the job runs:
 
 ```ruby
-# Works — IDs and primitives
 Treasury::TransferGold::Service.call_async(
-  from_account: crown_account.id,
-  to_account: night_watch_account.id,
-  gold_dragons: 50
-)
-
-# Won't serialize reliably — pass the ID instead
-Treasury::TransferGold::Service.call_async(
-  from_account: crown_account,
-  to_account: night_watch_account,
+  from_account: crown_account,        # saved: sent as its GlobalID
+  to_account: night_watch_account.id, # or pass the id
   gold_dragons: 50
 )
 ```
+
+- A record deleted before the job runs makes the job raise `ActiveJob::DeserializationError`.
+- An unsaved record, or a value ActiveJob cannot serialize such as a Proc, is refused at the call site with `Servus::Extensions::Async::Errors::JobEnqueueError`.
+
+`call_async` does not check the arguments against the schema. They are checked when the job runs, which raises `Servus::InvalidArgumentsError` there.
 
 ::: tip lazily resolvers
 This is where [`lazily`](/features/lazy-resolvers) helps. Declare `lazily :from_account, finds: Account` and the service accepts either an instance (sync) or an ID (async) — same code, both paths.
@@ -145,7 +142,7 @@ Treasury::TransferGold::Service.call(**args)
 Treasury::TransferGold::Service.call_async(**args)
 ```
 
-The job also carries the [context](/features/context#jobs-carry-the-context) it was enqueued in: the service runs on the worker with the same correlation id, actor and attributes, and its `causation_id` names the call that enqueued it.
+The job also carries the [context](/features/context#jobs-carry-the-context) it was enqueued in: the service runs on the worker with the same correlation id, actor and attributes, and its call's cause, the `causation_id` in its `call.servus` payload, is the call that enqueued it.
 
 ::: warning Workers must eager-load
 Because a job is serialized by its class name, the worker process has to be able to resolve that name. Servus defines each service's job when the service class loads, and backfills any service that loaded before ActiveJob did, so under Rails' production eager-loading (the default) every job exists at boot. If you run workers with eager-loading off, make sure the service gets referenced before its jobs run.
@@ -155,14 +152,17 @@ Because a job is serialized by its class name, the worker process has to be able
 
 Business failures (`failure(...)`) don't trigger ActiveJob retries — the job completes successfully, it just returns a failure `Response`. Since there's no caller waiting for the response, failures are visible through logs and events.
 
-System exceptions (uncaught errors) trigger ActiveJob's retry mechanism as usual — and so does `error!`, which raises `Servus::Failure`. Use `rescue_from` to convert transient exceptions into failures if you don't want retries:
+An exception the service raises, `error!`'s `Servus::Failure` included, fails the job. ActiveJob tries it again only for the exceptions `retry_on` names in the service's `async` block; a queue backend such as Sidekiq may also retry a failed job by its own settings. Use `rescue_from` to turn an exception into a failure instead:
 
 ```ruby
 class Service < Servus::Base
-  # This will retry via ActiveJob
-  # rescue_from is NOT defined for Net::HTTPError
+  async do
+    retry_on Net::OpenTimeout, attempts: 3   # tried again by ActiveJob
+  end
 
-  # This will NOT retry — converted to a failure Response
+  # Not tried again: a failure Response
   rescue_from Timeout::Error, use: :"treasury.ledger_unavailable"
 end
 ```
+
+`call_async` raises `Servus::Extensions::Async::Errors::JobEnqueueError` only when the job cannot be enqueued (`ActiveJob::EnqueueError` or `ActiveJob::SerializationError`). Under the `:inline` adapter the service runs inside `call_async`, and an exception it raises reaches the caller as itself.

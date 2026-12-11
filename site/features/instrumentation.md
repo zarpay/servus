@@ -24,7 +24,7 @@ Servus writes its own [log lines](/features/logging) from these notifications, s
 | `correlation_id` | Shared by every call and event in the chain (see [Context](/features/context)) |
 | `outcome` | One symbol for how the call ended (see below) |
 | `response` | The `Servus::Response`, when the call returns one |
-| `code`, `kind` | The failure's code and kind, for a failure; `nil` otherwise |
+| `code`, `kind` | The failure's code and kind, for a failure; `nil` for a success. Not set when the call raised, `error!` included |
 | `duration_ms` | How long the call took, in milliseconds, on the monotonic clock |
 | `db_queries`, `db_cached_queries` | How many SQL queries the call ran, and how many of them the query cache answered. Only with ActiveRecord |
 | `db_runtime_ms` | How long those queries took, in milliseconds. Only with ActiveRecord |
@@ -33,10 +33,6 @@ Servus writes its own [log lines](/features/logging) from these notifications, s
 `id`, `causation_id` and `correlation_id` are there from the start of the call, so a subscriber's `start` sees them. `outcome`, `response`, `code`, `kind`, `duration_ms` and the database figures are set when the call ends.
 
 The database figures come from ActiveRecord's own counters, the ones behind the `ActiveRecord: 1.8ms (5 queries, 1 cached)` part of Rails' request log line. They include the queries of the calls this call makes, so a caller's count is never lower than its nested calls'. Without ActiveRecord the keys are not set.
-
-### Records in arguments
-
-`args` never holds a record. An ActiveRecord record is shown as its class and id, such as `"Account#1"` (`"Account#new"` before it is saved), and a relation as `"Account(relation)"`. A value object, a `Data` or a `Struct`, is shown as its hash. So a subscriber can send `args` to a tracer or a log as they are, without loading or leaking every column.
 
 ### Outcomes
 
@@ -54,7 +50,7 @@ When a schema check fails, the outcome is `:exception` and `exception_object` te
 | `Servus::InvalidResultError` | The result (or failure data) failed its schema |
 | `Servus::InvalidEventError` | An emitted event's payload failed its schema |
 
-All three are subclasses of `ValidationError`, so `rescue ValidationError` and `rescue_from ValidationError` still catch them.
+All three are subclasses of `ValidationError`, so `rescue Servus::ValidationError` catches them. A service's `rescue_from` never does.
 
 ## stream.servus
 
@@ -65,7 +61,7 @@ Sent when a stream is read, which is after the `call.servus` of the call that re
 | `service` | The service class |
 | `written` | How many values were written |
 | `error` | The `Servus::Error` the stream failed with, or `nil` |
-| `exception`, `exception_object` | Set by ActiveSupport when reading raises |
+| `exception`, `exception_object` | Set by ActiveSupport when reading raises, also when the reader's own code raised. `written` and `error` are then not set |
 
 ## enqueue.servus
 

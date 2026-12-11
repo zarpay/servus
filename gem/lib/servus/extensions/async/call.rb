@@ -45,7 +45,7 @@ module Servus
         #
         # @yield evaluated in the job class
         # @return [Class<Servus::Extensions::Async::Job>] the job class
-        # @raise [ArgumentError] without a block
+        # @raise [ArgumentError] without a block, or given options (the 1.x form)
         #
         # @example
         #   async do
@@ -53,8 +53,12 @@ module Servus
         #     queue_with_priority 5
         #     retry_on Net::OpenTimeout, attempts: 3
         #   end
-        def async(&block)
-          raise ArgumentError, "async takes a block, evaluated in #{self}'s job class" unless block
+        def async(*args, **options, &block)
+          unless args.empty? && options.empty? && block
+            raise ArgumentError,
+                  "async takes only a block, evaluated in #{self}'s job class: " \
+                  'async do queue_as :critical end'
+          end
 
           job_class = servus_job_class
           job_class.class_eval(&block)
@@ -85,17 +89,10 @@ module Servus
           job = job.set(**options) unless options.empty?
 
           enqueue_servus_job(job, args)
-        rescue Servus::Failure,
-               Servus::ValidationError,
-               Servus::SchemaRequiredError,
-               Servus::Events::Errors::Error,
-               Errors::AsyncError
-          # With the :inline and :test adapters perform_later runs the service,
-          # so Servus's own errors surface here — as do this extension's own,
-          # like the name-conflict refusal above. Wrapping any of them as an
-          # enqueue failure would blame the wrong layer.
-          raise
-        rescue StandardError => e
+        rescue ActiveJob::EnqueueError, ActiveJob::SerializationError => e
+          # Only a failure to enqueue is wrapped. Under the :inline adapter
+          # perform_later also runs the service, and whatever the service
+          # raises reaches the caller as itself.
           raise Errors::JobEnqueueError, "Failed to enqueue async job for #{self}: #{e.message}"
         end
 

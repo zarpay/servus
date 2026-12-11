@@ -34,6 +34,26 @@ a setting the app keeps at one value), the cell says why.
 | `Response` | `success?` / `failure?` / `data` / `error` | every caller, e.g. `app/services/iron_bank/collect_debt/service.rb` | `spec/services/iron_bank/collect_debt_spec.rb` › "is a success when built with data", "is a failure when built with an error" |
 | `Response#data` | nil on a failure | `app/services/citadel/consult_records/service.rb` | `spec/services/citadel/consult_records_spec.rb` › "fails with citadel.vault_sealed for a sealed vault" |
 | Composing services | call each, return a failed response as its own | `app/services/iron_bank/collect_debt/service.rb` | `spec/services/iron_bank/collect_debt_spec.rb` › "passes each step's data to the next", "returns that step's failure as its own", "runs none of the steps after it" |
+| Arguments from the schema | a subclass with no schema takes its parent's arguments | `app/services/proving/services/muster_host/service.rb` | `spec/services/proving/services/arguments_spec.rb` › "gives a subclass with no schema its parent's arguments" |
+| Arguments from the schema | a subclass's own schema replaces the parent's; the parent's arguments are refused | `app/services/proving/services/lay_siege/service.rb` | same › "no longer takes the parent's arguments it does not list", "has no reader for them" |
+| Arguments from the schema | the whole schema a `$ref` to a fragment | `app/services/proving/services/herald_house/service.rb` | same › "takes the fragment's properties as its arguments", "applies the fragment's required list" |
+| Arguments from the schema | `default` beside a `$ref`; `default` inside a fragment | `app/services/proving/services/lay_siege/service.rb` | same › "takes the default from beside the $ref", "takes a default written in the fragment itself" |
+| Arguments from the schema | a mutable default `[]` / `{}` copied per call and per thread | `app/services/proving/services/campaign_service.rb` | same › "is not shared between calls", "is not shared between threads either" |
+| Arguments from the schema | an explicit `nil` is not replaced by the default | none: a caller's choice | same › "is not used for an argument passed as nil" |
+| Arguments from the schema | no schema, or no properties: no arguments | none: a caller's bug | same › "refuses any argument with ArgumentError", "takes no arguments either" |
+| Arguments from the schema | `additionalProperties: false` refuses first | none: a caller's bug | same › "is a validation error when the schema forbids additional properties" |
+| Arguments from the schema | properties inside `allOf` are not arguments | none: a declaration to avoid | same › "does not read properties from inside allOf" |
+| Readers | defined on the first call, private, safe under concurrent first calls | every service | same › "defines the readers the first time the service is called, not when it loads", "builds every reader when the first calls come from many threads at once" |
+| Readers | the service's own method wins | `app/services/proving/services/herald_house/service.rb` (`name`) | same › "keeps the service's own method, and the variable holds the argument" |
+| Readers | a public `Object` name, a Servus name or a non-Ruby name refused; a private `Kernel` name replaced | none: declaration errors | same › "refuses a property that would replace a public method every object has", "refuses a property that would replace a method Servus gives every service", "refuses a property that is not a Ruby name", "lets a property take the name of a private Kernel method, which the reader replaces" |
+| `InitializerDefinedError` | a Dry::Initializer-style module (extend, include, prepend); inherited; after validation; not rescued | none: declaration errors | same › "is refused, naming the module the initialize is in", "is refused for every subclass of a base that has it", "is refused when prepended as well", "comes after the arguments are checked", "is not turned into a failure by a rescue_from StandardError" |
+| `failure` | ends from inside a block: `ensure` runs, `rescue` does not | none: control flow | `spec/services/proving/services/outcomes_spec.rb` › "ends the service from inside a block, running ensure but not rescue" |
+| `failure` | a group, a kind or a short code refused; a String code accepted | none: caller bugs | same › "refuses a group in failure", "refuses a kind in failure, and says it is a kind", "takes a code given as a String" |
+| `failure` | `message:` is not interpolated | none | same › "is not filled from the data when given with message:" |
+| Transactions | `failure` commits (`transaction`, `with_lock`); `ActiveRecord::Rollback` before it undoes | none: the documented pitfall | `spec/services/proving/services/transactions_and_composition_spec.rb` › "commits what was written before it", "commits inside with_lock as well" |
+| Transactions | `error!` / `RecordInvalid` roll back; `rescue_from` then fails | `app/services/proving/services/pay_tithe/service.rb` | same › "rolls back both writes", "rolls back the credit already written" |
+| Transactions | `requires_new` inside a caller's transaction | `app/services/proving/services/pay_tithe/service.rb` | same › "rolls back its own writes inside a caller's transaction, which carries on", "would leak the credit into a caller's transaction without requires_new" |
+| Composing services | all-or-nothing in one transaction; the very response passed through; `error!` passes through; the outer failure schema checks it | `app/services/proving/services/collect_tithes/service.rb` | same › "rolls back the tithes already paid", "returns the very response PayTithe returned", "rolls everything back", "is checked against the composing service's failure schema" |
 
 ### DataObject (`result.data`)
 
@@ -71,6 +91,8 @@ a setting the app keeps at one value), the cell says why.
 | Arguments from the schema | each property set, and read through a private reader | every service, e.g. `app/services/ravens/dispatch_message/service.rb` | `spec/services/ravens/dispatch_message_spec.rb` › "reads each argument through a private reader" |
 | Arguments from the schema | an argument the schema does not list raises `ArgumentError` | none: it is a caller bug | `spec/services/ravens/dispatch_message_spec.rb` › "raises ArgumentError for an argument its schema does not list" |
 | Arguments from the schema | a handwritten `initialize` raises `Servus::InitializerDefinedError` | none: no service writes one | `E/exceptions_spec.rb` — "is raised for a service that defines initialize" |
+| `schema result:` | draft-07 `if` / `then` / `else` | `app/services/proving/services/claim_throne/service.rb`, `app/services/proving/services/herald_house/service.rb` | `spec/services/proving/services/outcomes_spec.rb` › "raises InvalidResultError for a result that breaks the then branch", "raises InvalidResultError for a result that breaks the else branch" |
+| `schema failure:` | `if` / `then` stricter than the catalog | `app/services/proving/services/claim_throne/service.rb` | same › "refuses a contested claim the catalog allows but the service's schema does not" |
 
 ### rescue_from
 
@@ -84,6 +106,13 @@ a setting the app keeps at one value), the cell says why.
 | `rescue_from` | added by a subclass to the inherited ones | `app/services/citadel/archive_service.rb` | `spec/services/citadel/archive_services_spec.rb` › "adds its own to those of ApplicationService" |
 | `rescuable_configs` | reader | `app/services/application_service.rb` | `spec/errors/rescue_from_spec.rb` › "lets a service add its own" |
 | `error.cause` | the rescued exception | `app/services/application_service.rb` | `spec/services/treasury/transfer_gold_spec.rb` › "keeps the exception as the error's cause" |
+| `error!` | `data:` refused; a code whose message needs data raises I18n's error; `message:` | none: caller bugs | `spec/services/proving/services/error_and_rescue_from_spec.rb` › "takes no data:", "raises I18n's error for a code whose message needs data, without message:", "works for such a code with message:" |
+| `error!` | never rescued, even by a catch-all `rescue_from` | `app/services/proving/services/herald_house/service.rb` | same › "is not normalized away by a catch-all rescue_from" |
+| `rescue_from` | block: no response → raised; block raises; a guard keeps the cause; cannot read the arguments | `app/services/proving/services/herald_house/service.rb` | same › "lets the exception through when the block returns no response", "raises what the block raises", "ends with a guard's failure, given the cause", "cannot read the service's arguments" |
+| `rescue_from` | a catch-all does not catch invalid arguments, results, failure data, `initialize`, or a called service's validation error | `app/services/proving/services/herald_house/service.rb` | same › "what rescue_from StandardError does not catch" (six examples, among them "a called service's validation error, raised inside call") |
+| `rescue_from` | the last declaration that covers the exception wins; a subclass's over its parent's | none: declaration order | same › "uses the last that covers it within one class too", "lets a subclass's specific declaration win over its parent's broad one" |
+| `rescue_from` | `use:` code checked only when an exception is rescued | none | same › "checks the code only when the exception is rescued" |
+| `rescue_from` (controller) | a kind's subclass declared later wins; a custom kind's subclass | `app/controllers/proving/http/rescuing_controller.rb` | `spec/requests/proving_http/rescue_from_spec.rb` › "answers a not_found failure with the handler for its kind's subclass", "answers a failure of a kind the app adds…" |
 
 ### Guards
 
@@ -125,6 +154,14 @@ a setting the app keeps at one value), the cell says why.
 | Message | data computed in `verify` | `app/guards/quorum_guard.rb` (`witnesses.count`) | `spec/guards/guard_messages_spec.rb` › "is filled from data the guard computes in verify"; `spec/services/ledger/seal_vault_spec.rb` › "fills the catalog message with the data the guard computes" |
 | Message | no data → the catalog's, as written | `app/guards/ledger/unsealed_vault_guard.rb` | `spec/guards/guard_messages_spec.rb` › "is the catalog's when the guard gives no data"; `spec/services/ledger/seal_vault_spec.rb` › "takes its message from the catalog" |
 | Message | data that does not fill the template raises | none: it is a bug in a guard | `spec/guards/guard_messages_spec.rb` › "raises when the data does not fill the message" |
+| `Guard.enforce!` | in a `rescue_from` block, the exception kept as the cause | `app/services/proving/tooling/inspect_vault/service.rb` | `spec/proving/tooling/guards_spec.rb` › "makes the guard's failure the response, with the exception as its cause" |
+| `Guard.enforce!` | inside a `stream` block; the SSE `error` event | `app/services/proving/tooling/count_coins/service.rb`, `app/controllers/proving/tooling/vaults_controller.rb` | same › "leaves the guard's failure on stream.error", "ends a server-sent event stream with an error event" |
+| `Guard.enforce!` | in a controller, rescued or not (Rails' status) | `app/controllers/proving/tooling/vaults_controller.rb`, `app/controllers/proving/tooling/seals_controller.rb` | same › "is rendered by the controller's rescue_from…", "gets the kind's status from Rails when nothing rescues it" |
+| `Guard.enforce!` | leaving a transaction commits it | none: spec-only service | same › "commits what the block wrote before the guard failed" |
+| Guard argument | a record or an id, with the guard's own reader | `app/guards/proving/tooling/seal_intact_guard.rb` | same › "takes the id, and finds the record", "keeps the guard's own reader rather than writing one" |
+| Guard argument | schema `default` | `app/guards/proving/tooling/purse_weight_guard.rb` | same › "applies a schema default for an argument left out" |
+| Guard failure data | checked in a service and a stream, not outside one | `config/servus/errors/proving_tooling.yml` | same › "failure data checked against the catalog entry's data schema" (its examples, among them "is not checked outside a service") |
+| Guard | inherited | none: spec-only | same › "inherits the arguments schema, its default and its readers" |
 
 ### Preconditions without a guard (`failure` with the treasury codes)
 
@@ -156,6 +193,11 @@ a setting the app keeps at one value), the cell says why.
 | Memoization | resolved once per call | `app/services/citadel/assess_standing/service.rb` (reads `house` many times) | same › "queries for the record a single time per call" |
 | `lazy_resolvers` | class reader | services above | same › "lists what a service resolves and how", "is empty for a service that resolves nothing" |
 | Inheritance | resolver declared in a parent | `app/services/citadel/archive_service.rb` | `spec/services/citadel/archive_services_spec.rb` › "counts a house's ravens" |
+| `lazily` | a record of another model → ActiveRecord's `ArgumentError` | none: a caller's bug | `spec/services/proving/services/lazily_spec.rb` › "raises for a record of another model" |
+| `lazily` | `by:` a name, required and optional | `app/services/proving/services/claim_throne/service.rb` | same › "finds the record by that column", "resolves a name no house has to nil, rather than failing" |
+| `lazily` | optional, `by:`, over an Array | `app/services/proving/services/roll_call/service.rb` | same › "is a relation, even for an optional resolver" |
+| `lazily` | a subclass declares a name again with its own options | none | same › "lets a subclass declare a name again, with options of its own" |
+| `lazily` | not queried when never read | `app/services/proving/services/muster_host/service.rb` | same › "does not query for a value that is never read" |
 
 ### Logging
 
@@ -175,6 +217,10 @@ a setting the app keeps at one value), the cell says why.
 | `config.logger` | replaces it for every service | `config/initializers/servus.rb` (commented example; setting it would move every line of the app out of the Rails log) | same › "replaces Rails.logger for every service", "receives the lines" |
 | `Service.logger=` | per class | none permanently: a logger is a deployment choice; the spec assigns one to `Citadel::ArchiveService` | same › "is used by that class and its subclasses", "receives the lines Servus writes and the service's own" |
 | `Service.logger` | inherited by subclasses; others unaffected | `app/services/citadel/archive_service.rb` and its subclasses | same › "is used by that class and its subclasses", "leaves every other service on the default" |
+| Log lines | exact text and level of every line; `1 query` / none | `app/services/proving/tooling/inspect_vault/service.rb`, `app/services/proving/tooling/herald/service.rb` | `spec/proving/tooling/log_lines_spec.rb` (all) |
+| Log lines | a record argument is logged with `inspect` | `app/services/proving/tooling/inspect_vault/service.rb` | same › "is logged with inspect" |
+| Stream line | none when the reader's own code raises | `app/services/proving/tooling/count_coins/service.rb` | same › "writes nothing when the code reading it raises" |
+| Finishing line | none for a call left by a `throw` from outside Servus | none: spec-only service | `spec/proving/tooling/notifications_spec.rb` › "with logging on reaches its catch" |
 
 ### Config
 
@@ -204,6 +250,11 @@ a setting the app keeps at one value), the cell says why.
 | `log_filter_parameters` | empty: nothing filtered | none: the app has a list | same › "filters nothing when the list is empty" |
 | `stream_validation` | default `:first` | `config/initializers/servus.rb` | same › "checks the first value of a stream by default" |
 | `routers` | list, in order | `config/initializers/servus.rb` | same › "runs the class router before the custom one" |
+| `logging` | off: none of the lines; all four notifications still sent | `config/initializers/servus.rb` | `spec/proving/tooling/config_settings_spec.rb` › "writes none of Servus's lines", "still sends call.servus, emit.servus, stream.servus and enqueue.servus" |
+| `log_filter_parameters` | Regexp, String, Proc, nested, empty; `enqueue.servus`; Rails' list as it stood when `servus.rb` ran | `app/services/proving/tooling/herald/service.rb` | same › "is the list filter_parameter_logging.rb gave Rails" and the other `log_filter_parameters` examples |
+| `stream_validation` | `:all`, `:off`; the service's over config; an unknown mode refused | `app/services/proving/tooling/count_coins/service.rb` | same › the `stream_validation` examples |
+| `require_service_result_schema` | true: a failure and a stream allowed | `app/services/proving/tooling/herald/service.rb` | same › "lets the failure of a service with no result schema through", "lets a stream service with no result schema succeed" |
+| `errors_path` | one file, glob, `**`, braces, absolute, no match (empty catalog) | `config/initializers/servus.rb` | same › "gives an empty catalog for a path that matches nothing" and the other `errors_path` examples |
 
 
 ## Events, async, shared schemas and testing helpers
@@ -227,6 +278,9 @@ a setting the app keeps at one value), the cell says why.
 | `emits` | payload checked against the Event's schema | every Event class under app/events | spec/events/emission_spec.rb — "raises when a payload does not match the event's schema" |
 | `emits` | no Event class for the name, with `require_event_payload_schema` → `SchemaRequiredError` | init (`require_event_payload_schema = true`) | spec/events/emission_spec.rb — "raises when no Event class is registered for the name" |
 | `event_emissions` / `emissions_for` | introspection | introspection; no app-side use by nature | spec/events/emission_spec.rb — "lists what a service declares, grouped by trigger" |
+| `emits` | all three triggers on one service; default, block and `with:` payloads; `unless:` Symbol with `with:`; `if:` Symbol on failure | app/services/proving/async/call_banners/service.rb | spec/proving/async/emits_spec.rb — "emits every event declared on :success, in the order they were declared", "emits nothing for a failure the if: method does not pick", "does not build the payload of an event it skips" |
+| `emits` | `on: :error!` emits and enqueues before raising; no `:failure` emit | same | spec/proving/async/emits_spec.rb — "emits before raising, with the block's payload", "enqueues the reaction even though the call raises", "does not also emit on :failure" |
+| `emits` | one bad payload stops the rest of the sequence | none by nature (`stub_const`) | spec/proving/async/emits_spec.rb — "has emitted the events before it and none after" |
 
 ### Event metadata
 
@@ -266,6 +320,11 @@ a setting the app keeps at one value), the cell says why.
 | `Event.handle` | enqueue without the bus | testing aid; no app-side use by nature | spec/events/reactions_spec.rb — "enqueues the reactions without going through the bus" |
 | `Event.invocations` | list of declarations | introspection; no app-side use by nature | spec/events/declarations_spec.rb — "lists every declaration, with its options", "is empty for an event that declares none" |
 | `Event.invocations_for` | invocations a payload would produce | used by the gem's ClassRouter (init, `routers`) | spec/events/declarations_spec.rb — "builds the invocations a payload would produce" |
+| `event_name` | inferred for a namespaced class, namespace dropped | app/events/proving/async/host_assembled_event.rb | spec/proving/async/event_classes_spec.rb — "infers a name from a namespaced class without its namespace" |
+| `Event.emit` | `InvalidEventError` before any reaction | app/events/proving/async/banners_called_event.rb | spec/proving/async/event_classes_spec.rb — "raises InvalidEventError for a payload that breaks the schema, before any reaction" |
+| `enqueue` | `wait_until:` a fixed time; `if:` with `unless:`; `queue:` / `priority:` over `async` defaults; a record via GlobalID | app/events/proving/async/banners_called_event.rb | spec/proving/async/event_classes_spec.rb — "schedules a reaction for a fixed time with wait_until:", "leaves out a reaction whose unless: is met, even when its if: is too", "routes a reaction with queue: and priority:, which win over the service's async defaults", "carries a record to the job as a GlobalID" |
+| `enqueue` | reactions run (`perform_enqueued_jobs`, JSON, inline; a delayed reaction under inline raises) | same | spec/proving/async/event_classes_spec.rb — "running the reactions", "running the reactions inline" |
+| `require_event_payload_schema` | off: an unregistered name and a schema-less class emitted; on: both refused | app/events/proving/async/rumour_spread_event.rb | spec/proving/async/event_payload_schema_spec.rb (all) |
 
 ### Bus, routers, invocations
 
@@ -282,6 +341,9 @@ a setting the app keeps at one value), the cell says why.
 | `Invocation#key` | ignores options, differs by params | used by the bus | spec/events/reactions_spec.rb — "ignores scheduling options when comparing", "distinguishes different params" |
 | Bus de-duplication | two routers, same invocation → one job | init (`routers`) | spec/events/declarations_spec.rb — "are de-duplicated when two resolve the same invocation" |
 | `Invocation#enqueue` | service without `call_async` → `AsyncBackendMissingError` | error path; nothing to write in app code | spec/events/declarations_spec.rb — "cannot enqueue a service that has no call_async" |
+| `config.routers` | a custom router first or second; ClassRouter alone; custom alone; none; a router raising; `Invocation` refuses `if:` and drops nil options | app/routers/proving/async/muster_router.rb | spec/proving/async/routers_spec.rb (all) |
+| `Bus.subscribe_all` | other subscribers still run; logged; reported to `Rails.error`; heard after the reactions are enqueued; unsubscribe | none by nature | spec/proving/async/subscribe_all_spec.rb (all) |
+| Event emitted outside any context | its own correlation id, carried to its reactions; the event is their calls' cause | app/events/proving/async/banners_called_event.rb | spec/proving/async/causation_tree_spec.rb — "gives the event a correlation id and no cause", "enqueues the reaction with the event as its cause and the event's correlation id", "makes the event the cause of its reaction's call", "keeps the event's correlation id in its reaction's call" |
 
 ### Async
 
@@ -308,6 +370,14 @@ a setting the app keeps at one value), the cell says why.
 | Error | `AsyncError` parent class | error path; nothing to write in app code | spec/async/scheduling_and_errors_spec.rb — "shares a parent class with the other async errors" |
 | Error | `Servus::Failure` and validation errors pass through unwrapped | DM (`error!`) | spec/async/scheduling_and_errors_spec.rb — "re-raises a Servus::Failure from error!", "re-raises a validation error" |
 | `enqueue.servus` notification | payload with service, args, job | no app subscriber (other area) | spec/instrumentation/notifications_spec.rb — describe "enqueue.servus" |
+| `call_async` | a record argument via GlobalID (`:test`, JSON, inline); a deleted or unsaved record; a Proc refused as `JobEnqueueError`; a `queue` argument beside `set(queue:)` | app/services/proving/async/herald/service.rb, app/services/proving/async/send_raven/service.rb | spec/proving/async/call_async_spec.rb (all) |
+| `call_async` | arguments checked when the job runs, not at enqueue | app/services/proving/async/send_raven/service.rb | spec/proving/async/call_async_spec.rb — "enqueues a job whose arguments break the schema", "raises InvalidArgumentsError when that job runs" |
+| `call_async` | under `:inline`, the service's own exception reaches the caller as itself | none: spec-only service | spec/proving/async/call_async_spec.rb — "lets an exception the service raised through as it is", "lets Servus's own errors through as they are" |
+| `async` block | `retry_on` fails then succeeds; runs out of attempts; `discard_on`; a failure response not retried; inline | app/services/proving/async/cross_narrow_sea/service.rb | spec/proving/async/job_retries_spec.rb (all) |
+| Generated job | conflict with a real `app/jobs` class; reload; `install!` skips the stale class; alias; rename | app/services/proving/async/relieve_watch.rb, app/jobs/proving/async/relieve_watch_job.rb | spec/proving/async/job_classes_spec.rb (all) |
+| Context in jobs | carried (`:test`, JSON, inline); Symbols and Times survive JSON; `default_context` nil, returning nil, naming an id, raising; request → job; threads | app/controllers/proving/async/musters_controller.rb | spec/proving/async/context_in_jobs_spec.rb — "brings a Symbol back as a Symbol from JSON", "brings a Time back as a Time from JSON", "shows the running call's own id as Servus.context.causation_id inside the job's service" and the rest of the file |
+| Context in jobs | the job call's correlation and cause | app/services/proving/tooling/herald/service.rb | spec/proving/tooling/notifications_spec.rb — "carries the context to the job's call" |
+| Causation tree | service → event → job → service → event → job, rebuilt from ids; from a request | app/controllers/proving/async/musters_controller.rb | spec/proving/async/causation_tree_spec.rb — "rebuilds the whole tree from the causation ids", "rebuilds the same tree, correlated by the request id, after the jobs run" |
 
 ### Shared schemas
 
@@ -391,6 +461,11 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | Support | `:inline_jobs` tag | spec/support/active_job.rb | spec/async/call_async_spec.rb — "running the job" |
 | Support | `:schema_registry` tag | spec/support/schema_registry.rb | spec/schemas/declaration_spec.rb — "registering a fragment again" |
 | Support | `run_task` | spec/support/rake_tasks.rb | spec/async/scheduling_and_errors_spec.rb — "enqueues the service's job with the task's arguments" |
+| `emit_event` | `.with_metadata`, with `.with`, attributes nested, failure message | none by nature (matcher) | spec/proving/async/emits_spec.rb — "emit_event(...).with_metadata" (five examples) |
+| Test matchers | failure messages, `.async.with`, negated, builders, used as an app spec would | none by nature (matcher) | spec/proving/tooling/testing_helpers_spec.rb (all) |
+| `call_service` | without `.async`: the service runs and the caller gets its response | none by nature (matcher) | spec/proving/tooling/testing_helpers_spec.rb — "sees a synchronous nested call when the caller does not read the result"; "sees the Herald call InspectVault" |
+| `raise_service_failure` | refuses `.and`, as `raise_error` does | none by nature (matcher) | spec/proving/tooling/testing_helpers_spec.rb — "refuses a compound expectation, as raise_error does" |
+| `sse_events` | String events and multi-line `data:` | none by nature (helper) | spec/requests/proving_http/streaming_spec.rb — "can be read back with sse_events" |
 
 
 ## Errors, controllers, streaming, notifications and generators
@@ -444,6 +519,7 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | Groups | one level | `config/servus/errors/treasury.yml`, `citadel.yml` (`stacks_forbidden`, `sigil_unrecorded`), `ravens.yml` (`no_recipients`) | `E/catalog_spec.rb` — "finds a full code from anywhere" |
 | Groups | nested | `config/servus/errors/iron_bank.yml` (`iron_bank.loans.*`) | `E/catalog_spec.rb` — "finds a code nested two groups deep by its full path"; `S/iron_bank/loans/request_spec.rb` — "is named by its full code", "matches its inner group and its outer group" |
 | Top-level codes | no group | `config/servus/errors/shared.yml` (`record_not_found`, `upstream_timeout`, `quorum_not_met` …) | `E/catalog_spec.rb` — "finds a top-level code by its name, which is its full code" |
+| Entry key `description` | never in a response body (envelope, debug page, public page, SSE) | `config/servus/errors/proving_http.yml` | `R/proving_http/kinds_spec.rb` — "never shows the catalog's description"; `R/proving_http/handlers_spec.rb` — "leaves the catalog's description out…"; `R/proving_http/streaming_spec.rb` — "never sends the catalog's description" |
 
 ### Kinds
 
@@ -456,6 +532,8 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | `Kinds#status` | status of a kind | `app/controllers/citadel/records_controller.rb`, `treasury/transfers_controller.rb` (`status_of`) | `R/citadel_records_spec.rb` — "responds 409" |
 | `Kinds#known?` | true / false | No app use by nature: the loader asks it | `E/catalog_spec.rb` — "include the one this app adds"; "do not know a name nobody declared" |
 | `Kinds#names`, `#to_h` | list every kind | No app use by nature: introspection for docs | `E/catalog_spec.rb` — "can be listed" |
+| Every kind's status | every default, `attainted`, custom 418 and 499, through `rescue_from Servus::Failure` (API) | `app/controllers/proving/http/kinds_controller.rb`, `config/servus/errors/proving_http.yml` | `R/proving_http/kinds_spec.rb` — "answers a ... failure with ... and the error as JSON" |
+| Every kind's status | a Base controller with no `rescue_from`: Rails' debug page and public page | `app/controllers/proving/http/plain_kinds_controller.rb` | `R/proving_http/kinds_spec.rb` — "a Base controller with no rescue_from"; "tells a JSON client only the status, not the code or the message" |
 
 ### Looking up a code
 
@@ -485,6 +563,7 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | Source 4 | the kind in words | `config/servus/errors/iron_bank.yml` (`frozen`) | `S/iron_bank/loans/request_spec.rb` — "is the kind in words when there is no message at all" |
 | Lazy resolution | resolved when read, in the reader's locale | `config/locales/es.yml` | `S/iron_bank/loans/request_spec.rb` — "is resolved in the reader's locale, when it is read"; `E/message_spec.rb` — "is resolved each time it is read" |
 | Missing interpolation | template names data the failure lacks | No app use by nature: every interpolating entry requires its data | `E/message_spec.rb` — "raises when the failure did not carry it" |
+| Message | I18n-only, Spanish over the catalog's English, English fallback, the reader's locale | `config/locales/proving_services.en.yml`, `config/locales/proving_services.es.yml` | `S/proving/services/outcomes_spec.rb` — "is the Spanish translation of an I18n-only message", "is the Spanish translation over the catalog's English", "follows the locale of the reader, not of the call" |
 
 ### Invalid catalogs, and failures that name no code
 
@@ -521,6 +600,8 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | `rescue_from` (service) | exception kept on `cause` | `app/services/application_service.rb` | `E/rescue_from_spec.rb` — "keeps the exception on the error" |
 | `rescue_from` (service) | inherited, and added to | `app/services/application_service.rb` | `E/rescue_from_spec.rb` — "gives every service the declarations of ApplicationService"; "lets a service add its own" |
 | `rescue_from` (service) | undeclared exception | No app use by nature | `E/rescue_from_spec.rb` — "an exception nothing declares is raised" |
+| `error!` in a request | skips `on.failure`; answered by `rescue_from` or Rails | `app/services/proving/http/summon_by_raven/service.rb` | `R/proving_http/rescue_from_spec.rb` — "never reaches the action's on.failure…"; `R/proving_http/kinds_spec.rb` — "a service that raises with error!" |
+| `InvalidArgumentsError` | API and Base, local and public, rescued with an own body | `app/controllers/proving/http/plain_kinds_controller.rb`, `app/controllers/proving/http/rescuing_controller.rb` | `R/proving_http/invalid_arguments_spec.rb` (all) |
 
 ### Controllers: call_service and its handlers
 
@@ -554,6 +635,14 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | `call_service` | the first service fails: raised, the second never runs | `app/controllers/citadel/summons_controller.rb` | `R/citadel_summons_spec.rb` — "never runs the second"; "raises the first service's failure" |
 | `InvalidArgumentsError` in a request | rescued once, 422 | `app/controllers/api_controller.rb` | `R/iron_bank_loans_spec.rb` — "answers parameters the schema refuses with a 422" |
 | `raise_service_failure` matcher | code, group, `kind:`, any, mismatch | No app use by nature: a spec matcher | `R/citadel_houses_spec.rb` — "raises a failure that matches its code" … "does not match a failure of another kind" |
+| `on.failure` | several kinds; a code and a kind together | `app/controllers/proving/http/handlers_controller.rb` | `R/proving_http/handlers_spec.rb` — "matches any of several kinds", "matches the code", "matches the kind, for a code it does not name" |
+| `on.failure` | a catch-all written first shadows later handlers | same | `R/proving_http/handlers_spec.rb` — "takes them all when it is written first…" |
+| `on.failure` | an unknown code or kind, refused before the service runs | same | `R/proving_http/handlers_spec.rb` — "raises Servus::Errors::UnknownCodeError for a misspelt code…", "raises ArgumentError for an unknown kind", "is found before the service runs" |
+| `call_service` | no block, no render, API controller → 204 | same (`silent`) | `R/proving_http/handlers_spec.rb` — "answers 204 No Content for a success" |
+| Optional step | the failure still logged | same (`optional`) | `R/proving_http/handlers_spec.rb` — "still logs the failure" |
+| Strong params → schema | nested object, array, JSON vs form, null, `wrap_parameters`, missing root, extra key, unpermitted | `app/controllers/proving/http/petitions_controller.rb` | `R/proving_http/strong_params_spec.rb` (all) |
+| `default_context` | not in `before_action`, `around_action` or `after_action`; a no-current-user controller; nil, raising, correlation-naming and controller-method lambdas; concurrency | `app/controllers/proving/http/context_controller.rb`, `app/controllers/proving/http/open_gate_controller.rb` | `R/proving_http/default_context_spec.rb` (all) |
+| A composed service over HTTP | a group handler; an unhandled failure; `error!` → 500 with rollback; invalid arguments → 422 | `app/controllers/proving/services/tithes_controller.rb` | `R/proving_services_tithes_spec.rb` — "is handled by the action's on.failure for the group", "takes no tithe from any vault", "answers arguments that break the schema with a 422, writing nothing" |
 
 ### Controllers: streaming
 
@@ -567,6 +656,10 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | `stream_sse` | no `event:` | `app/controllers/ledger/entries_controller.rb#feed` | `R/ledger_entries_spec.rb` — "with no event name sends unnamed events" |
 | `stream_sse` | failure part-way: `error` event with `error.to_h` | `app/controllers/ledger/entries_controller.rb#events`, `#feed` | `R/ledger_entries_spec.rb` — "ends with the error"; "as unnamed server-sent events ends with a named error event" |
 | Failure before the stream | ordinary failure response | `app/controllers/ledger/entries_controller.rb` | `R/ledger_entries_spec.rb` — "is answered like any other failure" |
+| `stream_sse` | failure before the first value; undeclared exception part-way (no `error` event); String values; context in the Live thread | `app/controllers/proving/http/watch_controller.rb` | `R/proving_http/streaming_spec.rb` — "server-sent events" |
+| Stream context | the producer runs in the action's context, with the call as its cause, also for `stream_body` read after the action | `app/controllers/proving/http/watch_controller.rb`, `app/controllers/proving/http/watch_log_controller.rb` | `R/proving_http/streaming_spec.rb` — "reaches the stream's producer", "makes the call that returned the stream the cause of what the stream does" |
+| Streaming over a real server | SSE chunked, no-cache, no ETag; `stream_body` `Last-Modified` | `app/controllers/proving/http/watch_controller.rb`, `app/controllers/proving/http/watch_log_controller.rb` | `R/proving_http/streaming_spec.rb` — "over a real server" |
+| `stream_body` | a failure part-way is logged | `app/controllers/proving/http/watch_log_controller.rb` | `R/proving_http/streaming_spec.rb` — "is logged, as the docs promise" |
 
 ### Servus::Stream and its writer
 
@@ -592,6 +685,10 @@ There is no app-side use of a test helper by nature; "Used in" names the spec su
 | `stream_validation` | `:off` | No app use: the app's one stream checks everything | `spec/streaming/stream_validation_spec.rb` — "checks nothing" |
 | `config.stream_validation` | default, and overridden per service | `config/initializers/servus.rb` | `spec/streaming/stream_validation_spec.rb` — "is the default for a service that does not choose"; "is :first unless the app says otherwise"; "is overridden by a service's stream_validation" |
 | `Writer#written` | count of values | No app call by nature: reported in `stream.servus` | `spec/instrumentation/notifications_spec.rb` — "carries the service and how many values were written" |
+| `stream` | runs on every read; the error cleared on the next read; reader exceptions reach the reader | `app/services/proving/services/roll_call/service.rb` | `S/proving/services/streams_spec.rb` — "runs again on every read, seeing what changed in between", "clears the error on a read that reaches the end", "one the reader raises reaches the reader, not the service's rescue_from" |
+| `stream` | `error!`; a rescued exception; an undeclared one; a `rescue_from` block that returns `success` | none: spec-only services | `S/proving/services/streams_spec.rb` — "exceptions in a stream" |
+| `stream` | a reader's exception rolls back a transaction around the writes | none: spec-only service | `S/proving/services/streams_spec.rb` — "rolls back what it wrote when the reader raises", "keeps what it wrote when the reader reads to the end" |
+| `stream_validation` | `:first` / `:all` / `:off`, inherited, `config` default for each, the service's own wins, an unknown mode refused | `app/services/proving/services/roll_call/service.rb` | `S/proving/services/streams_spec.rb` — "stream validation"; "refuses a stream_validation mode it does not know, rather than checking nothing" |
 
 ### Notifications
 
@@ -615,6 +712,9 @@ The app subscribes to none of these by nature: they are for tracers and metrics.
 | `enqueue.servus` | payload `service`, `args`, `job` | `app/services/ravens/dispatch_message/service.rb` (`call_async`) | `spec/instrumentation/notifications_spec.rb` — "carries the service, its arguments and the job" |
 | `emit.servus` | `payload` and `metadata` | `app/events/raven_requested_event.rb` | `spec/instrumentation/notifications_spec.rb` — "carries the payload, and the metadata with the event's name" |
 | `emit.servus` | one per event a service emits | `app/services/treasury/transfer_gold/service.rb` (`emits`) | `spec/instrumentation/notifications_spec.rb` — "is sent for each event a service emits" |
+| `call.servus` per request | the nested call caused by the action's call; order against `process_action`; `error!` → `:exception` | `app/services/proving/http/petition/service.rb` | `R/proving_http/notifications_spec.rb` (all) |
+| `call.servus` | every key; start vs finish; cached queries; a `throw` through the call | `app/services/proving/tooling/inspect_vault/service.rb`, `app/services/proving/tooling/herald/service.rb` | `spec/proving/tooling/notifications_spec.rb` (all) |
+| `stream.servus` | the reader's exception as `exception_object`, with no count | `app/services/proving/tooling/count_coins/service.rb` | `spec/proving/tooling/notifications_spec.rb` — "carries the exception of a reader that raised, and no count" |
 
 ### Generators
 
@@ -638,3 +738,15 @@ Generators write into a new app, so the demo has no app-side "use" by nature; th
 | `--no-docs` | guard and event | No app use by nature | `spec/generators/servus_generators_spec.rb` — "leaves the comments out of a guard and an event" |
 | `rails destroy` | removes what was generated | No app use by nature | `spec/generators/servus_generators_spec.rb` — "bin/rails destroy removes what the generator wrote" |
 | All generators | output parses, deep namespaces | No app use by nature | `spec/generators/servus_generators_spec.rb` — "everything they write parses" |
+| Generators | `bin/rails g` in the app; the generated code works; moved dirs; `servus:install --force`; a generated guard spec with typed parameters fails until its `let`s are filled in | none by nature | `spec/proving/tooling/generators_in_app_spec.rb` (all) |
+
+### Manifest, boot and reload
+
+| Feature | Option / form | Used in | Proven by |
+| --- | --- | --- | --- |
+| `Servus.manifest` | every entry kind, `find`; ActiveJob's default queue by name | `app/services/proving/tooling/herald/service.rb`, `app/events/proving/tooling/proclamation_read_event.rb` | `spec/proving/tooling/manifest_spec.rb` — "shows the queue its job runs on", and the rest of the file |
+| `rails servus:manifest` / `servus:describe` | in-process and as `bin/rails` | none by nature: rake tasks from the gem | `spec/proving/tooling/manifest_spec.rb` — "bin/rails servus:*, run for real" |
+| Production boot / `zeitwerk:check` | eager load, jobs, events, statuses | `config/environments/production.rb` | `spec/proving/tooling/boot_and_reload_spec.rb` — "a production boot", "bin/rails zeitwerk:check" |
+| Workers must eager-load | `ActiveJob::UnknownJobClassError` without it | `app/services/proving/tooling/herald/service.rb` | `spec/proving/tooling/boot_and_reload_spec.rb` — "a worker that runs a job another process enqueued" |
+| Reload | a file changes before a request; the console's `reload!`; an environment other than development | `config/environments/development.rb` | `spec/proving/tooling/boot_and_reload_spec.rb` — "when a file changes before a request", "with reload! in the console", "keeps every Event class registered once" |
+| Reload | the new schema, the guard's new rule and the new catalog entry | `config/environments/development.rb` | `spec/proving/tooling/boot_and_reload_spec.rb` — "enforces the new schema, the guard's new rule and the new catalog entry" |

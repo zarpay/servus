@@ -21,9 +21,13 @@ module Servus
         ActionDispatch::ExceptionWrapper.rescue_responses.merge!(EXCEPTION_STATUSES, Servus::Failure.statuses)
       end
 
-      # Registers the event name of every loaded Event class that didn't call
-      # +event_name+. A class left over from before a reload still answers to
-      # its name, but no longer owns the constant, so it is skipped.
+      # Registers every loaded Event class under its event name, inferring
+      # the name for a class that didn't call +event_name+. A class left over
+      # from before a reload still answers to its name, but no longer owns
+      # the constant, so it is skipped.
+      #
+      # Safe to run more than once: Rails can prepare the app twice for one
+      # reload, as the console's +reload!+ does.
       #
       # @return [void]
       def register_events
@@ -31,7 +35,11 @@ module Servus
           next if event.name.nil?
           next unless event.name.safe_constantize.equal?(event)
 
-          event.ensure_registered!
+          if event.event_name
+            Servus::Events::Bus.register_event(event.event_name, event)
+          else
+            event.ensure_registered!
+          end
         end
       end
     end
@@ -78,15 +86,16 @@ module Servus
       end
     end
 
-    # Runs at boot, and again before each request after the app's code has
-    # reloaded in development.
+    # Runs at boot, and again after the app's code reloads, in any
+    # environment that reloads.
     config.to_prepare do
       # Read the error catalog at boot, and again whenever one of its files changes.
       Servus::Errors.reload!
       Servus::Railtie.register_statuses
 
-      # Forget events registered by classes that reloading has replaced.
-      Servus::Events::Bus.clear if Rails.env.development?
+      # Forget events registered by classes that reloading has replaced, in
+      # any environment that reloads. The live classes register again below.
+      Servus::Events::Bus.clear
 
       # Load every event class, so each one's +enqueue+ subscriptions are
       # registered before anything emits.

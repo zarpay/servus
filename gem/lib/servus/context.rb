@@ -53,13 +53,13 @@ module Servus
       def restore(job_context, &)
         return yield if job_context.nil?
 
-        values = job_context.transform_keys(&:to_sym)
+        values = job_context.to_h.symbolize_keys
 
         within(
           correlation_id: values[:correlation_id],
           causation_id: values[:causation_id],
           actor: values[:actor],
-          attributes: (values[:attributes] || {}).transform_keys(&:to_sym),
+          attributes: (values[:attributes] || {}).to_h.symbolize_keys,
           &
         )
       end

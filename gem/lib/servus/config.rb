@@ -95,7 +95,7 @@ module Servus
     # can set its own with +stream_validation+.
     #
     # @return [Symbol]
-    attr_accessor :stream_validation
+    attr_reader :stream_validation
 
     # The routers that resolve which services an event enqueues, in order.
     # Defaults to one {Servus::Events::ClassRouter}.
@@ -130,6 +130,12 @@ module Servus
     # @return [Array<Servus::Events::Router>]
     def routers
       @routers || [Servus::Events::ClassRouter.new]
+    end
+
+    # @param mode [Symbol] +:first+, +:all+ or +:off+
+    # @raise [ArgumentError] for any other value
+    def stream_validation=(mode)
+      @stream_validation = Stream.checked_validation_mode(mode)
     end
 
     # The list is frozen on assignment: assign a new list to change it.

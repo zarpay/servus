@@ -38,5 +38,24 @@ Rails.application.routes.draw do
   get "iron_bank/terms", to: "iron_bank/loans#terms"
   post "iron_bank/loans", to: "iron_bank/loans#create"
 
+  # The controller layer, proven through real routes: config/routes/proving_http.rb.
+  draw(:proving_http)
+  # Proving::Services: a composed service behind a controller.
+  post "proving/services/tithes", to: "proving/services/tithes#create"
+
+  # Proving::Async: a request whose work goes on in jobs.
+  post "proving/async/musters", to: "proving/async/musters#create"
+  post "proving/async/heralds", to: "proving/async/musters#herald"
+
+  # Proving::Tooling: guards through real routes (see spec/proving/tooling).
+  namespace :proving do
+    namespace :tooling do
+      get "vaults/coins", to: "vaults#coins"
+      get "vaults/:vault_id", to: "vaults#show"
+      get "vaults/:vault_id/seal", to: "vaults#seal"
+      get "seals/:vault_id", to: "seals#show"
+    end
+  end
+
   get "up" => "rails/health#show", as: :rails_health_check
 end

@@ -93,11 +93,11 @@ A service called from a `before_action` or `after_action` callback runs outside 
 
 ## Values travel with jobs
 
-The actor and the attributes are serialized into every job a block enqueues, so keep them to values ActiveJob can serialize: an id or a GlobalID string, not a record.
+The actor and the attributes are serialized into every job a block enqueues, the way ActiveJob serializes a job's arguments. A Symbol, a Time or a saved record arrives on the worker as itself. A value ActiveJob cannot serialize fails the enqueue. An id or a GlobalID string is the safest choice: a record may be deleted before the job runs.
 
 ## Jobs carry the context
 
-A job enqueued with [`call_async`](/features/async-execution), or by an [event's `enqueue`](/features/event-bus#handling-events), carries the context it was enqueued in. The service it runs is called in that context again: the same correlation id, actor and attributes. Its `causation_id` names the call or the event that enqueued it.
+A job enqueued with [`call_async`](/features/async-execution), or by an [event's `enqueue`](/features/event-bus#handling-events), carries the context it was enqueued in. The service it runs is called in that context again: the same correlation id, actor and attributes. Its call's cause is the call or the event that enqueued it.
 
 ```ruby
 Servus.with_context(actor: "gid://treasury/User/7") do
@@ -107,8 +107,13 @@ end
 # On the worker, inside the service:
 Servus.context.actor          # => "gid://treasury/User/7"
 Servus.context.correlation_id # => the correlation of the code that enqueued it
-Servus.context.causation_id   # => the call that enqueued it, or nil when no call was running
+Servus.context.causation_id   # => this call's own id, as in any call
+
+# In the job call's call.servus payload:
+payload[:causation_id]        # => the call that enqueued it, or nil when no call was running
 ```
+
+An event emitted outside any context, by a rake task for example, has a correlation id of its own. The jobs it enqueues carry it, and their calls have the event's id as their `causation_id`.
 
 A job enqueued outside any context starts a correlation of its own when it runs.
 

@@ -13,6 +13,8 @@ module Servus
         # @return [void]
         # @raise [RuntimeError] if the name is already registered
         def register_event(name, event_class)
+          return if events[name].equal?(event_class)
+
           if events.key?(name)
             raise "Event :#{name} is already registered to #{events[name]}. Cannot register #{event_class}"
           end
@@ -90,7 +92,9 @@ module Servus
           end
           unique_invocations = invocations.uniq(&:key)
 
-          Context.within(causation_id: metadata.id) do
+          # The event's own correlation id goes with it, so an event emitted
+          # outside any context still links its reactions back to it.
+          Context.within(causation_id: metadata.id, correlation_id: metadata.correlation_id) do
             unique_invocations.each(&:enqueue)
           end
         end

@@ -138,6 +138,31 @@ end
 - In a block, `failure` ends the block with that failure, and a returned `success` is the response. 1.x took the last `success` or `failure` called, so check any block that calls `success` without returning it.
 - A rescued response takes the same path as any other: it is checked against the catalog entry and the failure schema, logged as `failed`, and fires the service's `on: :failure` events. 1.x skipped all three, so a service with failure emitters now emits for rescued exceptions too.
 - `rescue_from` covers what the service's `call` raises. 1.x wrapped the whole call, so a `rescue_from StandardError` or `ValidationError` also turned invalid arguments, an invalid result, exceptions from `initialize` and errors while emitting events into failures. Those now raise.
+- `rescue_from` never rescues `error!` or a validation error, even `rescue_from StandardError`, also when a called service raised it. 1.x turned them into failures.
+
+  ```ruby
+  rescue_from StandardError, use: :"treasury.ledger_unavailable"
+
+  def call
+    error!(:"treasury.ledger_unbalanced")
+  end
+
+  # 1.x: a failure response
+  # 2.0: raises Servus::Failure::Internal
+  ```
+
+  To turn `error!` into a failure, call `failure` instead. To handle a called service's invalid arguments, fix the call: it is a bug.
+- The last declaration that covers an exception wins, as in Rails. 1.x used the first. Put the general declaration first, and the specific one after it. A subclass's declarations now win over its parent's.
+
+  ```ruby
+  # 1.x: the first that covers it wins
+  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"
+  rescue_from StandardError, use: :"treasury.ledger_unavailable"
+
+  # 2.0: the last that covers it wins
+  rescue_from StandardError, use: :"treasury.ledger_unavailable"
+  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"
+  ```
 
 ## 4. `error!`
 
@@ -589,6 +614,18 @@ Reports::Generate::Service.set(wait_until: Date.tomorrow.beginning_of_day).call_
 `call_async(order_id: 456, wait: 5.minutes)` enqueues the job at once, with `wait` as one of the service's arguments. On the worker the service then refuses it, with an unknown keyword or an `InvalidArgumentsError`, unless it takes an argument of that name. Search for `call_async(` and move every `queue:`, `wait:`, `wait_until:`, `priority:` and `job_options:` into `set`.
 :::
 
+### `JobEnqueueError` means the job was not enqueued
+
+`call_async` raises `JobEnqueueError` only when ActiveJob cannot enqueue the job (`ActiveJob::EnqueueError` or `ActiveJob::SerializationError`). Under the `:inline` adapter the service runs inside `call_async`. 1.x wrapped what the service raised as `JobEnqueueError`; 2.0 raises it as itself.
+
+```ruby
+# a service whose call raises Timeout::Error, under the :inline adapter
+Payments::Charge::Service.call_async(order_id: 456)
+
+# 1.x: raises JobEnqueueError, "Failed to enqueue async job for Payments::Charge::Service: ..."
+# 2.0: raises Timeout::Error
+```
+
 See [Async Execution](/features/async-execution).
 
 ## 11. Events
@@ -657,7 +694,7 @@ The setting raises `NoMethodError` in your initializer until you remove it. Then
 
 - Remove what the enricher added from each Event's payload `schema`, such as a required `meta` key. Payloads no longer carry it, so a schema that requires it raises `Servus::InvalidEventError`.
 - An `enqueue` block that read the added keys gets the payload alone. A service a handler enqueues runs in the context of the code that emitted the event, so it reads the actor from `Servus.context.actor`.
-- Pass `with_context` an id or a GlobalID string, not a record: its values travel with jobs.
+- Pass `with_context` an id or a GlobalID string rather than a record: its values travel with jobs, and a record may be deleted before a job runs.
 
 ### `subscribe_all` yields the metadata
 
@@ -718,6 +755,8 @@ Lockdown is always on and `config.lockdown_enabled` is removed. It was on by def
 
 `be_service_failure` and `raise_service_failure` take a full code or a group, or `kind:`, as `matches?` does. Request specs get `raise_service_failure`. See [Testing Services](/testing/services).
 
+`call_service(...)` without `.async` now runs the service and records the call: the caller gets the real response. 1.x stubbed `.call` to return `nil`. A spec that relied on the service not running should stub `.call` with `servus_success_response(...)`.
+
 The `call_service(...).async` matcher sees `call_async` and `set(...).call_async` alike, and its `.with` names the service's arguments only. A spec that stubs `call_async` on the service itself, as in `expect(Payments::Charge::Service).to receive(:call_async)`, does not see a call made through `set`: use the matcher.
 
 The schema example fixtures are removed: `servus_arguments_example`, `servus_result_example`, `servus_failure_example`, and `Servus::Testing::ExampleExtractor`. Build arguments in the spec, and stub a service with `servus_success_response(data)` or `servus_failure_response(code, message:, data:)`. An `example` or `examples` keyword in a schema is plain JSON Schema now: no Servus feature reads it.
@@ -739,7 +778,6 @@ Servus's log lines come from a subscriber to its [notifications](/features/instr
 - `Servus::Events::Bus.enable_logging!` is removed. The event line is always written; delete any call to it.
 - `config.logging = false` turns every Servus line off, for an application that logs from the notifications itself.
 - The bracketed value in an event line is the event's id, `metadata.id`, where 1.x showed the notification id.
-- A record in a service's arguments is logged as its class and id, such as `"Account#1"`, where 1.x logged its `inspect`.
 
 See [Logging](/features/logging).
 
@@ -755,7 +793,7 @@ See [Logging](/features/logging).
 
 Nothing here needs a change on upgrade.
 
-- [Streaming](/features/streaming): a service returns a stream of values, and a controller sends it as a response body or as server-sent events.
+- [Streaming](/features/streaming): a service returns a stream of values, and a controller sends it as a response body or as server-sent events. `stream_validation` and `config.stream_validation` take `:first`, `:all` or `:off`, and raise `ArgumentError` for any other value, a String such as `"all"` included.
 - Messages from [I18n](/features/error-catalog#i18n), resolved in the reader's locale.
 - `call_service` returns the data and sets `@result`, so one action can [call several services](/rails/controllers#several-services-in-one-action).
 - [Instrumentation](/features/instrumentation): `call.servus`, `enqueue.servus` and `emit.servus` notifications. `call.servus` carries each call's id, the id of the call it was made in, its correlation id, outcome, failure code and duration.

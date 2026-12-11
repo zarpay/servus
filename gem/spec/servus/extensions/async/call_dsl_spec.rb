@@ -43,11 +43,12 @@ RSpec.describe Servus::Extensions::Async::Call, '.async', type: :job do
   end
 
   it 'takes no keywords: defaults are set in the block' do
-    expect { AsyncQueueService.async(queue: :critical) }.to raise_error(ArgumentError)
+    expect { AsyncQueueService.async(queue: :critical) }
+      .to raise_error(ArgumentError, /async takes only a block.*queue_as :critical/)
   end
 
   it 'refuses to be called without a block' do
-    expect { AsyncQueueService.async }.to raise_error(ArgumentError, /takes a block/)
+    expect { AsyncQueueService.async }.to raise_error(ArgumentError, /takes only a block/)
   end
 
   describe 'inheritance' do
