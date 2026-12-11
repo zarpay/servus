@@ -70,7 +70,7 @@ module ProvingTooling
   # can generate files, edit code and boot in another environment without
   # touching this app.
   class AppCopy
-    SKIPPED = %w[log tmp coverage storage node_modules].freeze
+    SKIPPED = %w[log tmp coverage storage node_modules vendor].freeze
 
     attr_reader :root
 
@@ -87,8 +87,18 @@ module ProvingTooling
     # Runs a command in the copy. Returns [stdout, stderr, status].
     def run(*command, env: {})
       Bundler.with_unbundled_env do
-        Open3.capture3({ "RAILS_ENV" => "test", "CI" => nil }.merge(env), *command, chdir: root)
+        Open3.capture3({ "RAILS_ENV" => "test", "CI" => nil }.merge(bundle_env, env), *command, chdir: root)
       end
+    end
+
+    # Where this app's gems are installed, when Bundler was told: CI installs
+    # them into vendor/bundle and records it in .bundle/config, which the copy
+    # leaves out.
+    def bundle_env
+      path = Bundler.settings[:path]
+      return {} unless path
+
+      { "BUNDLE_PATH" => File.expand_path(path, Rails.root) }
     end
 
     # Runs Ruby with bin/rails runner and returns what it printed after
