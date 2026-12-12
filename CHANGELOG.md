@@ -518,6 +518,10 @@ Added:
   controller action, after the `before_action` callbacks, with the request id
   as the correlation id, and around a Servus job enqueued outside any context,
   with the job id. Unset by default.
+  It runs again as an event is emitted and as a Servus job is made, laid
+  over the current context, so an event's metadata and the context a job
+  carries say who is acting then. What `Servus.with_context` gave stays as
+  given, and a `nil` value leaves the current one as it is.
 
 ### RuboCop plugin
 

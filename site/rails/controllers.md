@@ -189,7 +189,7 @@ The lambda takes no arguments and runs inside the controller, so it can call the
 
 It runs around the action alone, after the `before_action` callbacks, which is where `Current.user` is usually set. A service called from a `before_action` or an `after_action` runs outside it. Prefer ids or GlobalID strings to records: the values travel with jobs, and a record may be deleted before a job runs.
 
-The same lambda runs for a Servus job enqueued outside any context. See [The default context](/features/context#the-default-context).
+The same lambda runs for a Servus job enqueued outside any context, and again as an event is emitted and as a job is made. See [The default context](/features/context#the-default-context).
 
 ## Invalid arguments
 

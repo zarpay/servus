@@ -68,7 +68,7 @@ RSpec.describe "The default context in a request" do
       ActiveSupport::Notifications.unsubscribe(subscriber)
     end
 
-    it "is told apart from a request by the lambda" do
+    it "says no `via`, which the lambda says only of a request" do
       seen = nil
       probe = stub_const("DefaultContextProbe", Class.new(ApplicationService) do
         schema arguments: { type: "object" }
@@ -78,7 +78,7 @@ RSpec.describe "The default context in a request" do
 
       perform_enqueued_jobs
 
-      expect(seen).to eq(via: "job")
+      expect(seen).to eq({})
     end
 
     it "keeps a request's context when the request enqueued it" do

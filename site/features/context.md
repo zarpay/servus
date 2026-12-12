@@ -63,7 +63,7 @@ Servus.context.attributes         # => { tenant: "acme" }
 
 ## The default context
 
-`config.default_context` is the context work runs in when none was carried. It is off until you set it:
+`config.default_context` says who is acting, for work that carried no context and for every event and job that work leads to. It is off until you set it:
 
 ```ruby
 # config/initializers/servus.rb
@@ -72,20 +72,29 @@ Servus.configure do |config|
 end
 ```
 
-The lambda takes no arguments and returns a Hash for `with_context`: `actor:`, an optional `correlation_id:`, and any other keys as attributes. Servus runs it at the two places work starts:
+The lambda takes no arguments and returns a Hash for `with_context`: `actor:`, an optional `correlation_id:`, and any other keys as attributes. Servus runs it at the two places work starts, and the work runs in what it returns:
 
 | Where | When | Correlation id |
 | --- | --- | --- |
 | Around a controller action | every action, after the `before_action` callbacks | the request id |
-| Around a Servus job's `perform` | only for a job enqueued outside any context: by a scheduler, a console or a rake task | the job id |
+| Around a Servus job's `perform` | only for a job that carried no context | the job id |
 
-A job enqueued inside a context, such as during a request, carries that context and the lambda does not run for it. A Hash that names a `correlation_id` wins over the request or job id.
+A Hash that names a `correlation_id` wins over the request or job id.
 
-The lambda runs inside the controller or the job, so it can use that object's methods as well as `Current`. A lambda used for both should read `Current`, or tell them apart:
+Who is acting can change while the work is under way: a job takes on the tenant named in its arguments, or a run begins acting as an agent. So Servus runs the lambda again at the two places the context leaves the work, and lays what it returns over the current context:
+
+| Where | So that | The lambda runs inside |
+| --- | --- | --- |
+| As an event is emitted | its [metadata](/features/event-bus#metadata) says who is acting now | the emitting service, or the event class for `Event.emit` |
+| As a Servus job is made | the job carries who is acting now | the job |
+
+There, what `with_context` gave stays as given: the lambda only fills in what no block set. A value it returns as `nil` leaves the current context's as it is, so a job keeps the actor it carried where the application names none, and the correlation id of work under way is kept. The context the work itself runs in does not change: only the event and the job see what the lambda returned then. A job made outside any work carries what the lambda said and no correlation; it starts one, its job id, when it runs.
+
+The lambda runs inside the controller, the job, the service or the event class, so one that reads `Current` works in all of them. One that uses an object's own methods tells them apart:
 
 ```ruby
 config.default_context = lambda do
-  { actor: Current.user&.to_global_id&.to_s, via: is_a?(ActionController::Metal) ? "api" : "job" }
+  { actor: Current.user&.to_global_id&.to_s, via: ("api" if is_a?(ActionController::Metal)) }
 end
 ```
 

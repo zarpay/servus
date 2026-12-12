@@ -271,14 +271,16 @@ RSpec.describe Servus::Context do
         correlation_id: 'c',
         causation_id: 'now',
         actor: 'User#1',
-        attributes: { tenant: 'acme' }
+        attributes: { tenant: 'acme' },
+        given: [:tenant]
       )
 
       expect(context.to_job).to eq(
         'correlation_id' => 'c',
         'causation_id' => 'now',
         'actor' => 'User#1',
-        'attributes' => { 'tenant' => 'acme' }
+        'attributes' => { 'tenant' => 'acme' },
+        'given' => ['tenant']
       )
     end
   end

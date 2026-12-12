@@ -58,21 +58,27 @@ module Servus
     # @return [Boolean]
     attr_accessor :logging
 
-    # The context to run in where none was carried: a lambda that takes no
-    # arguments and returns a Hash for {Servus.with_context}: +actor+, an
-    # optional +correlation_id+, and any other attributes.
+    # Who is acting, and attributes of the application's own: a lambda that
+    # takes no arguments and returns a Hash for {Servus.with_context}:
+    # +actor+, an optional +correlation_id+, and any other attributes.
     #
-    # It runs at the two places work starts:
+    # It runs where work starts, and the work runs in what it returns:
     #
     # - around a controller action, after the +before_action+ callbacks. The
     #   request id is the correlation id.
-    # - around a Servus job's +perform+, when the job was enqueued outside any
-    #   context, as a scheduled job or one enqueued from a console is. The
-    #   job id is the correlation id.
+    # - around a Servus job's +perform+, for a job that carried no context.
     #
-    # It runs inside the controller or the job, so it can use that object's
-    # methods as well as +Current+. A job enqueued in a context carries it,
-    # and the lambda does not run for it. Unset by default.
+    # And it runs again where the context leaves the work, laid over the
+    # current one, so each says who is acting then, which may have changed
+    # since the work began:
+    #
+    # - as an event is emitted, for its metadata.
+    # - as a Servus job is made, for the context it carries.
+    #
+    # There, what {Servus.with_context} gave stays as given, and a value it
+    # returns as +nil+ leaves the current context's as it is. It runs inside
+    # the controller, the job, the emitting service or the event class, so
+    # one that is used for all of them reads +Current+. Unset by default.
     #
     # @example
     #   config.default_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }

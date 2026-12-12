@@ -73,8 +73,8 @@ Servus.configure do |config|
   # Default context
   # ---------------------------------------------------------------------------
   #
-  # The context work runs in when none was carried. Servus runs this lambda
-  # in two places:
+  # Who is acting. Servus runs this lambda where work starts, and the work
+  # runs in what it returns:
   #
   #   - around every controller action, after the before_action callbacks,
   #     so it can read Current, which ApiController sets. The request id is
@@ -83,13 +83,18 @@ Servus.configure do |config|
   #     one a scheduler or the console enqueued. The job id is the
   #     correlation id. Current is empty there, so the actor is nil.
   #
-  # The lambda runs inside the controller or the job, so `is_a?` tells them
-  # apart. A job enqueued during a request carries that request's context,
-  # and the lambda does not run for it. Each key other than `actor` and
-  # `correlation_id` becomes an attribute. The actor is plain data, a
-  # string, so jobs and events can carry it.
+  # And it runs again as an event is emitted and as a Servus job is made,
+  # laid over the context of the work, so each says who is acting then.
+  # There, what Servus.with_context gave stays as given, and a nil leaves
+  # the value the work began with.
+  #
+  # The lambda runs inside the controller, the job, the emitting service or
+  # the event class. This one says `via` only inside a controller, and nil
+  # everywhere else, so a job or an event of a request still says "api".
+  # Each key other than `actor` and `correlation_id` becomes an attribute.
+  # The actor is plain data, a string, so jobs and events can carry it.
   config.default_context = lambda do
-    { actor: Current.house&.to_global_id&.to_s, via: is_a?(ActionController::Metal) ? "api" : "job" }
+    { actor: Current.house&.to_global_id&.to_s, via: ("api" if is_a?(ActionController::Metal)) }
   end
 
   # ---------------------------------------------------------------------------

@@ -20,10 +20,10 @@ module Servus
         attr_accessor :servus_context
 
         # Takes the context of the code that builds the job, which is the code
-        # that enqueues it.
+        # that enqueues it, with {Servus::Config#default_context} laid over it.
         def initialize(...)
           super
-          @servus_context = Servus::Context.current.to_job
+          @servus_context = Servus::Context.refreshed(self) { Servus::Context.current.to_job }
         end
 
         # @return [Hash]
@@ -50,14 +50,13 @@ module Servus
 
         private
 
-        # The context the job was enqueued in, or, for a job enqueued outside
-        # any, the configured default context.
+        # The context the job was enqueued in. A job enqueued outside any
+        # work has no correlation, and starts in the configured default
+        # context, laid over what it carried.
         def run_in_context(&)
-          has_saved_context = servus_context && servus_context['correlation_id']
+          Servus::Context.restore(servus_context) do
+            next yield if Servus::Context.current.correlation_id
 
-          if has_saved_context
-            Servus::Context.restore(servus_context, &)
-          else
             Servus::Context.with_default(self, correlation_id: job_id, &)
           end
         end
