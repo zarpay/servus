@@ -108,7 +108,7 @@ module Servus
         # with the event as their cause.
         def enqueue_reactions(metadata, payload)
           invocations = Servus.config.routers.flat_map do |router|
-            router.resolve(metadata.name, payload)
+            router.resolve(metadata.name, payload, metadata)
           end
           unique_invocations = invocations.uniq(&:key)
 

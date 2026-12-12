@@ -278,7 +278,7 @@ Because invocation always enqueues, an Event class that declares `enqueue` needs
 
 ### Conditional invocation
 
-Invocations can be gated with `if:` or `unless:` lambdas that receive the event payload. The service is only invoked when the condition passes:
+Invocations can be gated with `if:` or `unless:` lambdas that receive the event payload, and its [metadata](#metadata) when they take a second argument. The service is only invoked when the condition passes:
 
 ```ruby
 # Only when the transfer exceeds 100 gold dragons
@@ -363,7 +363,17 @@ Each emission has a `Servus::Events::Metadata`:
 | `attributes` | The attributes from `Servus.with_context` |
 | `service` | The name of the service that emitted it, or `nil` for `SomeEvent.emit` |
 
-Subscribers get the metadata as a third argument (see [Subscribing](#subscribing)). It is taken when the event is emitted, in the emitter's context. The payload schema never sees it, and `enqueue` blocks are given the payload alone.
+Subscribers get the metadata as a third argument (see [Subscribing](#subscribing)). It is taken when the event is emitted, in the emitter's context. The payload schema never sees it.
+
+An `enqueue` block, and its `if:` and `unless:` conditions, take the metadata as a second argument when they name one:
+
+```ruby
+enqueue Ledger::RecordEntry::Service, unless: ->(_payload, metadata) { metadata.actor.nil? } do |payload, metadata|
+  { transfer_id: payload[:transfer_id], by: metadata.actor, at: metadata.occurred_at }
+end
+```
+
+A [router](/rails/configuration) of your own is given it too: `resolve(event_name, payload, metadata)`.
 
 To say who is acting, set it once with [`Servus.with_context`](/features/context) rather than in each payload:
 

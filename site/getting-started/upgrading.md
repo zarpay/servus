@@ -696,6 +696,7 @@ See [Async Execution](/features/async-execution).
   end
   ```
 
+- A custom router's `resolve` takes the event's metadata as a third argument. Add it to the signature, as `resolve(event_name, payload, metadata)`; a router with the two 1.x arguments raises `ArgumentError` when an event is emitted.
 - A custom router's `Servus::Events::Invocation` takes `queue:`, `wait:`, `wait_until:` and `priority:` in its `options:`, and raises `ArgumentError` for anything else, `job_options:` included. 1.x dropped an option it did not know. Move what `job_options:` held into `options:` itself:
 
   ```ruby
@@ -747,7 +748,7 @@ end
 The setting raises `NoMethodError` in your initializer until you remove it. Then:
 
 - Remove what the enricher added from each Event's payload `schema`, such as a required `meta` key. Payloads no longer carry it, so a schema that requires it raises `Servus::InvalidEventError`.
-- An `enqueue` block that read the added keys gets the payload alone. A service a handler enqueues runs in the context of the code that emitted the event, so it reads the actor from `Servus.context.actor`.
+- An `enqueue` block that read the added keys reads them from the metadata, its second argument: `enqueue ... do |payload, metadata|`. Its `if:` and `unless:` conditions take it the same way. A service a handler enqueues runs in the context of the code that emitted the event, so it reads the actor from `Servus.context.actor`.
 - Pass `with_context` an id or a GlobalID string rather than a record: its values travel with jobs, and a record may be deleted before a job runs.
 
 ### `subscribe_all` yields the metadata

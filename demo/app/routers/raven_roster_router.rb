@@ -41,8 +41,9 @@
 class RavenRosterRouter < Servus::Events::Router
   # @param event_name [Symbol] the emitted event name
   # @param payload [Hash] the event payload
+  # @param _metadata [Servus::Events::Metadata] the event's metadata, not needed here
   # @return [Array<Servus::Events::Invocation>]
-  def resolve(event_name, payload)
+  def resolve(event_name, payload, _metadata)
     return [] unless event_name == :gold_transferred_event
 
     house = House.find_by(id: payload[:house_id])

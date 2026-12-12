@@ -375,6 +375,8 @@ Breaking:
 - `enqueue` raises `ArgumentError`, when the Event class loads, for any option
   other than `queue:`, `wait:`, `wait_until:`, `priority:`, `if:` and
   `unless:`.
+- A router's `resolve` takes the event's metadata as a third argument:
+  `resolve(event_name, payload, metadata)`.
 - A router's `Servus::Events::Invocation` raises `ArgumentError` for an option
   other than `queue:`, `wait:`, `wait_until:` and `priority:`, where it
   dropped it.
@@ -385,8 +387,10 @@ Added:
 
 - Event metadata, `Servus::Events::Metadata`, beside every payload: `id`,
   `name`, `occurred_at`, `correlation_id`, `causation_id`, `actor`,
-  `attributes` and `service`. Subscribers get it; the payload schema and
-  `enqueue` blocks do not.
+  `attributes` and `service`. Subscribers get it, and so does what decides
+  an event's reactions: an `enqueue` block and its `if:` and `unless:`
+  conditions take it as a second argument, `|payload, metadata|`, when they
+  name one. The payload schema does not see it.
 - `Bus.registered_events` lists every registered Event class.
 - `Servus::Events::Errors::InvalidArgumentsError`, raised when the arguments
   for an enqueued service are not a Hash. A decline's default payload is a

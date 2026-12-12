@@ -25,8 +25,9 @@ module Proving
 
       # @param event_name [Symbol]
       # @param payload [Hash]
+      # @param _metadata [Servus::Events::Metadata]
       # @return [Array<Servus::Events::Invocation>]
-      def resolve(event_name, payload)
+      def resolve(event_name, payload, _metadata)
         return [] unless event_name == :proving_async_banners_called
 
         house = House.find(payload[:house_id])

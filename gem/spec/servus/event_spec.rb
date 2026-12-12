@@ -448,6 +448,45 @@ RSpec.describe Servus::Event, :inline_jobs do
       end
     end
 
+    context 'with metadata' do
+      let(:metadata) { Servus::Events::Metadata.build(:user_created) }
+
+      let(:event_class) do
+        dummy_service = named_service
+
+        Class.new(described_class) do
+          event_name :user_created
+
+          enqueue dummy_service, if: ->(_payload, metadata) { metadata.actor == 'user-7' } do |payload, metadata|
+            { user_id: payload[:user_id], by: metadata.actor }
+          end
+
+          enqueue dummy_service, unless: ->(payload) { payload[:quiet] } do |payload|
+            { user_id: payload[:user_id] }
+          end
+        end
+      end
+
+      it 'gives it to a block and a condition that take a second argument' do
+        invocations = event_class.invocations_for({ user_id: 1 }, metadata.with(actor: 'user-7'))
+
+        expect(invocations.map(&:params)).to eq([{ user_id: 1, by: 'user-7' }, { user_id: 1 }])
+      end
+
+      it 'asks a condition that takes it, and one that takes the payload alone' do
+        invocations = event_class.invocations_for({ user_id: 1, quiet: true }, metadata)
+
+        expect(invocations).to be_empty
+      end
+
+      it 'passes the whole payload on when there is no block' do
+        dummy_service = named_service
+        event         = Class.new(described_class) { enqueue dummy_service }
+
+        expect(event.invocations_for({ user_id: 1 }, metadata).map(&:params)).to eq([{ user_id: 1 }])
+      end
+    end
+
     it 'passes scheduling options through to the Invocation' do
       dummy_service = named_service
 
