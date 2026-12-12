@@ -13,14 +13,8 @@ require 'servus'
 require 'servus/testing'
 require 'spec_support/active_job_loader'
 require 'spec_support/schema_registry'
+require 'spec_support/code_catalog'
 require 'spec_support/test_services'
-
-# Internal tests sometimes instantiate anonymous Servus::Base subclasses to
-# exercise instance-level behavior (guards, lazy resolvers) in isolation.
-# Production code blocks `.new` and privatizes `#call`; disable the lockdown
-# for the test suite. The lockdown itself is verified by
-# spec/servus/base_lockdown_spec.rb, which re-enables it within its own scope.
-Servus.config.lockdown_enabled = false
 
 RSpec.configure do |config|
   # Enable flags like --only-failures and --next-failure

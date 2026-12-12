@@ -1,70 +1,61 @@
 # Testing Guards
 
-Guards are standalone classes with a single `test` method — they're straightforward to test in isolation. A guard spec should prove the validation logic and the error metadata.
+A guard is a plain class with two class methods, so its spec calls them directly. Test the guard on its own, both ways it can go, and test the services that enforce it as you test any decline.
 
-## Testing the validation logic
+## Testing a guard
+
+`passes?` returns whether the guard passes. `enforce!` outside a service raises `Servus::Error`, which `raise_service_error` matches by code:
 
 ```ruby
-RSpec.describe EligibleTransferGuard do
-  let(:open_account) { build(:account, status: :open, frozen: false, balance: 1000) }
-  let(:to_account) { build(:account, status: :open, frozen: false, balance: 500) }
-  let(:amount) { 50 }
+# spec/guards/sufficient_balance_guard_spec.rb
+RSpec.describe SufficientBalanceGuard do
+  let(:account) { build(:account, balance: 100) }
 
-  subject(:guard) { described_class.new(from: from_account, to: to_account, amount: amount) }
+  it "passes when the balance covers the amount" do
+    expect(described_class.passes?(account: account, amount: 100)).to be true
+  end
 
-  describe "#test" do
-    context "when both accounts are eligible" do
-      let(:from_account) { open_account }
+  it "declines when it does not" do
+    expect(described_class.passes?(account: account, amount: 101)).to be false
+  end
 
-      it "passes" do
-        expect(guard.test).to be true
-      end
-    end
-
-    context "when the sender account is closed" do
-      let(:from_account) { build(:account, status: :closed, frozen: false, balance: 1000) }
-
-      it "fails" do
-        expect(guard.test).to be false
-      end
-    end
-
-    context "when the sender account is frozen" do
-      let(:from_account) { build(:account, status: :open, frozen: true, balance: 1000) }
-
-      it "fails" do
-        expect(guard.test).to be false
-      end
-    end
-
-    context "when balance is insufficient" do
-      let(:from_account) { build(:account, status: :open, frozen: false, balance: 0) }
-
-      it "fails" do
-        expect(guard.test).to be false
-      end
-    end
+  it "declines with treasury.insufficient_funds" do
+    expect { described_class.enforce!(account: account, amount: 101) }
+      .to raise_service_error(:"treasury.insufficient_funds")
   end
 end
 ```
 
-## Testing the error metadata
-
-When a guard fails, the error carries a code and message. Test these to ensure callers and controllers receive the right response:
+To check the reason's data or message, take it from the raised `Servus::Error`:
 
 ```ruby
-describe "#error" do
-  let(:from_account) { build(:account, status: :open, frozen: true, balance: 1000) }
+it "says how much is available" do
+  expect { described_class.enforce!(account: account, amount: 101) }
+    .to raise_error(Servus::Error) { |error|
+      expect(error.reason.data.to_h).to eq(available: 100)
+      expect(error.reason.message).to eq("Only 100 gold dragons available")
+    }
+end
+```
 
-  it "returns a GuardError with the correct code" do
-    expect(guard.error).to be_a(Servus::Support::Errors::GuardError)
-    expect(guard.error.code).to eq("ineligible_transfer")
+A guard that declines with more than one code gets an example for each.
+
+## Testing a service that enforces a guard
+
+A guard's decline is an ordinary decline, so a service spec matches it with [`be_declined`](/testing/services#be-declined) like any other:
+
+```ruby
+describe "when the sender cannot cover the transfer" do
+  let(:from_account) { create(:account, balance: 50) }
+
+  it "declines with treasury.insufficient_funds" do
+    expect(result).to be_declined(:"treasury.insufficient_funds").with_data(available: 50)
   end
 
-  it "includes a descriptive message" do
-    expect(guard.error.message).to include("frozen")
+  it "moves no gold" do
+    expect { result }.not_to change { to_account.reload.balance }
   end
 end
 ```
 
-Always test guards in isolation. A guard that's tested through the service it happens to live in today can't be reused confidently tomorrow. Isolated guard specs prove the rule works regardless of which service calls it — that's the whole point of extracting the rule into a guard in the first place.
+Test the rule itself in the guard's spec. The service's spec only needs one example per guard, to show the service enforces it.

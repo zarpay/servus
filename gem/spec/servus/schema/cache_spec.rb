@@ -29,10 +29,22 @@ RSpec.describe Servus::Schema::Cache do
 
     # A ref that failed part way through must not leave a half-built value
     # behind for the next caller to pick up.
-    it 'stores nothing when the block raises' do
-      expect { cache.resolve('#/core') { raise 'boom' } }.to raise_error('boom')
+    context 'when the block raises' do
+      def resolve_raising
+        cache.resolve('#/core') { raise 'boom' }
+      rescue RuntimeError
+        nil
+      end
 
-      expect(cache.size).to eq(0)
+      it 'lets the error through' do
+        expect { cache.resolve('#/core') { raise 'boom' } }.to raise_error('boom')
+      end
+
+      it 'stores nothing' do
+        resolve_raising
+
+        expect(cache.size).to eq(0)
+      end
     end
   end
 

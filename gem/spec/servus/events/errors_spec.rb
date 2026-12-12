@@ -18,28 +18,27 @@ RSpec.describe Servus::Events::Errors do
       expect(error.message).to include('Require active_job')
     end
 
-    # Rescuing these as service failures would render a job-backend problem to
+    # Rescuing these as service errors would render a job-backend problem to
     # an API caller as though it were a business outcome.
-    it 'is not a ServiceError' do
-      expect(error).not_to be_a(Servus::Support::Errors::ServiceError)
+    it 'is not a Servus::Error' do
+      expect(error).not_to be_a(Servus::Error)
     end
   end
 
-  describe described_class::AnonymousServiceError do
-    subject(:error) { described_class.for(Class.new(Servus::Base)) }
+  describe described_class::InvalidArgumentsError do
+    subject(:error) { described_class.for(String, Integer, Object.new) }
 
-    it 'explains why a name is required' do
-      expect(error.message).to include('resolves jobs by class name')
+    it 'names the service, the event and what the arguments were' do
+      expect(error.message).to include('Cannot enqueue Integer from String', 'a Object, not a Hash')
     end
 
     it 'says what to do about it' do
-      expect(error.message).to include('assigned')
-      expect(error.message).to include('constant')
+      expect(error.message).to include('Give enqueue a block')
     end
   end
 
   it 'gives both errors a common ancestor' do
-    expect(described_class::AsyncBackendMissingError.ancestors).to include(described_class::Error)
-    expect(described_class::AnonymousServiceError.ancestors).to include(described_class::Error)
+    expect([described_class::AsyncBackendMissingError, described_class::InvalidArgumentsError])
+      .to all(be < described_class::Error)
   end
 end

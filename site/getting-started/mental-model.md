@@ -4,7 +4,7 @@
 
 A Servus service is an internal API for a business action. Controllers, models, jobs, other services, and rake tasks all call it the same way — `Service.call(**args)` — and get back the same `Response`. When the work should happen in the background, `Service.call_async(**args)` enqueues it through ActiveJob without changing the service itself.
 
-The caller doesn't need to know how the service works internally. It passes arguments, gets a response, and branches on `success?` if necessary. That contract holds whether the caller is a controller rendering JSON, a job running in the background, or another service composing a larger workflow.
+The caller doesn't need to know how the service works internally. It passes arguments, gets a response, and branches on `completed?` if necessary. That contract holds whether the caller is a controller rendering JSON, a job running in the background, or another service composing a larger workflow.
 
 ## The execution lifecycle
 
@@ -19,10 +19,12 @@ Service.call(**args)
   ├── Run your `call` method
   ├── Validate the result against schema (if defined)
   ├── Emit events (if defined)
-  ├── Log success or failure with duration
+  ├── Log complete or decline with duration
   │
   └── Return Response
 ```
+
+An exception the service declares with `rescue_from` becomes a declined `Response` instead of propagating. The full sequence is in [Call Chain](/core/call-chain).
 
 Your `call` method only contains business logic. Everything above and below it is handled by the runtime.
 
@@ -36,4 +38,4 @@ Your `call` method only contains business logic. Everything above and below it i
 
 ## One rule for reading services
 
-The `call` method should contain the business decision. Private methods and `Support::` classes can support it, but they should not become a second response layer or a second orchestration boundary. If a private method is returning `success` or `failure`, it probably belongs in its own service.
+The `call` method should contain the business decision. Private methods and `Support::` classes can support it, and a private check may end the service with `decline`, but they should not become a second response layer or a second orchestration boundary. If a private method is building a `complete`, it probably belongs in its own service.

@@ -4,14 +4,14 @@ Event testing covers two things separately: that a service emits the right event
 
 ## Testing that a service emits events
 
-Use the `emit_event` matcher to assert a service emits an event on success or failure:
+Use the `emit_event` matcher to assert a service emits an event when it completes or declines:
 
 ```ruby
 RSpec.describe Treasury::TransferGold::Service do
   let(:from_account) { create(:account, balance: 1000) }
   let(:to_account) { create(:account, balance: 500) }
 
-  it "emits gold_transferred on success" do
+  it "emits gold_transferred when it completes" do
     expect {
       described_class.call(
         from_account: from_account,
@@ -45,9 +45,27 @@ expect {
 }.to emit_event(GoldTransferredEvent)
 ```
 
+### Matching the metadata
+
+`with_metadata` matches the event's [metadata](/features/event-bus#metadata), as a hash (`Metadata#to_h`): `actor`, `attributes`, `service`, `correlation_id` and the rest:
+
+```ruby
+it "records who made the transfer" do
+  expect {
+    Servus.with_context(actor: "gid://treasury/User/7") do
+      described_class.call(from_account: from_account, to_account: to_account, gold_dragons: 50)
+    end
+  }.to emit_event(:gold_transferred_event)
+    .with(hash_including(transferred: 50))
+    .with_metadata(hash_including(actor: "gid://treasury/User/7", service: "Treasury::TransferGold::Service"))
+end
+```
+
+With both, the matcher passes when one emitted event of that name matches `with` and `with_metadata` together. `service` is the service's name, a String.
+
 ## Testing Event classes
 
-Event classes are tested by calling their `handle` class method with a payload. Services declared with `enqueue` are always enqueued, so assert with the `.async` chain — `call_service` without it asserts a synchronous `.call`, which an Event class never makes:
+Event classes are tested by calling their `handle` class method with a payload. `handle` runs the class's own `enqueue` declarations directly: it does not validate the payload or ask the other routers. Services declared with `enqueue` are always enqueued, so assert with the `.async` chain — `call_service` without it looks for a synchronous `.call`, which an Event class never makes:
 
 ```ruby
 RSpec.describe GoldTransferredEvent do
@@ -69,22 +87,29 @@ RSpec.describe GoldTransferredEvent do
     expect {
       described_class.handle(payload)
     }.to call_service(Ledger::RecordEntry::Service).async.with(
-      transferred: payload[:transferred]
+      amount: payload[:transferred]
     )
   end
 end
 ```
 
-### Chaining
+### Matching the arguments
 
-`.async` and `.with` can be combined:
+`.with` names the service's arguments: the hash the `enqueue` block maps the payload to, or the whole payload when there is no block. It matches that hash as a whole, so use `hash_including` to name only some of the keys:
 
 ```ruby
 expect {
   described_class.handle(payload)
-}.to call_service(Ravens::SendReceipt::Service).async
-  .with(amount: 50)
-  .async
+}.to call_service(Ravens::DispatchMessage::Service).async
+  .with(hash_including(message: /150 gold dragons/))
+```
+
+The scheduling options of the `enqueue` declaration (`queue:`, `wait:`, `priority:` and the rest) are not part of `.with`. To assert on them, use rspec-rails' `have_enqueued_job` with the job class Servus defines beside the service, `Ravens::DispatchMessage::ServiceJob` for `Ravens::DispatchMessage::Service`:
+
+```ruby
+expect {
+  described_class.handle(payload)
+}.to have_enqueued_job(Ravens::DispatchMessage::ServiceJob).on_queue("ravens")
 ```
 
 ## Testing conditional invocations
@@ -114,3 +139,5 @@ RSpec.describe GoldTransferredEvent do
   end
 end
 ```
+
+Negated, `call_service` passes when the service is not called, or not with the arguments `.with` names.

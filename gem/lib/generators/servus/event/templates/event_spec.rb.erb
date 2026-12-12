@@ -8,13 +8,14 @@ RSpec.describe <%= event_class_name %> do
       # TODO: Add sample payload fields
     }
   end
-
 <%- unless options[:no_docs] -%>
-  # TODO: Add tests for service invocations
-  # it 'invokes YourService with mapped arguments' do
-  #   expect { described_class.emit(payload) }
-  #     .to emit_event(:<%= file_name %>)
-  #     .with(hash_including(expected_field: 'value'))
-  # end
+
+  # TODO: Test that emitting the event enqueues the services it declares
+  # with `enqueue`:
+  #
+  #   it 'enqueues SendEmail::Service' do
+  #     expect { described_class.emit(payload) }
+  #       .to call_service(SendEmail::Service).with(user_id: payload[:user_id]).async
+  #   end
 <%- end -%>
 end

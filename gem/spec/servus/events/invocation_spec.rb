@@ -5,17 +5,22 @@ require 'spec_helper'
 RSpec.describe Servus::Events::Invocation do
   let(:service_class) do
     Class.new(Servus::Base) do
-      def self.call(**args)
-        @called_with = args
-        Servus::Support::Response.new(true, args, nil)
-      end
-
-      def self.call_async(**args)
-        @async_called_with = args
-      end
-
       class << self
-        attr_reader :called_with, :async_called_with
+        attr_reader :called_with, :async_called_with, :scheduled_with
+
+        def call(**args)
+          @called_with = args
+          Servus::Response.new(data: args)
+        end
+
+        def set(**options)
+          @scheduled_with = options
+          self
+        end
+
+        def call_async(**args)
+          @async_called_with = args
+        end
       end
     end
   end
@@ -25,10 +30,15 @@ RSpec.describe Servus::Events::Invocation do
   end
 
   describe '#enqueue' do
-    it 'enqueues the service' do
-      invocation.enqueue
+    # Enqueues an invocation with the options given, and returns what the
+    # service was asked to run and how it was scheduled.
+    def enqueue(**options)
+      invocation(options: options).enqueue
+      { async: service_class.async_called_with, scheduling: service_class.scheduled_with }
+    end
 
-      expect(service_class.async_called_with).to eq({ user_id: 123 })
+    it 'enqueues the service' do
+      expect(enqueue).to eq(async: { user_id: 123 }, scheduling: {})
     end
 
     # Sync invocation is gone entirely — there is no option that brings it back.
@@ -39,38 +49,25 @@ RSpec.describe Servus::Events::Invocation do
     end
 
     it 'passes the queue option through' do
-      invocation(options: { queue: :mailers }).enqueue
-
-      expect(service_class.async_called_with).to eq({ user_id: 123, queue: :mailers })
+      expect(enqueue(queue: :mailers)).to eq(async: { user_id: 123 }, scheduling: { queue: :mailers })
     end
 
     it 'passes the wait option through' do
-      invocation(options: { wait: 300 }).enqueue
-
-      expect(service_class.async_called_with).to eq({ user_id: 123, wait: 300 })
+      expect(enqueue(wait: 300)).to eq(async: { user_id: 123 }, scheduling: { wait: 300 })
     end
 
     it 'passes the priority option through' do
-      invocation(options: { priority: 10 }).enqueue
-
-      expect(service_class.async_called_with).to eq({ user_id: 123, priority: 10 })
+      expect(enqueue(priority: 10)).to eq(async: { user_id: 123 }, scheduling: { priority: 10 })
     end
 
     it 'passes multiple scheduling options through' do
-      invocation(options: { queue: :critical, wait: 600, priority: 5 }).enqueue
-
-      expect(service_class.async_called_with).to eq({
-                                                      user_id: 123,
-                                                      queue: :critical,
-                                                      wait: 600,
-                                                      priority: 5
-                                                    })
+      expect(enqueue(queue: :critical, wait: 600, priority: 5))
+        .to eq(async: { user_id: 123 }, scheduling: { queue: :critical, wait: 600, priority: 5 })
     end
 
-    it 'drops options that are not scheduling options' do
-      invocation(options: { nonsense: true }).enqueue
-
-      expect(service_class.async_called_with).to eq({ user_id: 123 })
+    it 'refuses an option that is not a scheduling option' do
+      expect { invocation(options: { job_options: { priority: 1 } }) }
+        .to raise_error(ArgumentError, /unknown scheduling option :job_options/)
     end
 
     context 'when the service cannot be enqueued' do
@@ -78,14 +75,12 @@ RSpec.describe Servus::Events::Invocation do
 
       before { allow(service_class).to receive(:respond_to?).with(:call_async).and_return(false) }
 
-      # Without ActiveJob this used to be a bare NoMethodError raised from inside
-      # the emitting service's after_call.
       it 'raises naming the service and what to do' do
         expect { invocation.enqueue }
-          .to raise_error(Servus::Events::Errors::AsyncBackendMissingError) { |error|
-            expect(error.message).to include('ActiveJob is not loaded')
-            expect(error.message).to include('Require active_job')
-          }
+          .to raise_error(
+            Servus::Events::Errors::AsyncBackendMissingError,
+            a_string_including('ActiveJob is not loaded', 'Require active_job')
+          )
       end
     end
   end

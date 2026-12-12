@@ -1,0 +1,25 @@
+# =============================================================================
+# The code catalog — Ravens
+# =============================================================================
+#
+# Features exercised:
+#   - A code a service raises with `error!` rather than returns
+
+codes:
+  ravens:
+    no_recipients:
+      kind: not_found
+      message: "No house is left to hear the decree"
+
+    beyond_the_wall:
+      kind: unavailable
+      message: "No raven flies beyond the Wall"
+
+    unreachable:
+      kind: unavailable
+      message: "No raven can reach %{destination}"
+      data:
+        type: object
+        required: [destination]
+        properties:
+          destination: { type: string }

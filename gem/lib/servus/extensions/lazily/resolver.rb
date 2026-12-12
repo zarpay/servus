@@ -3,47 +3,41 @@
 module Servus
   module Extensions
     module Lazily
-      # Performs the actual record resolution for a lazily-declared input.
-      #
-      # Handles the decision logic: is the raw value already an instance,
-      # nil, an array, or a lookup value? Delegates to the appropriate
-      # finder method on the target class.
-      #
-      # @api private
+      # Resolves the raw value of a +lazily+ input to a record or a collection.
       class Resolver
-        # Resolves a raw value to a record (or collection of records).
-        #
-        # @param raw [Object] the raw input value (ID, instance, Array, or nil)
-        # @param klass [Class] the target model class
-        # @param by [Symbol] the lookup column
-        # @param name [Symbol] the param name (for error messages)
-        # @param optional [Boolean] resolve to +nil+ instead of raising when the value
-        #   is nil or finds no record
-        # @return [Object, nil] the resolved record or collection, or +nil+ when optional
-        # @raise [Errors::NotFoundError] if raw is nil and +optional+ is false
-        def self.call(raw, klass:, by:, name:, optional: false)
-          return raw if raw.is_a?(klass)
+        class << self
+          # Turns the value a +lazily+ input was given into what its reader
+          # returns. A record of the class is returned as it is, an array is
+          # looked up with +.where+, and any other value with +.find+ (by id)
+          # or +.find_by!+ (by another column).
+          #
+          # @param raw [Object] an instance, a lookup value, an Array, or nil
+          # @param klass [Class] the model class
+          # @param by [Symbol] the lookup column
+          # @param name [Symbol] the input name, for the error message
+          # @param optional [Boolean] resolve to +nil+ in place of raising
+          # @return [Object, nil] the record or collection
+          # @raise [Errors::NotFoundError] if +raw+ is nil and +optional+ is false
+          # @raise [ActiveRecord::RecordNotFound] if no record matches and
+          #   +optional+ is false
+          def call(raw, klass:, by:, name:, optional: false)
+            return raw if raw.is_a?(klass)
 
-          if raw.nil?
-            return nil if optional
+            if raw.nil?
+              return nil if optional
 
-            raise Errors::NotFoundError, "Couldn't find #{klass} (#{name} was nil)"
+              raise Errors::NotFoundError, "Couldn't find #{klass} (#{name} was nil)"
+            end
+
+            # +.where+ leaves out values that find no record, so an array
+            # resolves the same way whether optional or not.
+            return klass.where(by => raw) if raw.is_a?(Array)
+            return klass.find_by(by => raw) if optional
+            return klass.find(raw) if by == :id
+
+            klass.find_by!(by => raw)
           end
-
-          lookup(raw, klass: klass, by: by, optional: optional)
         end
-
-        # Looks up a present value. +.where+ already omits values that find no
-        # record, so arrays resolve the same way whether optional or not.
-        #
-        # @return [Object, nil]
-        def self.lookup(raw, klass:, by:, optional:)
-          return klass.where(by => raw) if raw.is_a?(Array)
-          return klass.find_by(by => raw) if optional
-
-          by == :id ? klass.find(raw) : klass.find_by!(by => raw)
-        end
-        private_class_method :lookup
       end
     end
   end

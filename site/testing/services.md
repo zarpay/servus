@@ -9,15 +9,15 @@ Services are designed to be tested as standalone units — explicit inputs, expl
 require 'servus/testing'
 
 RSpec.configure do |config|
-  config.include Servus::Testing::ExampleBuilders
+  config.include Servus::Testing::ResponseBuilders
 end
 ```
 
-This gives you the schema example helpers and the RSpec matchers.
+This gives you the response builders and the RSpec matchers. For Minitest, see [Testing with Minitest](/testing/minitest).
 
 ## Testing a service
 
-### Success path
+### Complete path
 
 ```ruby
 RSpec.describe Treasury::TransferGold::Service do
@@ -40,7 +40,7 @@ RSpec.describe Treasury::TransferGold::Service do
   end
 
   it "returns the transfer details" do
-    expect(result).to be_success
+    expect(result).to be_completed
     expect(result.data.transferred).to eq(50)
     expect(result.data.from_balance).to eq(950)
     expect(result.data.to_balance).to eq(550)
@@ -50,60 +50,56 @@ end
 
 No controller setup, no request context, no job queue. The service is a function: arguments in, response out. One test proves the side effects (account balances changed), the other proves the response shape.
 
-Notice the tests only assert on expected values — they don't check types, presence of required fields, or basic validation constraints. That's all statically enforced by the schema before `call` ever runs. Your tests focus on business outcomes, not defensive checks that the schema already guarantees.
+Notice the tests only assert on expected values — they don't check types, presence of required fields, or basic validation constraints. The schema enforces all of that before `call` runs. Your tests focus on business outcomes, not defensive checks that the schema already guarantees.
 
-### Failure path
+### Decline path
 
-Failure tests should prove two things: the side effects didn't happen, and the response carries the right error. Since the `subject` and `let` blocks are already defined, each failure scenario just overrides the inputs that trigger it:
+Decline tests should prove two things: the side effects didn't happen, and the response carries the right reason. Since the `subject` and `let` blocks are already defined, each decline scenario just overrides the inputs that trigger it:
 
 ```ruby
 describe "when accounts are the same" do
   let(:to_account) { from_account }
 
   it "does not change any balances" do
-    expect { result }
-      .to not_change { from_account.reload.balance }
+    expect { result }.not_to change { from_account.reload.balance }
   end
 
-  it "returns an unprocessable entity failure" do
-    expect(result).to be_failure
-    expect(result.error).to be_a(Servus::Support::Errors::UnprocessableEntityError)
-    expect(result.error.message).to eq("Cannot transfer to the same account")
+  it "declines with the same-account code" do
+    expect(result).to be_declined
+    expect(result.reason.code).to eq(:"treasury.same_account")
+    expect(result.reason.message).to eq("Cannot transfer to the same account")
   end
 end
 ```
 
-### Guard failures
+### Guard declines
 
 ```ruby
-describe "when the sender account is frozen" do
-  let(:from_account) { create(:account, balance: 1000, frozen: true) }
+describe "when the sender cannot cover the transfer" do
+  let(:from_account) { create(:account, balance: 10) }
 
   it "does not change any balances" do
-    expect { result }
-      .to not_change { from_account.reload.balance }
-      .and not_change { to_account.reload.balance }
+    expect { result }.not_to change { [from_account.reload.balance, to_account.reload.balance] }
   end
 
-  it "returns a guard failure" do
-    expect(result).to be_failure
-    expect(result.error).to be_a(Servus::Support::Errors::GuardError)
-    expect(result.error.code).to eq("ineligible_transfer")
+  it "declines with the guard's code" do
+    expect(result).to be_declined
+    expect(result.reason.code).to eq(:"treasury.insufficient_funds")
   end
 end
 ```
 
-Guard failures produce the same `Response` shape as any other failure — you test them the same way.
+A [guard's](/features/guards) decline produces the same `Response` as any other decline, so you test it the same way. Test the guard's rule itself in [its own spec](/testing/guards).
 
 ## What NOT to test
 
 ### Don't test schema validation
 
-The schema is the test. If you defined `gold_dragons: { type: "integer", minimum: 1 }`, you don't need a spec that passes a string and asserts `ValidationError`. The schema already guarantees that — testing it is testing Servus, not your code.
+The schema is the test. If you defined `gold_dragons: { type: "integer", minimum: 1 }`, you don't need a spec that passes a string and asserts `Servus::InvalidArgumentsError`. The schema already guarantees that — testing it is testing Servus, not your code.
 
 ### Don't test the framework lifecycle
 
-Don't assert that logging happened, that the benchmark timer ran, or that `before_call` was invoked. Those are Servus's responsibility. Test your business logic.
+Don't assert that logging happened, that the duration was measured, or that arguments were validated. Those are Servus's responsibility. Test your business logic.
 
 ## Testing composition
 
@@ -117,8 +113,8 @@ RSpec.describe Treasury::SettleLedger::Service do
 
   subject(:result) { described_class.call(ledger_id: ledger.id) }
 
-  describe "when all transfers succeed" do
-    let(:transfer_success) { servus_success_response(transferred: 50) }
+  describe "when all transfers complete" do
+    let(:transfer_completed) { servus_completed_response(transferred: 50) }
 
     before do
       allow(Treasury::TransferGold::Service)
@@ -128,7 +124,7 @@ RSpec.describe Treasury::SettleLedger::Service do
           to_account: a_kind_of(Integer),
           gold_dragons: a_kind_of(Integer)
         )
-        .and_return(transfer_success)
+        .and_return(transfer_completed)
     end
 
     it "calls TransferGold for each entry" do
@@ -137,179 +133,146 @@ RSpec.describe Treasury::SettleLedger::Service do
       expect(Treasury::TransferGold::Service).to have_received(:call).exactly(3).times
     end
 
-    it "returns success" do
-      expect(result).to be_success
+    it "completes" do
+      expect(result).to be_completed
     end
   end
 
-  describe "when a transfer fails" do
-    let(:transfer_failure) { servus_failure_response("Insufficient funds") }
+  describe "when a transfer declines" do
+    let(:transfer_declined) { servus_declined_response(:"treasury.insufficient_funds", data: { available: 10 }) }
 
     before do
       allow(Treasury::TransferGold::Service)
         .to receive(:call)
-        .and_return(transfer_failure)
+        .and_return(transfer_declined)
     end
 
-    it "propagates the downstream failure" do
-      expect(result).to be_failure
-      expect(result.error.message).to eq("Insufficient funds")
+    it "propagates the downstream decline" do
+      expect(result).to be_declined
+      expect(result.reason.code).to eq(:"treasury.insufficient_funds")
     end
   end
 end
 ```
 
-## Test helpers
+### The `call_service` matcher
 
-Servus provides two sets of test helpers: **schema example extractors** that pull example values from your schemas, and **response builders** for creating mock responses.
-
-### Response builders
-
-Build `Response` objects without calling the constructor directly:
-
-#### `servus_success_response`
+`call_service` asserts that a block calls a service:
 
 ```ruby
-servus_success_response(transferred: 50, from_balance: 950, to_balance: 550)
-# => Response(success: true, data: { transferred: 50, from_balance: 950, to_balance: 550 })
+expect { described_class.call(ledger_id: ledger.id) }
+  .to call_service(Audit::Record::Service).with(hash_including(ledger_id: ledger.id))
 ```
 
-#### `servus_failure_response`
+Without `.async`, the service runs as usual and the caller gets its real response; the matcher only records the call. To keep a service from running, stub `.call` with a response as above.
+
+With `.async`, it stubs `call_async` and `set(...).call_async`, so no job is enqueued. See [Testing Events](/testing/events#testing-event-classes).
+
+## Response builders
+
+`Servus::Testing::ResponseBuilders` builds `Response` objects for stubbing a service, without calling the constructor directly.
+
+### `servus_completed_response`
 
 ```ruby
-servus_failure_response("Insufficient funds")
-# => Response(success: false, error: ServiceError("Insufficient funds"))
-
-servus_failure_response("Account not found", type: NotFoundError)
-# => Response(success: false, error: NotFoundError("Account not found"))
+servus_completed_response(transferred: 50, from_balance: 950, to_balance: 550)
+# => a completed Response; its data reads as data.transferred, data.from_balance, data.to_balance
 ```
 
-### Schema example extractors
-
-When your schemas include `example` values, these helpers extract them for quick argument hashes and mock responses. Useful for services that handle scalar values and for mocking in other tests. For services that require real records, use factories or fixtures instead — schema examples won't create database records.
+### `servus_declined_response`
 
 ```ruby
-schema(
-  arguments: {
-    type: "object",
-    properties: {
-      from_account: { type: "integer", example: 1 },
-      to_account: { type: "integer", example: 2 },
-      gold_dragons: { type: "integer", example: 50 }
-    }
-  },
-  result: {
-    type: "object",
-    properties: {
-      transferred: { type: "number", example: 50 },
-      from_balance: { type: "number", example: 950 },
-      to_balance: { type: "number", example: 550 }
-    }
-  }
-)
+servus_declined_response(:"treasury.insufficient_funds", data: { available: 10 })
+# => a declined Response whose reason has the catalog entry's kind and message
 ```
 
-::: tip examples (plural)
-Properties can use `examples: [...]` instead of `example:`. The helper will sample a random value from the array each time:
+It takes the same arguments as [`decline`](/features/error-handling): the full code of a catalog entry, and `message:` and `data:`. It raises `Servus::Codes::UnknownCodeError` for a code that is not in the catalog. Nothing else is checked: not the data against the entry's `data` schema, and not the reason against the stubbed service's [decline schema](/features/schema-validation#decline-schemas). Give it the keys the entry's message interpolates, and a code the service can decline with.
+
+## Stream helpers
+
+A service that [streams](/features/streaming) returns an `Enumerable`, so a spec reads it with `to_a`:
 
 ```ruby
-gold_dragons: { type: "integer", examples: [50, 75, 100] }
+stream = Reports::LedgerExport::Service.call(range: range).data
 
-servus_arguments_example(Treasury::TransferGold::Service)
-# => { ..., gold_dragons: 75 }  (randomly sampled)
+expect(stream.to_a).to all(include(:id, :amount))
+expect(stream.reason).to be_nil
 ```
-:::
 
-#### `servus_arguments_example`
-
-Extracts argument examples, with optional overrides:
+For actions that send a stream with `stream_sse`, include `Servus::Testing::StreamHelpers`:
 
 ```ruby
-args = servus_arguments_example(Treasury::TransferGold::Service)
-# => { from_account: 1, to_account: 2, gold_dragons: 50 }
-
-args = servus_arguments_example(Treasury::TransferGold::Service, gold_dragons: 100)
-# => { from_account: 1, to_account: 2, gold_dragons: 100 }
+RSpec.configure do |config|
+  config.include Servus::Testing::StreamHelpers
+end
 ```
 
-Overrides are deep-merged, so you can override nested values without rebuilding the whole hash:
+`sse_events` parses the events of the response. Each has an `event` name and its `data`: parsed from JSON when it is JSON, else the text as sent, its `data:` lines joined by newlines:
 
 ```ruby
-args = servus_arguments_example(
-  Ravens::DispatchMessage::Service,
-  destination: { castle: "Winterfell", urgency: :critical }
-)
-# => { rookery: 1, destination: { castle: "Winterfell", region: "North", urgency: :critical } }
-#    ↑ region came from the schema example, urgency was overridden
+get reply_path, params: { prompt: "Winter is" }
+
+expect(sse_events(response).map(&:event)).to eq(%w[token token token])
+expect(sse_events(response).last.data).to eq("text" => "coming")
 ```
 
-#### `servus_result_example`
-
-Returns a successful `Response` with result examples — useful for mocking a service in other tests:
-
-```ruby
-expected = servus_result_example(Treasury::TransferGold::Service)
-# => Response(success: true, data: { transferred: 50, from_balance: 950, to_balance: 550 })
-
-allow(Treasury::TransferGold::Service).to receive(:call).and_return(expected)
-```
-
-#### `servus_failure_example`
-
-Returns a failure `Response` with failure schema examples:
-
-```ruby
-expected = servus_failure_example(Treasury::TransferGold::Service)
-# => Response(success: false, data: { reason: "insufficient_funds" })
-
-allow(Treasury::TransferGold::Service).to receive(:call).and_return(expected)
-```
+A body sent with `stream_body` is read whole in a request spec, so `response.body` holds it.
 
 ## Response matchers
 
 These matchers simplify assertions on service responses, replacing multi-line checks with single-line expectations.
 
-### `be_service_success`
+### `be_completed`
 
 ```ruby
-expect(result).to be_service_success
+expect(result).to be_completed
 ```
 
-### `be_service_failure`
+### `be_declined`
 
-Match any failure, or narrow by error class and message:
+Match any decline, or narrow it by a full code, a group or `kind:`, and by message and data:
 
 ```ruby
-expect(result).to be_service_failure
-expect(result).to be_service_failure(Servus::Support::Errors::NotFoundError)
-expect(result).to be_service_failure(Servus::Support::Errors::NotFoundError).with_message("Account not found")
+expect(result).to be_declined
+expect(result).to be_declined(:"treasury.insufficient_funds")
+expect(result).to be_declined(:treasury)               # any code in the group
+expect(result).to be_declined(kind: :unprocessable)         # any decline of the kind
+expect(result).to be_declined(kind: :not_found).with_message("Account not found")
+expect(result).to be_declined(:"treasury.insufficient_funds").with_data(available: 10)
 ```
 
-### `be_guard_failure`
-
-Match guard failures, optionally by error code and message:
-
-```ruby
-expect(result).to be_guard_failure
-expect(result).to be_guard_failure("insufficient_balance")
-expect(result).to be_guard_failure("insufficient_balance").with_message("Balance too low")
-```
+The name is matched with [`reason.matches?`](/features/error-handling#the-reason). A name that is neither a code nor a group in the catalog raises `Servus::Codes::UnknownCodeError`, so a typo fails the spec instead of passing it. `with_data` accepts RSpec matchers, such as `with_data(hash_including(available: 10))`.
 
 These replace verbose multi-line assertions:
 
 ```ruby
 # Before
-expect(result).to be_failure
-expect(result.error).to be_a(Servus::Support::Errors::GuardError)
-expect(result.error.code).to eq("insufficient_balance")
+expect(result).to be_declined
+expect(result.reason.code).to eq(:"treasury.insufficient_funds")
+expect(result.reason.data.available).to eq(10)
 
 # After
-expect(result).to be_guard_failure("insufficient_balance")
+expect(result).to be_declined(:"treasury.insufficient_funds").with_data(available: 10)
 ```
+
+### `raise_service_error`
+
+A decline an action has no handler for is raised as `Servus::Error`. `raise_service_error` matches any, or narrows it by a full code, a group or `kind:`:
+
+```ruby
+expect { post transfers_path, params: }.to raise_service_error
+expect { post transfers_path, params: }.to raise_service_error(:"treasury.insufficient_funds")
+expect { post transfers_path, params: }.to raise_service_error(:treasury)
+expect { post transfers_path, params: }.to raise_service_error(kind: :unprocessable)
+```
+
+It combines with `.and change { ... }`, but not with `raise_error` or a second `raise_service_error`.
+
+Rails' default test environment answers an exception that has a status with an error page instead of raising it, so a request spec sees the exception only with `show_exceptions` set to `:none`. See [Controllers](/rails/controllers#testing).
 
 ### `have_schema`
 
-Assert that a service or event handler has a schema defined. See [Enforcing schema usage](/features/schema-validation#enforcing-schema-usage) for details.
+Assert that a service or event class has a schema defined. See [Enforcing schema usage](/features/schema-validation#enforcing-schema-usage) for details.
 
 ```ruby
 expect(described_class).to have_schema(:arguments)
@@ -326,7 +289,7 @@ These matchers test that a **service emits the expected events** — they don't 
 Assert that a service emits an event:
 
 ```ruby
-it "emits gold_transferred on success" do
+it "emits gold_transferred when it completes" do
   expect {
     described_class.call(
       from_account: from_account,

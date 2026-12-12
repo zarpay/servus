@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        ruby: ['3.2', '3.3', '3.4']
+        ruby: ['3.3', '3.4']
     steps:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
@@ -35,4 +35,44 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           working-directory: gem
           bundler-cache: true
+      - run: bundle exec rspec
+      - run: bundle exec rake test
+
+  standalone:
+    name: Core without Rails
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/gem/gemfiles/core.gemfile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          working-directory: gem
+          bundler-cache: true
+      - run: bundle exec rspec --options spec/standalone/.rspec spec/standalone/core_without_rails.rb
+
+  demo:
+    name: Demo app
+    runs-on: ubuntu-latest
+    # An integration test of the gem in a real Rails application. demo/
+    # path-pins ../gem, so this runs against the working tree.
+    #
+    # One Ruby on purpose, because the rspec job above covers the supported
+    # matrix. The series is named here and not read from demo/.ruby-version:
+    # the runner only carries the latest patch of each series.
+    defaults:
+      run:
+        working-directory: demo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          working-directory: demo
+          bundler-cache: true
+
+      # schema.rb is committed, so this loads it rather than replaying migrations.
+      - run: bin/rails db:test:prepare
+
       - run: bundle exec rspec

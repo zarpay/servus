@@ -2,50 +2,19 @@
 
 module Servus
   module Events
-    # Central event bus for registering Event classes and dispatching
-    # events through configured routers.
-    #
-    # The Bus maintains a registry mapping event names to their Event
-    # class definitions (one-to-one). On +emit+, it delegates to the
-    # configured routers to resolve invocations, deduplicates by key,
-    # and executes. ActiveSupport::Notifications wraps the dispatch
-    # cycle for the +subscribe_all+ hook (e.g. forwarding to Eventus).
-    #
-    # @example Registering an event class
-    #   class UserCreated < Servus::Event
-    #     event_name :user_created
-    #   end
-    #   # Registration happens automatically via the event_name DSL
-    #
-    # @example Emitting an event
-    #   Bus.emit(:user_created, { user_id: 123 })
-    #
-    # @example Forwarding all events to an external system
-    #   Bus.subscribe_all do |event_name, payload, started_at:, **|
-    #     ExternalForwarder.perform_later(event: event_name, payload:)
-    #   end
-    #
-    # @see Servus::Event
-    # @see Servus::Events::Router
-    # @see Servus::Events::ClassRouter
+    # Maps event names to Event classes and dispatches emitted events through
+    # the configured routers.
     class Bus
       class << self
-        # Registers an Event class for a specific event name.
-        #
-        # Each event name maps to exactly one Event class. Attempting to
-        # register a second class for the same name raises an error.
-        #
-        # Event classes are typically registered automatically at boot time
-        # via the +event_name+ DSL method or +ensure_registered!+.
+        # Registers the Event class for an event name. A name has one class.
         #
         # @param name [Symbol] the event name
-        # @param event_class [Class] the Event subclass to register
+        # @param event_class [Class] the Event subclass
         # @return [void]
-        # @raise [RuntimeError] if the event name is already registered
-        #
-        # @example
-        #   Bus.register_event(:user_created, UserCreated)
+        # @raise [RuntimeError] if the name is already registered
         def register_event(name, event_class)
+          return if events[name].equal?(event_class)
+
           if events.key?(name)
             raise "Event :#{name} is already registered to #{events[name]}. Cannot register #{event_class}"
           end
@@ -53,124 +22,113 @@ module Servus
           events[name] = event_class
         end
 
-        # Returns the Event class registered for the given name.
-        #
         # @param name [Symbol] the event name
-        # @return [Class, nil] the Event class or nil if not registered
-        #
-        # @example
-        #   event_class = Bus.event_for(:user_created)
-        #   event_class.invocations_for(payload)
+        # @return [Class, nil] the Event class registered for it
         def event_for(name)
           events[name]
         end
 
-        # Emits an event through the configured routers.
+        # Every registered Event class, once each, in the order they were
+        # registered.
         #
-        # Collects invocations from all routers (in config array order),
-        # deduplicates by key (first wins), and executes each. The entire
-        # dispatch is wrapped in ActiveSupport::Notifications so that
-        # +subscribe_all+ listeners receive timing information.
-        #
-        # @param event_name [Symbol] the name of the event to emit
-        # @param payload [Hash] the event payload
-        # @return [void]
-        #
-        # @example
-        #   Bus.emit(:user_created, { user_id: 123, email: 'user@example.com' })
-        #   # Rails log: servus.events.user_created (1.2ms) {:user_id=>123, :email=>"user@example.com"}
-        def emit(event_name, payload)
-          ActiveSupport::Notifications.instrument('emit.servus', { event: event_name, payload: }) do
-            ActiveSupport::Notifications.instrument(notification_name(event_name), payload) do
-              resolve_invocations(event_name, payload)
-                .uniq(&:key)
-                .each(&:enqueue)
-            end
-          end
+        # @return [Array<Class>]
+        def registered_events
+          events.values.uniq
         end
 
-        # Subscribes to all Servus event emissions.
+        # Subscribes to every event. A subscriber that raises is logged and
+        # reported to +Rails.error+, and does not reach the code that emitted
+        # the event.
         #
-        # Yields the clean event name and payload as positional args, plus
-        # +started_at+, +finished_at+, and +id+ as keyword args.
-        # Returns the subscription for manual unsubscribe.
+        # @yieldparam event_name [Symbol]
+        # @yieldparam payload [Hash] the payload's keys; a Reason arrives as its +to_h+
+        # @yieldparam metadata [Servus::Events::Metadata]
+        # @return [Object] the subscription, for unsubscribing
         #
-        # @yield [event_name, payload, started_at:, finished_at:, id:]
-        # @yieldparam event_name [Symbol] the event name
-        # @yieldparam payload [Hash] the event payload
-        # @yieldparam started_at [Time] when the event was emitted
-        # @yieldparam finished_at [Time] when the instrumented block completed
-        # @yieldparam id [String] unique notification ID
-        # @return [Object] the ActiveSupport::Notifications subscription
-        #
-        # @example Forward all events to an external system
-        #   Servus::Events::Bus.subscribe_all do |event_name, payload, started_at:, **|
-        #     EventusForwardJob.perform_later(
-        #       event: event_name.to_s,
-        #       payload: payload.as_json,
-        #       occurred_at: started_at.utc.iso8601(6)
-        #     )
+        # @example
+        #   Servus::Events::Bus.subscribe_all do |event_name, payload, metadata|
+        #     AuditLog.record(event_name, payload, actor: metadata.actor)
         #   end
         def subscribe_all(&block)
-          ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |name, started, finished, id, payload|
-            event_name = name.delete_prefix('servus.events.').to_sym
-            block.call(event_name, payload, started_at: started, finished_at: finished, id: id)
+          ActiveSupport::Notifications.subscribe(/^servus\.events\./) do |*, data|
+            block.call(data[:metadata].name, data.except(:metadata), data[:metadata])
+          rescue StandardError => e
+            report_subscriber_error(e)
           end
         end
 
-        # Installs the internal event logger. Called once at boot via
-        # the Railtie. Logs every event emission with its AS::Notifications
-        # correlation ID and dispatch duration.
-        #
-        # Multiple +subscribe_all+ subscriptions coexist — the app can
-        # add its own (e.g. for Eventus forwarding) independently.
+        # Forgets every registered event. For tests and development reloading.
         #
         # @return [void]
-        def enable_logging!
-          return if @logging_enabled
-
-          subscribe_all do |event_name, payload, **meta|
-            duration_ms = (meta[:finished_at] - meta[:started_at]) * 1000
-            Servus::Support::Logger.log_event(event_name, payload, event_id: meta[:id], duration_ms:)
-          end
-
-          @logging_enabled = true
-        end
-
-        # Clears all registered events.
-        #
-        # Useful for testing and development mode reloading.
-        #
-        # @return [void]
-        #
-        # @example
-        #   Bus.clear
         def clear
           @events = nil
         end
 
         private
 
-        # Collects invocations from all configured routers.
+        # Emits an event whose payload its Event class or a service's +emits+
+        # has validated. Private: those are the ways to emit.
         #
-        # @param event_name [Symbol] the event name
-        # @param payload [Hash] the event payload
-        # @return [Array<Servus::Events::Invocation>]
-        def resolve_invocations(event_name, payload)
-          Servus.config.routers.flat_map { |router| router.resolve(event_name, payload) }
+        # The notifications carry the payload's own keys at the top level,
+        # plus +:metadata+. A subscriber reads +event.payload[:transferred]+
+        # and +event.payload[:metadata]+.
+        #
+        # @param event_name [Symbol]
+        # @param payload [Hash, Servus::Reason] a Reason is published as its +to_h+
+        # @param service [Class, nil] the service emitting it, if one is
+        # @return [void]
+        # @raise [ArgumentError] for a payload with its own +metadata+ key
+        def emit(event_name, payload, service: nil)
+          notification = notification_for(event_name, payload)
+          metadata     = Metadata.build(event_name, service:)
+
+          notification[:metadata] = metadata
+
+          ActiveSupport::Notifications.instrument('emit.servus', notification) do
+            ActiveSupport::Notifications.instrument("servus.events.#{event_name}", notification) do
+              enqueue_reactions(metadata, payload)
+            end
+          end
         end
 
-        # @return [Hash{Symbol => Class}] event name to Event class mapping
+        # The payload as a Hash, refusing the one key Servus adds to it.
+        def notification_for(event_name, payload)
+          fields = payload.to_h
+
+          if fields.key?(:metadata) || fields.key?('metadata')
+            raise ArgumentError,
+                  "The payload of :#{event_name} has a metadata key. Servus adds metadata " \
+                  'to every event notification, so a payload may not use that name.'
+          end
+
+          fields.dup
+        end
+
+        # Enqueues the jobs the routers resolve for the event, each once,
+        # with the event as their cause.
+        def enqueue_reactions(metadata, payload)
+          invocations = Servus.config.routers.flat_map do |router|
+            router.resolve(metadata.name, payload)
+          end
+          unique_invocations = invocations.uniq(&:key)
+
+          # The event's own correlation id goes with it, so an event emitted
+          # outside any context still links its reactions back to it.
+          Context.within(causation_id: metadata.id, correlation_id: metadata.correlation_id) do
+            unique_invocations.each(&:enqueue)
+          end
+        end
+
+        def report_subscriber_error(error)
+          message = "Servus event subscriber raised #{error.class}: #{error.message}"
+          Servus::Support::Logger.logger.error(message)
+
+          ActiveSupport.error_reporter&.report(error, handled: true, source: 'servus.events')
+        end
+
+        # @return [Hash{Symbol => Class}] event name to Event class
         def events
           @events ||= {}
-        end
-
-        # Converts an event name to a namespaced notification name.
-        #
-        # @param event_name [Symbol] the event name
-        # @return [String] the namespaced notification name
-        def notification_name(event_name)
-          "servus.events.#{event_name}"
         end
       end
     end

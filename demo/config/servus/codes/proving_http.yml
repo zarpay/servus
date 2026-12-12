@@ -1,0 +1,108 @@
+# =============================================================================
+# The code catalog — Proving::Http, the petitions heard at the Red Keep
+# =============================================================================
+#
+# The codes the Proving::Http controllers answer with. Their specs prove the
+# controller layer the way an app team tests its API: through real routes,
+# with what the client sees.
+#
+# Features exercised:
+#   - One code for every kind, so each kind's HTTP status is proven end to end
+#   - Two kinds of this file's own: one with a status Rack has a name for
+#     (418) and one it has none for (499)
+#   - A `description` on every entry that must never reach a client. Each one
+#     starts with "SECRET" so a spec can look for it in every response body.
+#   - Groups nested two deep, for on.decline by group
+#   - Data, interpolated into a message
+
+kinds:
+  # A petitioner who broke their oath. 418 is a status Rack knows by name.
+  oath_broken: 418
+
+  # The petitioner was sworn to silence and hung up. 499 is a status Rack
+  # has no name for, as nginx uses it for a client that closed the request.
+  sworn_silence: 499
+
+codes:
+  proving_http:
+    # -------------------------------------------------------------------------
+    # One code per kind: proving_http.kinds.<kind> is of kind <kind>. Every
+    # default, `attainted` from shared.yml, and the two kinds above.
+    # -------------------------------------------------------------------------
+    kinds:
+      bad_request:         { kind: bad_request,         description: "SECRET bad_request",         message: "The petition is garbled" }
+      unauthorized:        { kind: unauthorized,        description: "SECRET unauthorized",        message: "Who are you to petition the Hand?" }
+      payment_required:    { kind: payment_required,    description: "SECRET payment_required",    message: "The Hand hears no petition without a gift" }
+      forbidden:           { kind: forbidden,           description: "SECRET forbidden",           message: "The Hand will not hear you" }
+      not_found:           { kind: not_found,           description: "SECRET not_found",           message: "No such petition was ever made" }
+      not_acceptable:      { kind: not_acceptable,      description: "SECRET not_acceptable",      message: "The Hand answers only in the Common Tongue" }
+      timeout:             { kind: timeout,             description: "SECRET timeout",             message: "The raven never came back" }
+      conflict:            { kind: conflict,            description: "SECRET conflict",            message: "That petition is already before the Hand" }
+      gone:                { kind: gone,                description: "SECRET gone",                message: "The petitioner's house is no more" }
+      precondition_failed: { kind: precondition_failed, description: "SECRET precondition_failed", message: "The petition was changed since it was read" }
+      too_large:           { kind: too_large,           description: "SECRET too_large",           message: "The scroll is too long to read" }
+      unsupported:         { kind: unsupported,         description: "SECRET unsupported",         message: "The Hand does not read High Valyrian" }
+      unprocessable:       { kind: unprocessable,       description: "SECRET unprocessable",       message: "The petition makes no sense" }
+      locked:              { kind: locked,              description: "SECRET locked",              message: "The throne room is barred" }
+      rate_limited:        { kind: rate_limited,        description: "SECRET rate_limited",        message: "One petition a day, my lord" }
+      internal:            { kind: internal,            description: "SECRET internal",            message: "The Hand has been poisoned" }
+      not_implemented:     { kind: not_implemented,     description: "SECRET not_implemented",     message: "No law covers such a petition" }
+      bad_gateway:         { kind: bad_gateway,         description: "SECRET bad_gateway",         message: "The steward garbled the Hand's answer" }
+      unavailable:         { kind: unavailable,         description: "SECRET unavailable",         message: "The Hand is away at Harrenhal" }
+      gateway_timeout:     { kind: gateway_timeout,     description: "SECRET gateway_timeout",     message: "The Hand's steward never returned" }
+      attainted:           { kind: attainted,           description: "SECRET attainted",           message: "An attainted house has no standing at court" }
+      oath_broken:         { kind: oath_broken,         description: "SECRET oath_broken",         message: "An oathbreaker may not petition" }
+      sworn_silence:       { kind: sworn_silence,       description: "SECRET sworn_silence",       message: "The petitioner said nothing more" }
+
+    # -------------------------------------------------------------------------
+    # The petition's own codes, for the handlers' specs.
+    # -------------------------------------------------------------------------
+    petition:
+      denied:
+        kind: forbidden
+        description: "SECRET the Hand dislikes this petitioner"
+        message: "The Hand denies %{petitioner}"
+        data:
+          type: object
+          required: [petitioner]
+          properties:
+            petitioner: { type: string }
+
+      unheard:
+        kind: unavailable
+        description: "SECRET the Hand was drunk"
+        message: "The petition of %{petitioner} went unheard"
+
+      # A group of its own, inside `petition`.
+      court:
+        adjourned:
+          kind: locked
+          description: "SECRET the court rose early"
+          message: "The court has risen for the day"
+        in_recess:
+          kind: unavailable
+          description: "SECRET the King went hunting"
+          message: "The court is in recess"
+
+    # -------------------------------------------------------------------------
+    # Raised with error!, which carries no data.
+    # -------------------------------------------------------------------------
+    raven:
+      lost:
+        kind: not_found
+        description: "SECRET the raven was shot down"
+        message: "The raven was lost over the Neck"
+
+    # -------------------------------------------------------------------------
+    # The Night's Watch stream declines part-way with this one.
+    # -------------------------------------------------------------------------
+    watch:
+      wall_breached:
+        kind: gone
+        description: "SECRET the horn blew three times"
+        message: "The Wall was breached on night %{night}"
+        data:
+          type: object
+          required: [night]
+          properties:
+            night: { type: integer }

@@ -1,71 +1,47 @@
 # frozen_string_literal: true
 
+<%- within(modules) do -%>
 <%- unless options[:no_docs] -%>
-# Guard that validates <%= file_name.humanize.downcase %> conditions.
+# A reusable precondition: passes, or declines with a code from the code catalog.
 #
-# Guards are reusable validation rules that halt service execution when
-# conditions aren't met. They provide declarative precondition checking
-# with rich error responses.
+# @example In a service: ends the service with the guard's decline
+#   <%= guard_class_name %>.enforce!<%= call_arguments('value') %>
 #
-# @example Basic usage in a service
-#   class MyService < Servus::Base
-#     def call
-#       <%= enforce_method_name %>(arg: value)
-#       # ... business logic ...
-#       success(result)
-#     end
-#   end
-#
-# @example Conditional check (returns boolean, doesn't halt)
-#   if <%= check_method_name %>(arg: value)
-#     # condition is met
-#   end
+# @example Anywhere: true or false
+#   <%= guard_class_name %>.passes?<%= call_arguments('value') %>
 #
 # @see Servus::Guard
-# @see Servus::Guards
 <%- end -%>
-class <%= guard_class_name %> < Servus::Guard
-  http_status 422
-  error_code '<%= file_name %>'
-
-  message '%<class_name>s <%= file_name.humanize.downcase %> validation failed' do
-    message_data
-  end
-
-  # Tests whether the <%= file_name.humanize.downcase %> condition is met.
-  #
-  # Arguments passed to `enforce_*!` / `check_*?` are stored as `@kwargs`
-  # and exposed via `method_missing`, so read them directly off the instance.
-  #
-  # @return [Boolean] true if validation passes
-  def test
-    # TODO: Implement validation logic
-    # Return true if the condition is met, false otherwise
-    #
-    # Example:
-    #   def test
-    #     account.balance >= amount
-    #   end
-    true
-  end
-
-  private
-
-  # Builds the interpolation data for the error message.
-  #
-  # @return [Hash] message interpolation data
-  def message_data
-    # TODO: Return hash of values for message interpolation
-    # Access guard arguments via kwargs[:argument_name]
-    #
-    # Example:
-    #   {
-    #     class_name: kwargs[:account].class.name,
-    #     balance: kwargs[:account].balance,
-    #     required: kwargs[:amount]
-    #   }
-    {
-      class_name: 'Object'
+class <%= guard_class_name.demodulize %> < Servus::Guard
+  schema arguments: {
+    type: 'object',
+<%- if parameters.any? -%>
+    required: %w[<%= parameter_names.join(' ') %>],
+    properties: {
+<%- typed_parameters.each do |parameter| -%>
+      <%= parameter.name %>: <%= parameter.schema %><%= ',' unless parameter == typed_parameters.last %>
+<%- end -%>
     }
+<%- else -%>
+    required: [],
+    properties: {}
+<%- end -%>
+  }
+
+<%- unless options[:no_docs] -%>
+  # Servus builds the guard from its arguments schema: each property has a
+  # private reader of its name.
+  #
+  # Returns when the guard passes. When it does not, call `decline` with the
+  # full code of an entry in your code catalog (config/servus/codes/),
+  # and the data its message interpolates:
+  #
+  #   return if account.balance >= amount
+  #
+  #   decline(:"<%= example_code %>", data: { balance: account.balance, required: amount })
+<%- end -%>
+  def verify
+    # TODO: Return when the condition holds, and call decline when it does not
   end
 end
+<%- end -%>

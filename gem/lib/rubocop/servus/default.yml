@@ -1,0 +1,28 @@
+# Default configuration for the Servus cops.
+
+Servus/KnownCode:
+  Description: 'Every code a service, handler or spec names is in the code catalog.'
+  Enabled: true
+  VersionAdded: '2.0'
+  # The same files as Servus.config.codes_path, relative to the project root.
+  CatalogPaths:
+    - 'config/servus/codes/**/*.yml'
+
+Servus/NoInitialize:
+  Description: 'A service or guard declares its arguments in its schema, not in initialize.'
+  Enabled: true
+  VersionAdded: '2.0'
+  # Classes whose subclasses are services or guards. A class whose superclass
+  # is named Service (as in Accounts::Open::Service) counts too.
+  BaseClasses:
+    - Servus::Base
+    - Servus::Guard
+    - ApplicationService
+    - ApplicationGuard
+
+Servus/UncheckedResponse:
+  Description: 'A service response is checked with completed? before its data is read.'
+  Enabled: false
+  VersionAdded: '2.0'
+  # A call's receiver must match this to count as a service.
+  ServicePattern: 'Service\z'

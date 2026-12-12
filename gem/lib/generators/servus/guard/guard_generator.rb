@@ -1,27 +1,31 @@
 # frozen_string_literal: true
 
+require_relative '../namespacing'
+require_relative '../parameters'
+
 module Servus
   module Generators
-    # Rails generator for creating Servus guards.
+    # Generates a guard and its spec.
     #
-    # Generates a guard class and spec file.
+    # @example
+    #   rails g servus:guard treasury/sufficient_balance account amount:integer
     #
-    # @example Generate a guard
-    #   rails g servus:guard sufficient_balance
-    #
-    # @example Generated files
-    #   app/guards/sufficient_balance_guard.rb
-    #   spec/guards/sufficient_balance_guard_spec.rb
-    #
-    # @see https://guides.rubyonrails.org/generators.html
+    #   app/guards/treasury/sufficient_balance_guard.rb
+    #   spec/guards/treasury/sufficient_balance_guard_spec.rb
     class GuardGenerator < Rails::Generators::NamedBase
+      include Namespacing
+      include Parameters
+
       source_root File.expand_path('templates', __dir__)
 
-      class_option :no_docs, type: :boolean,
-                             default: false,
-                             desc: 'Skip documentation comments in generated files'
+      argument :parameters, type: :array, default: [], banner: 'name[:type]'
 
-      # Creates the guard and spec files.
+      class_option :no_docs,
+                   type: :boolean,
+                   default: false,
+                   desc: 'Skip documentation comments in generated files'
+
+      # Writes the guard class and its spec.
       #
       # @return [void]
       def create_guard_file
@@ -31,44 +35,37 @@ module Servus
 
       private
 
-      # Returns the path for the guard file.
-      #
-      # @return [String] guard file path
-      # @api private
+      # The name without the suffix, so +sufficient_balance_guard+ and
+      # +sufficient_balance+ generate the same class.
+      def file_name
+        super.delete_suffix('_guard')
+      end
+
       def guard_path
-        File.join(Servus.config.guards_dir, "#{file_name}_guard.rb")
+        File.join(Servus.config.guards_dir, "#{file_path}_guard.rb")
       end
 
-      # Returns the path for the guard spec file.
-      #
-      # @return [String] spec file path
-      # @api private
       def guard_spec_path
-        File.join(Servus.config.tests_dir, Servus.config.guards_dir, "#{file_name}_guard_spec.rb")
+        File.join(Servus.config.tests_dir, spec_dir, "#{file_path}_guard_spec.rb")
       end
 
-      # Returns the guard class name.
-      #
-      # @return [String] guard class name
-      # @api private
+      def spec_dir
+        Servus.config.guards_dir.delete_prefix('app/')
+      end
+
       def guard_class_name
         "#{class_name}Guard"
       end
 
-      # Returns the enforce method name.
-      #
-      # @return [String] enforce method name
-      # @api private
-      def enforce_method_name
-        "enforce_#{file_name}!"
+      # The modules the class is written inside, one per folder of the name.
+      def modules
+        class_path.map(&:camelize)
       end
 
-      # Returns the check method name.
-      #
-      # @return [String] check method name
-      # @api private
-      def check_method_name
-        "check_#{file_name}?"
+      # A placeholder catalog code, grouped by the guard's namespace:
+      # +treasury/sufficient_balance+ suggests +treasury.sufficient_balance+.
+      def example_code
+        [*class_path, file_name].join('.')
       end
     end
   end

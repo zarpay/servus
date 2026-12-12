@@ -6,12 +6,15 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
   let(:context) { nil }
 
   before do
-    Servus::Schema.register('core', {
-                              '$defs' => {
-                                'amount' => { 'type' => 'integer', 'minimum' => 0, 'description' => 'An amount' },
-                                'timestamp' => { 'type' => 'string', 'format' => 'date-time' }
-                              }
-                            })
+    Servus::Schema.register(
+      'core',
+      {
+        '$defs' => {
+          'amount' => { 'type' => 'integer', 'minimum' => 0, 'description' => 'An amount' },
+          'timestamp' => { 'type' => 'string', 'format' => 'date-time' }
+        }
+      }
+    )
   end
 
   describe 'schemas without refs' do
@@ -54,11 +57,14 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
 
   describe 'transitive refs' do
     before do
-      Servus::Schema.register('money', {
-                                '$defs' => {
-                                  'price' => { '$ref' => '#/core/$defs/amount' }
-                                }
-                              })
+      Servus::Schema.register(
+        'money',
+        {
+          '$defs' => {
+            'price' => { '$ref' => '#/core/$defs/amount' }
+          }
+        }
+      )
     end
 
     let(:schema) { { '$ref' => '#/money/$defs/price' } }
@@ -74,8 +80,7 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
     end
 
     it 'resolves each element' do
-      expect(compile['anyOf'].first['type']).to eq('integer')
-      expect(compile['anyOf'].last).to eq({ 'type' => 'null' })
+      expect(compile['anyOf']).to match([include('type' => 'integer'), { 'type' => 'null' }])
     end
   end
 
@@ -98,15 +103,18 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
   end
 
   # A ref does not have to land on an object. JSON Schema puts arrays in
-  # `required` and `enum`, and draft-06 accepts a bare boolean as a schema.
+  # `required` and `enum`, and draft-07 accepts a bare boolean as a schema.
   describe 'refs that resolve to something other than a hash' do
     before do
-      Servus::Schema.register('lists', {
-                                '$defs' => {
-                                  'statuses' => %w[open closed],
-                                  'anything' => true
-                                }
-                              })
+      Servus::Schema.register(
+        'lists',
+        {
+          '$defs' => {
+            'statuses' => %w[open closed],
+            'anything' => true
+          }
+        }
+      )
     end
 
     it 'resolves a ref to an array' do
@@ -124,6 +132,13 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
 
       expect(result.dig('properties', 'extra')).to be(true)
     end
+
+    it 'refuses keys beside a ref whose target is not a schema' do
+      schema = { '$ref' => '#/lists/$defs/statuses', 'description' => 'Statuses' }
+
+      expect { described_class.new.compile(schema) }
+        .to raise_error(Servus::Schema::InvalidRefError, /is not a schema/)
+    end
   end
 
   describe 'sibling properties' do
@@ -136,8 +151,7 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
     end
 
     it 'keeps the keys it does not override' do
-      expect(compile['type']).to eq('integer')
-      expect(compile['minimum']).to eq(0)
+      expect(compile).to include('type' => 'integer', 'minimum' => 0)
     end
 
     it 'resolves a sibling that is itself a ref' do
@@ -164,9 +178,11 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
 
       result = described_class.new.compile(schema)
 
-      expect(result['properties']['a']['description']).to eq('A')
-      expect(result['properties']['b']['description']).to eq('B')
-      expect(result['properties']['c']['description']).to eq('An amount')
+      expect(result['properties']).to match(
+        'a' => include('description' => 'A'),
+        'b' => include('description' => 'B'),
+        'c' => include('description' => 'An amount')
+      )
     end
   end
 
@@ -241,11 +257,10 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
       let(:schema) { { '$ref' => '#/cor/$defs/amount' } }
 
       it 'names the key, the ref, the context and a suggestion' do
-        expect { compile }.to raise_error(Servus::Schema::UnknownKeyError) { |error|
-          expect(error.message).to include('"cor"')
-          expect(error.message).to include('Did you mean: "core"')
-          expect(error.message).to include(context)
-        }
+        expect { compile }.to raise_error(
+          Servus::Schema::UnknownKeyError,
+          a_string_including('"cor"', 'Did you mean: "core"', context)
+        )
       end
     end
 
@@ -253,10 +268,10 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
       let(:schema) { { '$ref' => '#/core/$defs/nope' } }
 
       it 'lists what was available at the failing segment' do
-        expect { compile }.to raise_error(Servus::Schema::RefNotFoundError) { |error|
-          expect(error.message).to include('"nope"')
-          expect(error.message).to include('Available keys: "amount", "timestamp"')
-        }
+        expect { compile }.to raise_error(
+          Servus::Schema::RefNotFoundError,
+          a_string_including('"nope"', 'Available keys: "amount", "timestamp"')
+        )
       end
     end
 
@@ -280,38 +295,48 @@ RSpec.describe Servus::Schema::Compiler, :schema_registry do
       let(:schema) { { 'properties' => { 'fee' => { '$ref' => '#/$defs/amount' } } } }
 
       it 'raises InvalidRefError naming the schema being compiled' do
-        expect { compile }.to raise_error(Servus::Schema::InvalidRefError) { |error|
-          expect(error.message).to include('local ref')
-          expect(error.message).to include(context)
-        }
+        expect { compile }.to raise_error(
+          Servus::Schema::InvalidRefError,
+          a_string_including('local ref', context)
+        )
       end
     end
   end
 
   describe 'fragment metadata' do
     before do
-      Servus::Schema.register('doc', {
-                                '$schema' => 'http://json-schema.org/draft-07/schema#',
-                                '$id' => 'doc',
-                                'type' => 'integer'
-                              })
+      Servus::Schema.register(
+        'doc',
+        {
+          '$schema' => 'http://json-schema.org/draft-07/schema#',
+          '$id' => 'doc',
+          'type' => 'integer'
+        }
+      )
     end
 
-    # json-schema raises SchemaError on a $schema URI it does not recognize,
-    # at any position in the document, so a spliced fragment must not carry one.
+    # A spliced fragment is no longer a document of its own, so it must not
+    # carry the keywords that identify one.
     it 'strips $schema and $id from a spliced fragment' do
       result = described_class.new.compile({ 'properties' => { 'x' => { '$ref' => '#/doc' } } })
 
       expect(result['properties']['x']).to eq({ 'type' => 'integer' })
     end
 
-    it 'produces a schema json-schema can validate against' do
-      result = described_class.new.compile(
-        { 'type' => 'object', 'properties' => { 'x' => { '$ref' => '#/doc' } } }
-      )
+    context 'when the validator checks data against the compiled schema' do
+      let(:result) do
+        described_class.new.compile(
+          { 'type' => 'object', 'properties' => { 'x' => { '$ref' => '#/doc' } } }
+        )
+      end
 
-      expect(JSON::Validator.fully_validate(result, { 'x' => 'nope' })).not_to be_empty
-      expect(JSON::Validator.fully_validate(result, { 'x' => 5 })).to be_empty
+      it 'rejects data that does not match it' do
+        expect(Servus::Schema::Validator.errors(result, { 'x' => 'nope' })).not_to be_empty
+      end
+
+      it 'accepts data that matches it' do
+        expect(Servus::Schema::Validator.errors(result, { 'x' => 5 })).to be_empty
+      end
     end
   end
 

@@ -32,7 +32,20 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
     end
   end
 
+  describe '.registered_events' do
+    it 'lists each registered Event class' do
+      first  = Class.new(Servus::Event) { event_name :first_event }
+      second = Class.new(Servus::Event) { event_name :second_event }
+
+      expect(described_class.registered_events).to eq([first, second])
+    end
+  end
+
   describe '.emit' do
+    it 'is private: an event is emitted through its Event class or emits' do
+      expect { described_class.emit(:test_event, {}) }.to raise_error(NoMethodError, /private method/)
+    end
+
     it 'delegates to configured routers and executes invocations' do
       Class.new(Servus::Event) do
         event_name :test_event
@@ -42,7 +55,7 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
         end
       end
 
-      described_class.emit(:test_event, { user_id: 42 })
+      described_class.send(:emit, :test_event, { user_id: 42 })
 
       expect(ServiceA.calls).to eq([{ user_id: 42 }])
     end
@@ -64,14 +77,14 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
       Servus.config.routers = [router_a.new, router_b.new]
 
-      described_class.emit(:test_event, { user_id: 1 })
+      described_class.send(:emit, :test_event, { user_id: 1 })
 
       expect(ServiceA.calls.length).to eq(1)
     end
 
     it 'processes routers in config array order' do
-      inv_a = Servus::Events::Invocation.new(service: ServiceA, params: { id: 1 }, options: {})
-      inv_b = Servus::Events::Invocation.new(service: ServiceB, params: { id: 2 }, options: {})
+      inv_a = Servus::Events::Invocation.new(service: ServiceA, params: { user_id: 1 }, options: {})
+      inv_b = Servus::Events::Invocation.new(service: ServiceB, params: { user_id: 2 }, options: {})
 
       router_a = Class.new(Servus::Events::Router) do
         define_method(:resolve) { |_name, _payload| [inv_a] }
@@ -83,10 +96,47 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
 
       Servus.config.routers = [router_a.new, router_b.new]
 
-      described_class.emit(:test_event, {})
+      described_class.send(:emit, :test_event, {})
 
-      expect(ServiceA.calls).to eq([{ id: 1 }])
-      expect(ServiceB.calls).to eq([{ id: 2 }])
+      expect([ServiceA.calls, ServiceB.calls]).to eq([[{ user_id: 1 }], [{ user_id: 2 }]])
+    end
+  end
+
+  describe 'notifications' do
+    let(:events) do
+      events   = []
+      callback = ->(event) { events << event }
+
+      ActiveSupport::Notifications.subscribed(callback, /\Aservus\.events\.|\Aemit\.servus\z/) do
+        described_class.send(:emit, :noted_event, { id: 1 })
+      end
+
+      events
+    end
+
+    it 'publishes servus.events.<name> then emit.servus' do
+      expect(events.map(&:name)).to eq(%w[servus.events.noted_event emit.servus])
+    end
+
+    it "gives both notifications the payload's keys and a metadata key" do
+      expect(events.map { |event| event.payload.keys }).to all(eq(%i[id metadata]))
+    end
+
+    it 'carries the event payload at the top level' do
+      expect(events.first.payload.except(:metadata)).to eq({ id: 1 })
+    end
+
+    it 'refuses a payload with its own metadata key' do
+      expect { described_class.send(:emit, :noted, { metadata: 1 }) }
+        .to raise_error(ArgumentError, /:noted has a metadata key/)
+    end
+
+    it 'carries the event metadata' do
+      expect(events.first.payload[:metadata]).to have_attributes(name: :noted_event)
+    end
+
+    it 'shares one metadata object between both notifications' do
+      expect(events.first.payload[:metadata]).to be(events.last.payload[:metadata])
     end
   end
 
@@ -98,33 +148,82 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
         received << { event_name: event_name, payload: payload }
       end
 
-      described_class.emit(:gold_transferred, { amount: 50 })
-      described_class.emit(:user_created, { user_id: 1 })
+      described_class.send(:emit, :gold_transferred, { amount: 50 })
+      described_class.send(:emit, :user_created, { user_id: 1 })
 
-      expect(received.length).to eq(2)
-      expect(received[0]).to eq(event_name: :gold_transferred, payload: { amount: 50 })
-      expect(received[1]).to eq(event_name: :user_created, payload: { user_id: 1 })
+      expect(received).to eq(
+        [
+          { event_name: :gold_transferred, payload: { amount: 50 } },
+          { event_name: :user_created, payload: { user_id: 1 } }
+        ]
+      )
     end
 
-    it 'yields started_at, finished_at, and id as keyword args' do
-      received = nil
+    it 'yields the event metadata as the third argument' do
+      received     = nil
+      subscription = described_class.subscribe_all { |*args| received = args }
 
-      described_class.subscribe_all do |_event_name, _payload, started_at:, finished_at:, id:|
-        received = { started_at: started_at, finished_at: finished_at, id: id }
+      described_class.send(:emit, :test_event, { foo: 'bar' })
+
+      expect(received).to match(
+        [
+          :test_event,
+          { foo: 'bar' },
+          a_kind_of(Servus::Events::Metadata).and(
+            having_attributes(name: :test_event, id: a_string_matching(/\A[0-9a-f-]{36}\z/))
+          )
+        ]
+      )
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscription)
+    end
+
+    context 'when a subscriber raises' do
+      let!(:subscription) { described_class.subscribe_all { |*| raise ArgumentError, 'subscriber broke' } }
+
+      after { ActiveSupport::Notifications.unsubscribe(subscription) }
+
+      it 'does not reach the code that emitted the event' do
+        expect { described_class.send(:emit, :test_event, {}) }.not_to raise_error
       end
 
-      described_class.emit(:test_event, { foo: 'bar' })
+      it 'reports the error as handled through the ActiveSupport error reporter' do
+        allow(ActiveSupport.error_reporter).to receive(:report)
 
-      expect(received[:started_at]).to be_a(Time)
-      expect(received[:finished_at]).to be_a(Time)
-      expect(received[:id]).to be_a(String)
+        described_class.send(:emit, :test_event, {})
+
+        expect(ActiveSupport.error_reporter).to have_received(:report)
+          .with(an_instance_of(ArgumentError).and(having_attributes(message: 'subscriber broke')),
+                handled: true,
+                source: 'servus.events')
+      end
+
+      it 'logs the error, so it is seen even when no error tracker is subscribed' do
+        logger = instance_double(Logger, error: nil, info: nil)
+        allow(Servus::Support::Logger).to receive(:logger).and_return(logger)
+
+        described_class.send(:emit, :test_event, {})
+
+        expect(logger).to have_received(:error).with('Servus event subscriber raised ArgumentError: subscriber broke')
+      end
+
+      it 'still runs the other subscribers' do
+        received = []
+        other    = described_class.subscribe_all { |event_name, *| received << event_name }
+
+        described_class.send(:emit, :test_event, {})
+
+        expect(received).to eq([:test_event])
+      ensure
+        ActiveSupport::Notifications.unsubscribe(other)
+      end
     end
 
     it 'returns the subscription for manual unsubscribe' do
-      received = false
+      received     = false
       subscription = described_class.subscribe_all { |_event_name, _payload, **| received = true }
 
-      described_class.emit(:test_event, {})
+      described_class.send(:emit, :test_event, {})
       expect(received).to be true
 
       ActiveSupport::Notifications.unsubscribe(subscription)

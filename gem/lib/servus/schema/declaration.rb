@@ -2,68 +2,20 @@
 
 module Servus
   module Schema
-    # Provides the +schema+ DSL to a class.
+    # The +schema+ DSL. A class extends this and calls +declare_schemas+ with
+    # the kinds it supports; each kind becomes a keyword of +schema+.
     #
-    # Extend a class with this and call {#declare_schemas} with the schema
-    # kinds it supports. {Servus::Base} declares +arguments+, +result+, and
-    # +failure+; {Servus::Event} declares +payload+. Each kind gets:
-    #
-    # * a keyword on the generated +schema+ class method
-    # * a reader returning the compiled schema, e.g. +arguments_schema+
-    #
-    # == Compiled on read
-    #
-    # The plain reader compiles, so every consumer — validation, the test
-    # example builders, the +have_schema+ matcher, application code reading a
-    # service's contract — sees resolved +$ref+s without having to know that
-    # compilation exists. Results are memoized per class against
-    # {Servus::Schema.generation}, so registering a changed fragment rebuilds
-    # dependent schemas with no dependency tracking.
-    #
-    # == Inheritance
-    #
-    # Readers walk the ancestor chain, so a subclass of a schema-bearing class
-    # inherits its contract. Without this a subclass silently validates nothing,
-    # which is the failure mode this whole subsystem is built to prevent.
-    #
-    # @see Servus::Base.schema
-    # @see Servus::Event.schema
+    # {#schema_for} reads a schema: compiled, memoized against
+    # {Servus::Schema.generation}, and falling back to the nearest ancestor's.
     module Declaration
-      # Defines the +schema+ DSL and its readers for the given kinds.
-      #
-      # @param types [Array<Symbol>] the schema kinds this class supports
-      # @return [void]
-      #
-      # @example
-      #   class Servus::Event
-      #     extend Servus::Schema::Declaration
-      #     declare_schemas :payload
-      #   end
-      def declare_schemas(*types)
-        @schema_types = types.freeze
-
-        types.each do |type|
-          define_singleton_method(:"#{type}_schema") { compiled_schema(type) }
-        end
-      end
-
-      # The schema kinds this class supports.
-      #
-      # @return [Array<Symbol>]
-      # @api private
+      # @return [Array<Symbol>] the schema kinds this class supports
       def schema_types
         @schema_types || superclass.schema_types
       end
 
-      # Declares schemas for this class.
-      #
-      # Omitting a keyword leaves any previously declared schema of that kind
-      # in place. Passing one explicitly as +nil+ raises, rather than quietly
-      # leaving the class unvalidated — a lookup that returns nil is a bug at
-      # the call site, and swallowing it is how contracts silently disappear.
+      # Declares schemas. A kind that is left out keeps its earlier schema.
       #
       # @param schemas [Hash{Symbol => Hash}] schema kind to JSON Schema
-      # @return [void]
       # @raise [ArgumentError] on an unknown kind or an explicit nil
       #
       # @example
@@ -80,12 +32,33 @@ module Servus
         @compiled_schemas = nil
       end
 
+      # @param type [Symbol, String] one of {#schema_types}
+      # @return [Hash, nil] the compiled schema, or nil when none is declared
+      # @raise [ArgumentError] for a kind this class does not declare
+      def schema_for(type)
+        type = type.to_sym
+        unless schema_types.include?(type)
+          raise ArgumentError, "unknown schema type #{type.to_s.inspect}. Valid: #{schema_types.join(', ')}."
+        end
+
+        compiled_schema(type)
+      end
+
       private
 
+      # Names the schema kinds a base class supports, in its class body.
+      #
       # @param types [Array<Symbol>]
-      # @return [void]
-      # @raise [ArgumentError]
-      # @api private
+      #
+      # @example
+      #   class Servus::Event
+      #     extend Servus::Schema::Declaration
+      #     declare_schemas :payload
+      #   end
+      def declare_schemas(*types)
+        @schema_types = types.freeze
+      end
+
       def validate_schema_kinds!(types)
         unknown = types - schema_types
         return if unknown.empty?
@@ -95,9 +68,6 @@ module Servus
               "for #{name}. Valid: #{schema_types.map(&:inspect).join(', ')}."
       end
 
-      # @param type [Symbol]
-      # @return [String]
-      # @api private
       def nil_schema_message(type)
         "#{name} declared a nil #{type} schema. Pass a Hash, or omit the keyword entirely — " \
           'an explicit nil is usually a lookup that failed, and accepting it would leave this ' \
@@ -105,10 +75,6 @@ module Servus
       end
 
       # The schema as authored, from this class or the nearest ancestor.
-      #
-      # @param type [Symbol]
-      # @return [Hash, nil]
-      # @api private
       def raw_schema(type)
         klass = self
 
@@ -122,17 +88,15 @@ module Servus
         nil
       end
 
-      # The compiled schema, memoized against the registry generation.
-      #
-      # @param type [Symbol]
-      # @return [Hash, nil]
-      # @raise [Servus::Schema::Error] if a ref cannot be resolved
-      # @api private
+      # The compiled schema, memoized. Registering a fragment moves
+      # {Servus::Schema.generation}, which throws the memo away, because a ref in
+      # this schema may now point at something different.
       def compiled_schema(type)
         generation = Schema.generation
-        @compiled_schemas = nil unless @compiled_generation == generation
-        @compiled_generation = generation
-        @compiled_schemas ||= {}
+        if @compiled_schemas.nil? || @compiled_generation != generation
+          @compiled_schemas    = {}
+          @compiled_generation = generation
+        end
 
         return @compiled_schemas[type] if @compiled_schemas.key?(type)
 

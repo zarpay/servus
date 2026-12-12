@@ -3,346 +3,212 @@
 require 'spec_helper'
 
 RSpec.describe Servus::Guard do
-  describe '.http_status' do
-    it 'declares the HTTP status code' do
-      guard_class = Class.new(described_class) do
-        http_status 422
+  # Passes when the account holds at least the amount; declines with
+  # treasury.insufficient_funds, whose message interpolates `available`.
+  let(:funds_guard) do
+    Class.new(described_class) do
+      schema arguments: {
+        type: 'object',
+        required: %w[balance amount],
+        properties: {
+          balance: { type: 'integer' },
+          amount: { type: 'integer' }
+        }
+      }
+
+      def verify
+        return if balance >= amount
+
+        refuse
       end
 
-      expect(guard_class.http_status_code).to eq(422)
+      private
+
+      # decline ends the guard from any of its methods, not only verify.
+      def refuse
+        decline(:'treasury.insufficient_funds', data: { available: balance })
+      end
     end
   end
 
-  describe '.error_code' do
-    it 'declares the error code' do
-      guard_class = Class.new(described_class) do
-        error_code 'insufficient_balance'
-      end
-
-      expect(guard_class.error_code_value).to eq('insufficient_balance')
+  def service_using(guard, &body)
+    Class.new(Servus::Base) do
+      define_method(:guard) { guard }
+      define_method(:call, &body)
     end
   end
 
-  describe '.message' do
-    it 'declares a static message template' do
-      guard_class = Class.new(described_class) do
-        message 'Value must be positive'
-      end
-
-      expect(guard_class.message_template).to eq('Value must be positive')
+  describe '.passes?' do
+    it 'is true when the guard passes' do
+      expect(funds_guard.passes?(balance: 10, amount: 5)).to be(true)
     end
 
-    it 'declares a message template with interpolation block' do
-      guard_class = Class.new(described_class) do
-        message 'Balance: %<amount>s' do
-          { amount: 100 }
+    it 'is false when it does not, and ends nothing' do
+      expect(funds_guard.passes?(balance: 1, amount: 5)).to be(false)
+    end
+
+    it 'raises for an argument the guard does not take' do
+      expect { funds_guard.passes?(balance: 1, amount: 5, amont: 5) }
+        .to raise_error(ArgumentError, /unknown keyword: :amont/)
+    end
+
+    it 'raises for arguments that break the schema' do
+      expect { funds_guard.passes?(balance: 1) }.to raise_error(Servus::InvalidArgumentsError)
+    end
+  end
+
+  describe '.enforce!' do
+    it 'returns nil when the guard passes' do
+      expect(funds_guard.enforce!(balance: 10, amount: 5)).to be_nil
+    end
+
+    it 'raises for arguments that break the schema' do
+      expect { funds_guard.enforce!(balance: 1, amount: 'five') }.to raise_error(Servus::InvalidArgumentsError)
+    end
+
+    it 'ends the service with the guard decline' do
+      service = service_using(funds_guard) do
+        guard.enforce!(balance: 1, amount: 5)
+        complete(reached: true)
+      end
+
+      result = service.call
+
+      expect(result).to be_declined(:'treasury.insufficient_funds')
+        .with_data(available: 1)
+        .with_message('Only 1 gold dragons available')
+    end
+
+    it 'ends the service from a private method it calls' do
+      service = service_using(funds_guard) do
+        check_funds
+        complete(reached: true)
+      end
+      service.class_eval do
+        private
+
+        def check_funds = guard.enforce!(balance: 1, amount: 5)
+      end
+
+      expect(service.call).to be_declined(:'treasury.insufficient_funds')
+    end
+
+    context 'when enforced from a rescue_from block' do
+      let(:result) do
+        guard   = funds_guard
+        service = service_using(guard) { raise ArgumentError }
+        service.rescue_from(ArgumentError) { |_| guard.enforce!(balance: 1, amount: 5) }
+        service.call
+      end
+
+      it 'ends the service with the guard decline' do
+        expect(result).to be_declined(:'treasury.insufficient_funds')
+      end
+
+      it 'keeps the rescued exception as the cause' do
+        expect(result.reason.cause).to be_a(ArgumentError)
+      end
+    end
+
+    it 'raises Servus::Error outside a service, where there is nothing to end' do
+      expect { funds_guard.enforce!(balance: 1, amount: 5) }
+        .to raise_service_error(:'treasury.insufficient_funds')
+    end
+
+    it 'leaves a throw that is not its own alone' do
+      expect { catch(:other) { funds_guard.enforce!(balance: 1, amount: 5) } }
+        .to raise_error(Servus::Error)
+    end
+  end
+
+  describe '#decline' do
+    context 'with a message of its own' do
+      let(:guard) do
+        Class.new(described_class) do
+          def verify = decline(:account_frozen, message: 'Frozen by decree')
         end
       end
 
-      expect(guard_class.message_template).to eq('Balance: %<amount>s')
-      expect(guard_class.message_block).to be_a(Proc)
-    end
-
-    it 'supports Symbol for I18n keys' do
-      guard_class = Class.new(described_class) do
-        message :insufficient_balance
+      it 'declines the guard' do
+        expect(guard.passes?).to be(false)
       end
 
-      expect(guard_class.message_template).to eq(:insufficient_balance)
-    end
-
-    it 'supports Hash for inline translations' do
-      guard_class = Class.new(described_class) do
-        message(en: 'English', es: 'Español')
-      end
-
-      expect(guard_class.message_template).to be_a(Hash)
-      expect(guard_class.message_template[:en]).to eq('English')
-    end
-
-    it 'supports Proc for dynamic templates' do
-      guard_class = Class.new(described_class) do
-        message -> { 'Dynamic message' }
-      end
-
-      expect(guard_class.message_template).to be_a(Proc)
-    end
-  end
-
-  describe '.inherited' do
-    it 'defines bang method on Servus::Guards when class has a name' do
-      guard_class = Class.new(described_class) do
-        def test = true
-      end
-      stub_const('SufficientBalance', guard_class)
-
-      # Manually trigger method definition (inherited hook fired before stub_const)
-      described_class.send(:register_guard_methods, guard_class)
-
-      expect(Servus::Guards.method_defined?(:enforce_sufficient_balance!)).to be true
-    end
-
-    it 'defines predicate method on Servus::Guards when class has a name' do
-      guard_class = Class.new(described_class) do
-        def test = true
-      end
-      stub_const('ValidAmount', guard_class)
-
-      # Manually trigger method definition
-      described_class.send(:register_guard_methods, guard_class)
-
-      expect(Servus::Guards.method_defined?(:check_valid_amount?)).to be true
-    end
-
-    it 'skips method definition for anonymous classes' do
-      # Anonymous classes should not crash or define methods
-      guard_class = Class.new(described_class)
-
-      # Should not define any new methods (no name to derive method from)
-      expect { guard_class }.not_to raise_error
-    end
-  end
-
-  describe '#initialize' do
-    it 'stores kwargs' do
-      guard_class = Class.new(described_class)
-      guard = guard_class.new(account: 'test', amount: 100)
-
-      expect(guard.kwargs).to eq({ account: 'test', amount: 100 })
-    end
-  end
-
-  describe '#test' do
-    it 'raises NotImplementedError if not overridden' do
-      guard_class = Class.new(described_class)
-      guard = guard_class.new
-
-      expect { guard.test }.to raise_error(NotImplementedError, /must implement #test/)
-    end
-
-    it 'can be overridden to read from instance kwargs' do
-      guard_class = Class.new(described_class) do
-        def test
-          amount > 0
-        end
-      end
-
-      expect(guard_class.new(amount: 100).test).to be true
-      expect(guard_class.new(amount: -10).test).to be false
-    end
-  end
-
-  describe '#message' do
-    context 'with static string template' do
-      it 'returns the static message' do
-        guard_class = Class.new(described_class) do
-          message 'Static error message'
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('Static error message')
+      it 'takes that message over the catalog' do
+        expect { guard.enforce! }
+          .to raise_error(
+            a_kind_of(Servus::Error).and(having_attributes(reason: having_attributes(message: 'Frozen by decree')))
+          )
       end
     end
 
-    context 'with string template and interpolation' do
-      it 'interpolates data from the message block' do
-        account_double = double(balance: 100)
-
-        guard_class = Class.new(described_class) do
-          message 'Insufficient balance: need %<required>s, have %<available>s' do
-            {
-              required: amount,
-              available: account.balance
+    context 'with more than one code' do
+      let(:guard) do
+        Class.new(described_class) do
+          schema arguments: {
+            type: 'object',
+            required: %w[state],
+            properties: {
+              state: { type: 'string' }
             }
-          end
-
-          def test
-            account.balance >= amount
-          end
-        end
-
-        guard = guard_class.new(account: account_double, amount: 150)
-        expect(guard.message).to eq('Insufficient balance: need 150, have 100')
-      end
-    end
-
-    context 'with Symbol template (I18n)' do
-      it 'resolves I18n key when I18n is available' do
-        skip 'I18n not available in test environment' unless defined?(I18n)
-
-        allow(I18n).to receive(:t).with('guards.insufficient_balance', any_args)
-                                  .and_return('Saldo insuficiente')
-
-        guard_class = Class.new(described_class) do
-          message :insufficient_balance
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('Saldo insuficiente')
-      end
-
-      it 'falls back to humanized key when I18n is not available' do
-        guard_class = Class.new(described_class) do
-          message :insufficient_balance
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('Insufficient balance')
-      end
-    end
-
-    context 'with Hash template (inline translations)' do
-      it 'returns the message for the current locale' do
-        skip 'I18n not available in test environment' unless defined?(I18n)
-
-        allow(I18n).to receive(:locale).and_return(:es)
-
-        guard_class = Class.new(described_class) do
-          message(en: 'English message', es: 'Mensaje en español')
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('Mensaje en español')
-      end
-
-      it 'falls back to :en when locale not found' do
-        skip 'I18n not available in test environment' unless defined?(I18n)
-
-        allow(I18n).to receive(:locale).and_return(:fr)
-
-        guard_class = Class.new(described_class) do
-          message(en: 'English message', es: 'Mensaje en español')
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('English message')
-      end
-
-      it 'returns first value when I18n is not available' do
-        guard_class = Class.new(described_class) do
-          message(en: 'English message', es: 'Mensaje en español')
-        end
-
-        guard = guard_class.new
-        expect(guard.message).to eq('English message')
-      end
-    end
-
-    context 'with Proc template (dynamic)' do
-      it 'evaluates the proc at runtime' do
-        guard_class = Class.new(described_class) do
-          message -> { "Dynamic: #{limit_type}" }
-
-          def test = true
-        end
-
-        guard = guard_class.new(limit_type: 'daily')
-        guard.test
-        expect(guard.message).to eq('Dynamic: daily')
-      end
-    end
-  end
-
-  describe '#method_missing' do
-    it 'provides access to kwargs as methods' do
-      guard_class = Class.new(described_class) do
-        message 'Amount: %<value>s' do
-          { value: amount }
-        end
-      end
-
-      guard = guard_class.new(amount: 100)
-      expect(guard.message).to eq('Amount: 100')
-    end
-
-    it 'raises NoMethodError for non-existent keys' do
-      guard_class = Class.new(described_class)
-      guard = guard_class.new(amount: 100)
-
-      expect { guard.non_existent_method }.to raise_error(NoMethodError)
-    end
-  end
-
-  describe '#respond_to_missing?' do
-    it 'returns true for kwargs keys' do
-      guard_class = Class.new(described_class)
-      guard = guard_class.new(amount: 100)
-
-      expect(guard.respond_to?(:amount)).to be true
-    end
-
-    it 'returns false for non-existent keys' do
-      guard_class = Class.new(described_class)
-      guard = guard_class.new(amount: 100)
-
-      expect(guard.respond_to?(:non_existent)).to be false
-    end
-  end
-
-  describe '.execute! and .execute? with zero-arg test (issue #23)' do
-    let(:guard_class) do
-      Class.new(described_class) do
-        error_code 'too_small'
-        message 'Amount too small'
-
-        def test
-          amount > 0
-        end
-      end
-    end
-
-    it 'invokes #test without re-passing kwargs through .execute!' do
-      catch(:guard_failure) do
-        expect(described_class.execute!(guard_class, amount: 100)).to be_nil
-      end
-    end
-
-    it 'throws :guard_failure when zero-arg #test returns false' do
-      thrown = catch(:guard_failure) { described_class.execute!(guard_class, amount: -1) }
-      expect(thrown).to be_a(Servus::Support::Errors::GuardError)
-    end
-
-    it 'invokes #test without re-passing kwargs through .execute?' do
-      expect(described_class.execute?(guard_class, amount: 100)).to be true
-      expect(described_class.execute?(guard_class, amount: -1)).to be false
-    end
-  end
-
-  describe 'complete guard example' do
-    it 'works end-to-end with all features' do
-      account_double = double(balance: 100)
-
-      guard_class = Class.new(described_class) do
-        http_status 422
-        error_code 'insufficient_balance'
-
-        message 'Insufficient balance: need %<required>s, have %<available>s' do
-          {
-            required: amount,
-            available: account.balance
           }
-        end
 
-        def test
-          account.balance >= amount
+          def verify
+            decline(:account_frozen) if state == 'frozen'
+            decline(:'treasury.account_not_found') if state == 'missing'
+          end
         end
       end
 
-      # Test passing case
-      guard = guard_class.new(account: account_double, amount: 50)
-      expect(guard.test).to be true
+      it 'declines with the first code when its condition holds' do
+        expect { guard.enforce!(state: 'frozen') }.to raise_service_error(:account_frozen)
+      end
 
-      # Test failing case
-      guard = guard_class.new(account: account_double, amount: 150)
-      expect(guard.test).to be false
-      expect(guard.message).to eq('Insufficient balance: need 150, have 100')
+      it 'declines with the second code when its condition holds' do
+        expect { guard.enforce!(state: 'missing') }.to raise_service_error(:'treasury.account_not_found')
+      end
 
-      # Test error generation
-      error = guard.error
-      expect(error).to be_a(Servus::Support::Errors::GuardError)
-      expect(error.code).to eq('insufficient_balance')
-      expect(error.message).to eq('Insufficient balance: need 150, have 100')
-      expect(error.http_status).to eq(422)
+      it 'passes when neither condition holds' do
+        expect(guard.passes?(state: 'open')).to be(true)
+      end
     end
+
+    it 'raises for a code the catalog does not have' do
+      guard = Class.new(described_class) do
+        def verify = decline(:insufficient_funds)
+      end
+
+      expect { guard.passes? }.to raise_error(Servus::Codes::UnknownCodeError, /Did you mean/)
+    end
+
+    it "is checked against the entry's data schema when a service declines with it" do
+      guard = Class.new(described_class) do
+        def verify = decline(:'treasury.insufficient_funds', data: { available: 'none' })
+      end
+      service = service_using(guard) { guard.enforce! }
+
+      expect { service.call }.to raise_error(Servus::InvalidResultError)
+    end
+
+    it 'is not a public method' do
+      expect(Class.new(described_class).send(:new)).not_to respond_to(:decline)
+    end
+  end
+
+  describe '.new' do
+    it 'is private: a guard is run through enforce! and passes?' do
+      expect { Class.new(described_class).new }.to raise_error(NoMethodError, /private method/)
+    end
+  end
+
+  describe '#verify' do
+    it 'must be implemented' do
+      expect { Class.new(described_class).passes? }.to raise_error(NotImplementedError, /must implement #verify/)
+    end
+  end
+
+  it 'adds no methods to services' do
+    names = (Servus::Base.private_instance_methods + Servus::Base.instance_methods).map(&:to_s)
+
+    expect(names.grep(/\A(enforce|check)_/)).to be_empty
   end
 end

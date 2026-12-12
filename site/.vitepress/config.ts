@@ -30,6 +30,7 @@ export default defineConfig({
     },
     nav: [
       { text: 'Home', link: '/' },
+      { text: "What's new in 2.0", link: '/getting-started/whats-new' },
       { text: 'Quick Start', link: '/getting-started/' },
       { text: 'Core Concepts', link: '/core/service-objects' },
       { text: 'Features', link: '/features/schema-validation' },
@@ -48,9 +49,11 @@ export default defineConfig({
       {
         text: 'Introduction',
         items: [
+          { text: "What's new in 2.0", link: '/getting-started/whats-new' },
           { text: 'Home', link: '/' },
           { text: 'Quick Start', link: '/getting-started/' },
           { text: 'The Servus Mental Model', link: '/getting-started/mental-model' },
+          { text: 'Upgrading to 2.0', link: '/getting-started/upgrading' },
         ],
       },
       {
@@ -68,9 +71,12 @@ export default defineConfig({
           { text: 'Schema Validation', link: '/features/schema-validation' },
           { text: 'Shared Schemas', link: '/features/shared-schemas' },
           { text: 'Error Handling', link: '/features/error-handling' },
+          { text: 'Code Catalog', link: '/features/code-catalog' },
+          { text: 'Streaming', link: '/features/streaming' },
           { text: 'Async Execution', link: '/features/async-execution' },
           { text: 'Logging', link: '/features/logging' },
           { text: 'Instrumentation', link: '/features/instrumentation' },
+          { text: 'Context', link: '/features/context' },
           { text: 'Events', link: '/features/event-bus' },
           { text: 'Guards', link: '/features/guards' },
           { text: 'Lazy Resolvers', link: '/features/lazy-resolvers' },
@@ -83,6 +89,7 @@ export default defineConfig({
           { text: 'Generators', link: '/rails/generators' },
           { text: 'Configuration', link: '/rails/configuration' },
           { text: 'Autoloading', link: '/rails/autoloading' },
+          { text: 'RuboCop Plugin', link: '/rails/rubocop' },
         ],
       },
       {
@@ -91,13 +98,15 @@ export default defineConfig({
           { text: 'Testing Services', link: '/testing/services' },
           { text: 'Testing Guards', link: '/testing/guards' },
           { text: 'Testing Events', link: '/testing/events' },
+          { text: 'Testing with Minitest', link: '/testing/minitest' },
         ],
       },
       {
         text: 'Reference',
         items: [
           { text: 'Generators', link: '/reference/generators' },
-          { text: 'Dry Initializer', link: '/reference/dry-initializer' },
+          { text: 'Example Code Catalog', link: '/reference/example-catalog' },
+          { text: 'Manifest', link: '/reference/manifest' },
         ],
       },
     ],

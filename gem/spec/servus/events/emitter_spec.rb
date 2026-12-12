@@ -7,7 +7,7 @@ RSpec.describe Servus::Events::Emitter do
 
   describe 'EMISSION_TRIGGERS' do
     it 'lists the supported triggers' do
-      expect(described_class::EMISSION_TRIGGERS).to eq(%i[success failure error!])
+      expect(described_class::EMISSION_TRIGGERS).to eq(%i[complete decline error!])
     end
 
     it 'is frozen' do
@@ -36,42 +36,59 @@ RSpec.describe Servus::Events::Emitter do
     end
   end
 
-  describe 'payload enrichment' do
-    let(:service_class) do
-      stub_const('EnrichedEmitService', Class.new(Servus::Base) do
-        emits :enriched_emission, on: :success
-
-        def call = success({ user_id: 7 })
-      end)
+  describe 'default payloads' do
+    def payload_of(service_class)
+      payloads     = []
+      subscription = Servus::Events::Bus.subscribe_all { |_name, payload, _metadata| payloads << payload }
+      service_class.call
+      payloads.sole
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscription)
     end
 
-    before do
-      stub_const('EnrichedEmission', Class.new(Servus::Event) do
-        event_name :enriched_emission
+    it "emits a completion's data" do
+      klass = stub_const(
+        'DefaultCompleteEmitter',
+        Class.new(Servus::Base) do
+          emits :default_complete, on: :complete
 
-        schema payload: {
-          type: 'object',
-          required: %w[user_id meta],
-          properties: { user_id: { type: 'integer' }, meta: { type: 'object' } }
-        }
-      end)
+          def call = complete({ user_id: 7, tags: ['a'] })
+        end
+      )
 
-      Servus.config.event_payload_enricher = lambda do |payload, event_name:, service:|
-        payload.merge(meta: { event: event_name.to_s, service: service.class.name })
-      end
+      expect(payload_of(klass)).to eq({ user_id: 7, tags: ['a'] })
     end
 
-    after { Servus.config.event_payload_enricher = nil }
+    it "emits a decline's reason" do
+      klass = stub_const(
+        'DefaultDeclineEmitter',
+        Class.new(Servus::Base) do
+          emits :default_decline, on: :decline
 
-    it 'adds what the enricher returns to the payload it dispatches' do
-      expect { service_class.call }
-        .to emit_event(:enriched_emission)
-        .with(hash_including(user_id: 7, meta: { event: 'enriched_emission', service: 'EnrichedEmitService' }))
+          def call = decline(:'records.invalid', message: 'refused')
+        end
+      )
+
+      expect(payload_of(klass)).to include(code: :'records.invalid', message: 'refused')
     end
 
-    # The enricher runs first, so an Event's schema may require what it adds.
-    it 'enriches before validating' do
-      expect { service_class.call }.not_to raise_error
+    it 'names the emitting service in the metadata' do
+      klass = stub_const(
+        'NamedEmitter',
+        Class.new(Servus::Base) do
+          emits :named_emission, on: :complete
+
+          def call = complete({})
+        end
+      )
+      services     = []
+      subscription = Servus::Events::Bus.subscribe_all { |*, metadata| services << metadata.service }
+
+      klass.call
+
+      expect(services).to eq(['NamedEmitter'])
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscription)
     end
   end
 
@@ -79,11 +96,14 @@ RSpec.describe Servus::Events::Emitter do
     subject(:call_service) { service_class.call }
 
     let(:service_class) do
-      stub_const('UnregisteredEmitService', Class.new(Servus::Base) do
-        emits :nothing_listens_to_this, on: :success
+      stub_const(
+        'UnregisteredEmitService',
+        Class.new(Servus::Base) do
+          emits :nothing_listens_to_this, on: :complete
 
-        def call = success({ any: 'data' })
-      end)
+          def call = complete({ any: 'data' })
+        end
+      )
     end
 
     after { Servus.config.require_event_payload_schema = false }
@@ -99,38 +119,44 @@ RSpec.describe Servus::Events::Emitter do
         Servus.config.require_event_payload_schema = true
 
         expect { call_service }
-          .to raise_error(Servus::Support::Errors::SchemaRequiredError, /require_event_payload_schema/)
+          .to raise_error(Servus::SchemaRequiredError, /require_event_payload_schema/)
       end
 
       it 'names the service and the event it could not validate' do
         Servus.config.require_event_payload_schema = true
 
-        expect { call_service }.to raise_error(Servus::Support::Errors::SchemaRequiredError) { |error|
-          expect(error.message).to include('UnregisteredEmitService')
-          expect(error.message).to include('nothing_listens_to_this')
-        }
+        expect { call_service }.to raise_error(
+          a_kind_of(Servus::SchemaRequiredError)
+            .and(having_attributes(message: include('UnregisteredEmitService', 'nothing_listens_to_this')))
+        )
       end
     end
 
     context 'when an Event class is registered' do
       let(:service_class) do
-        stub_const('RegisteredEmitService', Class.new(Servus::Base) do
-          emits :registered_emission, on: :success
+        stub_const(
+          'RegisteredEmitService',
+          Class.new(Servus::Base) do
+            emits :registered_emission, on: :complete
 
-          def call = success({ user_id: 7 })
-        end)
+            def call = complete({ user_id: 7 })
+          end
+        )
       end
 
       before do
-        stub_const('RegisteredEmission', Class.new(Servus::Event) do
-          event_name :registered_emission
+        stub_const(
+          'RegisteredEmission',
+          Class.new(Servus::Event) do
+            event_name :registered_emission
 
-          schema payload: {
-            type: 'object',
-            required: ['user_id'],
-            properties: { user_id: { type: 'integer' } }
-          }
-        end)
+            schema payload: {
+              type: 'object',
+              required: ['user_id'],
+              properties: { user_id: { type: 'integer' } }
+            }
+          end
+        )
       end
 
       it 'validates against its schema rather than raising' do
@@ -140,10 +166,10 @@ RSpec.describe Servus::Events::Emitter do
       end
 
       it 'still reports a payload that does not match' do
-        service_class.define_method(:call) { success({ user_id: 'seven' }) }
+        service_class.define_method(:call) { complete({ user_id: 'seven' }) }
 
         expect { call_service }
-          .to raise_error(Servus::Support::Errors::ValidationError, /user_id/)
+          .to raise_error(Servus::ValidationError, /user_id/)
       end
     end
   end

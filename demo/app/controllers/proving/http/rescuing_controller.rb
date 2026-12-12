@@ -1,0 +1,59 @@
+# frozen_string_literal: true
+
+module Proving
+  module Http
+    # =========================================================================
+    # Proving::Http::RescuingController — rescue_from in a regular controller
+    # =========================================================================
+    #
+    # Features exercised:
+    #   - call_service in an ActionController::Base controller
+    #   - rescue_from Servus::Error, and rescue_from a kind's subclass
+    #     declared after it, which Rails tries first
+    #   - rescue_from the subclass of a kind this app's catalog adds
+    #   - rescue_from Servus::InvalidArgumentsError, giving the client a body
+    #     of this app's own in place of Rails's 422 page
+    #   - error! raised by a service: on.decline never sees it
+    class RescuingController < ApplicationController
+      rescue_from Servus::Error do |error|
+        render json: { reason: error.reason.to_h, rescued_as: "decline" }, status: error.status
+      end
+
+      # Declared later, so Rails tries it before the general one above.
+      rescue_from Servus::Error::NotFound do |error|
+        render plain: "Not found: #{error.message}", status: error.status
+      end
+
+      # A kind this app adds in config/servus/codes/proving_http.yml.
+      rescue_from Servus::Error::OathBroken do |error|
+        render json: { reason: error.reason.to_h, rescued_as: "oath_broken" }, status: error.status
+      end
+
+      # The message lists what the schema refused. It is the client's input, so
+      # it is safe to show; this app still gives it a code of its own.
+      rescue_from Servus::InvalidArgumentsError do |exception|
+        render json: { error: { code: "invalid_arguments", message: exception.message } },
+               status: :unprocessable_content
+      end
+
+      # POST /proving/http/rescuing/petitions
+      def petition
+        call_service(Proving::Http::Petition::Service, params.permit(:petitioner, :verdict, :gold)) do |on|
+          on.complete { |data| render json: { granted: data.as_json }, status: :created }
+        end
+      end
+
+      # GET /proving/http/rescuing/summons/:house
+      #
+      # The handler below never runs. error! raises inside the service, so
+      # call_service has no response to give the handlers: the decline goes
+      # straight to rescue_from.
+      def summon
+        call_service(Proving::Http::SummonByRaven::Service, house: params[:house]) do |on|
+          on.complete { |data| render json: { summons: data.as_json } }
+          on.decline(:"proving_http.raven.lost") { render json: { handled_by: "handler" } }
+        end
+      end
+    end
+  end
+end

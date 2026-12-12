@@ -13,23 +13,18 @@ result = Treasury::TransferGold::Service.call(
 )
 ```
 
-```ruby
-# Bypasses the lifecycle — no validation, no logging, no events
-service = Treasury::TransferGold::Service.new(
-  from_account: crown_account,
-  to_account: wall_account,
-  gold_dragons: 50
-)
-result = service.call
-```
+`.call` is the only way to run a service. `.new` and the instance `#call` are private, so nothing can skip the lifecycle:
 
-Instantiating directly skips everything the framework provides.
+```ruby
+Treasury::TransferGold::Service.new(from_account: crown_account, to_account: wall_account, gold_dragons: 50)
+# => raises NoMethodError: private method 'new' called
+```
 
 ## The chain, step by step
 
-### 1. Log the call
+### 1. Start the call
 
-The framework logs the service class name and arguments at `info` level before anything else runs. This means even calls that fail validation are recorded.
+The call gets its own id, the `causation_id` of the [context](/features/context) while it runs, and the [`call.servus`](/features/instrumentation#call-servus) notification starts. Its log subscriber writes the service class name and arguments at `info` level before anything else runs. This means even calls that fail validation are recorded.
 
 ```
 Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_account=>2, :gold_dragons=>50}
@@ -37,7 +32,7 @@ Calling Treasury::TransferGold::Service with args: {:from_account=>1, :to_accoun
 
 ### 2. Validate arguments
 
-If the service defines `schema(arguments: ...)`, the arguments are validated against that JSON Schema. Invalid arguments raise a `ValidationError` — the service is never instantiated.
+If the service defines `schema(arguments: ...)`, the arguments are validated against that JSON Schema. Invalid arguments raise `Servus::InvalidArgumentsError`, a `Servus::ValidationError` — the service is never instantiated.
 
 ```ruby
 schema(
@@ -59,34 +54,20 @@ Because validation runs before your code, the `call` method can trust that the a
 
 ### 3. Instantiate the service
 
-The framework calls `new(**args)`, which runs your `initialize`. Instance variables are set here — this is where `lazily` resolvers store their raw values (but don't resolve yet).
+The framework builds the service from its `arguments` schema: each property becomes an instance variable, set to the value passed or the property's `default`, and a private reader. A service does not write `initialize` (see [Arguments](/core/service-objects#arguments)). This is where `lazily` resolvers get their raw values (but don't resolve yet).
 
 ### 4. Run your `call` method
 
 Your `call` method runs inside two wrappers:
 
-- **A benchmark timer** that records how long execution takes.
-- **A guard catch block** — if any `enforce_*!` guard fails, it throws `:guard_failure` with a `GuardError`. The framework catches it and converts it to a failure `Response` automatically.
+- **The `call.servus` notification**, which times the whole call.
+- **A catch block** — a `decline`, or a [guard's](/features/guards) `enforce!` that does not pass, throws a declined `Response` to it, which ends the service there.
 
 This is the only step you write. Everything else is handled by the framework.
 
-### 5. Log the result
+### 5. Validate the result
 
-The framework logs the outcome with the duration from the benchmark timer:
-
-```
-Treasury::TransferGold::Service succeeded in 0.013s
-```
-
-On failure:
-
-```
-Treasury::TransferGold::Service failed in 0.008s with error: Insufficient funds
-```
-
-### 6. Validate the result
-
-If the service defines a result schema, the data inside a successful `Response` is validated against it at runtime — every time the service runs.
+If the service defines a result schema, the data inside a completed `Response` is validated against it at runtime — every time the service runs.
 
 ```ruby
 schema(
@@ -102,86 +83,104 @@ schema(
 )
 ```
 
-A schema violation raises `ValidationError`. This catches bugs where the service returns data that doesn't match its contract — not just in tests, but in production. If someone changes the `call` method and forgets to return a required field, the schema catches it immediately.
+A schema violation raises `Servus::InvalidResultError`, a `Servus::ValidationError`. This catches bugs where the service returns data that doesn't match its contract — not just in tests, but in production. If someone changes the `call` method and forgets to return a required field, the schema catches it immediately.
 
 Just like argument validation gives you confidence inside `call`, result validation gives callers confidence in what they receive. The response shape is guaranteed, not assumed.
 
-::: tip Failure schemas
-Failure responses skip result validation. If a `schema(failure: ...)` is defined, failure data is validated against that schema instead. This is less commonly used, but useful when callers depend on structured failure data.
+::: tip Decline schemas
+Declined responses skip result validation. A decline's data is validated instead against the `data` schema of its [catalog entry](/features/code-catalog#data-schema), and, if a `schema(decline: ...)` is defined, the reason is validated against that schema as `{ code:, kind:, data: }`. A violation raises `Servus::InvalidResultError`. A decline schema is the place to list the codes a service can decline with:
 
 ```ruby
 schema(
-  failure: {
+  decline: {
     type: "object",
     properties: {
-      reason: { type: "string" }
+      code: { enum: ["payments.card.refused", "payments.card.expired"] }
     }
   }
 )
-
-# In your call method:
-failure("Card declined", data: { reason: "insufficient_funds" })
 ```
+
+See [Decline schemas](/features/schema-validation#decline-schemas).
 :::
 
-### 7. Emit events
+### 6. Emit events
 
 If the service declares events, the framework fires them after validation passes.
 
 ```ruby
 class Service < Servus::Base
-  emits :gold_transferred_event, on: :success
-  emits :transfer_failed_event, on: :failure
+  emits :gold_transferred_event, on: :complete
+  emits :transfer_declined_event, on: :decline
   emits :transfer_error_event, on: :error!
 end
 ```
 
 The payload depends on the trigger:
 
-- **On success** — the payload is `result.data` (the hash you passed to `success(...)`)
-- **On failure** — the payload is `result.error` (the `ServiceError` instance)
-- **On error!** — the payload is `result.error`. The event is emitted synchronously *before* the exception is raised, so handlers can enqueue async work (like alerting) before the error propagates
+- **On complete** — the payload is `result.data` (the hash you passed to `complete(...)`)
+- **On decline** — the payload is `result.reason.to_h`: `{ code:, kind:, message:, data: }`
+- **On error!** — the payload is `result.reason.to_h`. The event is emitted *before* the exception is raised, so handlers can enqueue async work (like alerting) before the error propagates
 
-Events only fire after result validation, so handlers never receive invalid data. How handlers subscribe to these events is covered in [Event Bus](/features/event-bus).
+Complete and decline events only fire after result validation, so handlers never receive invalid data. How handlers subscribe to these events is covered in [Event Bus](/features/event-bus).
+
+### 7. Log the result
+
+The `call.servus` notification ends, and its log subscriber writes the outcome with the call's duration. A response that broke its schema never gets here: it is logged as a validation error instead.
+
+```
+Treasury::TransferGold::Service completed in 13.2ms
+```
+
+On a decline, the line carries the reason's code and message:
+
+```
+Treasury::TransferGold::Service declined in 8.1ms with reason: treasury.insufficient_funds: Only 50 gold dragons available
+```
+
+A guard that declines is logged the same way, with its code and message.
 
 ## Exception handling
 
-Two rescue blocks wrap the entire chain:
+An exception raised by `call` is handed to the service's [`rescue_from`](/features/error-handling) declarations. One the service does not declare is logged and re-raised to the caller. So are Servus's own, `Servus::Error` and `Servus::ValidationError`, which `rescue_from` never rescues.
 
 ### `ValidationError`
 
-Logged and re-raised. These are programming errors — bad arguments or a result that violates its schema — not business failures. They should never be caught by callers; they indicate a bug in the service or its caller.
+Logged and re-raised. These are programming errors — bad arguments or a result that violates its schema — not declines. They should never be caught by callers; they indicate a bug in the service or its caller.
 
 ```ruby
 # Caller passes a string where the schema requires an integer
 Treasury::TransferGold::Service.call(from_account: 1, to_account: 2, gold_dragons: "fifty")
-# => raises ValidationError: "fifty" is not of type integer
+# => raises Servus::InvalidArgumentsError:
+#    Invalid arguments for Treasury::TransferGold::Service: value at `/gold_dragons` is not an integer
 
 # Log output:
-# Treasury::TransferGold::Service validation error: "fifty" is not of type integer
+# Treasury::TransferGold::Service validation error: Invalid arguments for Treasury::TransferGold::Service: value at `/gold_dragons` is not an integer
 ```
 
 ### `StandardError`
 
-Any uncaught exception from your `call` method is logged and re-raised. The log includes the exception class and message, which helps trace failures without swallowing them.
+Any exception from your `call` method that no `rescue_from` declares is logged and re-raised. The log includes the exception class and message, which helps trace errors without swallowing them.
 
-If you want to convert specific exceptions into failure responses instead of letting them propagate, use [`rescue_from`](/features/error-handling):
+If you want to convert specific exceptions into declined responses instead of letting them propagate, use [`rescue_from`](/features/error-handling):
 
 ```ruby
 class Service < Servus::Base
-  rescue_from ActiveRecord::RecordNotFound, use: NotFoundError
-  rescue_from Net::HTTPError, Timeout::Error, use: ServiceUnavailableError
+  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"
+  rescue_from Net::HTTPError, Timeout::Error, use: :"treasury.ledger_unavailable"
 end
 
-# Without rescue_from:
+# Without rescue_from, the exception reaches the caller, and is logged:
 # Treasury::TransferGold::Service uncaught exception: ActiveRecord::RecordNotFound - Couldn't find Account with 'id'=999
 
 # With rescue_from:
-# result.success?       # => false
-# result.error.message  # => "[ActiveRecord::RecordNotFound]: Couldn't find Account with 'id'=999"
+# result.completed?     # => false
+# result.reason.code    # => :"treasury.account_not_found"
+# result.reason.kind    # => :not_found
+# result.reason.cause   # => #<ActiveRecord::RecordNotFound: Couldn't find Account with 'id'=999>
 ```
 
-With `rescue_from`, the exception becomes a failure `Response` — the caller gets `result.success? # => false` instead of an exception.
+With `rescue_from`, the exception becomes a declined `Response` — the caller gets `result.completed? # => false` instead of an exception. That response goes through the rest of the chain like any other: it is validated against the catalog entry and the decline schema, logged as a `declined` line, and emits the service's decline events.
 
 ## `.call_async`
 

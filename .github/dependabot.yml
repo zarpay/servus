@@ -29,29 +29,6 @@ updates:
         patterns:
           - "*"
 
-  # The dummy Rails app that hosts the specs. Nothing runs it — not CI, the
-  # Rakefile, the gem's Gemfile, or the specs — so routine version drift here
-  # exercises nothing, and a bump to its Rails pin drags the published gemspec
-  # along with it. Limit 0 disables *version* updates; security updates are
-  # exempt from the limit, so advisories against this lockfile still get PRs.
-  - package-ecosystem: bundler
-    directory: /gem/spec/dummy
-    open-pull-requests-limit: 0
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 3
-      semver-minor-days: 7
-      semver-major-days: 30
-    groups:
-      dummy-dependencies:
-        patterns:
-          - "*"
-      dummy-security:
-        applies-to: security-updates
-        patterns:
-          - "*"
-
   - package-ecosystem: npm
     directory: /site
     schedule:

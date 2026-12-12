@@ -8,27 +8,33 @@ Services often accept record IDs as arguments — especially for [async executio
 
 ```ruby
 class Treasury::TransferGold::Service < Servus::Base
+  schema arguments: {
+    type: "object",
+    required: ["from_account", "to_account", "gold_dragons"],
+    properties: {
+      from_account: { type: ["integer", "object"] },
+      to_account: { type: ["integer", "object"] },
+      gold_dragons: { type: "integer", minimum: 1 }
+    }
+  }
+
   lazily :from_account, finds: Account
   lazily :to_account, finds: Account
 
-  def initialize(from_account:, to_account:, gold_dragons:)
-    @from_account = from_account
-    @to_account = to_account
-    @gold_dragons = gold_dragons
-  end
-
   def call
-    from_account.withdraw!(@gold_dragons)
-    to_account.deposit!(@gold_dragons)
+    from_account.withdraw!(gold_dragons)
+    to_account.deposit!(gold_dragons)
 
-    success(
-      transferred: @gold_dragons,
+    complete(
+      transferred: gold_dragons,
       from_balance: from_account.balance,
       to_balance: to_account.balance
     )
   end
 end
 ```
+
+Each argument `lazily` resolves is a property of the [arguments schema](/core/service-objects#arguments), like any other, and its type allows both an id and a record. `lazily` wraps the reader the schema gives the argument, so `from_account` returns the record.
 
 Callers pass whatever they have:
 
@@ -67,7 +73,7 @@ lazily :name, finds: ModelClass, optional: true # nil instead of raising when ni
 
 | Parameter | Description |
 | --- | --- |
-| `:name` | Must match the instance variable name set in `initialize` (e.g., `lazily :from_account` reads from `@from_account`) |
+| `:name` | The name of a property in the arguments schema (e.g., `lazily :from_account` reads from `@from_account`, which the `from_account` argument sets) |
 | `finds:` | The model class (e.g., `Account`, `User`) |
 | `by:` | Lookup column. Defaults to `:id`. When set, uses `.find_by!` instead of `.find` |
 | `optional:` | Defaults to `false`. When `true`, resolves to `nil` instead of raising — see [Optional records](#optional-records) |
@@ -88,6 +94,8 @@ Treasury::TransferGold::Service.call(
 
 # from_account returns the same object — no SQL executed
 ```
+
+A record of another model is not passed through. It is handed to `find`, and ActiveRecord raises `ArgumentError` (`You are passing an instance of ActiveRecord::Base to find`).
 
 ### Scalar (Integer, String) — resolves via `.find` or `.find_by!`
 
@@ -160,7 +168,7 @@ With [`optional: true`](#optional-records) it resolves to `nil` instead.
 
 ### Lazy and memoized
 
-Resolution only happens when the accessor is first called inside `call`, not during `initialize`. If the service never calls the accessor, no query is made. Once resolved, the record is written back to the instance variable — subsequent calls return the same object without re-querying.
+Resolution only happens when the accessor is first called inside `call`, not when the service is built. If the service never calls the accessor, no query is made. Once resolved, the record is written back to the instance variable — subsequent calls return the same object without re-querying.
 
 ## Custom column lookup
 
@@ -170,10 +178,10 @@ Use `by:` to look up by a column other than `:id`:
 lazily :account, finds: Account, by: :uuid
 
 # Resolves via Account.find_by!(uuid: "abc-def-123")
-Treasury::TransferGold::Service.call(account: "abc-def-123")
+Accounts::Audit::Service.call(account: "abc-def-123")
 
 # Passes through an Account instance directly
-Treasury::TransferGold::Service.call(account: loaded_account)
+Accounts::Audit::Service.call(account: loaded_account)
 ```
 
 ## Optional records
@@ -182,19 +190,23 @@ By default a resolver raises when it has nothing to resolve. For a record the se
 
 ```ruby
 class Referrals::Credit::Service < Servus::Base
+  schema arguments: {
+    type: "object",
+    required: ["account"],
+    properties: {
+      account: { type: ["integer", "object"] },
+      referrer: { type: ["integer", "object", "null"] }
+    }
+  }
+
   lazily :account, finds: Account
   lazily :referrer, finds: User, optional: true
 
-  def initialize(account:, referrer: nil)
-    @account = account
-    @referrer = referrer
-  end
-
   def call
-    return success(credited: false) unless referrer
+    return complete(credited: false) unless referrer
 
     referrer.credit!(account)
-    success(credited: true)
+    complete(credited: true)
   end
 end
 ```
@@ -202,7 +214,7 @@ end
 | Input | `optional: false` (default) | `optional: true` |
 | --- | --- | --- |
 | A record of the target class | Returned unchanged | Returned unchanged |
-| `nil`, or not passed (keyword defaults to `nil`) | Raises `NotFoundError` | `nil` |
+| `nil`, or not passed (an argument without a `default` is `nil`) | Raises `NotFoundError` | `nil` |
 | An id (or `by:` value) that finds no record | Raises `ActiveRecord::RecordNotFound` | `nil` |
 | An array of ids, some finding no record | The records found | The records found (empty if none) |
 
@@ -230,12 +242,12 @@ Couldn't find Account (from_account was nil)
 
 ### Missing record
 
-`.find` and `.find_by!` raise `ActiveRecord::RecordNotFound` as usual (with `optional: true`, the resolver uses `.find_by` and gives `nil`). Use `rescue_from` to convert these to failure responses:
+`.find` and `.find_by!` raise `ActiveRecord::RecordNotFound` as usual (with `optional: true`, the resolver uses `.find_by` and gives `nil`). Use `rescue_from` to convert these to declined responses:
 
 ```ruby
 class Service < Servus::Base
   lazily :from_account, finds: Account
-  rescue_from ActiveRecord::RecordNotFound, use: NotFoundError
+  rescue_from ActiveRecord::RecordNotFound, use: :"treasury.account_not_found"
 end
 ```
 
@@ -245,7 +257,7 @@ Returns an empty ActiveRecord relation — no error. This is intentional for bat
 
 ## Why this matters
 
-Without `lazily`, you either accept an ID (and always query, even when the caller had the record) or accept an instance (and break async execution, which needs serializable arguments). Teams end up writing the resolution boilerplate in every service, or splitting sync and async paths.
+Without `lazily`, you either accept an ID (and always query, even when the caller had the record) or accept an instance (and every caller, a job included, must load it first). Teams end up writing the resolution boilerplate in every service, or splitting sync and async paths.
 
 `lazily` eliminates that choice. One parameter, one service, both paths. The service is indifferent to how it's called — which is the same principle behind `.call` and `.call_async` sharing the same lifecycle.
 
@@ -255,20 +267,20 @@ Without `lazily`, you either accept an ID (and always query, even when the calle
 
 ```ruby
 def call
-  from_account.withdraw!(@gold_dragons)
-  to_account.deposit!(@gold_dragons)
+  from_account.withdraw!(gold_dragons)
+  to_account.deposit!(gold_dragons)
 
-  success(transferred: @gold_dragons)
+  complete(transferred: gold_dragons)
 end
 
 private
 
 def from_account
-  @from_account ||= Account.find(@from_account_id)
+  @from_account ||= Account.find(from_account_id)
 end
 
 def to_account
-  @to_account ||= Account.find(@to_account_id)
+  @to_account ||= Account.find(to_account_id)
 end
 ```
 

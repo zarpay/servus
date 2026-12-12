@@ -1,10 +1,12 @@
 # Responses
 
-Every Servus service returns a `Response` object with three properties: `success?`, `data`, and `error`. The shape is always the same — callers never have to guess how to inspect the outcome.
+Every Servus service returns a `Response` object with three properties: `completed?`, `data`, and `reason`. The shape is always the same — callers never have to guess how to inspect the outcome.
 
-## Success
+A service either **completes** or **declines**. Both are ordinary outcomes the caller branches on. Neither is an error: an error is an exception, raised by [`error!`](#error).
 
-When a service calls `success(...)`, the caller receives a `Response` with the data wrapped in a `DataObject`:
+## Complete
+
+When a service calls `complete(...)`, the caller receives a `Response` with the data wrapped in a `DataObject`:
 
 ```ruby
 result = Treasury::TransferGold::Service.call(
@@ -13,22 +15,21 @@ result = Treasury::TransferGold::Service.call(
   gold_dragons: 50
 )
 
-result.success?          # => true
+result.completed?        # => true
 result.data.transferred  # => 50
 result.data.from_balance # => 950
 result.data.to_balance   # => 550
-result.error             # => nil
+result.reason            # => nil
 ```
 
 ### DataObject
 
-Any hash passed to `success(...)` is deeply wrapped in a `DataObject`. This means nested values are accessible as methods at any depth:
+Any hash passed to `complete(...)` is deeply wrapped in a `DataObject`, which wraps the Hash. Read values with dot accessors, at any depth:
 
 ```ruby
-# Bracket access still works
-result.data[:transferred]  # => 50
+result.data.transferred    # => 50
 
-# Accessor access on nested hashes
+# Nested hashes
 result.data.transfer.from  # => "crown_account"
 result.data.transfer.to    # => "night_watch"
 
@@ -36,9 +37,9 @@ result.data.transfer.to    # => "night_watch"
 result.data.entries.first.amount  # => 50
 ```
 
-## Failure
+## Decline
 
-When a service calls `failure(...)`, the caller receives a `Response` with an error and optionally structured data:
+When a service calls `decline(...)`, the service ends and the caller receives a `Response` with a reason:
 
 ```ruby
 result = Treasury::TransferGold::Service.call(
@@ -47,86 +48,77 @@ result = Treasury::TransferGold::Service.call(
   gold_dragons: 50
 )
 
-result.success?        # => false
-result.error.message   # => "Cannot transfer to the same account"
-result.data            # => nil (unless data: was passed to failure)
+result.completed?      # => false
+result.declined?       # => true
+result.data            # => nil
+result.reason.code     # => :"treasury.same_account"
+result.reason.kind     # => :unprocessable
+result.reason.message  # => "Cannot transfer to the same account"
 ```
 
-### Failure with structured data
+### The reason
 
-`failure` accepts an optional `data:` keyword for attaching structured information to the failure:
+`result.reason` is a `Servus::Reason`. It is a value, not an exception, and it knows nothing about HTTP.
+
+| Method | What it gives |
+| --- | --- |
+| `code` | The stable name of the decline: the full code of an entry in the [code catalog](/features/code-catalog). |
+| `kind` | The broad category: `:not_found`, `:conflict`, `:unprocessable` and so on. |
+| `message` | Text for a person, resolved in the current locale when read. |
+| `data` | Structured detail, wrapped in a `DataObject`. `nil` when the decline carried none. |
+| `matches?(name)`, `matches?(kind:)` | Whether `name` is the code or a group the code sits under; or, with `kind:`, whether the reason is of that kind. |
+| `cause` | The exception [`rescue_from`](/features/error-handling#rescue-from-—-declarative-exception-handling) converted, if any. |
+| `to_h` | `{ code:, kind:, message:, data: }`, ready to serialize. |
+
+### Decline with structured data
+
+`decline` accepts a `data:` keyword. The data travels on the reason, not on the response:
 
 ```ruby
-failure("Card declined", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
+decline(:"payments.card.refused", data: { reason: "insufficient_funds", decline_code: "do_not_honor" })
 
 # Caller can access:
-result.error.message       # => "Card declined"
-result.data.reason         # => "insufficient_funds"
-result.data.decline_code   # => "do_not_honor"
+result.reason.message           # => "Card refused"
+result.reason.data.reason       # => "insufficient_funds"
+result.reason.data.decline_code # => "do_not_honor"
+result.data                     # => nil
 ```
 
-### Error types
+### Codes and kinds
 
-All errors inherit from `ServiceError` and map to HTTP status codes:
-
-| Error class | HTTP status |
-| --- | --- |
-| `ServiceError` | 400 (base class) |
-| `BadRequestError` | 400 |
-| `UnauthorizedError` | 401 |
-| `ForbiddenError` | 403 |
-| `NotFoundError` | 404 |
-| `ConflictError` | 409 |
-| `ValidationError` | 422 |
-| `TooManyRequestsError` | 429 |
-| `InternalServerError` | 500 |
-| `ServiceUnavailableError` | 503 |
-| `GuardError` | 422 (with custom `code`) |
-
-Servus includes error classes for every standard HTTP status (400–511). See `Servus::Support::Errors` for the full list.
-
-Use the `type:` keyword to specify which error class a failure should use:
+A decline is named by the full code of an entry your team declares in the [code catalog](/features/code-catalog). The entry gives it its kind:
 
 ```ruby
-failure("Account not found", type: NotFoundError)
+decline(:"treasury.account_not_found")
 ```
 
-::: info api_error
-Every error has an `api_error` method that returns a hash ready for JSON API responses:
-
-```ruby
-result.error.api_error
-# => { code: :not_found, message: "Account not found" }
-```
-
-This pairs well with Rails controller helpers — the error carries its own HTTP status and machine-readable code, so the controller doesn't have to interpret the failure.
-:::
+Kinds are the broad categories Servus ships, plus any you add. See [Error Handling](/features/error-handling#kinds) for the list.
 
 ## error!
 
-`error!` is for exceptional situations that should halt execution immediately. Unlike `failure`, it raises an exception:
+`error!` is for exceptional situations that should halt execution immediately. Unlike `decline`, it raises an exception, `Servus::Error`, which carries the declined response. The exception is the subclass for the reason's kind, such as `Servus::Error::Conflict`, so a caller can rescue by kind:
 
 ```ruby
-# failure returns a Response — execution continues
-return failure("Insufficient funds")
+# decline ends the service with a Response — the caller branches on it
+decline(:"treasury.insufficient_funds", data: { available: from_account.balance })
 
-# error! raises — execution stops
-error!("Database corrupted", type: InternalServerError)
+# error! raises Servus::Error — execution stops
+error!(:"treasury.ledger_unbalanced")
 ```
 
-Use `failure` for expected business conditions. Use `error!` when something is genuinely wrong and the service cannot continue.
+Use `decline` for expected business conditions. Use `error!` when something is genuinely wrong and the service cannot continue.
 
 ## Composition
 
-If a downstream service fails and the calling service has no better context to add, return that response unchanged:
+If a downstream service declines and the calling service has no better context to add, return that response unchanged:
 
 ```ruby
 def call
-  reserve = Treasury::ReserveFunds::Service.call(account: @account, amount: @amount)
-  return reserve unless reserve.success?
+  reserve = Treasury::ReserveFunds::Service.call(account: account, amount: amount)
+  return reserve unless reserve.completed?
 
   # continue with reserved funds...
 end
 ```
 
-Responses travel through a workflow without re-wrapping. The original error type, message, and status code are preserved for the eventual caller.
+Responses travel through a workflow without re-wrapping. The original reason — code, kind, message and data — is preserved for the eventual caller. Each step is written the same way; see [Composition](/core/composition).
