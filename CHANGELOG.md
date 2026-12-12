@@ -1,4 +1,4 @@
-## [2.0.0] - 2026-12-11
+## [2.0.0] - 2026-12-12
 
 [Upgrading to 2.0](https://zarpay.github.io/servus/getting-started/upgrading)
 walks through the breaking changes in the order to make them.
