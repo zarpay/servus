@@ -100,7 +100,7 @@ RSpec.describe "config.routers" do
   context "with a router that raises" do
     let(:broken_router) do
       Class.new(Servus::Events::Router) do
-        def resolve(_event_name, _payload) = raise(KeyError, "the rookery is on fire")
+        def resolve(_event_name, _payload, _metadata) = raise(KeyError, "the rookery is on fire")
       end.new
     end
 

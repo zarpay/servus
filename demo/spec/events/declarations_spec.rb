@@ -170,7 +170,7 @@ RSpec.describe "event declarations" do
     end
 
     it "contribute nothing for an event they do not know" do
-      expect(DecreeDigestRouter.new.resolve(:gold_transferred_event, { issued_by: house.id })).to eq([])
+      expect(DecreeDigestRouter.new.resolve(:gold_transferred_event, { issued_by: house.id }, nil)).to eq([])
     end
 
     # Two routers that resolve the same service with the same params produce

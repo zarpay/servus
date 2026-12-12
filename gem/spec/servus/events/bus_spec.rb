@@ -60,6 +60,42 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
       expect(ServiceA.calls).to eq([{ user_id: 42 }])
     end
 
+    it "gives an enqueue block the event's metadata" do
+      Class.new(Servus::Event) do
+        event_name :test_event
+
+        enqueue ServiceA do |_payload, metadata|
+          { user_id: metadata.actor }
+        end
+      end
+
+      Servus.with_context(actor: 7) do
+        described_class.send(:emit, :test_event, { user_id: 42 })
+      end
+
+      expect(ServiceA.calls).to eq([{ user_id: 7 }])
+    end
+
+    it "gives a router the event's metadata" do
+      seen   = []
+      router = Class.new(Servus::Events::Router) do
+        define_method(:resolve) do |_name, _payload, metadata|
+          seen << metadata
+          []
+        end
+      end
+
+      Servus.config.routers = [router.new]
+
+      Servus.with_context(actor: 'user-7') do
+        described_class.send(:emit, :test_event, { user_id: 1 })
+      end
+
+      expect(seen).to contain_exactly(
+        a_kind_of(Servus::Events::Metadata).and(have_attributes(name: :test_event, actor: 'user-7'))
+      )
+    end
+
     it 'deduplicates invocations by key — first wins' do
       invocation = Servus::Events::Invocation.new(
         service: ServiceA,
@@ -68,11 +104,11 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
       )
 
       router_a = Class.new(Servus::Events::Router) do
-        define_method(:resolve) { |_name, _payload| [invocation] }
+        define_method(:resolve) { |_name, _payload, _metadata| [invocation] }
       end
 
       router_b = Class.new(Servus::Events::Router) do
-        define_method(:resolve) { |_name, _payload| [invocation] }
+        define_method(:resolve) { |_name, _payload, _metadata| [invocation] }
       end
 
       Servus.config.routers = [router_a.new, router_b.new]
@@ -87,11 +123,11 @@ RSpec.describe Servus::Events::Bus, :inline_jobs do
       inv_b = Servus::Events::Invocation.new(service: ServiceB, params: { user_id: 2 }, options: {})
 
       router_a = Class.new(Servus::Events::Router) do
-        define_method(:resolve) { |_name, _payload| [inv_a] }
+        define_method(:resolve) { |_name, _payload, _metadata| [inv_a] }
       end
 
       router_b = Class.new(Servus::Events::Router) do
-        define_method(:resolve) { |_name, _payload| [inv_b] }
+        define_method(:resolve) { |_name, _payload, _metadata| [inv_b] }
       end
 
       Servus.config.routers = [router_a.new, router_b.new]

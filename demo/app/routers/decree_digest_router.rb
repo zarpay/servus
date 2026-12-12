@@ -16,7 +16,7 @@
 # process. A router builds its invocations when the event is emitted, which is
 # where a time such as "the end of today" belongs.
 class DecreeDigestRouter < Servus::Events::Router
-  def resolve(event_name, payload)
+  def resolve(event_name, payload, _metadata)
     return [] unless event_name == :decree_broadcast_event
 
     [

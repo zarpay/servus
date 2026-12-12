@@ -60,15 +60,24 @@ module Servus
       #
       # @param service_class [Class] a Servus::Base subclass
       # @param options [Hash] +:queue+, +:wait+, +:wait_until+, +:priority+,
-      #   and the conditions +:if+ and +:unless+
-      # @yield [payload] maps the event payload to the service's keyword
-      #   arguments; without a block the whole payload is passed
+      #   and the conditions +:if+ and +:unless+, each called with the payload,
+      #   and with the metadata too when it takes a second argument
+      # @yield [payload, metadata] maps the event payload to the service's
+      #   keyword arguments; without a block the whole payload is passed
+      # @yieldparam payload [Hash] the event payload
+      # @yieldparam metadata [Servus::Events::Metadata] who emitted the event,
+      #   when and in which chain of calls; a block may leave it out
       # @return [void]
       # @raise [ArgumentError] for an option it does not know
       #
       # @example
       #   enqueue SendEmail::Service, queue: :mailers do |payload|
       #     { user_id: payload[:user_id] }
+      #   end
+      #
+      # @example With the event's metadata
+      #   enqueue Audit::Record::Service, unless: ->(_payload, metadata) { metadata.actor.nil? } do |payload, metadata|
+      #     { user_id: payload[:user_id], by: metadata.actor, at: metadata.occurred_at }
       #   end
       def enqueue(service_class, options = {}, &block)
         verify_enqueue_options!(options)
@@ -103,17 +112,19 @@ module Servus
       end
 
       # @param payload [Hash] the event payload
+      # @param metadata [Servus::Events::Metadata, nil] the event's metadata,
+      #   which the Bus passes; +nil+ when called without one, as {#handle} does
       # @return [Array<Servus::Events::Invocation>] the invocations whose
       #   conditions the payload meets
-      def invocations_for(payload)
+      def invocations_for(payload, metadata = nil)
         matching = invocations.select do |invocation|
-          should_invoke?(payload, invocation[:options])
+          should_invoke?(payload, metadata, invocation[:options])
         end
 
         matching.map do |invocation|
           scheduling_options = invocation[:options].except(:if, :unless)
           service            = invocation[:service_class]
-          arguments          = invocation[:mapper].call(payload)
+          arguments          = ask(invocation[:mapper], payload, metadata)
 
           raise Servus::Events::Errors::InvalidArgumentsError.for(self, service, arguments) unless arguments.is_a?(Hash)
 
@@ -150,14 +161,23 @@ module Servus
       end
 
       # Checks the +:if+ and +:unless+ conditions given to +enqueue+.
-      def should_invoke?(payload, options)
+      def should_invoke?(payload, metadata, options)
         if_condition     = options[:if]
         unless_condition = options[:unless]
 
-        return false if if_condition && !if_condition.call(payload)
-        return false if unless_condition&.call(payload)
+        return false if if_condition && !ask(if_condition, payload, metadata)
+        return false if unless_condition && ask(unless_condition, payload, metadata)
 
         true
+      end
+
+      # Calls a mapper or a condition with the payload, and with the metadata
+      # when it takes a second argument. A lambda refuses an argument it does
+      # not name, so one written for the payload alone is given that alone.
+      def ask(callable, payload, metadata)
+        return callable.call(payload) if callable.arity == 1
+
+        callable.call(payload, metadata)
       end
     end
   end
