@@ -5,7 +5,7 @@ require 'servus/extensions/async'
 
 require 'spec_support/async_context_services'
 
-RSpec.describe 'config.live_context', type: :job do
+RSpec.describe Servus::Context, 'with config.live_context', type: :job do
   before do
     Servus::Base.extend(Servus::Extensions::Async::Call)
     [AsyncContext::Probe, AsyncContext::Enqueuer, AsyncContext::Emitter].each { |klass| klass.seen.clear }
