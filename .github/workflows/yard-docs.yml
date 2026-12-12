@@ -3,13 +3,12 @@ name: Deploy docs
 # Each maintained line of Servus publishes its docs to its own directory of
 # the gh-pages branch. The directories and labels are in site/.vitepress/versions.ts.
 #
-#   main  ->  /servus/        the latest release
-#   2.0   ->  /servus/next/   a preview of the next major version
-#   1.x   ->  /servus/v1/     the previous major version, once that branch exists
+#   main  ->  /servus/      the latest release
+#   1.x   ->  /servus/v1/   the previous major version
 
 on:
   push:
-    branches: [main, '2.0', '1.x']
+    branches: [main, '1.x']
 
 permissions:
   contents: write
@@ -30,7 +29,6 @@ jobs:
         run: |
           case "$GITHUB_REF_NAME" in
             main) echo "version=current" >> "$GITHUB_OUTPUT"; echo "dir=" >> "$GITHUB_OUTPUT" ;;
-            2.0)  echo "version=next"    >> "$GITHUB_OUTPUT"; echo "dir=next" >> "$GITHUB_OUTPUT" ;;
             1.x)  echo "version=v1"      >> "$GITHUB_OUTPUT"; echo "dir=v1" >> "$GITHUB_OUTPUT" ;;
             *)    echo "No docs target for branch $GITHUB_REF_NAME"; exit 1 ;;
           esac

@@ -19,11 +19,6 @@ export interface DocsVersion {
 
 export const versions: Record<string, DocsVersion> = {
   current: { label: 'Latest release', dir: '' },
-  next: {
-    label: '2.0 preview',
-    dir: 'next/',
-    notice: 'These are the docs for Servus 2.0, which is not released yet.',
-  },
   v1: {
     label: '1.x',
     dir: 'v1/',
@@ -31,9 +26,8 @@ export const versions: Record<string, DocsVersion> = {
   },
 };
 
-// The versions that are live, in the order the menu lists them. Add `v1` when
-// the 1.x branch is created at the 2.0 release, and drop `next` then.
-export const published = ['current', 'next'];
+// The versions that are live, in the order the menu lists them.
+export const published = ['current', 'v1'];
 
 export const versionKey = process.env.DOCS_VERSION ?? 'current';
 
