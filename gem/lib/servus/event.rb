@@ -108,7 +108,7 @@ module Servus
         raise 'No event configured. Call event_name :name first.' unless @event_name
 
         Servus::Schema::Validator.validate_event_payload!(self, payload)
-        Servus::Events::Bus.send(:emit, @event_name, payload)
+        Servus::Context.live(self) { Servus::Events::Bus.send(:emit, @event_name, payload) }
       end
 
       # @param payload [Hash] the event payload

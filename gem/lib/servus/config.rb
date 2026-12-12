@@ -80,6 +80,25 @@ module Servus
     # @return [Proc, nil]
     attr_accessor :default_context
 
+    # A lambda that says who is acting right now, for an application where
+    # that changes while work is under way: a job that takes on the tenant
+    # named in its arguments, a run that begins acting as an agent. It
+    # returns the Hash +Servus.with_context+ takes, and Servus lays it over
+    # the current context at the two places the context leaves the work:
+    #
+    # - as an event is emitted, so its metadata says it. It runs inside the
+    #   emitting service, or the event class for +Event.emit+.
+    # - as a Servus job is made, so the job carries it. It runs inside the job.
+    #
+    # A value it returns as +nil+ leaves the current context's as it is.
+    # Unset by default.
+    #
+    # @example
+    #   config.live_context = -> { { actor: Current.actor&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
+    #
+    # @return [Proc, nil]
+    attr_accessor :live_context
+
     # @param value [String, Pathname]
     attr_writer :root
 

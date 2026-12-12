@@ -73,6 +73,13 @@ Servus.configure do |config|
 
   config.default_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
 
+  # A lambda that says who is acting right now, read as each event is
+  # emitted and as each Servus job is made, and laid over the current
+  # context. For an application where that changes while work is under
+  # way. Defaults to nil.
+
+  config.live_context = nil  # default: nil
+
   # ── Logger ──────────────────────────────────────────────────────────
   # The logger Servus writes through. Left nil (the default), Servus
   # uses Rails.logger.
@@ -103,4 +110,4 @@ end
 
 See [Logging](/features/logging#logger-configuration) for the logger and the log lines.
 
-See [The default context](/features/context#the-default-context) for `default_context`. What it returns reaches every event's [metadata](/features/event-bus#metadata), so who acted or which tenant an event happened in is not part of its payload.
+See [The default context](/features/context#the-default-context) for `default_context` and [The live context](/features/context#the-live-context) for `live_context`. What it returns reaches every event's [metadata](/features/event-bus#metadata), so who acted or which tenant an event happened in is not part of its payload.

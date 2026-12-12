@@ -518,6 +518,11 @@ Added:
   controller action, after the `before_action` callbacks, with the request id
   as the correlation id, and around a Servus job enqueued outside any context,
   with the job id. Unset by default.
+- `config.live_context`, a lambda that returns the same Hash, for an
+  application where who is acting changes while work is under way. Servus lays
+  it over the current context as an event is emitted, so its metadata says it,
+  and as a Servus job is made, so the job carries it. A `nil` value leaves the
+  current one as it is. Unset by default.
 
 ### RuboCop plugin
 

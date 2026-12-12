@@ -93,6 +93,24 @@ module Servus
         enter(**values, &)
       end
 
+      # Runs the block in the current context with what
+      # {Servus::Config#live_context} returns now laid over it, evaluated
+      # inside +receiver+. A value the lambda returns as +nil+ leaves the
+      # current one as it is. Without a live context, just runs the block.
+      #
+      # An event is emitted and a job is made inside this, so each says who
+      # is acting as the application knows it at that moment, which may have
+      # changed since the work began.
+      #
+      # @api private
+      # @param receiver [Object] the service, event class or job the lambda runs in
+      def live(receiver, &)
+        live = Servus.config.live_context
+        return yield unless live
+
+        enter(**receiver.instance_exec(&live).to_h.symbolize_keys.compact, &)
+      end
+
       # @api private
       # @return [String] a new id, for a call, an event or a correlation
       def new_id

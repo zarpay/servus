@@ -20,10 +20,10 @@ module Servus
         attr_accessor :servus_context
 
         # Takes the context of the code that builds the job, which is the code
-        # that enqueues it.
+        # that enqueues it, with {Servus::Config#live_context} laid over it.
         def initialize(...)
           super
-          @servus_context = Servus::Context.current.to_job
+          @servus_context = Servus::Context.live(self) { Servus::Context.current.to_job }
         end
 
         # @return [Hash]

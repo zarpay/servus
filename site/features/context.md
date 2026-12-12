@@ -91,6 +91,25 @@ end
 
 A service called from a `before_action` or `after_action` callback runs outside it. Code that starts work anywhere else, a script for example, uses `with_context` itself. See [Controllers](/rails/controllers#default-context) for the controller side.
 
+## The live context
+
+The default context is read once, where work starts. In some applications who is acting changes while the work is under way: a job takes on the tenant named in its arguments, or a run begins acting as an agent. `config.live_context` is for those. It is off until you set it:
+
+```ruby
+Servus.configure do |config|
+  config.live_context = -> { { actor: Current.actor&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
+end
+```
+
+The lambda returns the same Hash as the default context's. Servus lays it over the current context at the two places the context leaves the work:
+
+| Where | So that | The lambda runs inside |
+| --- | --- | --- |
+| As an event is emitted | its [metadata](/features/event-bus#metadata) says who is acting now | the emitting service, or the event class for `Event.emit` |
+| As a Servus job is made | the job carries who is acting now | the job |
+
+A value the lambda returns as `nil` leaves the current context's as it is, so a job that carried an actor keeps it where the application names none. The context of the work itself is unchanged: only the event and the job see what the lambda returned.
+
 ## Values travel with jobs
 
 The actor and the attributes are serialized into every job a block enqueues, the way ActiveJob serializes a job's arguments. A Symbol, a Time or a saved record arrives on the worker as itself. A value ActiveJob cannot serialize fails the enqueue. An id or a GlobalID string is the safest choice: a record may be deleted before the job runs.

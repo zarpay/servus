@@ -91,12 +91,14 @@ module Servus
       # @param result [Servus::Response] the service result
       # @return [void]
       def emit_events_for(trigger, result)
-        self.class.emissions_for(trigger).each do |emission|
-          next unless emission_condition_met?(emission, result)
+        Servus::Context.live(self) do
+          self.class.emissions_for(trigger).each do |emission|
+            next unless emission_condition_met?(emission, result)
 
-          payload = build_event_payload(emission, result)
-          validate_event_payload!(emission[:event_name], payload)
-          Servus::Events::Bus.send(:emit, emission[:event_name], payload, service: self.class)
+            payload = build_event_payload(emission, result)
+            validate_event_payload!(emission[:event_name], payload)
+            Servus::Events::Bus.send(:emit, emission[:event_name], payload, service: self.class)
+          end
         end
       end
 
