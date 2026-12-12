@@ -11,8 +11,8 @@ require "rails_helper"
 # :test adapter with perform_enqueued_jobs, from JSON as a queue backend runs
 # them, and inline.
 #
-# The app's config.default_context (config/initializers/servus.rb) gives a job
-# with no carried context `via: "job"` and Current.house as the actor. Some
+# The app's config.default_context (config/initializers/servus.rb) says
+# Current.house as the actor, and `via: "api"` only inside a controller. Some
 # examples change it, and put it back afterwards.
 RSpec.describe "Proving::Async context in jobs" do
   let(:house) { create(:house, name: "Glover") }
@@ -38,7 +38,8 @@ RSpec.describe "Proving::Async context in jobs" do
       enqueue_herald
 
       expect(job_context(enqueued_jobs.sole)).to eq(
-        "correlation_id" => "muster-1", "causation_id" => nil, "actor" => actor, "attributes" => { "reason" => "war" }
+        "correlation_id" => "muster-1", "causation_id" => nil, "actor" => actor, "attributes" => { "reason" => "war" },
+        "given" => %w[actor reason]
       )
     end
 
@@ -86,9 +87,9 @@ RSpec.describe "Proving::Async context in jobs" do
       expect(contexts.sole).to include(correlation_id: "muster-1", actor: actor)
     end
 
-    # The context was carried, so config.default_context is not run for it,
-    # and its `via: "job"` is not added.
-    it "does not run config.default_context" do
+    # The app's config.default_context says `via` only inside a controller, so
+    # the job carries none and its service sees none.
+    it "adds no `via`, which the app's default context says only of a request" do
       contexts = herald_contexts do
         enqueue_herald
         perform_enqueued_jobs
@@ -164,7 +165,7 @@ RSpec.describe "Proving::Async context in jobs" do
       Proving::Async::Herald::Service.call_async(house: house)
 
       expect(job_context(enqueued_jobs.sole))
-        .to eq("correlation_id" => nil, "causation_id" => nil, "actor" => nil, "attributes" => {})
+        .to eq("correlation_id" => nil, "causation_id" => nil, "actor" => nil, "attributes" => {}, "given" => [])
     end
 
     context "with the app's config.default_context" do
@@ -174,7 +175,7 @@ RSpec.describe "Proving::Async context in jobs" do
 
         contexts = herald_contexts { perform_enqueued_jobs }
 
-        expect(contexts.sole).to include(correlation_id: job_id, actor: nil, attributes: { via: "job" })
+        expect(contexts.sole).to include(correlation_id: job_id, actor: nil, attributes: {})
       end
 
       it "runs in it from JSON too" do
@@ -183,7 +184,7 @@ RSpec.describe "Proving::Async context in jobs" do
 
         contexts = herald_contexts { execute_as_a_worker_would(job) }
 
-        expect(contexts.sole).to include(correlation_id: job["job_id"], attributes: { via: "job" })
+        expect(contexts.sole).to include(correlation_id: job["job_id"], attributes: {})
       end
     end
 
@@ -239,18 +240,11 @@ RSpec.describe "Proving::Async context in jobs" do
     context "with a default_context that raises" do
       around { |example| with_servus_config(default_context: -> { raise KeyError, "no lord of the castle" }) { example.run } }
 
-      it "fails the job before the service runs" do
-        Proving::Async::Herald::Service.call_async(house: house)
+      # The lambda runs as the job is made, so the job is never enqueued.
+      it "fails the enqueue" do
+        expect { Proving::Async::Herald::Service.call_async(house: house) }.to raise_error(KeyError, "no lord of the castle")
 
-        calls = record_calls { expect { perform_enqueued_jobs }.to raise_error(KeyError, "no lord of the castle") }
-
-        expect(calls).to be_empty
-      end
-
-      it "is not run for a job that carried a context" do
-        Servus.with_context(correlation_id: "carried") { Proving::Async::Herald::Service.call_async(house: house) }
-
-        expect { perform_enqueued_jobs }.not_to raise_error
+        expect(enqueued_jobs).to be_empty
       end
     end
   end

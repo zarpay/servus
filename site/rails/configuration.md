@@ -64,21 +64,16 @@ Servus.configure do |config|
   config.require_event_payload_schema  = false  # default: false
 
   # ── Default Context ─────────────────────────────────────────────────
-  # The context work runs in when none was carried: a lambda that returns
-  # a Hash for Servus.with_context (actor, an optional correlation_id, and
-  # any other keys as attributes). It runs around each controller action,
-  # after the before_action callbacks, with the request id as correlation
-  # id, and around a Servus job enqueued outside any context, with the job
-  # id. Defaults to nil: no context is set.
+  # Who is acting: a lambda that returns a Hash for Servus.with_context
+  # (actor, an optional correlation_id, and any other keys as attributes).
+  # It runs around each controller action, after the before_action
+  # callbacks, with the request id as correlation id, and around a Servus
+  # job enqueued outside any context, with the job id. It runs again as an
+  # event is emitted and as a Servus job is made, laid over the current
+  # context, where what Servus.with_context gave stays as given.
+  # Defaults to nil: no context is set.
 
   config.default_context = -> { { actor: Current.user&.to_global_id&.to_s, tenant_id: Current.tenant&.id } }
-
-  # A lambda that says who is acting right now, read as each event is
-  # emitted and as each Servus job is made, and laid over the current
-  # context. For an application where that changes while work is under
-  # way. Defaults to nil.
-
-  config.live_context = nil  # default: nil
 
   # ── Logger ──────────────────────────────────────────────────────────
   # The logger Servus writes through. Left nil (the default), Servus
@@ -110,4 +105,4 @@ end
 
 See [Logging](/features/logging#logger-configuration) for the logger and the log lines.
 
-See [The default context](/features/context#the-default-context) for `default_context` and [The live context](/features/context#the-live-context) for `live_context`. What it returns reaches every event's [metadata](/features/event-bus#metadata), so who acted or which tenant an event happened in is not part of its payload.
+See [The default context](/features/context#the-default-context) for `default_context`. What it returns reaches every event's [metadata](/features/event-bus#metadata), so who acted or which tenant an event happened in is not part of its payload.

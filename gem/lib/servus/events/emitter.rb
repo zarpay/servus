@@ -91,8 +91,11 @@ module Servus
       # @param result [Servus::Response] the service result
       # @return [void]
       def emit_events_for(trigger, result)
-        Servus::Context.live(self) do
-          self.class.emissions_for(trigger).each do |emission|
+        emissions = self.class.emissions_for(trigger)
+        return if emissions.empty?
+
+        Servus::Context.refreshed(self) do
+          emissions.each do |emission|
             next unless emission_condition_met?(emission, result)
 
             payload = build_event_payload(emission, result)

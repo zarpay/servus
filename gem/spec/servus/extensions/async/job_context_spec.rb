@@ -48,7 +48,8 @@ RSpec.describe Servus::Extensions::Async::Job, 'carrying the context', type: :jo
           'correlation_id' => enqueuer_context.correlation_id,
           'causation_id' => enqueuer_context.causation_id,
           'actor' => 'User#1',
-          'attributes' => { 'tenant' => 'acme' }
+          'attributes' => { 'tenant' => 'acme' },
+          'given' => %w[actor tenant]
         )
     end
 
@@ -138,12 +139,12 @@ RSpec.describe Servus::Extensions::Async::Job, 'carrying the context', type: :jo
       )
     end
 
-    it 'keeps the context a job carried, without running the lambda' do
+    it 'keeps the actor Servus.with_context gave, and adds what the lambda said as the job was made' do
       Servus.with_context(actor: 'User#5') { AsyncContext::Probe.call_async(from: 'request') }
 
       perform_enqueued_jobs
 
-      expect(probe_context).to have_attributes(actor: 'User#5', attributes: {})
+      expect(probe_context).to have_attributes(actor: 'User#5', attributes: { source: 'scheduler' })
     end
   end
 
