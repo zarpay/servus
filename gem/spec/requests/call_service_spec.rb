@@ -273,6 +273,72 @@ RSpec.describe 'call_service', type: :request do
     end
   end
 
+  describe 'in a before_action' do
+    def callback(&body)
+      stub_const(
+        'CallServiceSpecTransfersController',
+        Class.new(ActionController::Base) do
+          before_action :check
+          after_action { response.headers['X-After-Action'] = 'ran' }
+
+          define_method(:check, &body)
+
+          def run
+            render json: { ran: true }
+          end
+
+          def transfer_params
+            params.permit(:amount, :declining_with)
+          end
+        end
+      )
+    end
+
+    context 'when a handler renders' do
+      before do
+        callback do
+          call_service Treasury::TransferGold, transfer_params do |on|
+            on.decline { |reason| render json: { reason: reason.code }, status: :forbidden }
+          end
+        end
+
+        transfer(declining_with: 'treasury.insufficient_funds')
+      end
+
+      it 'answers with what the handler rendered' do
+        expect(response).to have_http_status(:forbidden)
+      end
+
+      it 'does not run the action' do
+        expect(response.parsed_body).to eq('reason' => 'treasury.insufficient_funds')
+      end
+    end
+
+    context 'when the service completes' do
+      before do
+        callback { @transferred = call_service(Treasury::TransferGold, transfer_params).transferred }
+
+        transfer(amount: 5)
+      end
+
+      it 'goes on to the action' do
+        expect(response.parsed_body).to eq('ran' => true)
+      end
+
+      it 'still runs the after_action callbacks' do
+        expect(response.headers['X-After-Action']).to eq('ran')
+      end
+    end
+
+    context 'when a decline has no handler' do
+      before { callback { call_service Treasury::TransferGold, transfer_params } }
+
+      it 'raises the decline' do
+        expect { transfer(declining_with: 'treasury.insufficient_funds') }.to raise_error(Servus::Error)
+      end
+    end
+  end
+
   describe 'the statuses Rails gives unhandled exceptions' do
     def status_for(exception_class)
       ActionDispatch::ExceptionWrapper.status_code_for_exception(exception_class.name)
