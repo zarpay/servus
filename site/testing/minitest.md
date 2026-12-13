@@ -22,6 +22,7 @@ end
 | `expect(result).to be_completed` | `assert_completed result` |
 | `expect(result).to be_declined(:code, kind:).with_message(...).with_data(...)` | `assert_declined result, :code, kind:, message:, data:` |
 | `expect { }.to emit_event(:e).with(...)` | `assert_emits_event(:e, payload:) { }` |
+| `expect { }.to emit_event(:e).once` | `assert_emits_event(:e, count: 1) { }` |
 | `expect { }.not_to emit_event(:e)` | `refute_emits_event(:e) { }` |
 | `expect { }.to call_service(S).with(...)` | `assert_service_called(S, with:) { }` |
 | `expect { }.to call_service(S).with(...).async` | `assert_service_called(S, with:, async: true) { }` |
@@ -78,7 +79,7 @@ For a looser check, use what the block assertions return:
 
 | Assertion | Returns |
 |---|---|
-| `assert_emits_event` | the event: `name`, `payload` and `metadata` |
+| `assert_emits_event` | the event: `name`, `payload` and `metadata`; the first one, with `count:` |
 | `assert_service_called` | the matching call's arguments |
 | `assert_service_error` | the raised `Servus::Error` |
 

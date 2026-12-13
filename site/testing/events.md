@@ -63,6 +63,26 @@ end
 
 With both, the matcher passes when one emitted event of that name matches `with` and `with_metadata` together. `service` is the service's name, a String.
 
+### Counting
+
+`emit_event` passes when at least one matching event is emitted. `once` and `exactly(n).times` pass only when exactly that many are, so a service that emits an event twice fails:
+
+```ruby
+it "emits gold_transferred once" do
+  expect {
+    described_class.call(from_account: from_account, to_account: to_account, gold_dragons: 50)
+  }.to emit_event(:gold_transferred_event).once
+end
+
+it "emits one per transfer" do
+  expect {
+    2.times { described_class.call(from_account: from_account, to_account: to_account, gold_dragons: 50) }
+  }.to emit_event(:gold_transferred_event).exactly(2).times
+end
+```
+
+Only the events that match `with` and `with_metadata` are counted.
+
 ## Testing Event classes
 
 Event classes are tested by calling their `handle` class method with a payload. `handle` runs the class's own `enqueue` declarations directly: it does not validate the payload or ask the other routers. Services declared with `enqueue` are always enqueued, so assert with the `.async` chain — `call_service` without it looks for a synchronous `.call`, which an Event class never makes:
