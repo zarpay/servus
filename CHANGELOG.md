@@ -1,25 +1,4 @@
-## [Unreleased]
-
-Added:
-
-- `emit_event(...).once` and `.exactly(n).times`, and `assert_emits_event(..., count: n)`
-  in Minitest, pass only when exactly that many matching events are emitted. Without
-  them, an event emitted twice passes as well as one emitted once.
-
-- The log line of a decline made by `rescue_from` names the exception:
-  `declined in 31.0ms with reason: ledger.unavailable: ... (caused by
-  Faraday::TimeoutError: execution expired)`. The reason reads the catalog's
-  message, so the exception's own text was in no log line.
-
-Fixed:
-
-- A `call_service` handler that renders in a `before_action` no longer raises
-  `UncaughtThrowError`. A handler that rendered ended the action by throwing,
-  and the throw is caught around the action alone, so in a callback nothing
-  caught it. In a callback the render now stops the chain as any render there
-  does, and `call_service` returns the handler's value.
-
-## [2.0.0] - 2026-12-12
+## [2.0.0] - 2026-12-13
 
 [Upgrading to 2.0](https://zarpay.github.io/servus/getting-started/upgrading)
 walks through the breaking changes in the order to make them.
@@ -302,6 +281,9 @@ Added:
   service runs. A handler that does not render makes the step optional.
 - A decline handler whose `respond_to` has no branch for the request's format
   raises the decline as `Servus::Error`.
+- A `call_service` handler may render in a `before_action`. The render stops
+  the callback chain, as any render there does, and `call_service` returns
+  the handler's value.
 - Rails is told the status of each `Servus::Error` subclass, so an unhandled
   decline gets the right error page. `Servus::InvalidArgumentsError` is
   answered with a 422, where 1.x's `ValidationError` was a 500.
@@ -465,6 +447,10 @@ Added:
 - `Servus::Testing::StreamHelpers`: `sse_events`. Each event's data is parsed
   from JSON when it is JSON, else kept as the text sent, its `data:` lines
   joined by newlines.
+- `emit_event(...).once` and `.exactly(n).times`, and
+  `assert_emits_event(..., count: n)` in Minitest, pass only when exactly that
+  many matching events are emitted. Without them, an event emitted twice
+  passes as well as one emitted once.
 
 Fixed:
 
@@ -615,6 +601,10 @@ Added:
   See [Instrumentation](https://zarpay.github.io/servus/features/instrumentation).
 - `config.logging = false` turns off Servus's log lines, for an application
   that logs from the notifications itself. The notifications are still sent.
+- The log line of a decline made by `rescue_from` names the exception:
+  `declined in 31.0ms with reason: ledger.unavailable: ... (caused by
+  Faraday::TimeoutError: execution expired)`. The reason reads the catalog's
+  message, so the exception's own text was in no other log line.
 
 Changed:
 
