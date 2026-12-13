@@ -122,16 +122,10 @@ module Servus
         end
 
         matching.map do |invocation|
-          scheduling_options = invocation[:options].except(:if, :unless)
-          service            = invocation[:service_class]
-          arguments          = ask(invocation[:mapper], payload, metadata)
-
-          raise Servus::Events::Errors::InvalidArgumentsError.for(self, service, arguments) unless arguments.is_a?(Hash)
-
           Servus::Events::Invocation.new(
-            service: service,
-            params: arguments,
-            options: scheduling_options
+            service: invocation[:service_class],
+            params: arguments_for(invocation, payload, metadata),
+            options: invocation[:options].except(:if, :unless)
           )
         end
       end
@@ -145,6 +139,26 @@ module Servus
       end
 
       private
+
+      # The arguments for one enqueued service, as a Hash.
+      #
+      # A completed call's default payload is its data, which wraps a Hash
+      # and converts to one. A decline's is a Reason, which does not, so its
+      # enqueue needs a block.
+      def arguments_for(invocation, payload, metadata)
+        service   = invocation[:service_class]
+        arguments = ask(invocation[:mapper], payload, metadata)
+
+        unless arguments.respond_to?(:to_hash)
+          raise Servus::Events::Errors::InvalidArgumentsError.for(
+            self,
+            service,
+            arguments
+          )
+        end
+
+        arguments.to_hash
+      end
 
       # Raised when the class is declared, so a mistyped option fails on
       # deploy and not on the first emit.

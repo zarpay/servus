@@ -558,6 +558,28 @@ RSpec.describe Servus::Base, 'event emission' do
         .with(hash_including(user_id: 123, email: 'test@example.com'))
     end
 
+    it "enqueues a reaction with the call's data when its enqueue has no block" do
+      reaction = stub_const(
+        'TestReactionService',
+        Class.new(Servus::Base) do
+          schema arguments: { type: 'object', properties: { user_id: { type: 'integer' } } }
+
+          def call = complete({})
+        end
+      )
+      stub_const('CompletionReactedEvent', Class.new(Servus::Event) { enqueue reaction }).ensure_registered!
+      service_class = stub_const(
+        'TestReactingService',
+        Class.new(Servus::Base) do
+          emits :completion_reacted_event, on: :complete
+
+          def call = complete({ user_id: 123 })
+        end
+      )
+
+      expect { service_class.call }.to call_service(reaction).with(user_id: 123).async
+    end
+
     it 'emits events on decline' do
       service_class = stub_const(
         'TestDeclineService',

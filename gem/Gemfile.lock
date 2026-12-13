@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    servus (2.0.0)
+    servus (2.0.1)
       activesupport (>= 8.1)
       json_schemer (>= 2.0, < 3)
 
