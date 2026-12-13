@@ -9,10 +9,13 @@ module Servus
       # @param controller [ActionController::Metal]
       # @param response [Servus::Response]
       # @param handlers [Handlers]
-      def initialize(controller, response, handlers)
+      # @param halts [Boolean] whether a handler that rendered ends the action:
+      #   true inside an action, false in a callback, where the render does
+      def initialize(controller, response, handlers, halts: true)
         @controller = controller
         @response   = response
         @handlers   = handlers
+        @halts      = halts
       end
 
       # @return [Object] the data of a completion, or the value of the handler that ran
@@ -48,7 +51,7 @@ module Servus
 
       # A handler that rendered ends the action. One that did not gives its value back.
       def finish(value)
-        throw HALT if @controller.performed?
+        throw HALT if @halts && @controller.performed?
 
         value
       end

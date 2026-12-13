@@ -1,3 +1,13 @@
+## [Unreleased]
+
+Fixed:
+
+- A `call_service` handler that renders in a `before_action` no longer raises
+  `UncaughtThrowError`. A handler that rendered ended the action by throwing,
+  and the throw is caught around the action alone, so in a callback nothing
+  caught it. In a callback the render now stops the chain as any render there
+  does, and `call_service` returns the handler's value.
+
 ## [2.0.0] - 2026-12-12
 
 [Upgrading to 2.0](https://zarpay.github.io/servus/getting-started/upgrading)

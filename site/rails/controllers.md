@@ -34,6 +34,22 @@ end
 
 `@result` always holds the whole `Response`, for views and anything later in the request.
 
+### In a callback
+
+`call_service` works in a `before_action` too. A handler that renders stops the callback chain, as any render in a callback does, so the action does not run. `call_service` returns the handler's value, and the rest of the callback carries on:
+
+```ruby
+before_action :verify_token
+
+def verify_token
+  @bearer = call_service Tokens::Verify::Service, token: bearer_token do |on|
+    on.decline { head :unauthorized }
+  end
+end
+```
+
+The [default context](#default-context) runs around the action alone, so a service called from a callback is outside it.
+
 ## Complete
 
 With no `on.complete`, a completed call leaves the action alone. Rails renders the action's template as usual, and the view reads `@result`:

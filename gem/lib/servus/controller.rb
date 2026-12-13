@@ -41,7 +41,7 @@ module Servus
       handlers = Handlers.new(&)
       @result  = service_class.call(**params.to_h.symbolize_keys)
 
-      Dispatch.new(self, @result, handlers).call
+      Dispatch.new(self, @result, handlers, halts: @servus_in_action).call
     end
 
     private
@@ -49,12 +49,20 @@ module Servus
     # Runs the action alone, after the +before_action+ callbacks: in the
     # configured default context, and catching {HALT} so +after_action+
     # callbacks still run.
+    #
+    # A handler that renders throws {HALT} only here, where it is caught. In a
+    # callback a render already stops the chain, as in any Rails callback, so
+    # +call_service+ returns there and nothing is thrown.
     def send_action(...)
+      @servus_in_action = true
+
       catch(HALT) do
         Servus::Context.with_default(self, correlation_id: request.request_id) do
           super
         end
       end
+    ensure
+      @servus_in_action = false
     end
   end
 end
