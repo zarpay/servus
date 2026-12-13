@@ -55,6 +55,42 @@ RSpec.describe Servus::Testing::Matchers do
       end.to raise_error(RSpec::Expectations::ExpectationNotMetError)
     end
 
+    describe '.once and .exactly(n).times' do
+      let(:service_class) do
+        stub_const(
+          'TestService',
+          Class.new(Servus::Base) do
+            emits :user_created, on: :complete
+
+            def call
+              complete({ user_id: 123 })
+            end
+          end
+        )
+      end
+
+      it 'passes when the event is emitted once' do
+        expect { service_class.call }.to emit_event(:user_created).once
+      end
+
+      it 'passes when the event is emitted that many times' do
+        expect { 2.times { service_class.call } }.to emit_event(:user_created).exactly(2).times
+      end
+
+      it 'fails, counting them, when it is emitted more often' do
+        expect do
+          expect { 2.times { service_class.call } }.to emit_event(:user_created).once
+        end.to raise_error(RSpec::Expectations::ExpectationNotMetError, /emitted 1 time, but it was emitted 2 times/)
+      end
+
+      it 'counts only the events that match .with' do
+        expect do
+          service_class.call
+          service_class.call
+        end.to emit_event(:user_created).with(hash_including(user_id: 123)).exactly(2).times
+      end
+    end
+
     describe '.with_metadata' do
       let(:service_class) do
         stub_const(

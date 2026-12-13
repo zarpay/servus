@@ -2,6 +2,10 @@
 
 Added:
 
+- `emit_event(...).once` and `.exactly(n).times`, and `assert_emits_event(..., count: n)`
+  in Minitest, pass only when exactly that many matching events are emitted. Without
+  them, an event emitted twice passes as well as one emitted once.
+
 - The log line of a decline made by `rescue_from` names the exception:
   `declined in 31.0ms with reason: ledger.unavailable: ... (caused by
   Faraday::TimeoutError: execution expired)`. The reason reads the catalog's

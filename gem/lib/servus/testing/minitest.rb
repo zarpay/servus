@@ -67,24 +67,29 @@ module Servus
       end
 
       # Passes when the block emits the event, given as a name or an Event
-      # class, with the payload when one is given.
+      # class, with the payload when one is given; with +count:+, when it
+      # emits exactly that many such events.
       #
       # @param event [Symbol, Class]
       # @param payload [Hash, nil] compared with +==+
+      # @param count [Integer, nil] how many matching events the block emits
       # @yield the code under test
-      # @return [Servus::Testing::EventCapture::Event] the matching event
+      # @return [Servus::Testing::EventCapture::Event] the first matching event
       #
       # @example
       #   event = assert_emits_event(:gold_transferred_event) { service.call(**args) }
       #   assert_equal 'User#9', event.metadata.actor
-      def assert_emits_event(event, payload: nil, &)
+      #
+      # @example Emitted once, and only once
+      #   event = assert_emits_event(:gold_transferred_event, count: 1) { service.call(**args) }
+      def assert_emits_event(event, payload: nil, count: nil, &)
         name    = EventCapture.name_of(event)
         events  = EventCapture.capture(&)
-        named   = events.select { |emitted| emitted.name == name }
-        matched = named.find { |emitted| payload.nil? || emitted.payload == payload }
+        matched = events.select { |emitted| emitted.name == name && (payload.nil? || emitted.payload == payload) }
+        passed  = count ? matched.size == count : matched.any?
 
-        assert matched, -> { emits_event_problem(name, payload, events, named) }
-        matched
+        assert passed, -> { emits_event_failure(name, payload, count, events, matched) }
+        matched.first
       end
 
       # Passes when the block does not emit the event.
@@ -167,6 +172,23 @@ module Servus
       end
 
       private
+
+      def emits_event_failure(name, payload, count, events, matched)
+        return emits_event_count_problem(name, payload, count, matched) if count && matched.any?
+
+        emits_event_problem(name, payload, events, events.select { |emitted| emitted.name == name })
+      end
+
+      def emits_event_count_problem(name, payload, count, matched)
+        described = payload.nil? ? ":#{name}" : ":#{name} with payload #{payload.inspect}"
+        got       = matched.map { |event| "  payload: #{event.payload.inspect}" }
+
+        message = "expected event #{described} to be emitted #{servus_times(count)}, " \
+                  "but it was emitted #{servus_times(matched.size)}"
+        got.empty? ? message : "#{message}:\n#{got.join("\n")}"
+      end
+
+      def servus_times(count) = count == 1 ? '1 time' : "#{count} times"
 
       def emits_event_problem(name, payload, events, named)
         if named.empty?

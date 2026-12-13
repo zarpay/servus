@@ -24,8 +24,24 @@ end
 #   expect { service.call }
 #     .to emit_event(:gold_transferred)
 #     .with_metadata(hash_including(actor: "gid://app/User/1"))
+#
+# @example Emitted once, and only once
+#   expect { service.call }.to emit_event(:gold_transferred).once
+#   expect { service.call }.to emit_event(:gold_transferred).exactly(2).times
 RSpec::Matchers.define :emit_event do |_event_class_or_symbol|
   supports_block_expectations
+
+  # Passes only when exactly this many events match.
+  chain :exactly do |count|
+    @expected_count = count
+  end
+
+  chain :once do
+    @expected_count = 1
+  end
+
+  # Reads +exactly(2).times+ as English; changes nothing.
+  chain(:times) { nil }
 
   chain :with do |payload|
     @expected_payload = payload
@@ -44,10 +60,11 @@ RSpec::Matchers.define :emit_event do |_event_class_or_symbol|
     @captured_events = Servus::Testing::EventCapture.capture(&block)
     @event_name      = Servus::Testing::EventCapture.name_of(expected)
 
-    @named_events   = @captured_events.select { |event| event.name == @event_name }
-    @matching_event = @named_events.find { |event| servus_event_matches?(event) }
+    @named_events    = @captured_events.select { |event| event.name == @event_name }
+    @matching_events = @named_events.select { |event| servus_event_matches?(event) }
+    @matching_event  = @matching_events.first
 
-    !@matching_event.nil?
+    @expected_count ? @matching_events.size == @expected_count : !@matching_event.nil?
   end
 
   # True when the event matches both +with+ and +with_metadata+, each only
@@ -67,7 +84,14 @@ RSpec::Matchers.define :emit_event do |_event_class_or_symbol|
   end
 
   failure_message do
-    if @named_events.empty?
+    if @expected_count && @matching_events.any?
+      expected = { payload: @expected_payload, metadata: @expected_metadata }.compact
+      count    = ->(n) { n == 1 ? '1 time' : "#{n} times" }
+      got      = @matching_events.map { |event| "  payload: #{event.payload.inspect}" }
+
+      "expected event :#{@event_name}#{" matching #{expected.inspect}" unless expected.empty?} to be emitted " \
+        "#{count.call(@expected_count)}, but it was emitted #{count.call(@matching_events.size)}:\n#{got.join("\n")}"
+    elsif @named_events.empty?
       emitted_names = @captured_events.map(&:name)
 
       "expected event :#{@event_name} to be emitted, but it was not.\n" \
