@@ -1,3 +1,12 @@
+## [Unreleased]
+
+Fixed:
+
+- An `enqueue` with no block works again for an event with the default
+  `on: :complete` payload. 2.0.0 raised
+  `Servus::Events::Errors::InvalidArgumentsError` for it, because the payload
+  is the call's data, which wraps a Hash and is not one.
+
 ## [2.0.0] - 2026-12-13
 
 [Upgrading to 2.0](https://zarpay.github.io/servus/getting-started/upgrading)

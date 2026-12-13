@@ -479,6 +479,14 @@ RSpec.describe Servus::Event, :inline_jobs do
         expect(invocations).to be_empty
       end
 
+      it "passes a completed call's data on when there is no block" do
+        dummy_service = named_service
+        event         = Class.new(described_class) { enqueue dummy_service }
+        data          = Servus::Response.new(data: { user_id: 1 }).data
+
+        expect(event.invocations_for(data, metadata).map(&:params)).to eq([{ user_id: 1 }])
+      end
+
       it 'passes the whole payload on when there is no block' do
         dummy_service = named_service
         event         = Class.new(described_class) { enqueue dummy_service }
