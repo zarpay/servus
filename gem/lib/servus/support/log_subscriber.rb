@@ -123,12 +123,19 @@ module Servus
           service.logger.info("#{service.name} completed in #{took}")
         else
           reason = payload[:response].reason
-          service.logger.warn("#{service.name} declined in #{took} with reason: #{reason}")
+          service.logger.warn("#{service.name} declined in #{took} with reason: #{reason}#{cause_note(reason)}")
         end
       end
 
       # " (5 queries, 1.8ms db)", when the call ran queries ActiveRecord
       # counted; otherwise an empty string.
+      # The exception a +rescue_from+ turned into the decline, which the
+      # reason's own words no longer carry.
+      def cause_note(reason)
+        cause = reason.cause
+        cause ? " (caused by #{cause.class}: #{cause.message})" : ''
+      end
+
       def database_note(payload)
         count = payload[:db_queries]
         return '' if count.nil? || count.zero?

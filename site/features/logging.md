@@ -36,6 +36,12 @@ With queries, the counts come before the reason:
 WARN  Treasury::TransferGold::Service declined in 4.3ms (1 query, 0.3ms db) with reason: treasury.insufficient_funds: Only 50 gold dragons available
 ```
 
+A decline made by [`rescue_from`](/features/error-handling) names the exception it was made from, which the reason's message does not:
+
+```
+WARN  Ledger::PostEntry::Service declined in 31.0ms with reason: ledger.unavailable: The ledger could not be reached (caused by Faraday::TimeoutError: execution expired)
+```
+
 ### Validation error
 
 ```

@@ -107,13 +107,14 @@ RSpec.describe "Proving::Tooling log lines" do
       )
     end
 
-    it "writes a guard's decline from a rescue_from block the same way, with no exception line" do
+    it "writes a guard's decline from a rescue_from block the same way, naming the exception, with no exception line" do
       sealed = create(:vault, :sealed)
       lines = servus_log { inspect_vault.call(vault: sealed, consult_citadel: true) }
 
       expect(lines.size).to eq(2)
       expect(lines.last).to start_with("WARN Proving::Tooling::InspectVault::Service declined in")
-      expect(lines.last).to end_with("with reason: proving.tooling.seal_broken: The seal on vault #{sealed.id} is broken")
+      expect(lines.last).to include("with reason: proving.tooling.seal_broken: The seal on vault #{sealed.id} is broken")
+      expect(lines.last).to match(/ \(caused by Proving::Tooling::InspectVault::RavenLost: .+\)\z/)
       expect(lines.join).not_to include("uncaught exception")
     end
 

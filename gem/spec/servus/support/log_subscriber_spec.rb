@@ -79,6 +79,19 @@ RSpec.describe Servus::Support::LogSubscriber do
         .with(/\ARefusing declined in [\d.]+ms with reason: records.invalid: nope\z/)
     end
 
+    it 'names the exception a rescue_from turned into the decline' do
+      rescuing = service('Rescuing') do
+        rescue_from(ArgumentError, use: :'records.invalid')
+
+        def call = raise(ArgumentError, 'zone gone')
+      end
+
+      rescuing.call
+
+      expect(logger).to have_received(:warn)
+        .with(/with reason: records.invalid: .* \(caused by ArgumentError: zone gone\)\z/)
+    end
+
     context 'with invalid arguments' do
       let(:strict) do
         service('Strict') do

@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+Added:
+
+- The log line of a decline made by `rescue_from` names the exception:
+  `declined in 31.0ms with reason: ledger.unavailable: ... (caused by
+  Faraday::TimeoutError: execution expired)`. The reason reads the catalog's
+  message, so the exception's own text was in no log line.
+
 Fixed:
 
 - A `call_service` handler that renders in a `before_action` no longer raises
