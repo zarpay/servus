@@ -39,7 +39,7 @@ WARN  Treasury::TransferGold::Service declined in 4.3ms (1 query, 0.3ms db) with
 A decline made by [`rescue_from`](/features/error-handling) names the exception it was made from, which the reason's message does not:
 
 ```
-WARN  Ledger::PostEntry::Service declined in 31.0ms with reason: ledger.unavailable: The ledger could not be reached (caused by Faraday::TimeoutError: execution expired)
+WARN  Treasury::PostEntry::Service declined in 31.0ms with reason: treasury.ledger_unavailable: The ledger is unavailable. Try again shortly (caused by Faraday::TimeoutError: execution expired)
 ```
 
 ### Validation error
