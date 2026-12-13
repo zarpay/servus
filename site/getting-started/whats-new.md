@@ -541,6 +541,7 @@ end
 
 - `on.decline` takes full codes, groups or `kind:`, tried in order; with no name it matches every decline. A name not in the catalog raises when declared.
 - A handler that renders or redirects ends the action. `after_action` callbacks still run.
+- `call_service` works in a `before_action` too: a handler that renders there stops the callback chain, as any render in a callback does.
 - A handler whose `respond_to` has no branch for the request's format raises the decline as `Servus::Error`.
 - Rails knows the status of each `Servus::Error` subclass, so an unhandled decline gets the right error page. `Servus::InvalidArgumentsError` is a 422 (1.x's `ValidationError` was a 500).
 - `run_service`, `render_service_error` and `Servus::Helpers::ControllerHelpers` are removed; the Railtie includes `Servus::Controller`.
@@ -691,6 +692,22 @@ GoldTransferredEvent.emit({ transferred: 50 })   # Bus.emit is private; this val
 event.payload[:transferred]               # unchanged; the notification adds event.payload[:metadata]
 ```
 
+What decides an event's reactions gets the metadata too, as a second argument when it names one:
+
+```ruby
+enqueue Ledger::RecordEntry::Service, unless: ->(_payload, metadata) { metadata.actor.nil? } do |payload, metadata|
+  { transfer_id: payload[:transfer_id], by: metadata.actor, at: metadata.occurred_at }
+end
+```
+
+```ruby
+# 1.x: a router of your own
+def resolve(event_name, payload)
+
+# 2.0
+def resolve(event_name, payload, metadata)   # two arguments raise ArgumentError when an event is emitted
+```
+
 - `enqueue` raises `ArgumentError` when the Event class loads for an option other than `queue:`, `wait:`, `wait_until:`, `priority:`, `if:`, `unless:`. A router's `Invocation` refuses unknown options too (1.x dropped them).
 - A `subscribe_all` subscriber that raises no longer reaches the emitting code: its error goes to `Rails.error`, and the other subscribers still run.
 - `on: :success` and `on: :failure` are `on: :complete` and `on: :decline`. The default `on: :decline` / `on: :error!` payload is `result.reason`, a `Servus::Reason`: an `enqueue` block reads `payload.code` and `payload.data`.
@@ -733,6 +750,7 @@ Servus.configure do |config|
 end
 ```
 
+- `default_context` also runs again as an event is emitted and as a job is made, so they say who is acting at that moment. What `Servus.with_context` gave stays as given, and a `nil` value leaves the current one alone.
 - A job from `call_async` or an event carries the context and runs in it again, with the enqueuing call or event as its call's cause. The context goes through ActiveJob's serializers, so Symbols, Times and records arrive as themselves.
 - An event emitted outside any context has a correlation id of its own, and its reactions' calls have the event as their cause.
 - A call outside any context starts a new correlation. Prefer ids or GlobalID strings to records: values travel with jobs.
@@ -766,6 +784,12 @@ Treasury::TransferGold::Service guard failed: Insufficient balance: need 50, hav
 # 2.0
 Treasury::TransferGold::Service completed in 4.1ms (2 queries, 0.2ms db)
 Treasury::TransferGold::Service declined in 2.1ms with reason: treasury.insufficient_funds: Only 5 gold dragons available
+```
+
+A decline made by `rescue_from` names the exception, which the reason's message does not:
+
+```
+Treasury::PostEntry::Service declined in 31.0ms with reason: treasury.ledger_unavailable: The ledger is unavailable. Try again shortly (caused by Faraday::TimeoutError: execution expired)
 ```
 
 - `config.logging = false` turns Servus's lines off; the notifications are still sent.
@@ -820,6 +844,9 @@ expect { Servus.with_context(actor: "gid://treasury/User/7") { transfer } }
 expect { Payments::Charge::Service.set(queue: :low_priority).call_async(order_id: 456) }
   .to call_service(Payments::Charge::Service).with(order_id: 456).async   # sees set(...) too
 
+expect { transfer }.to emit_event(:gold_transferred_event).once                 # exactly one; without it, two pass
+expect { 2.times { transfer } }.to emit_event(:gold_transferred_event).exactly(2).times
+
 sse_events(response).map(&:event)   # => ["row", "decline"]   (Servus::Testing::StreamHelpers)
 sse_events(response).first.data     # => { "id" => 1, "amount" => 50 }; a String event's data is its text
 ```
@@ -850,6 +877,7 @@ assert_completed result
 assert_declined result, :"treasury.insufficient_funds", data: { available: 10 }
 
 event = assert_emits_event(:gold_transferred_event) { transfer }   # returns the event
+assert_emits_event(:gold_transferred_event, count: 1) { transfer } # exactly one
 assert_equal "user:1", event.metadata.actor
 
 assert_service_called(Ravens::Dispatch::Service, with: { house_id: 1 }, async: true) { post decrees_path }
