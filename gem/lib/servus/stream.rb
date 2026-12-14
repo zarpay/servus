@@ -54,12 +54,27 @@ module Servus
     def each(&consumer)
       return enum_for(:each) unless consumer
 
-      writer = Writer.new(@service_class, &consumer)
-      Context.within(**@context.to_h) { read_into(writer) }
+      read_in_context(&consumer)
       self
     end
 
     private
+
+    def read_in_context
+      reader = Context.swap(@context)
+
+      writer = Writer.new(@service_class) do |value|
+        producer = Context.swap(reader)
+        yield value
+      ensure
+        # Enumerator#next may resume under a different reader.
+        reader = Context.swap(producer)
+      end
+
+      read_into(writer)
+    ensure
+      Context.swap(reader)
+    end
 
     def read_into(writer)
       Support::Instrumentation.instrument_stream(@service_class) do |payload|
