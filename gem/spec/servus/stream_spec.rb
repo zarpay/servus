@@ -70,6 +70,51 @@ RSpec.describe Servus::Stream do
   end
 
   describe '#each' do
+    it "runs the reader's block in its own context" do
+      stream = Servus.with_context(actor: 'producer') { stream_of(rows) }
+      actors = Servus.with_context(actor: 'reader') { stream.map { Servus.context.actor } }
+
+      expect(actors).to eq(%w[reader reader])
+    end
+
+    it 'restores the last reader when another context finishes the enumeration' do
+      reader = stream_of(rows).each
+      Servus.with_context(actor: 'first') { reader.next }
+
+      Servus.with_context(actor: 'last') do
+        expect { loop { reader.next } }.not_to(change { Servus.context })
+      end
+    end
+
+    it "keeps the producing call's context when resuming under another reader" do
+      seen   = nil
+      stream = Servus.with_context(actor: 'producer', correlation_id: 'original', tenant: 'source') do
+        stream_of(rows) { seen = Servus.context }
+      end
+      reader = stream.each
+      Servus.with_context(actor: 'first') { reader.next }
+      Servus.with_context(actor: 'last') { loop { reader.next } }
+
+      expect(seen).to have_attributes(
+        actor: 'producer', correlation_id: 'original', causation_id: a_kind_of(String), attributes: { tenant: 'source' }
+      )
+    end
+
+    it 'returns an enumerator over the rows when called without a block' do
+      expect(stream_of(rows).each.to_a).to eq(rows)
+    end
+
+    it "keeps the reader's context between calls to Enumerator#next" do
+      reader = Servus.with_context(actor: 'producer') { stream_of(rows).each }
+
+      Servus.with_context(actor: 'reader') do
+        expect { reader.next }.not_to(change { Servus.context })
+      ensure
+        # Finish the producer so its context cannot leak into other examples.
+        loop { reader.next }
+      end
+    end
+
     it 'yields each value the service writes, in order' do
       expect(stream_of(rows).to_a).to eq(rows)
     end

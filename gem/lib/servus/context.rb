@@ -46,6 +46,14 @@ module Servus
         ActiveSupport::IsolatedExecutionState[KEY] = previous
       end
 
+      # Exchange only Servus's slot, preserving an unset context.
+      # @api private
+      def swap(context)
+        previous                                   = ActiveSupport::IsolatedExecutionState[KEY]
+        ActiveSupport::IsolatedExecutionState[KEY] = context
+        previous
+      end
+
       # Runs the block in the context a job carried (see {#to_job}).
       #
       # @api private
